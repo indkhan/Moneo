@@ -17,9 +17,9 @@ import { saveHomeLayout } from "./dashboard-actions";
 
 beforeEach(() => { fixture.writes = []; fixture.result = { data: { version: 4 }, error: null }; vi.mocked(revalidatePath).mockClear(); vi.mocked(refresh).mockClear(); });
 
-it("saves the grid's order and widths against the version it loaded, without re-rendering Home", async () => {
-  await expect(saveHomeLayout(3, ["accounts", "overview"], { accounts: "L", overview: "S", unknown: "M" })).resolves.toEqual({ version: 4 });
-  expect(fixture.writes).toEqual([{ op: "update", values: expect.objectContaining({ items: ["accounts", "overview"], sizes: { accounts: "L" }, version: 4 }), version: 3 }]);
+it("saves the grid's order and cells against the version it loaded, without re-rendering Home", async () => {
+  await expect(saveHomeLayout(3, ["accounts", "overview"], { accounts: { w: 6, h: 4 }, overview: { w: 20, h: 4 }, unknown: { w: 4, h: 4 } })).resolves.toEqual({ version: 4 });
+  expect(fixture.writes).toEqual([{ op: "update", values: expect.objectContaining({ items: ["accounts", "overview"], cells: { accounts: { w: 6, h: 4 } }, version: 4 }), version: 3 }]);
   expect(revalidatePath).not.toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
 });
@@ -32,7 +32,7 @@ it("refreshes Home only when a widget was added, so its content arrives", async 
 it("creates the first layout and reports another tab's save instead of overwriting it", async () => {
   fixture.result = { data: { version: 1 }, error: null };
   await expect(saveHomeLayout(0, ["goals"], {})).resolves.toEqual({ version: 1 });
-  expect(fixture.writes[0]).toMatchObject({ op: "insert", values: { workspace_id: "workspace", items: ["goals"], sizes: {} } });
+  expect(fixture.writes[0]).toMatchObject({ op: "insert", values: { workspace_id: "workspace", items: ["goals"], cells: {} } });
   fixture.result = { data: null, error: { code: "23505" } };
   await expect(saveHomeLayout(0, ["goals"], {})).resolves.toEqual({ error: "Home changed in another tab" });
   fixture.result = { data: null, error: null };
