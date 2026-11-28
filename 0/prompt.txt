@@ -1,0 +1,264 @@
+you have to implement the implementation plan using subagents use the agent needed for that kind of task so use haiku or sonnet or opus depending on the task and on the reasoning level you think is required 
+build it commit by commit on my name 
+once all the things are done check it and then fix if a problem or doesnt look nice and all and then show me the final thing
+you will be working in this branch itself 
+
+
+# Home grid and native AI widgets — implementation plan
+
+Issue #325 (part 1). Decided with the owner on 2026-11-28 after the layout lab (`/v1`–`/v5`, `app/(layout-lab)/`, prototype only). Revised after an audit by GPT-6.2 Sol (findings verified against the code).
+
+The two halves are one change: Home gets a grid where every card can take any width and height, and that only works if every card, built-in or AI-made, knows which of its parts to show at each size. So the Home grid leads straight into how AI widgets are built, previewed and published.
+
+---
+
+## 1. Decisions
+
+| Topic | Decision |
+| --- | --- |
+| Home layout | Snapped grid (lab v1): 12 columns on desktop, 4 on phone, 56 px rows, 12 px gap. Resize width and height in whole cells, drag to move, Open full view on every card. |
+| Phone | Follows desktop; no separate phone layout. Cards 7+ columns wide go full width (4), smaller ones half width (2); heights stay. |
+| What a card shows | Fit engine (lab v5). Every widget is built whole from ranked parts; the browser shows what fits at the current size. Resizing never calls the server or the AI. |
+| Hidden rows | Breakdowns (shares of a total) fold hidden rows into "Other (n) €x", so visible rows still add up. Feeds (transactions, bills, budgets) label the list "Latest 4 of 9 →", which opens the full view. Nothing is ever half shown. |
+| Smallest size | Calculated: the smallest size at which every "always" part fits. The resize handle stops there. |
+| AI widget format | Keep TSX + Kit (option A). Add `Kit.Part` around each piece. No JSON spec. |
+| AI picks the size | When the AI builds a card it also suggests its size (for example 6×4). The owner can resize by hand on Home (no AI) or ask the AI ("make it 8×4", "wider") while building or later. |
+| Accepting AI changes | An AI resize changes the draft, like any content change. "Add to Home" / "Update on Home" is the accept step. No new AGENTS.md exception. |
+| Existing AI cards | Migrated, not deleted: S/M/L/XL map to 4/6/8/12 columns × 5 rows and keep working. The owner deletes their own old cards in the app (open source: never delete in a migration). |
+| Pages (HTML artifacts) | Unchanged. This plan is about the Home widget. |
+| Order | Look → Size → Speed → Control. |
+
+---
+
+## 2. What exists today
+
+- **Home** (`app/page.tsx`, `app/home-grid.tsx`): 6-column grid, widths S/M/L/XL = 2/3/4/6, built-in widgets of natural height arranged as masonry (4 px rows measured by `ResizeObserver`), AI cards fixed at `CARD_HEIGHT` 300 px. Layout in `dashboard_layouts` (`items`, `sizes`, `version`): `items` is the visible order, `sizes` holds built-in width overrides separately (also for hidden built-ins). Home resolves defaults when there is no row, and loads published cards on its own (`app/page.tsx:94`), not only from `items`. AI card width lives in `artifact_cards.size`. Writes go through `saveHomeLayout`, `resizeHomeCard`, `publishCard`, `unpublishCard` and `setCardSizeSafely` (`app/dashboard-actions.ts`). Defaults and minimum sizes are in `lib/finance/dashboard.ts`. Hide already has an Undo notice (`app/home-grid.tsx`).
+- **AI cards** (`lib/ai/artifact-agent.ts`): the artifact agent calls `write_card` or `card_preset`. `CARD_DESIGNER` tells the model to write `Card({ data, params, size })` as TSX, where size is a letter and the prompt states a 236 px body (`CARD_BODY_HEIGHT`). The module is compiled (`lib/cards/sandbox.ts`), run in a sandbox (`lib/cards/engine.ts`), its tree validated (`lib/cards/tree.ts`), and drawn by the app's own React components (`components/cards/card-view.tsx`). Sliders and toggles rerun the module in the browser (`lib/cards/local.ts`, which also passes `size`). Rendered trees are cached in `lib/cards/render.ts`.
+- **Size handling in cards**: drafts store one tree per size (`trees: Record<CardSize, CardNode>`, `lib/ai/artifact-drafts.ts`) and previews use a size in the URL (`lib/draft-preview.ts`). Changing size refetches `/api/cards/[id]?size=` and fades the card. `HomeCardSize` passes Home's size into `CardView`, and `CardSkeleton` is fixed at 300 px. `Kit.List` observes its container and cuts rows using fixed row heights, ending with "+N more". `lib/cards/coverage.ts` compares rows in the source data with rows in the tree. The chat reports these together with what the browser screenshots saw. Code cards go through screenshot review (`CARD_SHOTS`: S/M/L/XL dark plus M light at 300 px); preset cards skip it.
+- **Presets** (`lib/cards/presets.ts`): stat, stat_row, bar_list, trend, progress, list. Each has a fixed row `limit`, and some branch on `size`.
+- **Versions** are append-only: the database grants `select, insert` on `artifact_card_versions` (`supabase/migrations/202611010001_artifact_cards.sql:57`).
+- **Artifact page** (`app/ai/artifacts/[id]/page.tsx`): Home card tab with an S/M/L/XL picker that writes `artifact_cards.size` and applies on Home straight away, Add to Home / Update on Home, and a preview at the chosen width.
+- **Tests that already cover this**: `e2e/home-dashboard.gated.spec.ts` (move, resize, hide, add back), `e2e/artifact-home.gated.spec.ts`, `e2e/artifact-card-sliders.gated.spec.ts`, `supabase/tests/reset-workspace.sql` (reset fixtures for `dashboard_layouts` and `artifact_cards`).
+
+---
+
+## 3. Target architecture
+
+### 3.1 Cells instead of size letters
+
+```ts
+type Cells = { w: number; h: number };
+```
+
+Every widget on Home (built-in key or `card:<uuid>`) has cells in the layout. Every card version carries the AI's suggested cells.
+
+### 3.2 Parts and the fit engine
+
+A widget is one column (or two when wide) of parts. Each part has a stable `id` (needed for owner overrides in Phase 4) and declares:
+
+| Prop | Meaning |
+| --- | --- |
+| `priority` | `"always"` (headline, required controls), `"room"` (shown when it fits), `"large"` (only on big cards) |
+| `grow` | takes leftover height (charts) between `min` and an optional `max` |
+| `side` | goes to a second column when the card is wide (body about 470 px or more) |
+
+**Measuring.** Each part needs a minimum height and a natural height. The approach:
+- **Kit blocks declare their sizing.** Stat, List rows, Progress, Chart min/max and Param have known heights at a given width, so they are computed rather than measured (as in the lab, `app/(layout-lab)/_lab/fit.ts`). Lists also report their row height and row count.
+- **Custom content is measured.** Parts made of raw HTML or SVG are measured in an off-screen measuring layer at the column's width, with no height limit and `visibility: hidden` (never `display: none`, which has no box).
+- **When to remeasure:** a new tree (params or data changed), a change in the effective column width, and `document.fonts.ready`. Measurements are never reused across a content change.
+- **The visible layer** renders only the chosen parts, at their allotted heights.
+
+`lib/cards/fit.ts` (pure): given part sizings and the available width and height, return the visible parts, each part's height, rows per list, the smallest size, and the hint for one row taller. `components/cards/fit-box.tsx` does the measuring and rendering. The pure function is in `lib/`, the DOM work in `components/`.
+
+**When required content can't fit** (a migrated size, or the phone version of a narrow card): the grid renders the card at least at its smallest height, so its "always" parts show. The saved cells stay unchanged until the owner resizes. A card with no "always" part shows its title and an "Open" link.
+
+### 3.3 One frame for every widget
+
+`components/widget-frame.tsx` contains:
+- the title row, with the drag handle on the title
+- a ⋯ menu: Open full view, Reset to suggested/default size, "Made by AI · now 6×4 · smallest 3×3", Ask AI (AI cards only), Hide
+- the resize handle and the size bar shown while resizing
+- skeleton, empty, error and "updated 2h ago" states
+
+Built-ins and AI cards both use it, and `CardView`, `SectionFallback` and `CardSkeleton` stop drawing their own frames.
+
+### 3.4 AI cards render once and fit in the browser
+
+New card modules get `Card({ data, params })`. The server renders one tree per version and params (reusing the existing cache in `lib/cards/render.ts`), and the browser fits it. Resizing never fetches. A params change still fetches (new data) or reruns locally (sliders), as today.
+
+**Legacy modules** (versions without parts) keep their migrated size letter (`legacy_size` on the version). One compatibility adapter passes that letter as `size` in both runtimes: the server render and the browser rerun (`lib/cards/local.ts`). They render as a single "always" part, as they do today.
+
+### 3.5 Packing and order
+
+The pure `lib/home-pack.ts` computes placement as a first fit in saved order. The grid sets an explicit `grid-row`/`grid-column` per card, and cards render in placed order, so visual order, keyboard focus order and screen-reader order are the same. This replaces CSS `grid-auto-flow: dense`, which moves cards on screen without moving them in the DOM.
+
+---
+
+## 4. Data model
+
+The change follows expand → migrate → contract, so every PR works against a freshly migrated database and the app never reads a column that is gone.
+
+**Expand (PR 2b migration):**
+
+```
+dashboard_layouts.cells               jsonb     -- { "<widget key>": { "w": 6, "h": 4 } }
+artifact_card_versions.suggested_w    smallint  -- 1..12
+artifact_card_versions.suggested_h    smallint  -- 1..12
+artifact_card_versions.legacy_size    text      -- 'S'|'M'|'L'|'XL' for versions written before parts; null after
+```
+
+**Backfill rules** (in a SQL function `legacy_home_cells(...)` that the migration calls, so a live test can call it directly):
+- **No layout row:** nothing is written. Defaults apply at read time, as today.
+- **Keys in `items`:** they keep their order and visibility. Built-ins get cells from `sizes`, or the new default if missing. Cards get cells from `artifact_cards.size`: S/M/L/XL → 4/6/8/12 × 5.
+- **Published cards missing from `items`:** they get cells the same way. Visibility is unchanged, because Home already shows them by its own rule.
+- **Hidden built-ins with a saved width:** that width is dropped, and they get defaults when re-added.
+- **Malformed entries:** skipped, and defaults apply at read time.
+- **Existing versions:** `suggested_w/h` come from their card's current size × 5, and `legacy_size` gets the card's size.
+
+**Migrate:** PRs 2b and 2c move every reader and writer to `cells`/`suggested_*`. During that window the old columns are still read as a fallback.
+
+**Contract (last PR of Phase 2):** drop `dashboard_layouts.sizes` and `artifact_cards.size` once nothing reads them (checked by `npm run db:types` and the typecheck). The column-level `grant update (..., size, ...)` changes with it.
+
+All plain SQL and jsonb, so it runs on desktop databases after the automatic pre-upgrade backup, with no extensions. Keep `lib/schema.ts`, `npm run db:types` and `lib/schema.live.test.ts` green. Zod validates cells in `lib/finance/dashboard.ts`, replacing `widgetSizesSchema`. Invalid saved cells fall back to defaults and never block Home.
+
+### 4.1 Publishing and removing (atomic)
+
+One database function, `publish_home_card(card_id, target_version, expected_published, expected_layout_version)`, runs as the owner in a single transaction:
+1. It checks that the target version exists and the published version is still the expected one (as today).
+2. It sets `published_version`.
+3. It locks the workspace's layout row, adds the card to `items` if it's missing (refusing when Home is full), and decides the cells:
+   - **First publish:** the target version's suggested size.
+   - **Republishing the same version:** cells unchanged.
+   - **Any other version, newer or older:** if its suggested size differs from the suggested size of the version that was published, apply it (the owner asked the AI to resize). Otherwise keep the owner's current cells, including a manual resize made in another tab moments before.
+
+If anything fails, nothing changes. `unpublish_home_card` is the same: it clears the published version and removes the card from `items` in one transaction. `publishCard`/`unpublishCard` call these functions instead of writing twice.
+
+**Where a version's suggested size comes from:**
+- **The AI builds new content:** it picks the size.
+- **A content-only change** ("also show the yearly total"): the draft inherits the source version's suggested size, unless the AI was asked to resize. A change that doesn't mention size can't overwrite the owner's size by accident.
+- **`resize_card`** (the AI asked to resize) and **resizing by hand in the artifact preview**: both insert a new version that copies the source version's module and compiled code, with new suggested cells and a history label "Resized to 8×4". Versions stay append-only, which matches the existing grants. The branch-visible source is the version the chat is currently on (the same rule `lib/ai/artifact-agent.ts:300` uses for edits).
+
+---
+
+## 5. Phases
+
+Each phase is one pull request, except Phase 2, which is a stack where every PR runs on its own. Every PR runs `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` and `npm run check:bundle`, and includes a Speed section and screenshots in light, dark and phone (skill `verify-ui`). `FEATURES.md` is regenerated in the PR that adds a tool, palette command or widget behaviour.
+
+### Phase 1 · Look: AI widgets look built in
+
+Goal: put an AI card next to Net worth and you can't tell which one the AI made. No storage changes.
+
+1. **`components/widget-frame.tsx`** (3.3), used by built-in sections, `CardView` and `CardSkeleton`. Same radius, padding, title row and menu. The text "Open" link is removed from `CardView`.
+2. **Kit blocks reuse the built-in parts:**
+   - `Kit.Stat` uses the same figure component as Net worth.
+   - `Kit.List` amounts and `Kit.Param` pills drop the monospace font and use the app's segmented control.
+   - `Kit.Chart` uses the built-in chart tooltip and colours.
+3. **Rows and bars can link.** `Kit.List` rows and `Kit.Chart` series take an optional `to` (the same targets as `Kit.Link`), validated in `lib/cards/tree.ts`.
+4. **States:** the same empty, error and stale states as built-ins.
+
+### Phase 2 · Size
+
+**PR 2a: the fit engine on its own (no storage change)**
+1. **`lib/cards/fit.ts` with tests that catch real bugs:**
+   - "Other" equals the exact sum of the hidden rows in minor units (BigInt).
+   - "Other" isn't used when rows mix currencies, lack typed minor units, or share bars have no shared total; those lists fall back to the feed label.
+   - An "always" part is never dropped while it fits, and a part never shows below its minimum.
+   - The smallest size is the first size at which every "always" part fits.
+   - Leftover height goes to rows before charts pass their max.
+2. **`lib/home-pack.ts` with tests:** saved order is kept, there are no overlaps, and cards render in placed order.
+3. **`components/cards/fit-box.tsx`** handles measuring as in 3.2.
+4. **Kit additions:**
+   - `Kit.Part id priority grow side min max`.
+   - `Kit.List mode="breakdown|feed"`.
+   - Prop validation for both in `lib/cards/tree.ts`.
+   - The fixed-row-height logic in `Kit.List` gives way to fit-box row budgets.
+5. **Open full view:** a dialog that renders the same widget at full height.
+6. **Check:** before 2b, run a few real existing cards and built-ins through `FitBox` in the QA app, to verify the measuring with real content and not only the lab's declared sizes.
+
+**PR 2b: the Home grid (expand migration)**
+1. **Migration** (section 4, expand and backfill), plus `lib/schema.ts` and `npm run db:types`. Old columns remain and are read as a fallback.
+2. **The grid.** `app/home-grid.tsx` is rewritten on the v1/v5 grid with `home-pack` placement:
+   - 12/4 columns and 56 px rows
+   - move by the title
+   - resize by the corner in both directions, with the size bar and the "one row taller shows …" hint
+   - keyboard resize (arrow keys on the handle), stopping at the smallest size
+3. **Server actions.** `saveHomeLayout` saves items and cells. `resizeHomeCard` and `setCardSizeSafely` become one `setWidgetCells`, which writes layout cells only (and, during the window, mirrors the letter into `artifact_cards.size` for readers not yet moved). Publish and unpublish move to the atomic functions in 4.1.
+4. **Undo and reset:**
+   - Extend the existing Undo notice to resize and move.
+   - Undo and "Reset Home layout" use the optimistic layout version, so an old snapshot never overwrites another tab's change ("Home changed in another tab; reload").
+   - Reset restores default built-ins and default cells, keeps published cards at their suggested sizes, and is itself undoable.
+   - Reset lives in Home's ⋯ menu and in the command palette.
+5. **Built-in widgets** are declared as parts with defaults and minimums, replacing `DEFAULT_SIZES`/`MIN_SIZES`: Net worth, Weekly briefing, Coming up, Cash flow, Budgets, Accounts, Agent team, History, Recent transactions, Available funds, Goals.
+6. **Phone:** 4 columns derived from the desktop cells (section 1), with the smallest-height floor from 3.2.
+7. **Tests:**
+   - A live test seeds old-shape layouts (no row, cards missing from `items`, hidden built-ins with widths, malformed entries), calls `legacy_home_cells`, and checks the rules in section 4.
+   - The atomic publish rules as a live test: first publish, same version, older version, AI-resized version, concurrent manual resize, Home full.
+   - Extend `e2e/home-dashboard.gated.spec.ts`: resize in both directions and see more rows with **no** network request, undo, reload, and the size persists.
+   - Update `supabase/tests/reset-workspace.sql` and other fixtures for the new columns.
+
+**PR 2c: AI cards built whole, with a suggested size**
+1. **Card modules.** New modules are `Card({ data, params })`, and legacy modules go through the adapter (3.4). Drafts store one tree (`lib/ai/artifact-drafts.ts`). `/api/cards/[id]`, `renderCard`, `HomeCardSize`, the browser rerun and the draft preview URL and route (`lib/draft-preview.ts`) drop the size letter.
+2. **`CARD_DESIGNER` is rewritten around the new format**, not appended to. The prompt budget tests stay green. The new prompt says:
+   - Build the complete widget at its largest, wrap each piece in `Kit.Part` with an id and a priority, and let lists and charts grow.
+   - Pass every row to `Kit.List` in the right mode, with typed minor units for breakdowns.
+   - Return a suggested size with a short reason the chat can repeat ("6×4: the chart needs width").
+3. **Tools:**
+   - `write_card` input gains `suggested: { w, h }`.
+   - A new `resize_card` creates a resized version (4.1).
+   - Content-only edits inherit the source suggestion.
+4. **Presets:**
+   - `card_preset` presets emit `Kit.Part` with priorities and a suggested size, and stop branching on `size`.
+   - `limit` becomes the cap for the full view.
+   - Presets still skip screenshot review, so the chat reports only what a preset knows: its source row count and its cap.
+5. **Previews and coverage:**
+   - `CARD_SHOTS` become smallest, suggested and largest (12×8) in dark, suggested in light, and phone width.
+   - Coverage keeps both checks it has today: the source data compared with the tree (`lib/cards/coverage.ts`), plus what each screenshot showed. `Kit.List` writes `data-shown`/`data-total`, and `FitBox` marks hidden parts.
+   - The chat says, for example, "At 6×4 it shows the top 5 categories and folds 4 into Other; at 8×6 everything fits." When a count isn't available (the module dropped rows before the kit saw them), it says so rather than guessing.
+6. **Artifact page, Home card tab:**
+   - The S/M/L/XL picker becomes a resizable preview on the same grid, with the size bar and Reset to suggested.
+   - Resizing there creates a resized version (4.1).
+   - Add to Home / Update on Home call the atomic publish.
+7. **Artifact chat:** after a build it says the suggested size and why, and offers resizing.
+8. **Other surfaces:** chat tools and system prompts that mention card sizes, and `README.md` if it describes Home sizes. Voice, scheduler and workflows have no sizing code (checked in the audit).
+9. **Tests:**
+   - `write_card`/`resize_card` input validation.
+   - The legacy adapter gives the same tree for an old module before and after.
+   - Extend `e2e/artifact-home.gated.spec.ts` with mocked AI: build a card, it lands on Home at its suggested size, ask to resize, Update on Home applies it.
+   - `e2e/artifact-card-sliders.gated.spec.ts` keeps passing (params rerun without a size).
+
+**PR 2d: contract**
+1. A migration drops `dashboard_layouts.sizes` and `artifact_cards.size`, adjusts the column grants, and removes the fallback reads and the mirroring.
+2. `npm run db:types`, and update the remaining fixtures.
+
+### Phase 3 · Speed
+
+1. **Measure first** (skill `measure-speed`): Home open time with AI cards, the time until each card shows content, and resize latency. The existing render cache in `lib/cards/render.ts` may already be enough.
+2. **Only if the delay is real:** show the last tree right away. It's scoped by workspace, card version and params, and replaced in place by the fresh tree (no fade). Skeletons get the card's last layout.
+
+### Phase 4 · Control (owner changes without the AI)
+
+1. **Per-part overrides stored with the layout**, keyed by the part's stable `id`: pin a part ("always show the chart") or hide it. This only changes priority. When a newly published version no longer has that part, the override is dropped quietly.
+2. **Chart type** (line, area, bar) and **accent colour**, where the card's chart allows it.
+3. All instant and undoable, and none of them create a new card version.
+
+---
+
+## 6. Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| Measuring custom content is unreliable or causes layout jumps | Kit blocks are computed, not measured. Custom parts are measured off screen and remeasured on content, width and font changes. PR 2a ends with a check on real cards before the grid ships |
+| A PR in the stack breaks a freshly migrated database | Expand → migrate → contract; old columns are dropped only in 2d |
+| Publish leaves Home and the card disagreeing | One transaction per publish and unpublish (4.1) |
+| Old AI modules depend on `size` | `legacy_size` per version, and one adapter for the server and browser runtimes |
+| An AI edit silently overrides the owner's size | Content-only drafts inherit the source suggestion; only an AI resize or a hand resize in the preview changes it |
+| Breakdown rows in mixed currencies or without minor units | No Other row; feed label instead (tested) |
+| Prompt grows | Rewrite, don't append; budget tests |
+| Desktop migration | Plain SQL; the live test covers the backfill on seeded old data; pre-upgrade backup exists |
+| Visual order differs from DOM order | Explicit placement from `home-pack`; DOM in placed order |
+
+## 7. Not in this plan
+
+- The Page design pass from #325 part 2 (artifact pages, locale formatting inside HTML pages, the artifact page frame). Separate issue.
+- A separate phone layout.
+- Free pixel sizing.
