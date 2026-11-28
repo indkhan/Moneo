@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatMoney } from "@/lib/finance/format";
 import { budgetsThisMonth, type loadInsightEvidence } from "./insights/panel";
-import { card } from "./section-fallback";
+import { WidgetFrame, WidgetNote } from "@/components/widget-frame";
 
 export async function HomeBudgets({ evidence, currency, today, locale }: { evidence: ReturnType<typeof loadInsightEvidence>; currency: string; today: string; locale: string }) {
   let rows;
@@ -9,10 +9,9 @@ export async function HomeBudgets({ evidence, currency, today, locale }: { evide
   const money = (amount: bigint) => formatMoney(amount, currency, locale);
   const daysLeft = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate() - Number(today.slice(8, 10)) + 1;
   const previousMonth = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1)));
-  return <section aria-labelledby="home-budgets" className={card}>
-    <div className="flex items-baseline justify-between gap-2"><h2 id="home-budgets" className="text-sm font-medium">Budgets</h2><Link href="/plan/spending" className="text-xs font-medium text-brand underline">Manage</Link></div>
-    {rows === null ? <p role="alert" className="mt-3 text-sm text-muted-foreground">Budgets are unavailable right now.</p>
-      : !rows.length ? <p className="mt-3 text-sm text-muted-foreground">No budgets yet. <Link href="/plan/spending" className="text-brand underline">Set one up</Link>.</p>
+  return <WidgetFrame title="Budgets" open="/plan/spending" actions={<Link href="/plan/spending" className="text-xs font-medium text-brand underline">Manage</Link>}>
+    {rows === null ? <WidgetNote kind="error" className="mt-3">Budgets are unavailable right now.</WidgetNote>
+      : !rows.length ? <WidgetNote kind="empty" className="mt-3">No budgets yet. <Link href="/plan/spending" className="text-brand underline">Set one up</Link>.</WidgetNote>
       : <ul className="mt-4 space-y-5">{rows.map(({ budget, name, progress }) => {
         const { spentMinor, allowanceMinor, remainingMinor, carriedMinor } = progress;
         const over = remainingMinor !== null && remainingMinor < 0n;
@@ -29,5 +28,5 @@ export async function HomeBudgets({ evidence, currency, today, locale }: { evide
           </p>
         </li>;
       })}</ul>}
-  </section>;
+  </WidgetFrame>;
 }

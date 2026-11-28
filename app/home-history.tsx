@@ -3,6 +3,7 @@ import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { History } from "lucide-react";
 import { formatMoney } from "@/lib/finance/format";
+import { WidgetFrame } from "@/components/widget-frame";
 
 type Change = { key: string; at: string; title: string; source: string; href: string };
 
@@ -25,12 +26,13 @@ export async function HomeHistory({ db, workspaceId, locale, timeZone, names: pe
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
   if (!changes.length) return null;
   const when = (iso: string) => new Intl.DateTimeFormat(locale, { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(iso));
-  return <section aria-labelledby="home-history" className="grid overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
-    <div className="p-5"><h2 id="home-history" className="flex items-center gap-2 text-sm font-medium"><History className="size-4" aria-hidden="true" />History</h2><p className="mt-1 text-xs text-muted-foreground">Every change can be undone.</p></div>
-    {changes.map(change => <article key={change.key} className="flex flex-col justify-between gap-3 border-t border-border p-5 sm:border-l sm:border-t-0">
+  return <WidgetFrame title="History" icon={<History className="size-4" aria-hidden="true" />} open="/ai/activity" meta="Every change can be undone">
+    <div className="mt-4 grid overflow-hidden rounded-lg border border-border sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+    {changes.map(change => <article key={change.key} className="-mt-px -ml-px flex flex-col justify-between gap-3 border-t border-l border-border p-4">
       <h3 className="line-clamp-2 text-[13px] font-medium">{change.title}</h3>
       <div className="flex items-center justify-between gap-2"><p className="truncate font-mono text-[11px] text-subtle">{change.source} · {when(change.at)}</p>
         <Link href={change.href} className="shrink-0 rounded-lg border border-input px-2.5 py-1 text-xs hover:bg-muted">Undo</Link></div>
     </article>)}
-  </section>;
+    </div>
+  </WidgetFrame>;
 }

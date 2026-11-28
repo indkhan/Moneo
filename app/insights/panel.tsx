@@ -15,9 +15,8 @@ import { budgetProgress, type MonthlyLimit } from "@/lib/finance/spending-plans"
 import { requireAiScope, type WorkspaceSettings } from "@/lib/settings";
 import type { evaluatePlanForWorkspace } from "@/lib/finance/model";
 import { dismissInsight, dismissInsights, muteInsightType } from "./actions";
+import { WidgetFrame } from "@/components/widget-frame";
 import { buildSourceCoverage, loadSourceCoverageMetadata, sourceCoverageNeedsReview } from "@/lib/finance/source-coverage";
-
-const card = "min-w-0 rounded-xl border border-border bg-card p-6 sm:p-7";
 
 type Projection = Awaited<ReturnType<typeof evaluatePlanForWorkspace>>;
 type Budget = { id: string; category_id: string; currency_code: string; limit_minor: string; enabled: boolean; rollover: boolean; rollover_from: string };
@@ -141,16 +140,13 @@ export async function WeeklyBriefing(props: InsightPanelProps) {
   const sentences = await wording(props, findings);
   const types = [...new Set(findings.map(finding => finding.type))];
   const action = "rounded-lg border border-input px-2.5 py-1 text-xs hover:bg-muted";
-  return <section aria-labelledby="home-briefing" className={card}>
-    <div className="relative flex flex-wrap items-start justify-between gap-3">
-      <div><h2 id="home-briefing" className="flex items-center gap-2 text-sm font-medium"><Sparkle className="size-3.5 fill-current text-ai" aria-hidden="true" />Weekly briefing</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">{sentences.size ? "Insight writer · " : ""}from {findings.length} verified finding{findings.length === 1 ? "" : "s"}</p></div>
-      <div className="flex items-center gap-2">
-        <details><summary className={`${action} cursor-pointer list-none`}>Mute type</summary>
-          <div className="absolute right-0 z-10 mt-1 flex min-w-40 flex-col rounded-lg border border-border bg-card p-1 shadow-lg">{types.map(type => <form key={type} action={muteInsightType}><input type="hidden" name="type" value={type} /><button className="w-full rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted">{LABELS[type]?.[0] ?? type}</button></form>)}</div></details>
-        <form action={dismissInsights}>{findings.map(finding => <span key={finding.key}><input type="hidden" name="key" value={finding.key} /><input type="hidden" name="type" value={finding.type} /></span>)}<button className={action}>Dismiss all</button></form>
-      </div>
-    </div>
+  return <WidgetFrame title="Weekly briefing" icon={<Sparkle className="size-3.5 fill-current text-ai" aria-hidden="true" />}
+    actions={<>
+      <details className="relative"><summary className={`${action} cursor-pointer list-none`}>Mute type</summary>
+        <div className="absolute right-0 z-10 mt-1 flex min-w-40 flex-col rounded-lg border border-border bg-card p-1 shadow-lg">{types.map(type => <form key={type} action={muteInsightType}><input type="hidden" name="type" value={type} /><button className="w-full rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted">{LABELS[type]?.[0] ?? type}</button></form>)}</div></details>
+      <form action={dismissInsights}>{findings.map(finding => <span key={finding.key}><input type="hidden" name="key" value={finding.key} /><input type="hidden" name="type" value={finding.type} /></span>)}<button className={action}>Dismiss all</button></form>
+    </>}>
+    <p className="mt-0.5 text-xs text-muted-foreground">{sentences.size ? "Insight writer · " : ""}from {findings.length} verified finding{findings.length === 1 ? "" : "s"}</p>
     <ul className="mt-4 divide-y divide-border border-t border-border">{findings.map((finding, index) => <li key={finding.key} className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[8rem_1fr]">
       <p className={`font-mono text-[11px] uppercase tracking-wide ${finding.type === "cash_shortfall" ? "text-warning" : "text-muted-foreground"}`}>{LABELS[finding.type]?.[0] ?? finding.type}</p>
       <div className="min-w-0">
@@ -164,5 +160,5 @@ export async function WeeklyBriefing(props: InsightPanelProps) {
         </div>
       </div>
     </li>)}</ul>
-  </section>;
+  </WidgetFrame>;
 }

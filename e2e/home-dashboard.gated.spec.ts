@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { e2eStorageStatePath, ensureAccount, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
 
@@ -20,6 +20,10 @@ test.beforeEach(async () => {
     await ensureAccount(db, workspace);
   } finally { await db.end(); }
 });
+const hide = async (widget: Locator, name: string) => {
+  await widget.getByRole("button", { name: `Options for ${name}` }).click();
+  await widget.getByRole("menuitem", { name: "Hide" }).click();
+};
 const saved = (page: Page) => page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/");
 
 test("Home widgets are moved, resized, hidden and added back in place, and stay that way", async ({ page }) => {
@@ -69,7 +73,7 @@ test("Home widgets are moved, resized, hidden and added back in place, and stay 
 
   await goals.hover();
   const hiding = saved(page);
-  await goals.getByRole("button", { name: "Hide Goals" }).click();
+  await hide(goals, "Goals");
   await expect(goals).toHaveCount(0);
   await hiding;
   const overviewResize = page.getByRole("button", { name: /^Resize Net worth/ });
@@ -86,7 +90,7 @@ test("Home widgets are moved, resized, hidden and added back in place, and stay 
   await expect(overviewResize).toHaveAttribute("aria-label", overviewAfter!);
   await goals.hover();
   const hideAgain = saved(page);
-  await goals.getByRole("button", { name: "Hide Goals" }).click();
+  await hide(goals, "Goals");
   await hideAgain;
   await page.getByRole("button", { name: "Add widget", exact: true }).click();
   const other = page.getByRole("list", { name: "Hidden widgets" }).getByRole("button").filter({ hasNotText: /^Goals$/ }).first();
@@ -107,7 +111,7 @@ test("Home widgets are moved, resized, hidden and added back in place, and stay 
 
   await goals.hover();
   const hidden = saved(page);
-  await goals.getByRole("button", { name: "Hide Goals" }).click();
+  await hide(goals, "Goals");
   await hidden;
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Customize", exact: true }).click();

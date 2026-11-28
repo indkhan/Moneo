@@ -8,13 +8,13 @@ import type { LocalControl, ParamState } from "@/lib/cards/params";
 import type { LocalRun } from "@/lib/cards/local";
 import type { z } from "zod";
 import type { linkTarget } from "@/lib/cards/tree";
-import { CARD_HEIGHT, type CardSize } from "@/lib/cards/sizes";
+import { CARD_BODY_HEIGHT, type CardSize } from "@/lib/cards/sizes";
 import { useHydrated } from "@/lib/use-hydrated";
+import { useWidgetSlot, WidgetFrame, WidgetNote } from "@/components/widget-frame";
 import { CardChart, type CardChartProps } from "./card-chart";
 
 type Live = { params: ParamState[]; setParam: (name: string, value: string) => void; busy: boolean; locale?: string };
 const LiveCard = createContext<Live>({ params: [], setParam: () => {}, busy: false });
-export const HomeCardSize = createContext<CardSize | null>(null);
 
 const PAGES: Record<z.infer<typeof linkTarget>["page"], string> = { transactions: "/money/transactions", budgets: "/plan/spending", recurring: "/money/recurring",
   goals: "/plan", accounts: "/money/accounts", wealth: "/money/wealth", plan: "/plan", forecast: "/plan", artifacts: "/ai/artifacts" };
@@ -184,10 +184,10 @@ function render(node: CardNode, scope: string, key?: number): ReactNode {
   }
 }
 
-export type CardViewProps = { cardId: string; title: string; size: CardSize; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; open?: string; locale?: string };
+export type CardViewProps = { cardId: string; title: string; size: CardSize; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; open?: string; ask?: string; locale?: string };
 
-export function CardView({ cardId, title, size: renderedSize, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, open, locale }: CardViewProps) {
-  const size = useContext(HomeCardSize) ?? renderedSize;
+export function CardView({ cardId, title, size: renderedSize, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, open, ask, locale }: CardViewProps) {
+  const size = useWidgetSlot()?.size ?? renderedSize;
   const [view, setView] = useState({ tree: initialTree, error: initialError ?? null, params: initialParams, size: renderedSize, local: initialLocal });
   const [busy, start] = useTransition();
   const hydrated = useHydrated();
@@ -229,13 +229,12 @@ export function CardView({ cardId, title, size: renderedSize, tree: initialTree,
     void rerun(view.local, params);
   }
   useEffect(() => { request.current++; if (size !== view.size) load(view.params); }, [size]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <section aria-label={title} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card" style={{ height: CARD_HEIGHT }}>
-    <div className="flex items-baseline justify-between gap-2 px-5 pt-4 pb-2"><h2 className="truncate text-sm font-medium">{title}</h2>{open && <Link href={open} className="shrink-0 text-sm font-medium text-brand hover:underline">Open</Link>}</div>
-    <div data-card={scope} className={`relative isolate min-h-0 flex-1 overflow-clip px-5 pb-4 transition-opacity [contain:layout_paint_style] ${busy ? "opacity-60" : ""}`}>
+  return <WidgetFrame title={title} open={open} ask={ask} ai busy={busy}>
+    <div data-card={scope} className="relative isolate mt-3 overflow-clip [contain:layout_paint_style]" style={{ height: CARD_BODY_HEIGHT }}>
       <LiveCard.Provider value={{ params: view.params, setParam, busy: busy || !hydrated, locale }}>
         {view.tree ? render(view.tree, scope) : null}
       </LiveCard.Provider>
-      {view.error && <p role="alert" className="text-sm text-muted-foreground">{view.error}</p>}
+      {view.error && <WidgetNote kind="error">{view.error}</WidgetNote>}
     </div>
-  </section>;
+  </WidgetFrame>;
 }

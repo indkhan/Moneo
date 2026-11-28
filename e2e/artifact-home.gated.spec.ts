@@ -53,7 +53,11 @@ test("an artifact card previews natively, goes on Home at its size, reacts to it
     await page.goto("/");
     const card = page.getByRole("region", { name: `${title} card`, exact: true });
     await expect(card.getByText("Picked a at S")).toBeVisible({ timeout: 30_000 });
-    await expect(card.getByRole("link", { name: "Open" })).toHaveAttribute("href", `/ai/artifacts/${id}?tab=cards`);
+    await card.getByRole("button", { name: `Options for ${title} card` }).click();
+    await expect(card.getByRole("menuitem", { name: "Open full view" })).toHaveAttribute("href", `/ai/artifacts/${id}?tab=cards&card=${cardId}`);
+    await expect(card.getByRole("menu")).toContainText("Made by AI · now S");
+    await page.keyboard.press("Escape");
+    await expect(card.getByRole("menu")).toHaveCount(0);
     await card.getByRole("button", { name: "Beta" }).click();
     await expect(card.getByText("Picked b at S")).toBeVisible({ timeout: 30_000 });
     await expect(card.getByRole("button", { name: "Beta" })).toHaveAttribute("aria-pressed", "true");
@@ -98,8 +102,8 @@ test("an artifact card previews natively, goes on Home at its size, reacts to it
     await expect(card.getByText("Picked b at S")).toBeVisible({ timeout: 30_000 });
 
     const widget = page.locator(`[data-widget="card:${cardId}"]`);
-    await widget.hover();
-    await widget.getByRole("button", { name: `Hide ${title} card` }).click();
+    await widget.getByRole("button", { name: `Options for ${title} card` }).click();
+    await widget.getByRole("menuitem", { name: "Hide" }).click();
     await expect(widget).toHaveCount(0);
     await expect.poll(async () => (await db`select items from public.dashboard_layouts where workspace_id = ${workspaceId}`)[0]?.items, { timeout: 30_000 }).not.toContain(`card:${cardId}`);
     await page.reload({ waitUntil: "networkidle" });

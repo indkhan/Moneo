@@ -9,7 +9,7 @@ import { cardParamsSchema, resolveParams, type CardParam } from "@/lib/cards/par
 import { PRESETS, PRESET_GUIDE, PRESET_NAMES, checkPresetBindings, presetSource, type PresetName } from "@/lib/cards/presets";
 import { checkCard } from "@/lib/cards/render";
 import { pageScriptErrors } from "@/lib/ai/page-check";
-import { CARD_BODY_HEIGHT, CARD_HEIGHT, CARD_SIZES, CARD_SIZE_KEYS, type CardSize } from "@/lib/cards/sizes";
+import { CARD_BODY_HEIGHT, CARD_FRAME_PADDING, CARD_HEIGHT, CARD_SIZES, CARD_SIZE_KEYS, type CardSize } from "@/lib/cards/sizes";
 import { lookAt, type Session, type Shot } from "@/lib/ai/artifact-preview";
 import { newestOnBranch } from "@/lib/ai/chat-tree";
 import { dropDraft, keepDraft } from "@/lib/ai/artifact-drafts";
@@ -112,8 +112,8 @@ const PAGE_SHOTS = (path: (theme: PreviewTheme) => string): Shot[] => [
   { label: "Phone, light", path: path("light"), width: 390, height: 844, full: true, root: "body", theme: "light" },
 ];
 const CARD_SHOTS = (path: (size: CardSize, theme: PreviewTheme) => string): Shot[] => [
-  ...CARD_SIZE_KEYS.map((size): Shot => ({ label: `${size}, dark`, path: path(size, "dark"), width: CARD_SIZES[size].width + 40, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "dark" })),
-  { label: "M, light", path: path("M", "light"), width: CARD_SIZES.M.width + 40, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "light" },
+  ...CARD_SIZE_KEYS.map((size): Shot => ({ label: `${size}, dark`, path: path(size, "dark"), width: CARD_SIZES[size].width + CARD_FRAME_PADDING, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "dark" })),
+  { label: "M, light", path: path("M", "light"), width: CARD_SIZES.M.width + CARD_FRAME_PADDING, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "light" },
 ];
 const previewUnavailable = (cause: unknown) => { logError("ai", "artifact_preview_failed", "artifact preview failed", cause); return null; };
 
