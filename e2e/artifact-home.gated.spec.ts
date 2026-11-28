@@ -54,9 +54,12 @@ test("an artifact card previews natively, goes on Home at its size, reacts to it
     const card = page.getByRole("region", { name: `${title} card`, exact: true });
     await expect(card.getByText("Picked a at S")).toBeVisible({ timeout: 30_000 });
     await card.getByRole("button", { name: `Options for ${title} card` }).click();
-    await expect(card.getByRole("menuitem", { name: "Open full view" })).toHaveAttribute("href", `/ai/artifacts/${id}?tab=cards&card=${cardId}`);
     await expect(card.getByRole("menu")).toContainText("Made by AI · now S");
+    await card.getByRole("menuitem", { name: "Open full view" }).click();
+    const full = page.getByRole("dialog", { name: `${title} card` });
+    await expect(full.getByText("Picked a at S")).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(full).toHaveCount(0);
     await expect(card.getByRole("menu")).toHaveCount(0);
     await card.getByRole("button", { name: "Beta" }).click();
     await expect(card.getByText("Picked b at S")).toBeVisible({ timeout: 30_000 });

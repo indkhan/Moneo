@@ -9,13 +9,13 @@ import { CardView } from "./card-view";
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
 export type HomeCardRow = { id: string; title: string; size: string; published_version: number | null };
 
-export async function HomeCard({ card, context, shared, version, open, ask }: { card: HomeCardRow; context: Context; shared?: QueryShared; version?: number; open?: string; ask?: string }) {
+export async function HomeCard({ card, context, shared, version, ask }: { card: HomeCardRow; context: Context; shared?: QueryShared; version?: number; ask?: string }) {
   const shown = version ?? card.published_version;
   const row = shown ? await loadCardVersion(context.supabase, context.workspace.id, card.id, shown) : null;
   const size = cardSize(card.size);
   const rendered = row ? await renderCard(row, context, { size, shared }) : { tree: null, error: "This card has no version yet.", params: [] };
   return <CardView key={`${row?.version}-${size}`} cardId={card.id} title={row?.title ?? card.title} size={size} tree={rendered.tree} error={rendered.error} params={rendered.params} local={rendered.local ?? null}
-    scope={cardScope(card.id)} version={version} open={open} ask={ask} locale={context.workspace.locale} />;
+    scope={cardScope(card.id)} version={version} ask={ask} locale={context.workspace.locale} />;
 }
 
 export function CardSkeleton({ title }: { title: string }) {

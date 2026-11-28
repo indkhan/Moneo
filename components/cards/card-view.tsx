@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, createElement, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
+import { createContext, createElement, Fragment, useContext, useEffect, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { formatCompactMoney, formatMoney } from "@/lib/finance/format";
 import type { CardNode } from "@/lib/cards/sandbox";
@@ -10,10 +10,13 @@ import { linkHref, type LinkTarget } from "@/lib/cards/links";
 import { minorDigits } from "@/lib/finance/fx";
 import { CARD_BODY_HEIGHT, type CardSize } from "@/lib/cards/sizes";
 import { useHydrated } from "@/lib/use-hydrated";
-import { useWidgetSlot, WidgetFrame, WidgetNote } from "@/components/widget-frame";
+import { canFold, foldRows, LIST_FOOTER, type ListMode } from "@/lib/cards/fit";
+import { listRowHeight } from "@/lib/cards/kit-size";
+import { useWidgetSlot, WidgetFrame, WidgetFullView, WidgetNote } from "@/components/widget-frame";
 import { Figure } from "@/components/figure";
 import { segment, segmentedGroup } from "@/components/segmented";
 import { CardChart, type CardChartProps } from "./card-chart";
+import { FitBox, useFitBudget } from "./fit-box";
 
 type Live = { params: ParamState[]; setParam: (name: string, value: string) => void; busy: boolean; locale?: string };
 const LiveCard = createContext<Live>({ params: [], setParam: () => {}, busy: false });
@@ -30,7 +33,8 @@ function Money({ minor, currency, signed, compact, className, style }: { minor: 
 
 function LocalizedChart(props: CardChartProps) {
   const { locale } = useContext(LiveCard);
-  return <CardChart {...props} locale={locale} />;
+  const { chartHeight } = useFitBudget();
+  return <CardChart {...props} locale={locale} height={chartHeight ?? props.height} />;
 }
 
 type Look = { className?: string; style?: React.CSSProperties };
@@ -65,45 +69,41 @@ function Stat({ label, tone, change, note, className, style, ...amount }: Amount
 }
 
 type ListRow = Amount & { label: string; sub?: string; signed?: boolean; share?: number; color?: string; to?: LinkTarget };
-const ROW_HEIGHT = 32, SUB_ROW_HEIGHT = 42, BAR_HEIGHT = 6, MORE_HEIGHT = 20;
+const MORE = { feed: "Latest", breakdown: "Top" } as const;
 
-function List({ rows, empty, className, style }: Look & { rows: ListRow[]; empty?: string }) {
+function ListLine({ row, label, muted, height, locale }: { row: ListRow; label: string; muted?: boolean; height: number; locale?: string }) {
+  const content = <>
+    <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <span className="flex min-w-0 items-center gap-2">
+        {row.color && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: row.color }} />}
+        <span className="min-w-0"><span className={`block truncate text-sm ${muted ? "text-muted-foreground" : ""} ${row.to ? "group-hover:underline" : ""}`}>{label}</span>{row.sub && <span className="block truncate text-xs text-muted-foreground">{row.sub}</span>}</span>
+      </span>
+      <span className={`shrink-0 text-sm tabular-nums ${row.signed && row.minor !== undefined ? toneClass(Math.sign(Number(row.minor))) : ""}`}>{amountText(row, locale, row.signed)}</span>
+    </div>
+    {row.share !== undefined && <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${row.share * 100}%`, background: muted ? "var(--color-chart-out)" : row.color ?? "var(--color-brand)" }} /></div>}
+  </>;
+  return <li className={row.share === undefined ? "border-b border-border last:border-b-0" : ""} style={{ height }}>
+    {row.to ? <Link href={linkHref(row.to)} className="group -mx-2 flex h-full flex-col justify-center rounded-md px-2 hover:bg-muted">{content}</Link>
+      : <div className="flex h-full flex-col justify-center">{content}</div>}
+  </li>;
+}
+
+function List({ node, rows, mode, empty, className, style }: Look & { node: object; rows: ListRow[]; mode?: ListMode; empty?: string }) {
   const { locale } = useContext(LiveCard);
-  const box = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState(rows.length);
-  const height = (rows.some(row => row.sub) ? SUB_ROW_HEIGHT : ROW_HEIGHT) + (rows.some(row => row.share !== undefined) ? BAR_HEIGHT : 0);
-  useLayoutEffect(() => {
-    const element = box.current, body = element?.closest<HTMLElement>("[data-card]");
-    if (!element || !body) return;
-    const measure = () => {
-      const bottom = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom);
-      const room = bottom - element.getBoundingClientRect().top;
-      setFit(rows.length * height <= room ? rows.length : Math.max(1, Math.floor((room - MORE_HEIGHT) / height)));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(body);
-    return () => observer.disconnect();
-  }, [rows.length, height]);
+  const budget = useFitBudget();
   if (!rows.length) return <WidgetNote kind="empty" className={className}>{empty ?? "Nothing to show yet."}</WidgetNote>;
-  return <div ref={box} className={`min-w-0 ${className ?? ""}`} style={style}>
-    <ul>{rows.slice(0, fit).map((row, index) => {
-      const content = <>
-        <div className="flex min-w-0 items-baseline justify-between gap-3">
-          <span className="flex min-w-0 items-center gap-2">
-            {row.color && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: row.color }} />}
-            <span className="min-w-0"><span className={`block truncate text-sm ${row.to ? "group-hover:underline" : ""}`}>{row.label}</span>{row.sub && <span className="block truncate text-xs text-muted-foreground">{row.sub}</span>}</span>
-          </span>
-          <span className={`shrink-0 text-sm tabular-nums ${row.signed && row.minor !== undefined ? toneClass(Math.sign(Number(row.minor))) : ""}`}>{amountText(row, locale, row.signed)}</span>
-        </div>
-        {row.share !== undefined && <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${row.share * 100}%`, background: row.color ?? "var(--color-brand)" }} /></div>}
-      </>;
-      return <li key={index} className={row.share === undefined ? "border-b border-border last:border-b-0" : ""} style={{ height }}>
-        {row.to ? <Link href={linkHref(row.to)} className="group -mx-2 flex h-full flex-col justify-center rounded-md px-2 hover:bg-muted">{content}</Link>
-          : <div className="flex h-full flex-col justify-center">{content}</div>}
-      </li>;
-    })}</ul>
-    {fit < rows.length && <p className="truncate text-xs text-muted-foreground" style={{ height: MORE_HEIGHT, lineHeight: `${MORE_HEIGHT}px` }}>+{rows.length - fit} more</p>}
+  const fits = Math.min(rows.length, budget.rows(node) ?? rows.length), cut = fits < rows.length;
+  const folded = cut && mode === "breakdown" && canFold(rows) ? foldRows(rows, fits) : null;
+  const shown = folded?.rows ?? rows.slice(0, fits), height = listRowHeight(rows);
+  const more = `${mode ? MORE[mode] : "Showing"} ${fits} of ${rows.length}`;
+  const footer = { height: LIST_FOOTER, lineHeight: `${LIST_FOOTER}px` };
+  return <div data-fit-list={budget.index(node)} data-shown={shown.length} data-total={rows.length} className={`min-w-0 ${className ?? ""}`} style={style}>
+    <ul>
+      {shown.map((row, index) => <ListLine key={index} row={row} label={row.label} height={height} locale={locale} />)}
+      {folded?.other && <ListLine row={{ label: "", minor: folded.other.minor.toString(), currency: folded.other.currency, share: folded.other.share }} label={`Other (${folded.other.count})`} muted height={height} locale={locale} />}
+    </ul>
+    {cut && !folded && (budget.open ? <button type="button" onClick={budget.open} className="block max-w-full truncate text-xs text-muted-foreground hover:text-foreground hover:underline" style={footer}>{more} →</button>
+      : <p className="truncate text-xs text-muted-foreground" style={footer}>{more}</p>)}
   </div>;
 }
 
@@ -178,7 +178,7 @@ function render(node: CardNode, scope: string, key?: number): ReactNode {
     case "kit:Money": return <Money key={key} {...(props as ComponentProps<typeof Money>)} />;
     case "kit:Chart": return <LocalizedChart key={key} {...(props as CardChartProps)} />;
     case "kit:Stat": return <Stat key={key} {...(props as ComponentProps<typeof Stat>)} />;
-    case "kit:List": return <List key={key} {...(props as ComponentProps<typeof List>)} />;
+    case "kit:List": return <List key={key} node={node} {...(props as Omit<ComponentProps<typeof List>, "node">)} />;
     case "kit:Progress": return <Progress key={key} {...(props as ComponentProps<typeof Progress>)} />;
     case "kit:Columns": return <Columns key={key} {...(props as Omit<ComponentProps<typeof Columns>, "children">)}>{children}</Columns>;
     case "kit:Tabs": return <Tabs key={key} {...(props as ComponentProps<typeof Tabs>)} scope={scope} />;
@@ -189,12 +189,13 @@ function render(node: CardNode, scope: string, key?: number): ReactNode {
   }
 }
 
-export type CardViewProps = { cardId: string; title: string; size: CardSize; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; open?: string; ask?: string; locale?: string };
+export type CardViewProps = { cardId: string; title: string; size: CardSize; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; ask?: string; locale?: string };
 
-export function CardView({ cardId, title, size: renderedSize, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, open, ask, locale }: CardViewProps) {
+export function CardView({ cardId, title, size: renderedSize, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, ask, locale }: CardViewProps) {
   const size = useWidgetSlot()?.size ?? renderedSize;
   const [view, setView] = useState({ tree: initialTree, error: initialError ?? null, params: initialParams, size: renderedSize, local: initialLocal });
   const [busy, start] = useTransition();
+  const [full, setFull] = useState(false);
   const hydrated = useHydrated();
   const [seen, setSeen] = useState(initialTree);
   if (seen !== initialTree) { setSeen(initialTree); setView({ tree: initialTree, error: initialError ?? null, params: initialParams, size: renderedSize, local: initialLocal }); }
@@ -234,12 +235,20 @@ export function CardView({ cardId, title, size: renderedSize, tree: initialTree,
     void rerun(view.local, params);
   }
   useEffect(() => { request.current++; if (size !== view.size) load(view.params); }, [size]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <WidgetFrame title={title} open={open} ask={ask} ai busy={busy}>
+  const live = { params: view.params, setParam, busy: busy || !hydrated, locale };
+  const draw = (node: CardNode, key: number) => render(node, scope, key);
+  return <WidgetFrame title={title} onOpen={() => setFull(true)} ask={ask} ai busy={busy}>
     <div data-card={scope} className="relative isolate mt-3 overflow-clip [contain:layout_paint_style]" style={{ height: CARD_BODY_HEIGHT }}>
-      <LiveCard.Provider value={{ params: view.params, setParam, busy: busy || !hydrated, locale }}>
-        {view.tree ? render(view.tree, scope) : null}
+      <LiveCard.Provider value={live}>
+        {view.tree ? <FitBox tree={view.tree} render={draw} onOpen={() => setFull(true)} /> : null}
       </LiveCard.Provider>
       {view.error && <WidgetNote kind="error">{view.error}</WidgetNote>}
     </div>
+    {full && <WidgetFullView title={title} onClose={() => setFull(false)}>
+      <div data-card={scope} className="relative isolate [contain:layout_paint_style]">
+        <LiveCard.Provider value={live}>{view.tree ? <FitBox tree={view.tree} render={draw} full /> : null}</LiveCard.Provider>
+        {view.error && <WidgetNote kind="error">{view.error}</WidgetNote>}
+      </div>
+    </WidgetFullView>}
   </WidgetFrame>;
 }

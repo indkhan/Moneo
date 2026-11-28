@@ -238,7 +238,7 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
 
   const widgets: Record<string, () => ReactNode> = {
     ...Object.fromEntries([...cards.values()].map(row => [`card:${row.id}`, () => <Suspense key={row.id} fallback={<CardSkeleton title={row.title} />}>
-      <HomeCard card={row} context={context} shared={shared} open={`/ai/artifacts/${row.artifact_id}?tab=cards&card=${row.id}`} ask={`/ai/artifacts/${row.artifact_id}?tab=cards&card=${row.id}`} />
+      <HomeCard card={row} context={context} shared={shared} ask={`/ai/artifacts/${row.artifact_id}?tab=cards&card=${row.id}`} />
     </Suspense>])),
     spending: () => <Suspense fallback={<SectionFallback title="Cash flow · 6 months" chart={240} />}>{spending && <CashFlowPanel data={spending} currency={displayCurrency} locale={locale} />}</Suspense>,
     recent: () => <Suspense fallback={<SectionFallback title="Recent transactions" />}><RecentTransactions db={supabase} workspaceId={workspace.id} locale={locale} names={accountNamesPromise} /></Suspense>,
