@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
 import postgres from "postgres";
 import { e2eStorageStatePath, ensureAccount, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
 
@@ -18,6 +18,8 @@ test.beforeEach(async () => {
     const [{ id: workspace }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
     await db`delete from public.dashboard_layouts where workspace_id = ${workspace}`;
     await ensureAccount(db, workspace);
+    for (let index = 1; index <= 8; index++) await db`insert into public.goals(workspace_id,name,target_minor,currency_code,priority) select ${workspace},${`Layout goal ${index}`},100000,'EUR',${index}
+      where not exists (select 1 from public.goals where workspace_id=${workspace} and name=${`Layout goal ${index}`})`;
   } finally { await db.end(); }
 });
 const hide = async (widget: Locator, name: string) => {
@@ -56,38 +58,52 @@ test("Home widgets are moved, resized, hidden and added back in place, and stay 
   expect(after.indexOf("goals")).toBe(at - 1);
 
   const resize = goals.getByRole("button", { name: /^Resize Goals/ });
-  const width = (await goals.boundingBox())!.width;
-  const wider = !(await resize.getAttribute("aria-label"))!.endsWith("XL");
-  const resized = saved(page);
+  const rows = () => goals.locator("li:visible").count();
+  const box = (await goals.boundingBox())!;
+  const shown = await rows();
+  const fetched: string[] = [];
+  const watch = (request: Request) => {
+    const action = request.method() === "POST" && new URL(request.url()).pathname === "/";
+    if (!action && ["fetch", "xhr", "document"].includes(request.resourceType())) fetched.push(request.url());
+  };
+  page.on("request", watch);
   await resize.focus();
-  await page.keyboard.press(wider ? "ArrowRight" : "ArrowLeft");
-  await resized;
-  const changed = (await goals.boundingBox())!.width;
-  expect(wider ? changed > width : changed < width).toBe(true);
+  const taller = saved(page);
+  await page.keyboard.press("ArrowDown");
+  await taller;
+  await expect.poll(rows).toBeGreaterThan(shown);
+  const narrow = await resize.getAttribute("aria-label");
+  const wider = saved(page);
+  await page.keyboard.press("ArrowRight");
+  await wider;
+  page.off("request", watch);
+  expect(fetched).toEqual([]);
+  const grown = (await goals.boundingBox())!;
+  expect(grown.width).toBeGreaterThan(box.width);
+  expect(grown.height).toBeGreaterThan(box.height);
+
+  const undone = saved(page);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await undone;
+  await expect(resize).toHaveAttribute("aria-label", narrow!);
+  const changed = (await goals.boundingBox())!.height;
 
   await page.reload({ waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Customize", exact: true }).click();
   await expect(goals).toBeVisible({ timeout: 30_000 });
   expect(await order(page)).toEqual(after);
-  expect((await goals.boundingBox())!.width).toBeCloseTo(changed, 2);
+  await expect(resize).toHaveAttribute("aria-label", narrow!);
+  expect((await goals.boundingBox())!.height).toBeCloseTo(changed, 0);
 
   await goals.hover();
   const hiding = saved(page);
   await hide(goals, "Goals");
   await expect(goals).toHaveCount(0);
   await hiding;
-  const overviewResize = page.getByRole("button", { name: /^Resize Net worth/ });
-  const overviewBefore = await overviewResize.getAttribute("aria-label");
-  const laterSave = saved(page);
-  await overviewResize.focus();
-  await page.keyboard.press(overviewBefore!.endsWith("XL") ? "ArrowLeft" : "ArrowRight");
-  await laterSave;
-  const overviewAfter = await overviewResize.getAttribute("aria-label");
-  const undone = saved(page);
-  await page.getByRole("button", { name: "Undo" }).click();
+  const undoHide = saved(page);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(goals).toBeVisible();
-  await undone;
-  await expect(overviewResize).toHaveAttribute("aria-label", overviewAfter!);
+  await undoHide;
   await goals.hover();
   const hideAgain = saved(page);
   await hide(goals, "Goals");
@@ -120,6 +136,18 @@ test("Home widgets are moved, resized, hidden and added back in place, and stay 
   await page.getByRole("button", { name: "Add widget" }).click();
   await page.getByRole("list", { name: "Hidden widgets" }).getByRole("button", { name: "Goals", exact: true }).click();
   await expect(goals.getByRole("heading", { name: "Goals" })).toBeVisible({ timeout: 30_000 });
+
+  const beforeReset = await order(page);
+  await page.getByRole("button", { name: "Home options" }).click();
+  const reset = saved(page);
+  await page.getByRole("menuitem", { name: "Reset Home layout" }).click();
+  await reset;
+  await expect(goals).toHaveCount(0);
+  const restored = saved(page);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await restored;
+  await expect(goals.getByRole("heading", { name: "Goals" })).toBeVisible({ timeout: 30_000 });
+  expect(await order(page)).toEqual(beforeReset);
 });
 
 test("a long press drags a widget on a phone, and a swipe still scrolls", async ({ browser }) => {

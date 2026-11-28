@@ -54,7 +54,7 @@ test("an artifact card previews natively, goes on Home at its size, reacts to it
     const card = page.getByRole("region", { name: `${title} card`, exact: true });
     await expect(card.getByText("Picked a at S")).toBeVisible({ timeout: 30_000 });
     await card.getByRole("button", { name: `Options for ${title} card` }).click();
-    await expect(card.getByRole("menu")).toContainText("Made by AI · now S");
+    await expect(card.getByRole("menu")).toContainText("Made by AI · now 4×5");
     await card.getByRole("menuitem", { name: "Open full view" }).click();
     const full = page.getByRole("dialog", { name: `${title} card` });
     await expect(full.getByText("Picked a at S")).toBeVisible();
@@ -65,44 +65,21 @@ test("an artifact card previews natively, goes on Home at its size, reacts to it
     await expect(card.getByText("Picked b at S")).toBeVisible({ timeout: 30_000 });
     await expect(card.getByRole("button", { name: "Beta" })).toHaveAttribute("aria-pressed", "true");
 
-    const held: { release: () => void; done: Promise<void> }[] = [];
-    await page.route(`**/api/cards/${cardId}?*`, async route => {
-      const response = await route.fetch();
-      let release!: () => void, finish!: () => void;
-      const gate = new Promise<void>(resolve => { release = resolve; });
-      const done = new Promise<void>(resolve => { finish = resolve; });
-      if (new URL(route.request().url()).searchParams.get("size") === "M") { held.push({ release, done }); await gate; }
-      await route.fulfill({ response }).catch(() => {});
-      finish();
-    });
-    const deliverHeld = async () => {
-      const late = held.splice(0);
-      for (const { release } of late) release();
-      await Promise.all(late.map(({ done }) => done));
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    };
+    const fetched: string[] = [];
+    page.on("request", request => { if (request.url().includes(`/api/cards/${cardId}`)) fetched.push(request.url()); });
     const resize = page.getByRole("button", { name: new RegExp(`^Resize ${title} card`) });
+    const narrow = (await card.boundingBox())!.width;
     await resize.focus();
-    const firstRequest = page.waitForRequest(request => request.url().includes(`/api/cards/${cardId}?`) && new URL(request.url()).searchParams.get("size") === "M");
     await page.keyboard.press("ArrowRight");
-    await firstRequest;
     await page.keyboard.press("ArrowRight");
-    await expect(card.getByText("Picked b at L")).toBeVisible({ timeout: 30_000 });
-    await deliverHeld();
-    await expect(card.getByText("Picked b at L")).toBeVisible();
-    await resize.focus();
-    const returning = page.waitForRequest(request => request.url().includes(`/api/cards/${cardId}?`) && new URL(request.url()).searchParams.get("size") === "M");
-    await page.keyboard.press("ArrowLeft");
-    await returning;
-    await page.keyboard.press("ArrowRight");
-    await expect(card.getByText("Picked b at L")).toBeVisible();
-    await deliverHeld();
-    await expect(card.getByText("Picked b at L")).toBeVisible();
-    await page.unroute(`**/api/cards/${cardId}?*`);
-    await resize.focus();
+    await expect(resize).toHaveAttribute("aria-label", `Resize ${title} card, now 6×5`);
+    expect((await card.boundingBox())!.width).toBeGreaterThan(narrow);
+    await expect(card.getByText("Picked b at S")).toBeVisible();
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowLeft");
-    await expect(card.getByText("Picked b at S")).toBeVisible({ timeout: 30_000 });
+    await expect(resize).toHaveAttribute("aria-label", `Resize ${title} card, now 4×5`);
+    await expect.poll(async () => (await db`select size from public.artifact_cards where id = ${cardId}`)[0]?.size, { timeout: 30_000 }).toBe("S");
+    expect(fetched).toEqual([]);
 
     const widget = page.locator(`[data-widget="card:${cardId}"]`);
     await widget.getByRole("button", { name: `Options for ${title} card` }).click();
