@@ -1,3 +1,8 @@
+export const GRID_ROW = 56;
+export const GRID_GAP = 12;
+export const cellPixels = (cells: number) => cells * GRID_ROW + (cells - 1) * GRID_GAP;
+export const pixelCells = (pixels: number) => Math.max(1, Math.ceil((pixels + GRID_GAP) / (GRID_ROW + GRID_GAP)));
+
 export type PackItem = { key: string; w: number; h: number };
 export type Packed = PackItem & { x: number; y: number };
 

@@ -19,7 +19,7 @@ export async function HomeCard({ card, context, shared, version, ask }: { card: 
 }
 
 export function CardSkeleton({ title }: { title: string }) {
-  return <WidgetFrame title={title} ai loading>
+  return <WidgetFrame title={title} ai loading fitted>
     <div className="mt-3 flex flex-col gap-3" style={{ height: CARD_BODY_HEIGHT }}><Skeleton className="h-9 w-40" /><Skeleton className="min-h-0 flex-1" /></div>
   </WidgetFrame>;
 }

@@ -192,7 +192,8 @@ function render(node: CardNode, scope: string, key?: number): ReactNode {
 export type CardViewProps = { cardId: string; title: string; size: CardSize; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; ask?: string; locale?: string };
 
 export function CardView({ cardId, title, size: renderedSize, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, ask, locale }: CardViewProps) {
-  const size = useWidgetSlot()?.size ?? renderedSize;
+  const size = renderedSize;
+  const inGrid = !!useWidgetSlot();
   const [view, setView] = useState({ tree: initialTree, error: initialError ?? null, params: initialParams, size: renderedSize, local: initialLocal });
   const [busy, start] = useTransition();
   const [full, setFull] = useState(false);
@@ -237,8 +238,8 @@ export function CardView({ cardId, title, size: renderedSize, tree: initialTree,
   useEffect(() => { request.current++; if (size !== view.size) load(view.params); }, [size]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = { params: view.params, setParam, busy: busy || !hydrated, locale };
   const draw = (node: CardNode, key: number) => render(node, scope, key);
-  return <WidgetFrame title={title} onOpen={() => setFull(true)} ask={ask} ai busy={busy}>
-    <div data-card={scope} className="relative isolate mt-3 overflow-clip [contain:layout_paint_style]" style={{ height: CARD_BODY_HEIGHT }}>
+  return <WidgetFrame title={title} onOpen={() => setFull(true)} ask={ask} ai busy={busy} fitted>
+    <div data-card={scope} className={`relative isolate mt-3 overflow-clip [contain:layout_paint_style] ${inGrid ? "min-h-0 flex-1" : ""}`} style={inGrid ? undefined : { height: CARD_BODY_HEIGHT }}>
       <LiveCard.Provider value={live}>
         {view.tree ? <FitBox tree={view.tree} render={draw} onOpen={() => setFull(true)} /> : null}
       </LiveCard.Provider>

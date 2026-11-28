@@ -8,9 +8,8 @@ import { Figure } from "@/components/figure";
 import { SectionFallback } from "./section-fallback";
 import { WidgetFrame, WidgetNote } from "@/components/widget-frame";
 import { Suspense, type ReactNode } from "react";
-import { BUILTIN_WIDGETS, cardIdFromKey, homeLayout, isBuiltinWidget, sizeOptions, widgetLabel, widgetSize } from "@/lib/finance/dashboard";
+import { BUILTIN_WIDGETS, builtinCells, cardIdFromKey, homeLayout, isBuiltinWidget, smallestCells, suggestedCells, widgetCells, widgetLabel, type Cells } from "@/lib/finance/dashboard";
 import { CardSkeleton, HomeCard } from "@/components/cards/home-card";
-import { cardSize, type CardSize } from "@/lib/cards/sizes";
 import { HomeGrid } from "./home-grid";
 import { HomeNotices } from "./home-notices";
 import type { QueryShared } from "@/lib/ai/artifact-data";
@@ -51,9 +50,10 @@ import { awaitedLater } from "@/lib/awaited-later";
 
 const upcomingEventsShowNoPriceChangeWhenLookupFails = () => new Map<string, never>();
 
-export default async function Home({ searchParams }: { searchParams?: Promise<{ account?: string }> } = {}) {
+export default async function Home({ searchParams }: { searchParams?: Promise<{ account?: string; layout?: string }> } = {}) {
   const params = await searchParams;
   const accountId = typeof params?.account === "string" ? params.account : undefined;
+  const resetLayout = params?.layout === "reset";
   const supabaseConfig = getSupabaseConfig();
   if (supabaseConfig.status !== "configured") return <main className="mx-auto max-w-3xl p-8">{supabaseConfig.detail}</main>;
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
@@ -77,11 +77,11 @@ export default async function Home({ searchParams }: { searchParams?: Promise<{ 
       <Suspense fallback={null}><HomeOrganize db={supabase} workspace={workspace} /></Suspense>
       <Suspense fallback={null}><HomeAttention waiting={waitingPromise} review={reviewPromise} locale={workspace.locale} /></Suspense>
       <Suspense fallback={null}><RecurringDetection supabase={supabase} workspace={workspace} /></Suspense>
-      <Suspense fallback={null}><HomeDashboard context={context} asOf={asOf} today={today} accountId={accountId} /></Suspense>
+      <Suspense fallback={null}><HomeDashboard context={context} asOf={asOf} today={today} accountId={accountId} resetLayout={resetLayout} /></Suspense>
     </main>;
 }
 
-async function HomeDashboard({ context, asOf, today, accountId }: { context: Awaited<ReturnType<typeof requireWorkspace>>; asOf: string; today: string; accountId?: string }) {
+async function HomeDashboard({ context, asOf, today, accountId, resetLayout }: { context: Awaited<ReturnType<typeof requireWorkspace>>; asOf: string; today: string; accountId?: string; resetLayout?: boolean }) {
   const { supabase, workspace } = context;
   const displayCurrency: string = workspace.display_currency;
   const locale = workspace.locale;
@@ -93,8 +93,8 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
   const wealthPromise = awaitedLater(allWealthPromise.then(items => items.filter(item => !item.removed_at)));
   const sourceMetadataPromise = loadSourceCoverageMetadata(supabase, workspace.id, true);
   const wealthEventsPromise = loadWealthEvents(supabase, workspace.id);
-  const layoutPromise = Promise.resolve(supabase.from("dashboard_layouts").select("items, version, sizes").eq("workspace_id", workspace.id).maybeSingle());
-  const pinnedPromise = supabase.from("artifact_cards").select("id, artifact_id, title, size, published_version, artifacts!inner(deleted_at)").eq("workspace_id", workspace.id)
+  const layoutPromise = Promise.resolve(supabase.from("dashboard_layouts").select("items, version, sizes, cells").eq("workspace_id", workspace.id).maybeSingle());
+  const pinnedPromise = supabase.from("artifact_cards").select("id, artifact_id, title, size, published_version, artifacts!inner(deleted_at), artifact_card_versions(version, suggested_w, suggested_h)").eq("workspace_id", workspace.id)
     .is("deleted_at", null).is("artifacts.deleted_at", null).not("published_version", "is", null);
   const accountsPromise = awaitedLater(Promise.all([balanceEvidencePromise, sourceMetadataPromise]).then(([evidence, metadata]) =>
     resolveBalances(evidence.accounts, evidence.snapshots, evidence.ledger, evidence.asOf, workspace.timezone, metadata).filter(account => !account.archived_at)));
@@ -114,8 +114,11 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
   const ordered = saved.items.filter(key => { const id = cardIdFromKey(key); return !id || cards.has(id); });
   const shared: QueryShared = {};
   const keys = [...new Set([...ordered, ...[...cards.keys()].map(id => `card:${id}`), ...Object.keys(BUILTIN_WIDGETS)])];
-  const sizes: Record<string, CardSize> = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? widgetSize(key, saved.sizes) : cardSize(cards.get(cardIdFromKey(key)!)!.size)]));
-  const labels = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? widgetLabel(key) : cards.get(cardIdFromKey(key)!)!.title]));
+  const cardOf = (key: string) => { const id = cardIdFromKey(key); return id ? cards.get(id) : undefined; };
+  const suggested = (key: string) => { const card = cardOf(key); return card ? suggestedCells(card.artifact_card_versions.find(item => item.version === card.published_version) ?? null, card.size) : undefined; };
+  const defaults: Record<string, Cells> = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? builtinCells(key) : suggested(key) ?? widgetCells(key, {})]));
+  const cells: Record<string, Cells> = Object.fromEntries(keys.map(key => [key, widgetCells(key, saved.cells, defaults[key])]));
+  const labels = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? widgetLabel(key) : cardOf(key)?.title ?? "Card"]));
   const sectionProps = { db: supabase, workspaceId: workspace.id, currency: displayCurrency, today, locale };
 
   const needsProjection = ordered.some(key => key === "upcoming" || key === "planning" || key === "insights");
@@ -258,8 +261,8 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
   return <>
     {steps.show && <FirstSteps steps={steps} />}
     <Suspense fallback={null}>{notices}</Suspense>
-    <HomeGrid editable={steps.canCustomize} version={saved.version} items={ordered} sizes={sizes} labels={labels} options={Object.fromEntries(keys.map(key => [key, sizeOptions(key)]))}
-      widgets={visibleWidgets} />
+    <HomeGrid editable={steps.canCustomize} version={saved.version} items={ordered} cells={cells} defaults={defaults} labels={labels} resetLayout={resetLayout}
+      smallest={Object.fromEntries(keys.map(key => [key, smallestCells(key)]))} widgets={visibleWidgets} />
   </>;
 }
 

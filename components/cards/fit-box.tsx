@@ -3,8 +3,11 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CardNode } from "@/lib/cards/sandbox";
 import { cardParts, type CardPart } from "@/lib/cards/parts";
-import { COLUMN_GAP, fit, fitColumns, listHeight, minRows, PART_GAP, type PartSizing, type Placed } from "@/lib/cards/fit";
+import { COLUMN_GAP, fit, fitColumns, growHint, listHeight, minRows, PART_GAP, smallestHeight, type PartSizing, type Placed } from "@/lib/cards/fit";
 import { kitSizing, listSizing } from "@/lib/cards/kit-size";
+import { HOME_ROWS } from "@/lib/finance/dashboard";
+import { GRID_GAP, GRID_ROW } from "@/lib/home-pack";
+import { useWidgetSlot, type WidgetFit } from "@/components/widget-frame";
 
 type Budget = { rows: (node: object) => number | undefined; index: (node: object) => number | undefined; chartHeight?: number; open?: () => void };
 const FitBudget = createContext<Budget>({ rows: () => undefined, index: () => undefined });
@@ -37,6 +40,15 @@ function measure(layer: HTMLElement, parts: CardPart[], lists: Map<string, objec
     sizes.set(part.id, { sizing: { ...head(part), base: Math.max(0, Math.ceil(base)), lists: sized, ...growOf(part) }, lists: shown });
   }
   return sizes;
+}
+
+const STEP = GRID_ROW + GRID_GAP;
+
+function partsFit(sizings: PartSizing[], box: { width: number; height: number }, rows: number): WidgetFit {
+  const smallest = smallestHeight(sizings, box.width, cells => box.height + (cells - rows) * STEP, HOME_ROWS);
+  const more = growHint(sizings, box.width, box.height, STEP);
+  const hint = more.parts.length ? `One row taller shows ${more.parts.join(", ")}` : more.rows ? `One row taller shows ${more.rows} more ${more.rows === 1 ? "row" : "rows"}` : undefined;
+  return { smallest, hint };
 }
 
 export function FitBox({ tree, render, full, onOpen }: { tree: CardNode; render: (node: CardNode, key: number) => ReactNode; full?: boolean; onOpen?: () => void }) {
@@ -86,6 +98,10 @@ export function FitBox({ tree, render, full, onOpen }: { tree: CardNode; render:
     return [{ ...item.sizing, base: Math.min(item.sizing.base, Math.max(0, height - least)) }];
   });
   const fitted = ready ? fit(sizings, box.width, height) : null;
+  const slot = useWidgetSlot();
+  const fitting = slot && !full && !legacy && ready ? partsFit(sizings, box, slot.cells.h) : null;
+  const report = slot?.report, smallest = fitting?.smallest, hint = fitting?.hint;
+  useEffect(() => { if (report && smallest !== undefined) report({ smallest, hint }); }, [smallest, hint, report]);
   const children = new Map(parts.map(part => [part.id, part.children]));
 
   const budget = (placed: Placed): Budget => {
