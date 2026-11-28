@@ -13,7 +13,7 @@ import { saveResizedVersion } from "@/lib/cards/versions";
 import { pageScriptErrors } from "@/lib/ai/page-check";
 import { CARD_SMALLEST, cellsLabel, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 import { cellPixels, GRID_GAP, GRID_ROW, PREVIEW_COLUMN, spanPixels } from "@/lib/home-pack";
-import { lookAt, type Session, type Shot } from "@/lib/ai/artifact-preview";
+import { lookAt, type Seen, type Session, type Shot } from "@/lib/ai/artifact-preview";
 import { newestOnBranch } from "@/lib/ai/chat-tree";
 import { dropDraft, keepDraft } from "@/lib/ai/artifact-drafts";
 import { draftCardPath, draftPagePath, type PreviewCells, type PreviewTheme } from "@/lib/draft-preview";
@@ -40,10 +40,10 @@ export const artifactModePrompt = (scalable: ScalableArtifactAccess) => `This ch
 - Read the data you need with the finance tools first; never invent amounts.
 - write_page builds or changes the Page (a designer model writes the HTML from your brief).
 - For a Home card, use a card_preset when one of its shapes fits exactly; otherwise write_card for custom design or calculations. When the user asks for a derived value that is not already a query field, use write_card and describe the calculation to implement. A preset card the user wants to look different becomes a write_card.
-- Changing a card ("also show the yearly total", "drop the chart") passes its cardId and makes a new draft version; the user previews it in the Home card tab and adds or updates it on Home themselves.
+- Changing a card ("also show the yearly total", "drop the chart") passes its cardId and makes a new draft version that keeps the card's size; the user previews it in the Home card tab and adds or updates it on Home themselves. A size change ("make it 8×4", "wider") is resize_card.
 - Briefs say what to show, the exact field paths that hold it (as you saw them in tool results, e.g. groups[].dimensions.categoryName), and any look the user asked for. Default to Moneo's own look.
 - When a request has more than one reasonable reading, ask which one the user means before building; a build takes minutes.
-- After a tool saves, talk it through like a designer would: say what you made, then what it had to leave out or could not do and why, taken from the result (hidden, lastLookFound, errors), and offer one to three concrete next steps the user can pick. Never paste HTML or code into the chat.
+- After a tool saves, talk it through like a designer would: say what you made, then what it had to leave out or could not do and why, taken from the result (hidden, fits, rows, lastLookFound, errors), and offer one to three concrete next steps the user can pick. For a card, say the size it suggests and why, and what it shows at each size it was looked at (fits); say when a count is not known rather than guessing, and offer to resize it. Never paste HTML or code into the chat.
 ${queryHelp(scalable)}`;
 
 const PAGE_DESIGNER = `You write one self-contained interactive HTML page about the user's own finances, from a brief.
@@ -122,7 +122,7 @@ const PAGE_SHOTS = (path: (theme: PreviewTheme) => string): Shot[] => [
 const LARGEST: Cells = { w: 12, h: 8 };
 const cardShot = (label: string, cells: PreviewCells, theme: PreviewTheme, path: (cells: PreviewCells, theme: PreviewTheme) => string): Shot => {
   const shown = cells.grid === "phone" && cells.h !== "smallest" ? phoneCells({ w: cells.w, h: cells.h }) : { w: cells.w, h: cells.h === "smallest" ? 1 : cells.h };
-  return { label, path: path(cells, theme), width: spanPixels(shown.w, PREVIEW_COLUMN[cells.grid]), height: cellPixels(shown.h), full: cells.h === "smallest", root: "[data-card]", theme };
+  return { label, path: path(cells, theme), width: spanPixels(shown.w, PREVIEW_COLUMN[cells.grid]), height: cellPixels(shown.h), full: cells.h === "smallest", root: "[data-card]", theme, ...cells.grid === "phone" && { phone: true } };
 };
 const CARD_SHOTS = (suggested: Cells, path: (cells: PreviewCells, theme: PreviewTheme) => string): Shot[] => [
   cardShot("Smallest, dark", { w: CARD_SMALLEST.w, h: "smallest", grid: "desktop" }, "dark", path),
@@ -133,13 +133,21 @@ const CARD_SHOTS = (suggested: Cells, path: (cells: PreviewCells, theme: Preview
 ];
 const previewUnavailable = (cause: unknown) => { logError("ai", "artifact_preview_failed", "artifact preview failed", cause); return null; };
 
-type Reviewed = { text: string; looked: string[]; remaining: string[]; hiddenRows: string[] };
+type Reviewed = { text: string; looked: string[]; remaining: string[]; fits: string[] };
+function fitsOf(seen: Seen[]) {
+  const sizes = new Map<string, string[]>();
+  for (const shot of seen) if (shot.cells) {
+    const at = `${shot.cells}${shot.phone ? " on a phone" : ""}`;
+    if (!sizes.has(at)) sizes.set(at, shot.hidden ?? []);
+  }
+  return [...sizes].map(([at, lines]) => `At ${at} it ${lines.length ? lines.join("; ") : "shows everything"}`);
+}
 async function review(run: Run, { system, prompt, text, what, shots, accept }: {
   system: string; prompt: string; text: string; what: "document" | "module";
   shots: (text: string) => { shots: Shot[]; done: () => void } | null;
   accept: (text: string) => Promise<boolean>;
 }): Promise<Reviewed> {
-  let current = text, looked: string[] = [], remaining: string[] = [], hiddenRows: string[] = [];
+  let current = text, looked: string[] = [], remaining: string[] = [], fits: string[] = [];
   for (let round = 0; round < LOOK_ROUNDS; round++) {
     const planned = shots(current);
     if (!planned) break;
@@ -147,18 +155,18 @@ async function review(run: Run, { system, prompt, text, what, shots, accept }: {
     if (!seen) break;
     looked = seen.map(shot => shot.label);
     remaining = seen.flatMap(shot => shot.problems.map(problem => `${shot.label}: ${problem}`));
-    hiddenRows = seen.flatMap(shot => (shot.hidden ?? []).map(line => `${shot.label} ${line}`));
+    fits = fitsOf(seen);
     const report = `This is how your ${what} renders with the owner's real data (${looked.join("; ")}).\n${remaining.length ? `Measured problems:\n${remaining.map(problem => `- ${problem}`).join("\n")}` : "The measurements found nothing cut off, overlapping or unreadable."}\n\nLook at it as the owner would: calm, clear and readable at every size, nothing cut off, overlapping, crammed or empty. If it is good, reply with exactly OK. Otherwise reply with the whole fixed ${what} and nothing else.`;
     const { text: reply } = await design(run, system, [
       { role: "user", content: prompt },
       { role: "assistant", content: current },
       { role: "user", content: [{ type: "text", text: report }, ...seen.flatMap(shot => [{ type: "text" as const, text: shot.label }, { type: "file" as const, data: shot.png, mediaType: "image/png" }])] },
     ]);
-    if (/^OK\.?$/i.test(reply.trim())) return { text: current, looked, remaining, hiddenRows };
+    if (/^OK\.?$/i.test(reply.trim())) return { text: current, looked, remaining, fits };
     if (!await accept(reply)) break;
     current = reply;
   }
-  return { text: current, looked, remaining, hiddenRows };
+  return { text: current, looked, remaining, fits };
 }
 
 const lookNote = ({ looked, remaining }: Reviewed) => looked.length
@@ -291,8 +299,8 @@ export function artifactTools(run: Run) {
               },
               accept: async source => { const card = await checkCard(source, queries, params, context); if (card.compiled) passed.set(source, card); return !!card.compiled; } });
             const final = passed.get(reviewed.text) ?? checked;
-            const saved = await saveCard(run, { cardId, title, kind: "code", source: reviewed.text, compiled: final.compiled ?? checked.compiled, queries, params, prompt: brief, model, hidden: [...final.hidden ?? [], ...reviewed.hiddenRows], size: chosenSize(suggested, current, final.suggested ?? checked.suggested) });
-            return { ...saved, ...lookNote(reviewed) };
+            const saved = await saveCard(run, { cardId, title, kind: "code", source: reviewed.text, compiled: final.compiled ?? checked.compiled, queries, params, prompt: brief, model, hidden: final.hidden ?? [], size: chosenSize(suggested, current, final.suggested ?? checked.suggested) });
+            return { ...saved, ...lookNote(reviewed), ...saved.saved && reviewed.fits.length ? { fits: reviewed.fits } : {} };
           }
           prompt = `${prompt}\n\nYour last version:\n${text}\n\nIt failed these checks; fix them and reply with the whole module again:\n${checked.errors.join("\n")}`;
           if (attempt === 2) return { saved: false, errors: checked.errors };

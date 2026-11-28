@@ -96,7 +96,7 @@ function List({ node, rows, mode, empty, className, style }: Look & { node: obje
   const shown = folded?.rows ?? rows.slice(0, fits), height = listRowHeight(rows);
   const more = `${mode ? MORE[mode] : "Showing"} ${fits} of ${rows.length}`;
   const footer = { height: LIST_FOOTER, lineHeight: `${LIST_FOOTER}px` };
-  return <div data-fit-list={budget.index(node)} data-shown={shown.length} data-total={rows.length} className={`min-w-0 ${className ?? ""}`} style={style}>
+  return <div data-fit-list={budget.index(node)} data-shown={shown.length} data-total={rows.length} data-folded={folded?.other?.count} className={`min-w-0 ${className ?? ""}`} style={style}>
     <ul>
       {shown.map((row, index) => <ListLine key={index} row={row} label={row.label} height={height} locale={locale} />)}
       {folded?.other && <ListLine row={{ label: "", minor: folded.other.minor.toString(), currency: folded.other.currency, share: folded.other.share }} label={`Other (${folded.other.count})`} muted height={height} locale={locale} />}

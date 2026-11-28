@@ -149,3 +149,15 @@ it("keeps a changed card's size unless the owner asked for one, and gives a new 
   expect(await fresh.call("write_card", card)).toMatchObject({ saved: true, suggested: "4×3", why: "one figure" });
   expect([changed, asked, fresh].map(run => run.versions().map(row => [row.suggested_w, row.suggested_h, row.legacy_size]))).toEqual([[[6, 4, null]], [[8, 5, null]], [[4, 3, null]]]);
 });
+
+it("tells the chat what the card showed at each size it was looked at, once per size", { timeout: 20_000 }, async () => {
+  const png = new Uint8Array([137, 80]);
+  preview.seen = [
+    { label: "Suggested 6×4, dark", png, problems: [], hidden: ["shows 5 of 9 rows of the list starting \"Rent\" and folds 4 into Other"], cells: "6×4" } as never,
+    { label: "Largest 12×8, dark", png, problems: [], hidden: [], cells: "12×8" } as never,
+    { label: "Suggested 6×4, light", png, problems: [], hidden: ["shows 5 of 9 rows of the list starting \"Rent\" and folds 4 into Other"], cells: "6×4" } as never,
+  ];
+  vi.mocked(generateText).mockResolvedValueOnce({ text: DESIGNED } as never).mockResolvedValueOnce({ text: "OK" } as never);
+  const result = await cardRun([]).call("write_card", { title: "Spending", brief: "By category", queries: input.queries, params: [] });
+  expect(result.fits).toEqual(["At 6×4 it shows 5 of 9 rows of the list starting \"Rent\" and folds 4 into Other", "At 12×8 it shows everything"]);
+});
