@@ -3,7 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { cardIdFromKey, cardWidgetKey, cellsLetter, cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeLayout, LEGACY_CARD_ROWS, letterCells, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
+import { cardIdFromKey, cellsLetter, cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
 import { safely, type SafeState } from "@/lib/safe-action";
 
 type Workspace = Awaited<ReturnType<typeof requireWorkspace>>;
@@ -91,26 +91,10 @@ export async function unpublishCard(id: string) {
   revalidatePath(`/ai/artifacts/${artifactId}`);
 }
 
-async function setCardWidth(id: string, letter: string) {
-  const cardId = z.uuid().parse(id);
-  const width = letterCells(z.string().parse(letter))?.w;
-  if (!width) throw new Error("Pick a card size");
-  const key = cardWidgetKey(cardId);
-  const saved = await loadLayout(await requireWorkspace());
-  const result = await setWidgetCells(null, key, { w: width, h: saved.cells[key]?.h ?? LEGACY_CARD_ROWS });
-  if ("error" in result) throw new Error(`${result.error}; reload`);
-  revalidatePath("/");
-  revalidatePath(`/ai/artifacts/${await cardArtifact(await requireWorkspace(), cardId)}`);
-}
-
 export async function publishCardSafely(_state: SafeState, form: FormData) {
   return safely(form, data => { const shown = String(data.get("shown") ?? ""); return publishCard(String(data.get("id")), Number(data.get("version")), shown ? Number(shown) : null); });
 }
 
 export async function unpublishCardSafely(_state: SafeState, form: FormData) {
   return safely(form, data => unpublishCard(String(data.get("id"))));
-}
-
-export async function setWidgetCellsSafely(_state: SafeState, form: FormData) {
-  return safely(form, data => setCardWidth(String(data.get("id")), String(data.get("size"))));
 }
