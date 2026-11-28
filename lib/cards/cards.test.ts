@@ -118,7 +118,7 @@ describe("card params", () => {
 });
 
 describe("presets", () => {
-  it("each preset is our own code that renders a clean tree from data paths", async () => {
+  it("each preset is our own code that renders a clean tree of parts from data paths", async () => {
     const data = { month: { spent_formatted: "€1,240.00" }, cats: { rows: [{ name: "Food", total_formatted: "€400", total_minor: "40000", target_minor: "50000" }] } };
     const configs = {
       stat: { label: "Spent", value: "month.spent_formatted" },
@@ -131,6 +131,7 @@ describe("presets", () => {
     for (const name of Object.keys(PRESETS) as (keyof typeof PRESETS)[]) {
       const tree = await render(presetSource(name, configs[name]), data);
       expect(JSON.stringify(tree), name).toMatch(/€1,240\.00|Food/);
+      expect(cardParts(tree).legacy, `${name} is built from Kit.Part, so Home can fit it`).toBe(false);
     }
     expect(() => presetSource("stat", { label: "x", value: "a;b" })).toThrow();
   });

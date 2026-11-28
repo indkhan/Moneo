@@ -6,7 +6,7 @@ import { getModel, modelForSettings } from "@/lib/ai/provider";
 import { calendarDate } from "@/lib/finance/calendar";
 import { offeredQueriesSchema, offeredSources, sourceGuide, checkQueries, type ScalableArtifactAccess, resolveToken, runArtifactQueries, type ArtifactQuery } from "@/lib/ai/artifact-data";
 import { cardParamsSchema, resolveParams, type CardParam } from "@/lib/cards/params";
-import { PRESETS, PRESET_GUIDE, PRESET_NAMES, checkPresetBindings, presetSource, type PresetName } from "@/lib/cards/presets";
+import { PRESETS, PRESET_GUIDE, PRESET_NAMES, checkPresetBindings, presetRows, presetSource, type PresetName } from "@/lib/cards/presets";
 import { checkCard } from "@/lib/cards/render";
 import { suggestedCellsSchema, type Suggested } from "@/lib/cards/suggested";
 import { saveResizedVersion } from "@/lib/cards/versions";
@@ -245,7 +245,7 @@ export function artifactTools(run: Run) {
       execute: input => writePage(run, input),
     }),
     card_preset: tool({
-      description: `Make or change a Home card from one of our preset shapes, when one fits exactly. config paths point into the card's data (e.g. "month.spending_formatted", "byCategory.rows"). Declared params (e.g. a month switch) show as controls above the preset automatically. Text settings take display fields (…Formatted / …_formatted, names); amount/current/target take numbers (minor units are fine); every path is checked against the live data.\n${PRESET_GUIDE}`,
+      description: `Make or change a Home card from one of our preset shapes, when one fits exactly. config paths point into the card's data (e.g. "month.spending_formatted", "byCategory.rows"). Declared params (e.g. a month switch) show as controls above the preset automatically. Text settings take display fields (…Formatted / …_formatted, names); amount/current/target take numbers (minor units are fine); every path is checked against the live data. limit is the most rows the full view shows; Home shows the rows that fit its size.\n${PRESET_GUIDE}`,
       inputSchema: z.object({ ...cardBase, preset: z.enum(PRESET_NAMES), config: z.record(z.string(), z.unknown()) }).strict(),
       execute: async ({ cardId, title, preset, config, queries, params, fixedDates: fixed, suggested }) => {
         const frozen = frozenDates(queries, fixed);
@@ -258,7 +258,9 @@ export function artifactTools(run: Run) {
         const bindings = checkPresetBindings(preset, parsed.data as Record<string, unknown>, checked.data);
         if (bindings.length) return { saved: false, errors: bindings };
         const size = chosenSize(suggested, await branchSource(cardId), checked.suggested);
-        return saveCard(run, { cardId, title, kind: "preset", preset, source, compiled: checked.compiled, queries, params, prompt: `${preset}: ${title}`, hidden: checked.hidden, size });
+        const rows = presetRows(parsed.data as Record<string, unknown>, checked.data);
+        const saved = await saveCard(run, { cardId, title, kind: "preset", preset, source, compiled: checked.compiled, queries, params, prompt: `${preset}: ${title}`, hidden: checked.hidden, size });
+        return saved.saved && rows ? { ...saved, rows } : saved;
       },
     }),
     write_card: tool({
