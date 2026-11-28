@@ -165,7 +165,7 @@ function Param({ name, variant, className, style }: { name: string; variant?: "p
   if (param.control) return <LocalParam param={param} control={param.control} className={className} style={style} />;
   if (variant === "select" || param.options.length > 5) return <select aria-label={name} value={param.value} disabled={busy} onChange={event => setParam(name, event.target.value)}
     className={`h-7 rounded-lg border border-border bg-card px-2 text-xs ${className ?? ""}`} style={style}>{param.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>;
-  return <div role="group" aria-label={name} className={`${segmentedGroup} ${className ?? ""}`} style={style}>{param.options.map(option => <button key={option.value} type="button" aria-pressed={param.value === option.value}
+  return <div role="group" aria-label={name} className={`w-fit ${segmentedGroup} ${className ?? ""}`} style={style}>{param.options.map(option => <button key={option.value} type="button" aria-pressed={param.value === option.value}
     disabled={busy} onClick={() => setParam(name, option.value)} className={segment(param.value === option.value)}>{option.label}</button>)}</div>;
 }
 

@@ -23,7 +23,7 @@ export function WidgetFrame({ title, name, label, id, icon, meta, actions, open,
     className={`${widgetCard} ${busy ? "[&>:not(header)]:opacity-60 [&>:not(header)]:transition-opacity" : ""} ${className ?? ""}`}>
     <header className="flex min-h-7 flex-wrap items-center gap-x-2.5 gap-y-1">
       <h2 id={heading} className="flex min-w-0 items-center gap-2 text-sm font-medium">{icon}<span className="min-w-0 truncate">{title}</span></h2>
-      {meta && <span className="min-w-0 truncate font-mono text-[11px] text-subtle">{meta}</span>}
+      {meta && <span className="min-w-0 truncate font-mono text-[11px] text-subtle max-sm:order-last max-sm:basis-full">{meta}</span>}
       <span className="ml-auto flex shrink-0 items-center gap-2">{actions}<WidgetMenu name={named} open={open} ask={ask} ai={ai} /></span>
     </header>
     {loading && <p role="status" className="sr-only">Loading…</p>}
