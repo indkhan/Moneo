@@ -8,6 +8,8 @@ import { offeredQueriesSchema, offeredSources, sourceGuide, checkQueries, type S
 import { cardParamsSchema, resolveParams, type CardParam } from "@/lib/cards/params";
 import { PRESETS, PRESET_GUIDE, PRESET_NAMES, checkPresetBindings, presetSource, type PresetName } from "@/lib/cards/presets";
 import { checkCard } from "@/lib/cards/render";
+import { suggestedCellsSchema, type Suggested } from "@/lib/cards/suggested";
+import { saveResizedVersion } from "@/lib/cards/versions";
 import { pageScriptErrors } from "@/lib/ai/page-check";
 import { CARD_SMALLEST, cellsLabel, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 import { cellPixels, GRID_GAP, GRID_ROW, PREVIEW_COLUMN, spanPixels } from "@/lib/home-pack";
@@ -204,7 +206,13 @@ async function writePage(run: Run, input: { title: string; brief: string; querie
   return { saved: true, pageVersion: version, model, note: "The Page tab shows it now.", ...lookNote(reviewed) };
 }
 
-async function saveCard(run: Run, card: { cardId?: string; title: string; kind: "preset" | "code"; preset?: PresetName; source: string; compiled: string; queries: ArtifactQuery[]; params: CardParam[]; prompt: string; model?: string; hidden: string[]; suggested: Cells }) {
+type Sized = { cells: Cells; why: string };
+type SourceVersion = { version: number; suggested_w: number | null; suggested_h: number | null };
+const chosenSize = (asked: Cells | undefined, current: SourceVersion | null, designed: Suggested): Sized => asked ? { cells: asked, why: "the size the owner asked for" }
+  : current?.suggested_w && current.suggested_h ? { cells: { w: current.suggested_w, h: current.suggested_h }, why: `kept from v${current.version}, since only the content changed` }
+  : { cells: { w: designed.w, h: designed.h }, why: designed.why };
+
+async function saveCard(run: Run, card: { cardId?: string; title: string; kind: "preset" | "code"; preset?: PresetName; source: string; compiled: string; queries: ArtifactQuery[]; params: CardParam[]; prompt: string; model?: string; hidden: string[]; size: Sized }) {
   const { supabase, workspace } = run.context;
   await run.ensureActive();
   let cardId = card.cardId;
@@ -220,14 +228,16 @@ async function saveCard(run: Run, card: { cardId?: string; title: string; kind: 
   const version = await nextVersion(supabase, "artifact_card_versions", "card_id", cardId, workspace.id);
   const saved = await supabase.from("artifact_card_versions").insert({ workspace_id: workspace.id, card_id: cardId, version, title: card.title, kind: card.kind, preset: card.preset ?? null,
     source: card.source, compiled: card.compiled, queries: card.queries, params: card.params, prompt: card.prompt.slice(0, 4000), model: card.model ?? null, request_id: run.requestId,
-    suggested_w: card.suggested.w, suggested_h: card.suggested.h, legacy_size: null });
+    suggested_w: card.size.cells.w, suggested_h: card.size.cells.h, legacy_size: null });
   if (saved.error) return { saved: false, errors: [saved.error.code === "23505" ? "Another change finished first; try again" : "Could not save the card"] };
-  return { saved: true, cardId, version, ...card.model ? { model: card.model } : {}, note: "It shows as a draft in the Home card tab; the user adds it to Home (or updates Home) from there.", ...card.hidden.length ? { hidden: card.hidden } : {} };
+  return { saved: true, cardId, version, suggested: cellsLabel(card.size.cells), why: card.size.why, ...card.model ? { model: card.model } : {}, note: "It shows as a draft in the Home card tab; the user adds it to Home (or updates Home) from there.", ...card.hidden.length ? { hidden: card.hidden } : {} };
 }
 
 export function artifactTools(run: Run) {
   const queries = offeredQueriesSchema(run.scalable);
-  const cardBase = { cardId: z.uuid().optional().describe("Set to change an existing card; leave out for a new card."), title: z.string().trim().min(1).max(80), queries, params: cardParamsSchema.default([]), fixedDates };
+  const cardBase = { cardId: z.uuid().optional().describe("Set to change an existing card; leave out for a new card."), title: z.string().trim().min(1).max(80), queries, params: cardParamsSchema.default([]), fixedDates,
+    suggested: suggestedCellsSchema.optional().describe("Only when the owner asked for a size. Otherwise a new card takes the designer's suggestion and a changed card keeps its own.") };
+  const branchSource = (cardId: string | undefined) => cardId ? cardOnBranch(run.context.supabase, run.context.workspace.id, cardId, run.branch) : Promise.resolve(null);
   return {
     write_page: tool({
       description: "Build or change the artifact's full interactive Page. A designer model writes the HTML from your brief and the queries' live data.",
@@ -237,7 +247,7 @@ export function artifactTools(run: Run) {
     card_preset: tool({
       description: `Make or change a Home card from one of our preset shapes, when one fits exactly. config paths point into the card's data (e.g. "month.spending_formatted", "byCategory.rows"). Declared params (e.g. a month switch) show as controls above the preset automatically. Text settings take display fields (…Formatted / …_formatted, names); amount/current/target take numbers (minor units are fine); every path is checked against the live data.\n${PRESET_GUIDE}`,
       inputSchema: z.object({ ...cardBase, preset: z.enum(PRESET_NAMES), config: z.record(z.string(), z.unknown()) }).strict(),
-      execute: async ({ cardId, title, preset, config, queries, params, fixedDates: fixed }) => {
+      execute: async ({ cardId, title, preset, config, queries, params, fixedDates: fixed, suggested }) => {
         const frozen = frozenDates(queries, fixed);
         if (frozen.length) return { saved: false, errors: frozen };
         const parsed = PRESETS[preset].config.safeParse(config);
@@ -247,18 +257,19 @@ export function artifactTools(run: Run) {
         if (!checked.compiled) return { saved: false, errors: checked.errors };
         const bindings = checkPresetBindings(preset, parsed.data as Record<string, unknown>, checked.data);
         if (bindings.length) return { saved: false, errors: bindings };
-        return saveCard(run, { cardId, title, kind: "preset", preset, source, compiled: checked.compiled, queries, params, prompt: `${preset}: ${title}`, hidden: checked.hidden, suggested: checked.suggested });
+        const size = chosenSize(suggested, await branchSource(cardId), checked.suggested);
+        return saveCard(run, { cardId, title, kind: "preset", preset, source, compiled: checked.compiled, queries, params, prompt: `${preset}: ${title}`, hidden: checked.hidden, size });
       },
     }),
     write_card: tool({
-      description: "Make or change a Home card with its own design: a designer model writes the card's React from your brief (any layout, several charts, custom visuals). It is checked at every size with live data before it is saved.",
+      description: "Make or change a Home card with its own design: a designer model writes the card's React from your brief (any layout, several charts, custom visuals) and suggests its Home size. It is checked with live data and looked at from its smallest to its largest size before it is saved.",
       inputSchema: z.object({ ...cardBase, brief: z.string().trim().min(1).max(4000) }).strict(),
-      execute: async ({ cardId, title, brief, queries, params, fixedDates: fixed }) => {
+      execute: async ({ cardId, title, brief, queries, params, fixedDates: fixed, suggested }) => {
         const { context } = run;
         const { resolved } = resolveParams(params, {}, today(context), context.workspace.locale);
         const queryErrors = [...frozenDates(queries, fixed), ...checkQueries(queries, today(context), resolved)];
         if (queryErrors.length) return { saved: false, errors: queryErrors };
-        const current = cardId ? await cardOnBranch(context.supabase, context.workspace.id, cardId, run.branch) : null;
+        const current = await branchSource(cardId);
         const other = otherOption(params, today(context), context.workspace.locale);
         const [data, otherData] = await Promise.all([runArtifactQueries(queries, context, today(context), { params: resolved }),
           other ? runArtifactQueries(queries, context, today(context), { params: other.resolved }) : null]);
@@ -274,17 +285,33 @@ export function artifactTools(run: Run) {
                 const card = passed.get(source);
                 if (!card?.compiled) return null;
                 const token = keepDraft({ ...owner, kind: "card", title, tree: card.tree, params: card.state });
-                return { shots: CARD_SHOTS(card.suggested, (cells, theme) => draftCardPath(run.artifactId, token, cells, theme)), done: () => dropDraft(token) };
+                return { shots: CARD_SHOTS(chosenSize(suggested, current, card.suggested).cells, (cells, theme) => draftCardPath(run.artifactId, token, cells, theme)), done: () => dropDraft(token) };
               },
               accept: async source => { const card = await checkCard(source, queries, params, context); if (card.compiled) passed.set(source, card); return !!card.compiled; } });
             const final = passed.get(reviewed.text) ?? checked;
-            const saved = await saveCard(run, { cardId, title, kind: "code", source: reviewed.text, compiled: final.compiled ?? checked.compiled, queries, params, prompt: brief, model, hidden: [...final.hidden ?? [], ...reviewed.hiddenRows], suggested: final.suggested ?? checked.suggested });
+            const saved = await saveCard(run, { cardId, title, kind: "code", source: reviewed.text, compiled: final.compiled ?? checked.compiled, queries, params, prompt: brief, model, hidden: [...final.hidden ?? [], ...reviewed.hiddenRows], size: chosenSize(suggested, current, final.suggested ?? checked.suggested) });
             return { ...saved, ...lookNote(reviewed) };
           }
           prompt = `${prompt}\n\nYour last version:\n${text}\n\nIt failed these checks; fix them and reply with the whole module again:\n${checked.errors.join("\n")}`;
           if (attempt === 2) return { saved: false, errors: checked.errors };
         }
         return { saved: false, errors: ["The card could not be built"] };
+      },
+    }),
+    resize_card: tool({
+      description: "Change the Home size a card suggests (\"make it 8×4\", \"wider\"), with the same content. It saves a new draft version; the owner applies it with Update on Home.",
+      inputSchema: z.object({ cardId: z.uuid(), suggested: suggestedCellsSchema }).strict(),
+      execute: async ({ cardId, suggested }) => {
+        const { supabase, workspace } = run.context;
+        const card = await supabase.from("artifact_cards").select("id").eq("workspace_id", workspace.id).eq("artifact_id", run.artifactId).eq("id", cardId).is("deleted_at", null).maybeSingle();
+        if (card.error) throw card.error;
+        if (!card.data) return { saved: false, errors: [`Card ${cardId} is not one of this artifact's cards`] };
+        const source = await branchSource(cardId);
+        if (!source) return { saved: false, errors: ["This card has no version in this chat yet"] };
+        if (source.suggested_w === suggested.w && source.suggested_h === suggested.h) return { saved: false, errors: [`It already suggests ${cellsLabel(suggested)}`] };
+        await run.ensureActive();
+        const resized = await saveResizedVersion(supabase, { workspaceId: workspace.id, cardId, source: source.version, cells: suggested, requestId: run.requestId });
+        return resized.saved ? { ...resized, note: "It shows as a draft in the Home card tab; Update on Home applies the new size." } : resized;
       },
     }),
     remove_card: tool({
@@ -312,7 +339,7 @@ async function pageOnBranch<Column extends "html" | "queries">(supabase: Supabas
 }
 
 async function cardOnBranch(supabase: SupabaseClient, workspaceId: string, cardId: string, branch: Set<string>) {
-  const { data, error } = await supabase.from("artifact_card_versions").select("version, source, request_id").eq("workspace_id", workspaceId).eq("card_id", cardId);
+  const { data, error } = await supabase.from("artifact_card_versions").select("version, source, request_id, suggested_w, suggested_h").eq("workspace_id", workspaceId).eq("card_id", cardId);
   if (error) throw error;
   return newestOnBranch(data, branch) ?? null;
 }
@@ -321,14 +348,15 @@ export async function artifactBriefing(supabase: SupabaseClient, workspaceId: st
   const [artifact, page, cards] = await Promise.all([
     supabase.from("artifacts").select("title").eq("workspace_id", workspaceId).eq("id", artifactId).maybeSingle(),
     pageOnBranch(supabase, workspaceId, artifactId, branch, "queries"),
-    supabase.from("artifact_cards").select("id, title, size, published_version, artifact_card_versions(version, kind, preset, queries, params, request_id)").eq("workspace_id", workspaceId).eq("artifact_id", artifactId).is("deleted_at", null).order("created_at"),
+    supabase.from("artifact_cards").select("id, title, size, published_version, artifact_card_versions(version, kind, preset, queries, params, request_id, suggested_w, suggested_h)").eq("workspace_id", workspaceId).eq("artifact_id", artifactId).is("deleted_at", null).order("created_at"),
   ]);
   if (artifact.error || cards.error) throw artifact.error ?? cards.error;
   const lines = [`Artifact: ${artifact.data?.title ?? "(new)"}`,
     page ? `Page: version ${page.version}, queries ${JSON.stringify(page.queries)}` : "Page: not built yet",
     ...(cards.data ?? []).map(card => {
       const latest = newestOnBranch(card.artifact_card_versions, branch);
-      return `Card ${card.id} "${card.title}" (${card.size}): latest v${latest?.version ?? 0} ${latest?.kind ?? ""}${latest?.preset ? ` ${latest.preset}` : ""}, ${card.published_version ? `on Home at v${card.published_version}` : "not on Home"}; queries ${JSON.stringify(latest?.queries ?? [])}; params ${JSON.stringify(latest?.params ?? [])}`;
+      const size = latest?.suggested_w && latest.suggested_h ? `suggests ${cellsLabel({ w: latest.suggested_w, h: latest.suggested_h })}` : `old size ${card.size}`;
+      return `Card ${card.id} "${card.title}": latest v${latest?.version ?? 0} ${latest?.kind ?? ""}${latest?.preset ? ` ${latest.preset}` : ""}, ${size}, ${card.published_version ? `on Home at v${card.published_version}` : "not on Home"}; queries ${JSON.stringify(latest?.queries ?? [])}; params ${JSON.stringify(latest?.params ?? [])}`;
     })];
   return lines.join("\n");
 }
