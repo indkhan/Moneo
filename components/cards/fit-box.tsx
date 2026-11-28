@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CardNode } from "@/lib/cards/sandbox";
-import { cardParts, type CardPart } from "@/lib/cards/tree";
+import { cardParts, type CardPart } from "@/lib/cards/parts";
 import { COLUMN_GAP, fit, fitColumns, listHeight, minRows, PART_GAP, type PartSizing, type Placed } from "@/lib/cards/fit";
 import { kitSizing, listSizing } from "@/lib/cards/kit-size";
 

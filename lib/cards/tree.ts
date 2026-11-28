@@ -1,7 +1,7 @@
 import postcss from "postcss";
 import { z } from "zod";
 import type { CardNode } from "./sandbox";
-import type { Priority } from "./fit";
+import { isLoose, isPart, topLevel } from "./parts";
 
 const HTML = ["div", "span", "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "strong", "em", "b", "i", "small", "br", "hr",
   "table", "thead", "tbody", "tfoot", "tr", "th", "td", "section", "header", "footer", "article", "figure", "figcaption", "time", "abbr",
@@ -152,13 +152,6 @@ function sanitizeNode(node: unknown, context: TreeContext): CardNode {
   return { type, props: safe, children: kids() };
 }
 
-export type CardPart = { id: string; priority: Priority; grow?: boolean; side?: boolean; min?: number; max?: number; children: CardNode[] };
-export const LEGACY_PART = "card";
-
-const topLevel = (tree: CardNode) => typeof tree !== "string" && tree.type === "#fragment" ? tree.children : [tree];
-const isPart = (node: CardNode): node is Exclude<CardNode, string> => typeof node !== "string" && node.type === "kit:Part";
-const isLoose = (node: CardNode) => typeof node === "string" ? !node.trim() : node.type === "kit:Style";
-
 function everyPart(node: CardNode): number {
   if (typeof node === "string") return 0;
   const tabs = node.type === "kit:Tabs" ? (node.props.tabs as { content: CardNode }[]).map(tab => tab.content) : [];
@@ -176,10 +169,4 @@ function checkParts(tree: CardNode) {
 
 export function sanitizeTree(node: unknown, context: TreeContext): CardNode {
   return checkParts(sanitizeNode(node, context));
-}
-
-export function cardParts(tree: CardNode): { parts: CardPart[]; loose: CardNode[]; legacy: boolean } {
-  const top = topLevel(tree), parts = top.filter(isPart);
-  if (!parts.length) return { parts: [{ id: LEGACY_PART, priority: "always", grow: true, children: [tree] }], loose: [], legacy: true };
-  return { parts: parts.map(part => ({ ...(part.props as Omit<CardPart, "children">), children: part.children })), loose: top.filter(node => !isPart(node) && typeof node !== "string"), legacy: false };
 }

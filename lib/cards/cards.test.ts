@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compileCard, runCard } from "./sandbox";
-import { CardTreeError, cardParts, sanitizeTree, scopeCss } from "./tree";
+import { CardTreeError, sanitizeTree, scopeCss } from "./tree";
+import { cardParts } from "./parts";
 import { resolveParams } from "./params";
 import { PRESETS, checkPresetBindings, presetSource } from "./presets";
 import { checkCard } from "./render";
