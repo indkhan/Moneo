@@ -1,0 +1,61 @@
+{
+  "cli_version": "0.12.1",
+  "checkpoint_id": "01M8HYSTYHFVASBR27GW1VWFJA",
+  "strategy": "manual-commit",
+  "branch": "t3/home-grid-ai-widgets",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "app/account-liquidity-summary.tsx",
+    "app/agent-briefing.tsx",
+    "app/ai/artifacts/[id]/draft-card/page.tsx",
+    "app/cash-flow-view.tsx",
+    "app/home-budgets.tsx",
+    "app/home-grid.tsx",
+    "app/home-history.tsx",
+    "app/home-sections.tsx",
+    "app/insights/panel.tsx",
+    "app/page.tsx",
+    "app/section-fallback.tsx",
+    "components/cards/card-view.tsx",
+    "components/cards/home-card.tsx",
+    "components/figure.tsx",
+    "components/segmented.ts",
+    "components/skeleton.tsx",
+    "components/widget-frame.tsx",
+    "components/widget-style.ts",
+    "e2e/artifact-home.gated.spec.ts",
+    "e2e/home-dashboard.gated.spec.ts",
+    "lib/ai/artifact-agent.ts",
+    "lib/cards/sizes.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 51339,
+    "cache_read_tokens": 928327,
+    "output_tokens": 5196,
+    "api_call_count": 12
+  },
+  "redaction": {
+    "replacements": 19,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 18,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
