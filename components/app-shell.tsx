@@ -150,6 +150,7 @@ export function AppShell({ children, shell }: { children: React.ReactNode; shell
     { id: "add-account", label: "Add an account", group: "Actions", keywords: "new bank wallet cash", run: () => router.push("/money/accounts") },
     { id: "set-limit", label: "Set a spending limit", group: "Actions", keywords: "budget plan", run: () => router.push("/plan/spending") },
     { id: "import", label: "Import a statement", group: "Actions", keywords: "upload csv xlsx file", run: () => router.push("/import") },
+    { id: "reset-home-layout", label: "Reset Home layout", group: "Actions", keywords: "dashboard widgets sizes default undo", run: () => router.push("/?layout=reset") },
     { id: "shortcuts", label: "Keyboard shortcuts", group: "Actions", hint: "?", run: () => setHelp(true) },
     ...allItems.map(item => ({ id: item.href, label: item.label, group: "Pages", keywords: [railFor(item)?.label, item.about, item === notificationsItem && "notifications"].filter(Boolean).join(" "),
       hint: item.go && `G ${item.go.toUpperCase()}`, run: () => router.push(item.href) })),

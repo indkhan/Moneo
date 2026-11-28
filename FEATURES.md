@@ -134,6 +134,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | Actions | Import a statement |  |
 | Actions | Keyboard shortcuts | ? |
 | Actions | New AI chat |  |
+| Actions | Reset Home layout |  |
 | Actions | Set a spending limit |  |
 | Ask Moneo | Ask Moneo “… |  |
 | Settings | Diagnostics |  |
