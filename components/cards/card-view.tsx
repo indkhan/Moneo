@@ -6,22 +6,17 @@ import { formatCompactMoney, formatMoney } from "@/lib/finance/format";
 import type { CardNode } from "@/lib/cards/sandbox";
 import type { LocalControl, ParamState } from "@/lib/cards/params";
 import type { LocalRun } from "@/lib/cards/local";
-import type { z } from "zod";
-import type { linkTarget } from "@/lib/cards/tree";
+import { linkHref, type LinkTarget } from "@/lib/cards/links";
+import { minorDigits } from "@/lib/finance/fx";
 import { CARD_BODY_HEIGHT, type CardSize } from "@/lib/cards/sizes";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useWidgetSlot, WidgetFrame, WidgetNote } from "@/components/widget-frame";
+import { Figure } from "@/components/figure";
+import { segment, segmentedGroup } from "@/components/segmented";
 import { CardChart, type CardChartProps } from "./card-chart";
 
 type Live = { params: ParamState[]; setParam: (name: string, value: string) => void; busy: boolean; locale?: string };
 const LiveCard = createContext<Live>({ params: [], setParam: () => {}, busy: false });
-
-const PAGES: Record<z.infer<typeof linkTarget>["page"], string> = { transactions: "/money/transactions", budgets: "/plan/spending", recurring: "/money/recurring",
-  goals: "/plan", accounts: "/money/accounts", wealth: "/money/wealth", plan: "/plan", forecast: "/plan", artifacts: "/ai/artifacts" };
-export function linkHref({ page, ...filters }: z.infer<typeof linkTarget>) {
-  const query = new URLSearchParams(Object.entries(filters).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-  return `${PAGES[page]}${page === "transactions" && query.size ? `?${query}` : ""}`;
-}
 
 function Money({ minor, currency, signed, compact, className, style }: { minor: string | number; currency: string; signed?: boolean; compact?: boolean; className?: string; style?: React.CSSProperties }) {
   const { locale } = useContext(LiveCard);
@@ -46,6 +41,10 @@ function amountText({ minor, currency, value }: Amount, locale?: string, signed?
   const amount = BigInt(minor);
   try { return `${signed && amount > 0n ? "+" : ""}${formatMoney(amount, currency, locale)}`; } catch { return `${amount} ${currency}`; }
 }
+function figureParts({ minor, currency, value }: Amount, locale?: string) {
+  if (minor === undefined || !currency) return { compact: value ?? "", digits: 0 };
+  try { return { compact: formatCompactMoney(BigInt(minor), currency, locale), digits: minorDigits(currency) }; } catch { return { compact: `${minor} ${currency}`, digits: 0 }; }
+}
 const toneClass = (sign: number) => sign > 0 ? "text-success" : sign < 0 ? "text-danger" : "text-muted-foreground";
 
 function Stat({ label, tone, change, note, className, style, ...amount }: Amount & Look & { label?: string; tone?: "positive" | "negative"; change?: { minor?: string | number; currency?: string; percent?: number }; note?: string }) {
@@ -56,8 +55,8 @@ function Stat({ label, tone, change, note, className, style, ...amount }: Amount
   const sign = change ? Math.sign(change.minor !== undefined ? Number(change.minor) : change.percent ?? 0) : 0;
   return <div className={`@container min-w-0 ${className ?? ""}`} style={style}>
     {label && <p className="eyebrow truncate text-muted-foreground">{label}</p>}
-    <p className={`display-figure mt-1 whitespace-nowrap tabular-nums ${tone === "positive" ? "text-success" : tone === "negative" ? "text-danger" : ""}`}
-      style={{ fontSize: `min(48px, calc(100cqi / ${Math.max(figure.length, 5) * 0.6}))` }}>{figure}</p>
+    <Figure value={figure} {...figureParts(amount, locale)} className={`display-figure mt-1 ${tone === "positive" ? "text-success" : tone === "negative" ? "text-danger" : ""}`}
+      style={{ fontSize: `min(48px, calc(100cqi / ${Math.max(figure.length, 5) * 0.6}))` }} />
     {(moved || percent || note) && <p className="mt-1.5 truncate text-xs text-muted-foreground">
       {(moved || percent) && <span className={`font-mono tabular-nums ${toneClass(sign)}`}>{[moved, percent && (moved ? `(${percent})` : percent)].filter(Boolean).join(" ")}</span>}
       {note && <span>{moved || percent ? " · " : ""}{note}</span>}
@@ -65,7 +64,7 @@ function Stat({ label, tone, change, note, className, style, ...amount }: Amount
   </div>;
 }
 
-type ListRow = Amount & { label: string; sub?: string; signed?: boolean; share?: number; color?: string };
+type ListRow = Amount & { label: string; sub?: string; signed?: boolean; share?: number; color?: string; to?: LinkTarget };
 const ROW_HEIGHT = 32, SUB_ROW_HEIGHT = 42, BAR_HEIGHT = 6, MORE_HEIGHT = 20;
 
 function List({ rows, empty, className, style }: Look & { rows: ListRow[]; empty?: string }) {
@@ -86,18 +85,24 @@ function List({ rows, empty, className, style }: Look & { rows: ListRow[]; empty
     observer.observe(body);
     return () => observer.disconnect();
   }, [rows.length, height]);
-  if (!rows.length) return <p className={`text-sm text-muted-foreground ${className ?? ""}`} style={style}>{empty ?? "Nothing to show yet."}</p>;
+  if (!rows.length) return <WidgetNote kind="empty" className={className}>{empty ?? "Nothing to show yet."}</WidgetNote>;
   return <div ref={box} className={`min-w-0 ${className ?? ""}`} style={style}>
-    <ul>{rows.slice(0, fit).map((row, index) => <li key={index} className={`flex flex-col justify-center ${row.share === undefined ? "border-b border-border last:border-b-0" : ""}`} style={{ height }}>
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2">
-          {row.color && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: row.color }} />}
-          <span className="min-w-0"><span className="block truncate text-sm">{row.label}</span>{row.sub && <span className="block truncate text-xs text-muted-foreground">{row.sub}</span>}</span>
-        </span>
-        <span className={`shrink-0 font-mono text-xs tabular-nums ${row.signed && row.minor !== undefined ? toneClass(Math.sign(Number(row.minor))) : ""}`}>{amountText(row, locale, row.signed)}</span>
-      </div>
-      {row.share !== undefined && <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${row.share * 100}%`, background: row.color ?? "var(--color-brand)" }} /></div>}
-    </li>)}</ul>
+    <ul>{rows.slice(0, fit).map((row, index) => {
+      const content = <>
+        <div className="flex min-w-0 items-baseline justify-between gap-3">
+          <span className="flex min-w-0 items-center gap-2">
+            {row.color && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: row.color }} />}
+            <span className="min-w-0"><span className={`block truncate text-sm ${row.to ? "group-hover:underline" : ""}`}>{row.label}</span>{row.sub && <span className="block truncate text-xs text-muted-foreground">{row.sub}</span>}</span>
+          </span>
+          <span className={`shrink-0 text-sm tabular-nums ${row.signed && row.minor !== undefined ? toneClass(Math.sign(Number(row.minor))) : ""}`}>{amountText(row, locale, row.signed)}</span>
+        </div>
+        {row.share !== undefined && <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${row.share * 100}%`, background: row.color ?? "var(--color-brand)" }} /></div>}
+      </>;
+      return <li key={index} className={row.share === undefined ? "border-b border-border last:border-b-0" : ""} style={{ height }}>
+        {row.to ? <Link href={linkHref(row.to)} className="group -mx-2 flex h-full flex-col justify-center rounded-md px-2 hover:bg-muted">{content}</Link>
+          : <div className="flex h-full flex-col justify-center">{content}</div>}
+      </li>;
+    })}</ul>
     {fit < rows.length && <p className="truncate text-xs text-muted-foreground" style={{ height: MORE_HEIGHT, lineHeight: `${MORE_HEIGHT}px` }}>+{rows.length - fit} more</p>}
   </div>;
 }
@@ -120,8 +125,8 @@ function Columns({ ratio, className, style, children }: Look & { ratio?: number[
 function Tabs({ tabs, className, style, scope }: { tabs: { label: string; content: CardNode }[]; className?: string; style?: React.CSSProperties; scope: string }) {
   const [open, setOpen] = useState(0);
   return <div className={className} style={style}>
-    <div role="tablist" className="mb-2 inline-flex rounded-lg border border-border p-0.5">{tabs.map((tab, index) => <button key={tab.label} type="button" role="tab" aria-selected={open === index}
-      onClick={() => setOpen(index)} className="rounded-md px-2.5 py-1 text-xs text-muted-foreground aria-selected:bg-muted aria-selected:text-foreground">{tab.label}</button>)}</div>
+    <div role="tablist" className={`mb-2 ${segmentedGroup}`}>{tabs.map((tab, index) => <button key={tab.label} type="button" role="tab" aria-selected={open === index}
+      onClick={() => setOpen(index)} className={segment(open === index)}>{tab.label}</button>)}</div>
     {tabs.map((tab, index) => <div key={tab.label} role="tabpanel" hidden={open !== index}>{render(tab.content, scope)}</div>)}
   </div>;
 }
@@ -149,7 +154,7 @@ function LocalParam({ param, control, className, style }: { param: ParamState; c
     <span className="max-w-[40%] shrink-0 truncate text-muted-foreground">{control.label}</span>
     <input type="range" min={control.min} max={control.max} step={control.step} value={value} disabled={busy} aria-valuetext={controlValue(control, value, locale)}
       onChange={event => setParam(param.name, event.target.value)} className="h-4 min-w-0 flex-1 cursor-pointer accent-brand disabled:opacity-60" />
-    <span className="shrink-0 text-right font-mono tabular-nums text-foreground">{controlValue(control, value, locale)}</span>
+    <span className="shrink-0 text-right tabular-nums text-foreground">{controlValue(control, value, locale)}</span>
   </label>;
 }
 
@@ -160,8 +165,8 @@ function Param({ name, variant, className, style }: { name: string; variant?: "p
   if (param.control) return <LocalParam param={param} control={param.control} className={className} style={style} />;
   if (variant === "select" || param.options.length > 5) return <select aria-label={name} value={param.value} disabled={busy} onChange={event => setParam(name, event.target.value)}
     className={`h-7 rounded-lg border border-border bg-card px-2 text-xs ${className ?? ""}`} style={style}>{param.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>;
-  return <div className={`inline-flex rounded-lg border border-border p-0.5 ${className ?? ""}`} style={style}>{param.options.map(option => <button key={option.value} type="button" aria-pressed={param.value === option.value}
-    disabled={busy} onClick={() => setParam(name, option.value)} className="rounded-md px-2 py-0.5 font-mono text-[11px] text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground">{option.label}</button>)}</div>;
+  return <div role="group" aria-label={name} className={`${segmentedGroup} ${className ?? ""}`} style={style}>{param.options.map(option => <button key={option.value} type="button" aria-pressed={param.value === option.value}
+    disabled={busy} onClick={() => setParam(name, option.value)} className={segment(param.value === option.value)}>{option.label}</button>)}</div>;
 }
 
 function render(node: CardNode, scope: string, key?: number): ReactNode {
@@ -178,7 +183,7 @@ function render(node: CardNode, scope: string, key?: number): ReactNode {
     case "kit:Columns": return <Columns key={key} {...(props as Omit<ComponentProps<typeof Columns>, "children">)}>{children}</Columns>;
     case "kit:Tabs": return <Tabs key={key} {...(props as ComponentProps<typeof Tabs>)} scope={scope} />;
     case "kit:Param": return <Param key={key} {...(props as ComponentProps<typeof Param>)} />;
-    case "kit:Link": { const { to, ...rest } = node.props as { to: z.infer<typeof linkTarget> }; return <Link key={key} href={linkHref(to)} {...rest} className={`hover:underline ${(rest as { className?: string }).className ?? ""}`}>{children}</Link>; }
+    case "kit:Link": { const { to, ...rest } = node.props as { to: LinkTarget }; return <Link key={key} href={linkHref(to)} {...rest} className={`hover:underline ${(rest as { className?: string }).className ?? ""}`}>{children}</Link>; }
     case "kit:Style": return <style key={key}>{(node.props as { css: string }).css}</style>;
     default: return createElement(node.type, { key, ...(node.props as object) }, ...(children.length ? children : []));
   }

@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState } from "react";
+import { ChartTooltip } from "./chart-tooltip";
 
 export type NetWorthPoint = { date: string; label: string; amount: string; y: number; uncertain?: string };
 export type ChartMarker = { index: number; side: "BUY" | "SELL"; label: string };
@@ -38,12 +39,8 @@ export function NetWorthChart({ points, label, markers = [], byDate = false }: {
     {shown && <>
       <span aria-hidden="true" className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-brand shadow"
         style={{ left: `${(x(active!) / WIDTH) * 100}%`, top: `${(y(shown.y) / HEIGHT) * 100}%` }} />
-      <div role="status" className="pointer-events-none absolute z-10 rounded-lg border border-border bg-card px-3 py-2 shadow-lg"
-        style={{ left: `clamp(0px, calc(${(x(active!) / WIDTH) * 100}% - 4.5rem), calc(100% - 9rem))`, top: `max(0px, calc(${(y(shown.y) / HEIGHT) * 100}% - 4.75rem))` }}>
-        <p className="whitespace-nowrap font-mono text-sm font-semibold">{shown.amount}</p>
-        <p className="whitespace-nowrap text-[11px] text-muted-foreground">{shown.label}</p>
-        {shown.uncertain && <p className="mt-1 w-36 text-[11px] text-warning">Not proven: {shown.uncertain}</p>}
-      </div>
+      <ChartTooltip values={[{ text: shown.amount }]} label={shown.label} note={shown.uncertain && <p className="mt-1 w-36 text-[11px] text-warning">Not proven: {shown.uncertain}</p>}
+        style={{ left: `clamp(0px, calc(${(x(active!) / WIDTH) * 100}% - 4.5rem), calc(100% - 9rem))`, top: `max(0px, calc(${(y(shown.y) / HEIGHT) * 100}% - 4.75rem))` }} />
     </>}
     {points.length > 1 && <p className="mt-1 flex justify-between gap-4 font-mono text-[11px] text-muted-foreground"><span>{points[0].amount}</span><span>{points.at(-1)!.amount}</span></p>}
   </div>;

@@ -1,0 +1,12 @@
+import type { z } from "zod";
+import type { linkTarget } from "./tree";
+
+export type LinkTarget = z.infer<typeof linkTarget>;
+
+const PAGES: Record<LinkTarget["page"], string> = { transactions: "/money/transactions", budgets: "/plan/spending", recurring: "/money/recurring",
+  goals: "/plan", accounts: "/money/accounts", wealth: "/money/wealth", plan: "/plan", forecast: "/plan", artifacts: "/ai/artifacts" };
+
+export function linkHref({ page, ...filters }: LinkTarget) {
+  const query = new URLSearchParams(Object.entries(filters).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
+  return `${PAGES[page]}${page === "transactions" && query.size ? `?${query}` : ""}`;
+}

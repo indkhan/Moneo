@@ -47,7 +47,7 @@ const KIT = {
     note: z.string().max(120).optional(), ...look,
   }).strict().refine(stat => shown(stat) && (stat.minor !== undefined || stat.value !== undefined), SHOWN),
   List: z.object({
-    rows: z.array(z.object({ label: z.string().max(120), sub: z.string().max(120).optional(), ...amount, signed: z.boolean().optional(), share: z.number().min(0).max(1).optional(), color: color.optional() })
+    rows: z.array(z.object({ label: z.string().max(120), sub: z.string().max(120).optional(), ...amount, signed: z.boolean().optional(), share: z.number().min(0).max(1).optional(), color: color.optional(), to: linkTarget.optional() })
       .strict().refine(shown, SHOWN)).max(200),
     empty: z.string().max(120).optional(), ...look,
   }).strict(),
@@ -56,7 +56,7 @@ const KIT = {
   Chart: z.object({
     type: z.enum(["line", "area", "bar", "hbar", "donut", "sparkline"]),
     labels: z.array(z.string().max(80)).max(400).default([]),
-    series: z.array(z.object({ name: z.string().max(80), values: z.array(z.number().finite().nullable()).max(400), color: color.optional() }).strict()).min(1).max(8),
+    series: z.array(z.object({ name: z.string().max(80), values: z.array(z.number().finite().nullable()).max(400), color: color.optional(), to: linkTarget.optional() }).strict()).min(1).max(8),
     stacked: z.boolean().optional(), axis: z.boolean().optional(), currency: z.string().regex(/^[A-Z]{3}$/).optional(), minor: z.boolean().optional(),
     height: z.number().min(24).max(600).optional(), ...look,
   }).strict(),
