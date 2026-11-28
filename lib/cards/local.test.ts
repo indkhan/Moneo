@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { cardParamsSchema, resolveParams } from "./params";
 import { compileCard } from "./sandbox";
 import { localValues, rerunCard } from "./local";
-import { checkCard } from "./render";
+import { checkCard, renderCard, type CardVersion } from "./render";
+import { runCard } from "./engine";
+import { sanitizeTree } from "./tree";
 
 const savings = { kind: "number", name: "monthly", label: "Each month", min: 0, max: 100000, step: 5000, default: 20000, format: "money", currency: "EUR" } as const;
 const context = { settings: { timezone: "UTC" }, workspace: { locale: "en" } } as never;
@@ -26,7 +28,7 @@ describe("card sliders and switches", { timeout: 20_000 }, () => {
   it("rerun the card with the data it already has, as the browser does when one moves", async () => {
     const declared = cardParamsSchema.parse([savings, { kind: "toggle", name: "yearly", label: "Per year", default: false }]);
     const { state } = resolveParams(declared, { monthly: "30000", yearly: "true" }, "2026-11-07");
-    const tree = await rerunCard({ compiled: compileCard(CARD), data: { goal: { saved_minor: "100000" } }, values: {} }, state, "M", "c1");
+    const tree = await rerunCard({ compiled: compileCard(CARD), data: { goal: { saved_minor: "100000" } }, values: {}, legacySize: null }, state, "c1");
     expect(JSON.stringify(tree)).toContain('"minor":"460000"');
   });
 
@@ -34,5 +36,24 @@ describe("card sliders and switches", { timeout: 20_000 }, () => {
     const declared = cardParamsSchema.parse([savings]);
     const fragile = `export default function Card({ params }) { if (params.monthly === 0) throw new Error("divide by zero"); return <div><Kit.Param name="monthly" /></div>; }`;
     expect((await checkCard(fragile, [], declared, context)).errors[0]).toMatch(/at their min .*divide by zero/);
+  });
+});
+
+describe("cards written before Kit.Part", { timeout: 20_000 }, () => {
+  const OLD = `export default function Card({ data, size }) {
+    return size === "S" ? <p>{data.total}</p> : <div><p>{data.total}</p><p>{size} detail</p></div>;
+  }`;
+  const version = (legacy_size: string | null): CardVersion => ({ id: "v", card_id: "00000000-0000-4000-8000-000000000001", version: 1, title: "Old", kind: "code", preset: null,
+    compiled: compileCard(OLD), queries: [], params: [], legacy_size });
+  const browserRun = (legacySize: string) => rerunCard({ compiled: compileCard(OLD), data: { total: "€12" }, values: {}, legacySize }, [], "c1");
+  const renderContext = { settings: { timezone: "UTC" }, workspace: { id: "w", locale: "en" } } as never;
+
+  it("still get the size letter they were written for, on the server and when the browser reruns them", async () => {
+    for (const size of ["S", "XL"]) {
+      const before = sanitizeTree(await runCard(compileCard(OLD), { data: { total: "€12" }, params: {}, size }), { scope: "c1" });
+      expect((await renderCard(version(size), renderContext, {})).tree, size).toEqual(sanitizeTree(await runCard(compileCard(OLD), { data: {}, params: {}, size }), { scope: "c1" }));
+      expect(await browserRun(size), size).toEqual(before);
+    }
+    expect((await renderCard(version(null), renderContext, {})).tree).toEqual({ type: "div", props: {}, children: [{ type: "p", props: {}, children: [] }, { type: "p", props: {}, children: [" detail"] }] });
   });
 });

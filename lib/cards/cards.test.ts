@@ -6,11 +6,10 @@ import { resolveParams } from "./params";
 import { PRESETS, checkPresetBindings, presetSource } from "./presets";
 import { checkCard } from "./render";
 import { rowCoverage } from "./coverage";
-import { CARD_SIZE_KEYS } from "./sizes";
 import { format as chartValue } from "@/components/cards/card-chart";
 
-const render = async (source: string, data: unknown = {}, params: Record<string, string> = {}, size = "M") =>
-  sanitizeTree(await runCard(compileCard(source), { data, params, size }), { scope: "c1" });
+const render = async (source: string, data: unknown = {}, params: Record<string, string> = {}) =>
+  sanitizeTree(await runCard(compileCard(source), { data, params }), { scope: "c1" });
 
 describe("card sandbox", { timeout: 20_000 }, () => {
   it("runs user-requested money calculations in the generated card code", async () => {
@@ -21,9 +20,9 @@ describe("card sandbox", { timeout: 20_000 }, () => {
     expect(tree).toEqual({ type: "kit:Money", props: { minor: "9007199254741000", currency: "EUR" }, children: [] });
   });
   it("runs a card's React in QuickJS and returns plain elements, Kit names included", async () => {
-    const tree = await render(`export default function Card({ data, size }) {
+    const tree = await render(`export default function Card({ data }) {
       const Row = ({ label }: { label: string }) => <li>{label}</li>;
-      return <div className="x"><ul>{data.rows.map((row: any) => <Row key={row} label={row} />)}</ul><Kit.Money minor="1250" currency="EUR" />{size === "S" && <b>small</b>}</div>;
+      return <div className="x"><ul>{data.rows.map((row: any) => <Row key={row} label={row} />)}</ul><Kit.Money minor="1250" currency="EUR" /></div>;
     }`, { rows: ["a", "b"] });
     expect(tree).toEqual({ type: "div", props: { className: "x" }, children: [
       { type: "ul", props: {}, children: [{ type: "li", props: {}, children: ["a"] }, { type: "li", props: {}, children: ["b"] }] },
@@ -130,7 +129,7 @@ describe("presets", () => {
       list: { rows: "cats.rows", primary: "name", trailing: "total_formatted" },
     };
     for (const name of Object.keys(PRESETS) as (keyof typeof PRESETS)[]) {
-      const tree = await render(presetSource(name, configs[name]), data, {}, "S");
+      const tree = await render(presetSource(name, configs[name]), data);
       expect(JSON.stringify(tree), name).toMatch(/€1,240\.00|Food/);
     }
     expect(() => presetSource("stat", { label: "x", value: "a;b" })).toThrow();
@@ -165,25 +164,24 @@ describe("presets", () => {
       expect(JSON.stringify(tree), name).toContain('"type":"kit:Param","props":{"name":"month"}');
     }
     expect((await checkCard(presetSource("stat", { label: "x", value: "a" }), [], month, context)).errors).toEqual([]);
-    const hidden = await checkCard(`export default function Card({ size }) { return size === "S" ? <p>small</p> : <div><Kit.Param name="month" /></div>; }`, [], month, context);
-    expect(hidden.errors).toEqual(['S: declared params without a <Kit.Param name="…" /> control: month']);
+    const hidden = await checkCard(`export const suggested = { w: 4, h: 3, why: "small" };
+export default function Card() { return <p>no control</p>; }`, [], month, context);
+    expect(hidden.errors).toEqual(['Declared params without a <Kit.Param name="…" /> control: month']);
   });
 
-  it("counts, per size, the data rows a card leaves out, whether or not it says so", async () => {
+  it("counts the data rows a card's code leaves out before Kit.List can fit them, whether or not it says so", async () => {
     const holdings = { positions: { items: ["Apple Inc.", "Microsoft", "Nvidia", "Alphabet", "Amazon", "Tesla", "Meta", "ASML", "SAP"].map((name, index) => ({ name, value_minor: String(1000 * (index + 1)) })) } };
-    const trees = async (source: string) => Object.fromEntries(await Promise.all(CARD_SIZE_KEYS.map(async size => [size, await render(source, holdings, {}, size)])));
-    const sliced = await trees(`export default function Card({ data, size }) {
-      return <ul>{data.positions.items.slice(0, { S: 2, M: 3, L: 9, XL: 9 }[size]).map(item => <li>{item.name}</li>)}</ul>;
-    }`);
-    expect(rowCoverage(holdings, sliced)).toEqual(["S shows 2 of 9 positions.items, with nothing saying the rest are left out", "M shows 3 of 9 positions.items, with nothing saying the rest are left out"]);
-    const said = await trees(`export default function Card({ data, size }) {
-      const shown = data.positions.items.slice(0, size === "S" ? 2 : 9);
-      return <ul>{shown.map(item => <li>{item.name}</li>)}{shown.length < 9 && <li>+{9 - shown.length} more</li>}</ul>;
-    }`);
-    expect(rowCoverage(holdings, said)).toEqual(['S shows 2 of 9 positions.items and says "+N more"']);
-    const listed = await trees(`export default function Card({ data }) {
+    const sliced = await render(`export default function Card({ data }) {
+      return <ul>{data.positions.items.slice(0, 3).map(item => <li>{item.name}</li>)}</ul>;
+    }`, holdings);
+    expect(rowCoverage(holdings, sliced)).toEqual(["The card's code passes only 3 of 9 positions.items to what it draws, with nothing saying the rest are left out, so how many fit at each size is not known for the rest"]);
+    const said = await render(`export default function Card({ data }) {
+      return <ul>{data.positions.items.slice(0, 2).map(item => <li>{item.name}</li>)}<li>+7 more</li></ul>;
+    }`, holdings);
+    expect(rowCoverage(holdings, said)).toEqual([`The card's code passes only 2 of 9 positions.items to what it draws and says "+N more", so how many fit at each size is not known for the rest`]);
+    const listed = await render(`export default function Card({ data }) {
       return <Kit.List rows={data.positions.items.map(item => ({ label: item.name, minor: item.value_minor, currency: "EUR" }))} />;
-    }`);
+    }`, holdings);
     expect(rowCoverage(holdings, listed)).toEqual([]);
   });
 });

@@ -7,8 +7,10 @@ import { ArtifactFrame } from "@/components/artifact-frame";
 import { CardSkeleton, HomeCard } from "@/components/cards/home-card";
 import { loadConversation } from "@/lib/ai/conversation-history";
 import { branchOf, newestOnBranch, versionsOnBranch, visiblePath } from "@/lib/ai/chat-tree";
-import { cardWidgetKey, homeLayout } from "@/lib/finance/dashboard";
+import { cardWidgetKey, homeLayout, suggestedCells } from "@/lib/finance/dashboard";
 import { CARD_SIZES, CARD_SIZE_KEYS, cardSize } from "@/lib/cards/sizes";
+import { PREVIEW_COLUMN } from "@/lib/home-pack";
+import { CardCells } from "@/components/cards/card-cells";
 
 import { publishCardSafely, setWidgetCellsSafely, unpublishCardSafely } from "@/app/dashboard-actions";
 import { SafeForm } from "@/components/safe-form";
@@ -23,7 +25,7 @@ const primary = "inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary px
 export const metadata = { title: "Artifact" };
 
 type Search = { v?: string; full?: string; tab?: string; card?: string; cv?: string; branch?: string };
-type CardRow = { id: string; title: string; size: string; published_version: number | null; artifact_card_versions: { version: number; title: string; request_id: string | null }[] };
+type CardRow = { id: string; title: string; size: string; published_version: number | null; artifact_card_versions: { version: number; title: string; request_id: string | null; suggested_w: number | null; suggested_h: number | null }[] };
 
 export default async function ArtifactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
@@ -34,7 +36,7 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
   const [artifact, versions, cards, layout, chat] = await Promise.all([
     supabase.from("artifacts").select("id, title, first_prompt, first_prompt_claimed_at").eq("workspace_id", workspace.id).eq("id", id).is("deleted_at", null).maybeSingle(),
     supabase.from("artifact_versions").select("version, prompt, model, request_id").eq("workspace_id", workspace.id).eq("artifact_id", id).order("version"),
-    supabase.from("artifact_cards").select("id, title, size, published_version, artifact_card_versions(version, title, request_id)").eq("workspace_id", workspace.id).eq("artifact_id", id).is("deleted_at", null).order("created_at"),
+    supabase.from("artifact_cards").select("id, title, size, published_version, artifact_card_versions(version, title, request_id, suggested_w, suggested_h)").eq("workspace_id", workspace.id).eq("artifact_id", id).is("deleted_at", null).order("created_at"),
     supabase.from("dashboard_layouts").select("items").eq("workspace_id", workspace.id).maybeSingle(),
     supabase.from("conversations").select("id").eq("workspace_id", workspace.id).eq("artifact_id", id).maybeSingle(),
   ]);
@@ -118,8 +120,10 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
           </span>
           : <BarMenu summary={<span className="inline-flex items-center gap-1 font-medium text-brand"><Check className="size-3.5" aria-hidden="true" />On Home</span>}>{remove}</BarMenu>}
       </>,
-      preview: <article aria-label={card.title} className="mx-auto min-w-0" style={{ width: `min(100%, ${CARD_SIZES[size].width}px)` }}>
-        <Suspense fallback={<CardSkeleton title={card.title} />}><HomeCard key={`${card.id}-${shown}-${size}`} card={card} context={context} version={shown} /></Suspense>
+      preview: <article aria-label={card.title} className="mx-auto w-fit max-w-full min-w-0">
+        <CardCells label={card.title} cells={suggestedCells(card.artifact_card_versions.find(item => item.version === shown) ?? null, card.size)} column={PREVIEW_COLUMN.desktop}>
+          <Suspense fallback={<CardSkeleton title={card.title} />}><HomeCard key={`${card.id}-${shown}`} card={card} context={context} version={shown} /></Suspense>
+        </CardCells>
       </article>,
     };
   })();

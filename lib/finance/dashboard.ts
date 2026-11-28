@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { DEFAULT_WIDGETS, HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
+import { CARD_SMALLEST, DEFAULT_WIDGETS, HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
 
-export { defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
+export { CARD_SMALLEST, defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 
 export const BUILTIN_WIDGETS = { overview: "Net worth", insights: "Weekly briefing", upcoming: "Coming up", spending: "Cash flow over six months, with where money came from and went",
   budgets: "Budgets", accounts: "Accounts", agents: "Agent team", history: "History of recent changes", recent: "Recent transactions", planning: "Available funds by account", goals: "Goals" };
@@ -42,7 +42,6 @@ const BUILTIN_CELLS: Record<BuiltinWidget, { cells: Cells; smallest: Cells }> = 
   planning: { cells: { w: 4, h: 5 }, smallest: { w: 3, h: 3 } },
   goals: { cells: { w: 4, h: 4 }, smallest: { w: 3, h: 3 } },
 };
-const CARD_SMALLEST: Cells = { w: 3, h: 3 };
 const LETTER_COLUMNS: Record<string, number> = { S: 4, M: 6, L: 8, XL: 12 };
 export const LEGACY_CARD_ROWS = 5;
 

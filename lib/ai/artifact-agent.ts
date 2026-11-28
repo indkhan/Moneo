@@ -9,11 +9,13 @@ import { cardParamsSchema, resolveParams, type CardParam } from "@/lib/cards/par
 import { PRESETS, PRESET_GUIDE, PRESET_NAMES, checkPresetBindings, presetSource, type PresetName } from "@/lib/cards/presets";
 import { checkCard } from "@/lib/cards/render";
 import { pageScriptErrors } from "@/lib/ai/page-check";
-import { CARD_BODY_HEIGHT, CARD_FRAME_PADDING, CARD_HEIGHT, CARD_SIZES, CARD_SIZE_KEYS, type CardSize } from "@/lib/cards/sizes";
+import { CARD_BODY_HEIGHT, CARD_SIZES } from "@/lib/cards/sizes";
+import { CARD_SMALLEST, cellsLabel, phoneCells, type Cells } from "@/lib/home-cells";
+import { cellPixels, PREVIEW_COLUMN, spanPixels } from "@/lib/home-pack";
 import { lookAt, type Session, type Shot } from "@/lib/ai/artifact-preview";
 import { newestOnBranch } from "@/lib/ai/chat-tree";
 import { dropDraft, keepDraft } from "@/lib/ai/artifact-drafts";
-import { draftCardPath, draftPagePath, type PreviewTheme } from "@/lib/draft-preview";
+import { draftCardPath, draftPagePath, type PreviewCells, type PreviewTheme } from "@/lib/draft-preview";
 import { logError } from "@/lib/log";
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
@@ -111,9 +113,17 @@ const PAGE_SHOTS = (path: (theme: PreviewTheme) => string): Shot[] => [
   { label: "Desktop, dark", path: path("dark"), width: 1280, height: 900, full: true, root: "body", theme: "dark" },
   { label: "Phone, light", path: path("light"), width: 390, height: 844, full: true, root: "body", theme: "light" },
 ];
-const CARD_SHOTS = (path: (size: CardSize, theme: PreviewTheme) => string): Shot[] => [
-  ...CARD_SIZE_KEYS.map((size): Shot => ({ label: `${size}, dark`, path: path(size, "dark"), width: CARD_SIZES[size].width + CARD_FRAME_PADDING, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "dark" })),
-  { label: "M, light", path: path("M", "light"), width: CARD_SIZES.M.width + CARD_FRAME_PADDING, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "light" },
+const LARGEST: Cells = { w: 12, h: 8 };
+const cardShot = (label: string, cells: PreviewCells, theme: PreviewTheme, path: (cells: PreviewCells, theme: PreviewTheme) => string): Shot => {
+  const shown = cells.grid === "phone" && cells.h !== "smallest" ? phoneCells({ w: cells.w, h: cells.h }) : { w: cells.w, h: cells.h === "smallest" ? 1 : cells.h };
+  return { label, path: path(cells, theme), width: spanPixels(shown.w, PREVIEW_COLUMN[cells.grid]), height: cellPixels(shown.h), full: cells.h === "smallest", root: "[data-card]", theme };
+};
+const CARD_SHOTS = (suggested: Cells, path: (cells: PreviewCells, theme: PreviewTheme) => string): Shot[] => [
+  cardShot("Smallest, dark", { w: CARD_SMALLEST.w, h: "smallest", grid: "desktop" }, "dark", path),
+  cardShot(`Suggested ${cellsLabel(suggested)}, dark`, { ...suggested, grid: "desktop" }, "dark", path),
+  cardShot(`Largest ${cellsLabel(LARGEST)}, dark`, { ...LARGEST, grid: "desktop" }, "dark", path),
+  cardShot(`Suggested ${cellsLabel(suggested)}, light`, { ...suggested, grid: "desktop" }, "light", path),
+  cardShot(`Phone ${cellsLabel(phoneCells(suggested))}, dark`, { ...suggested, grid: "phone" }, "dark", path),
 ];
 const previewUnavailable = (cause: unknown) => { logError("ai", "artifact_preview_failed", "artifact preview failed", cause); return null; };
 
@@ -190,7 +200,7 @@ async function writePage(run: Run, input: { title: string; brief: string; querie
   return { saved: true, pageVersion: version, model, note: "The Page tab shows it now.", ...lookNote(reviewed) };
 }
 
-async function saveCard(run: Run, card: { cardId?: string; title: string; kind: "preset" | "code"; preset?: PresetName; source: string; compiled: string; queries: ArtifactQuery[]; params: CardParam[]; prompt: string; model?: string; hidden: string[] }) {
+async function saveCard(run: Run, card: { cardId?: string; title: string; kind: "preset" | "code"; preset?: PresetName; source: string; compiled: string; queries: ArtifactQuery[]; params: CardParam[]; prompt: string; model?: string; hidden: string[]; suggested: Cells }) {
   const { supabase, workspace } = run.context;
   await run.ensureActive();
   let cardId = card.cardId;
@@ -205,7 +215,8 @@ async function saveCard(run: Run, card: { cardId?: string; title: string; kind: 
   }
   const version = await nextVersion(supabase, "artifact_card_versions", "card_id", cardId, workspace.id);
   const saved = await supabase.from("artifact_card_versions").insert({ workspace_id: workspace.id, card_id: cardId, version, title: card.title, kind: card.kind, preset: card.preset ?? null,
-    source: card.source, compiled: card.compiled, queries: card.queries, params: card.params, prompt: card.prompt.slice(0, 4000), model: card.model ?? null, request_id: run.requestId });
+    source: card.source, compiled: card.compiled, queries: card.queries, params: card.params, prompt: card.prompt.slice(0, 4000), model: card.model ?? null, request_id: run.requestId,
+    suggested_w: card.suggested.w, suggested_h: card.suggested.h, legacy_size: null });
   if (saved.error) return { saved: false, errors: [saved.error.code === "23505" ? "Another change finished first; try again" : "Could not save the card"] };
   return { saved: true, cardId, version, ...card.model ? { model: card.model } : {}, note: "It shows as a draft in the Home card tab; the user adds it to Home (or updates Home) from there.", ...card.hidden.length ? { hidden: card.hidden } : {} };
 }
@@ -232,7 +243,7 @@ export function artifactTools(run: Run) {
         if (!checked.compiled) return { saved: false, errors: checked.errors };
         const bindings = checkPresetBindings(preset, parsed.data as Record<string, unknown>, checked.data);
         if (bindings.length) return { saved: false, errors: bindings };
-        return saveCard(run, { cardId, title, kind: "preset", preset, source, compiled: checked.compiled, queries, params, prompt: `${preset}: ${title}`, hidden: checked.hidden });
+        return saveCard(run, { cardId, title, kind: "preset", preset, source, compiled: checked.compiled, queries, params, prompt: `${preset}: ${title}`, hidden: checked.hidden, suggested: checked.suggested });
       },
     }),
     write_card: tool({
@@ -258,12 +269,12 @@ export function artifactTools(run: Run) {
               shots: source => {
                 const card = passed.get(source);
                 if (!card?.compiled) return null;
-                const token = keepDraft({ ...owner, kind: "card", title, trees: card.trees, params: card.state });
-                return { shots: CARD_SHOTS((size, theme) => draftCardPath(run.artifactId, token, size, theme)), done: () => dropDraft(token) };
+                const token = keepDraft({ ...owner, kind: "card", title, tree: card.tree, params: card.state });
+                return { shots: CARD_SHOTS(card.suggested, (cells, theme) => draftCardPath(run.artifactId, token, cells, theme)), done: () => dropDraft(token) };
               },
               accept: async source => { const card = await checkCard(source, queries, params, context); if (card.compiled) passed.set(source, card); return !!card.compiled; } });
             const final = passed.get(reviewed.text) ?? checked;
-            const saved = await saveCard(run, { cardId, title, kind: "code", source: reviewed.text, compiled: final.compiled ?? checked.compiled, queries, params, prompt: brief, model, hidden: [...final.hidden ?? [], ...reviewed.hiddenRows] });
+            const saved = await saveCard(run, { cardId, title, kind: "code", source: reviewed.text, compiled: final.compiled ?? checked.compiled, queries, params, prompt: brief, model, hidden: [...final.hidden ?? [], ...reviewed.hiddenRows], suggested: final.suggested ?? checked.suggested });
             return { ...saved, ...lookNote(reviewed) };
           }
           prompt = `${prompt}\n\nYour last version:\n${text}\n\nIt failed these checks; fix them and reply with the whole module again:\n${checked.errors.join("\n")}`;

@@ -20,6 +20,14 @@ export const PRESETS = {
     config: z.object({ rows: path, primary: field, secondary: field.optional(), trailing: field, limit: z.number().int().min(1).max(8).default(4) }).strict() },
 } as const;
 export type PresetName = keyof typeof PRESETS;
+const PRESET_SUGGESTED: Record<PresetName, { w: number; h: number; why: string }> = {
+  stat: { w: 4, h: 3, why: "one figure needs little room" },
+  stat_row: { w: 6, h: 3, why: "the figures sit side by side" },
+  bar_list: { w: 4, h: 6, why: "a ranked list reads best tall and narrow" },
+  trend: { w: 6, h: 4, why: "the chart needs width" },
+  progress: { w: 4, h: 4, why: "a few bars toward their targets" },
+  list: { w: 4, h: 6, why: "a list reads best tall and narrow" },
+};
 export const PRESET_NAMES = Object.keys(PRESETS) as [PresetName, ...PresetName[]];
 export const PRESET_GUIDE = PRESET_NAMES.map(name => `- ${name}: ${PRESETS[name].description}`).join("\n");
 
@@ -97,7 +105,7 @@ const TEMPLATES: Record<PresetName, string> = {
 export function presetSource(preset: PresetName, config: unknown) {
   const parsed = PRESETS[preset].config.parse(config);
   const body = TEMPLATES[preset].replace("export default function Card(", "function Body(");
-  return `const config = ${JSON.stringify(parsed)};\n${HELPERS}\n${body}\nexport default function Card(props) {
+  return `const config = ${JSON.stringify(parsed)};\nexport const suggested = ${JSON.stringify(PRESET_SUGGESTED[preset])};\n${HELPERS}\n${body}\nexport default function Card(props) {
   return <div className="flex h-full flex-col"><Controls params={props.params} /><div className="min-h-0 flex-1">{Body(props)}</div></div>;
 }\n`;
 }
