@@ -5,7 +5,7 @@ import type { CardNode } from "@/lib/cards/sandbox";
 import { cardParts, type CardPart } from "@/lib/cards/parts";
 import { COLUMN_GAP, fit, fitColumns, growHint, listHeight, minRows, PART_GAP, smallestHeight, type PartSizing, type Placed } from "@/lib/cards/fit";
 import { kitSizing, listSizing } from "@/lib/cards/kit-size";
-import { HOME_ROWS } from "@/lib/finance/dashboard";
+import { HOME_ROWS } from "@/lib/home-cells";
 import { GRID_GAP, GRID_ROW } from "@/lib/home-pack";
 import { useWidgetSlot, type WidgetFit } from "@/components/widget-frame";
 

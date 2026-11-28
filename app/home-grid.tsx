@@ -6,7 +6,7 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSe
 import { SortableContext, arrayMove, useSortable } from "@dnd-kit/sortable";
 import { GripHorizontal, MoreHorizontal, Plus, X } from "lucide-react";
 import { WidgetSlotContext, type WidgetFit, type WidgetSlot } from "@/components/widget-frame";
-import { defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/finance/dashboard";
+import { defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 import { distanceToBox, dropSide, moveWidget, type Point } from "@/lib/home-grid-drop";
 import { GRID_GAP, GRID_ROW, packHome, type Packed } from "@/lib/home-pack";
 import { useTimeout } from "@/lib/use-timeout";

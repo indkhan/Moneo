@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { DEFAULT_WIDGETS, HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
+
+export { defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 
 export const BUILTIN_WIDGETS = { overview: "Net worth", insights: "Weekly briefing", upcoming: "Coming up", spending: "Cash flow over six months, with where money came from and went",
   budgets: "Budgets", accounts: "Accounts", agents: "Agent team", history: "History of recent changes", recent: "Recent transactions", planning: "Available funds by account", goals: "Goals" };
-const DEFAULT_WIDGETS = ["overview", "insights", "upcoming", "spending", "budgets", "accounts", "agents", "history"];
 const CARD_KEY = /^card:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const isWidgetKey = (key: string) => Object.hasOwn(BUILTIN_WIDGETS, key) || CARD_KEY.test(key);
 export const dashboardLayoutSchema = z.array(z.string()).max(50)
@@ -11,8 +13,6 @@ export const dashboardLayoutSchema = z.array(z.string()).max(50)
 
 export const cardWidgetKey = (id: string) => `card:${id.toLowerCase()}`;
 export const cardIdFromKey = (key: string) => CARD_KEY.exec(key)?.[1] ?? null;
-
-export const defaultHomeItems = () => [...DEFAULT_WIDGETS];
 
 export function dashboardItems(saved: string[] | null) {
   return [...new Set(saved ?? DEFAULT_WIDGETS)].filter(isWidgetKey);
@@ -25,11 +25,6 @@ export function setWidget(items: string[], key: string, on: boolean) {
   return [...items.slice(0, at), key, ...items.slice(at)];
 }
 
-export const HOME_COLUMNS = 12;
-export const HOME_ROWS = 12;
-export const PHONE_COLUMNS = 4;
-export const PHONE_FULL_FROM = 7;
-export type Cells = { w: number; h: number };
 export const cellsSchema = z.object({ w: z.number().int().min(1).max(HOME_COLUMNS), h: z.number().int().min(1).max(HOME_ROWS) });
 
 type BuiltinWidget = keyof typeof BUILTIN_WIDGETS;
@@ -89,5 +84,3 @@ export function homeLayout(row: { items: unknown; sizes?: unknown; cells?: unkno
 export function widgetCells(key: string, cells: Partial<Record<string, Cells>>, fallback?: Cells): Cells {
   return cells[key] ?? (isBuiltinWidget(key) ? builtinCells(key) : fallback ?? { w: 6, h: LEGACY_CARD_ROWS });
 }
-
-export const phoneCells = ({ w, h }: Cells): Cells => ({ w: w >= PHONE_FULL_FROM ? PHONE_COLUMNS : PHONE_COLUMNS / 2, h });
