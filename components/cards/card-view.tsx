@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, createElement, Fragment, useContext, useEffect, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
+import { createContext, createElement, Fragment, useContext, useEffect, useMemo, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { formatCompactMoney, formatMoney } from "@/lib/finance/format";
 import type { CardNode } from "@/lib/cards/sandbox";
@@ -11,13 +11,16 @@ import { minorDigits } from "@/lib/finance/fx";
 import { useHydrated } from "@/lib/use-hydrated";
 import { canFold, foldRows, LIST_FOOTER, type ListMode } from "@/lib/cards/fit";
 import { listRowHeight } from "@/lib/cards/kit-size";
-import { WidgetFrame, WidgetFullView, WidgetNote } from "@/components/widget-frame";
+import { cardParts } from "@/lib/cards/parts";
+import { ACCENTS, isChartType, keepParts, type WidgetCustom } from "@/lib/widget-custom";
+import { useWidgetSlot, WidgetFrame, WidgetFullView, WidgetNote } from "@/components/widget-frame";
+import type { CustomizeOptions } from "@/components/widget-customize";
 import { Figure } from "@/components/figure";
 import { segment, segmentedGroup } from "@/components/segmented";
 import { CardChart, type CardChartProps } from "./card-chart";
 import { FitBox, useFitBudget } from "./fit-box";
 
-type Live = { params: ParamState[]; setParam: (name: string, value: string) => void; busy: boolean; locale?: string };
+type Live = { params: ParamState[]; setParam: (name: string, value: string) => void; busy: boolean; locale?: string; look?: WidgetCustom };
 const LiveCard = createContext<Live>({ params: [], setParam: () => {}, busy: false });
 
 function Money({ minor, currency, signed, compact, className, style }: { minor: string | number; currency: string; signed?: boolean; compact?: boolean; className?: string; style?: React.CSSProperties }) {
@@ -31,9 +34,26 @@ function Money({ minor, currency, signed, compact, className, style }: { minor: 
 }
 
 function LocalizedChart(props: CardChartProps) {
-  const { locale } = useContext(LiveCard);
+  const { locale, look } = useContext(LiveCard);
   const { chartHeight } = useFitBudget();
-  return <CardChart {...props} locale={locale} height={chartHeight ?? props.height} />;
+  const chosen = isChartType(props.type) ? look : undefined;
+  const accent = chosen?.accent && ACCENTS[chosen.accent];
+  const series = accent ? props.series.map((item, index) => index ? item : { ...item, color: accent }) : props.series;
+  return <CardChart {...props} type={chosen?.chart ?? props.type} series={series} locale={locale} height={chartHeight ?? props.height} />;
+}
+
+const humanize = (id: string) => { const words = id.replace(/[-_]+/g, " ").replace(/([a-z])([A-Z0-9])/g, "$1 $2").trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
+function hasSwitchableChart(node: CardNode): boolean {
+  if (typeof node === "string") return false;
+  if (node.type === "kit:Chart" && isChartType(node.props.type)) return true;
+  const tabs = node.type === "kit:Tabs" ? (node.props.tabs as { content: CardNode }[]).map(tab => tab.content) : [];
+  return [...node.children, ...tabs].some(hasSwitchableChart);
+}
+function customizable(tree: CardNode | null) {
+  if (!tree) return { ids: [], parts: [], charts: false };
+  const { parts, legacy } = cardParts(tree);
+  const shown = legacy ? [] : parts.map(part => ({ id: part.id, label: part.label ?? humanize(part.id) }));
+  return { ids: shown.map(part => part.id), parts: shown, charts: hasSwitchableChart(tree) };
 }
 
 type Look = { className?: string; style?: React.CSSProperties };
@@ -232,18 +252,24 @@ export function CardView({ cardId, title, tree: initialTree, error: initialError
     setView(current => ({ ...current, params }));
     void rerun(view.local, params);
   }
-  const live = { params: view.params, setParam, busy: busy || !hydrated, locale };
+  const slot = useWidgetSlot();
+  const { ids, parts, charts } = useMemo(() => customizable(view.tree), [view.tree]);
+  const known = ids.join(" "), knowParts = slot?.knowParts;
+  useEffect(() => { if (view.tree) knowParts?.(known ? known.split(" ") : []); }, [known, knowParts, view.tree]);
+  const custom = keepParts(slot?.custom, ids);
+  const options: CustomizeOptions = { parts, charts, custom };
+  const live = { params: view.params, setParam, busy: busy || !hydrated, locale, look: custom };
   const draw = (node: CardNode, key: number) => render(node, scope, key);
-  return <WidgetFrame title={title} onOpen={() => setFull(true)} ask={ask} ai busy={busy} fitted>
+  return <WidgetFrame title={title} onOpen={() => setFull(true)} ask={ask} ai busy={busy} fitted customize={options}>
     <div data-card={scope} className="relative isolate mt-3 min-h-0 flex-1 overflow-clip [contain:layout_paint_style]">
       <LiveCard.Provider value={live}>
-        {view.tree ? <FitBox tree={view.tree} render={draw} onOpen={() => setFull(true)} /> : null}
+        {view.tree ? <FitBox tree={view.tree} render={draw} onOpen={() => setFull(true)} choices={custom?.parts} /> : null}
       </LiveCard.Provider>
       {view.error && <WidgetNote kind="error">{view.error}</WidgetNote>}
     </div>
     {full && <WidgetFullView title={title} onClose={() => setFull(false)}>
       <div data-card={scope} className="relative isolate [contain:layout_paint_style]">
-        <LiveCard.Provider value={live}>{view.tree ? <FitBox tree={view.tree} render={draw} full /> : null}</LiveCard.Provider>
+        <LiveCard.Provider value={live}>{view.tree ? <FitBox tree={view.tree} render={draw} full choices={custom?.parts} /> : null}</LiveCard.Provider>
         {view.error && <WidgetNote kind="error">{view.error}</WidgetNote>}
       </div>
     </WidgetFullView>}

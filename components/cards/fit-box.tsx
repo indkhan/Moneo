@@ -3,7 +3,8 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CardNode } from "@/lib/cards/sandbox";
 import { cardParts, type CardPart } from "@/lib/cards/parts";
-import { COLUMN_GAP, fit, fitColumns, growHint, listHeight, minRows, PART_GAP, smallestHeight, type PartSizing, type Placed } from "@/lib/cards/fit";
+import { COLUMN_GAP, fit, fitColumns, growHint, listHeight, minRows, PART_GAP, smallestHeight, withChoices, type PartSizing, type Placed } from "@/lib/cards/fit";
+import type { WidgetCustom } from "@/lib/widget-custom";
 import { kitSizing, listSizing } from "@/lib/cards/kit-size";
 import { HOME_ROWS } from "@/lib/home-cells";
 import { GRID_GAP, GRID_ROW } from "@/lib/home-pack";
@@ -14,7 +15,7 @@ const FitBudget = createContext<Budget>({ rows: () => undefined, index: () => un
 export const useFitBudget = () => useContext(FitBudget);
 
 type Sized = { sizing: PartSizing; lists: number[]; chrome?: number };
-type Measured = { tree: CardNode; width: number; fonts: boolean; sizes: Map<string, Sized> };
+type Measured = { tree: CardNode; widths: string; fonts: boolean; sizes: Map<string, Sized> };
 
 function listNodes(nodes: CardNode[], found: object[] = []) {
   for (const node of nodes) {
@@ -51,7 +52,7 @@ function partsFit(sizings: PartSizing[], box: { width: number; height: number },
   return { smallest, hint };
 }
 
-export function FitBox({ tree, render, full, onOpen }: { tree: CardNode; render: (node: CardNode, key: number) => ReactNode; full?: boolean; onOpen?: () => void }) {
+export function FitBox({ tree, render, full, onOpen, choices }: { tree: CardNode; render: (node: CardNode, key: number) => ReactNode; full?: boolean; onOpen?: () => void; choices?: WidgetCustom["parts"] }) {
   const { parts, loose, legacy } = useMemo(() => cardParts(tree), [tree]);
   const lists = useMemo(() => new Map(parts.map(part => [part.id, listNodes(part.children)])), [parts]);
   const computed = useMemo(() => new Map(parts.flatMap(part => {
@@ -80,23 +81,23 @@ export function FitBox({ tree, render, full, onOpen }: { tree: CardNode; render:
     return () => { live = false; };
   }, []);
 
-  const { wide, widths } = fitColumns(box.width, parts);
+  const { wide, widths } = fitColumns(box.width, parts.filter(part => choices?.[part.id] !== "hide"));
+  const shape = widths.join(" ");
   const pending = parts.filter(part => !computed.has(part.id));
-  const measuring = box.width > 0 && pending.length > 0 && !(measured?.tree === tree && measured.width === box.width && measured.fonts === fonts);
+  const measuring = box.width > 0 && pending.length > 0 && !(measured?.tree === tree && measured.widths === shape && measured.fonts === fonts);
   useLayoutEffect(() => {
-    if (measuring && layer.current) setMeasured({ tree, width: box.width, fonts, sizes: measure(layer.current, parts, lists) });
-  }, [measuring, tree, box.width, fonts, parts, lists]);
+    if (measuring && layer.current) setMeasured({ tree, widths: shape, fonts, sizes: measure(layer.current, parts, lists) });
+  }, [measuring, tree, shape, fonts, parts, lists]);
 
   const height = full ? Infinity : box.height;
   const sized = parts.map(part => computed.get(part.id) ?? measured?.sizes.get(part.id));
   const ready = box.width > 0 && sized.every(Boolean);
   const byId = new Map(sized.flatMap(item => item ? [[item.sizing.id, item]] : []));
-  const sizings = sized.flatMap(item => {
+  const sizings = legacy ? sized.flatMap(item => {
     if (!item) return [];
-    if (!legacy) return [item.sizing];
     const least = (item.sizing.lists ?? []).reduce((sum, list) => sum + listHeight(list, minRows(list)), 0);
     return [{ ...item.sizing, base: Math.min(item.sizing.base, Math.max(0, height - least)) }];
-  });
+  }) : withChoices(sized.flatMap(item => item ? [item.sizing] : []), choices);
   const fitted = ready ? fit(sizings, box.width, height) : null;
   const slot = useWidgetSlot();
   const fitting = slot && !full && !legacy && ready ? partsFit(sizings, box, slot.cells.h) : null;

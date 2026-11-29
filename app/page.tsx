@@ -93,7 +93,7 @@ async function HomeDashboard({ context, asOf, today, accountId, resetLayout }: {
   const wealthPromise = awaitedLater(allWealthPromise.then(items => items.filter(item => !item.removed_at)));
   const sourceMetadataPromise = loadSourceCoverageMetadata(supabase, workspace.id, true);
   const wealthEventsPromise = loadWealthEvents(supabase, workspace.id);
-  const layoutPromise = Promise.resolve(supabase.from("dashboard_layouts").select("items, version, cells").eq("workspace_id", workspace.id).maybeSingle());
+  const layoutPromise = Promise.resolve(supabase.from("dashboard_layouts").select("items, version, cells, custom").eq("workspace_id", workspace.id).maybeSingle());
   const pinnedPromise = supabase.from("artifact_cards").select("id, artifact_id, title, published_version, artifacts!inner(deleted_at), artifact_card_versions(version, suggested_w, suggested_h)").eq("workspace_id", workspace.id)
     .is("deleted_at", null).is("artifacts.deleted_at", null).not("published_version", "is", null);
   const accountsPromise = awaitedLater(Promise.all([balanceEvidencePromise, sourceMetadataPromise]).then(([evidence, metadata]) =>
@@ -261,7 +261,7 @@ async function HomeDashboard({ context, asOf, today, accountId, resetLayout }: {
   return <>
     {steps.show && <FirstSteps steps={steps} />}
     <Suspense fallback={null}>{notices}</Suspense>
-    <HomeGrid editable={steps.canCustomize} version={saved.version} items={ordered} cells={cells} defaults={defaults} labels={labels} resetLayout={resetLayout}
+    <HomeGrid editable={steps.canCustomize} version={saved.version} items={ordered} cells={cells} custom={saved.custom} defaults={defaults} labels={labels} resetLayout={resetLayout}
       smallest={Object.fromEntries(keys.map(key => [key, smallestCells(key)]))} widgets={visibleWidgets} />
   </>;
 }

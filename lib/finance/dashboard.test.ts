@@ -41,11 +41,13 @@ it("keeps saved cells only for real widgets and whole cells inside the grid", ()
   expect(widgetCellsSchema.safeParse(["accounts"]).success).toBe(false);
 });
 
-it("reads a saved layout row the way Home shows it, falling back to defaults for invalid cells", () => {
+it("reads a saved layout row the way Home shows it, falling back to defaults for invalid cells and dropping invalid card customizations", () => {
   expect(homeLayout(null)).toMatchObject({ version: 0, cells: {} });
   expect(homeLayout(null)?.items).toContain("overview");
-  const saved = homeLayout({ items: ["goals", "accounts", "recent"], cells: { accounts: { w: 0, h: 4 }, recent: { w: 6, h: 2 } }, version: 7 });
-  expect(saved).toEqual({ items: ["goals", "accounts", "recent"], cells: { recent: { w: 6, h: 2 } }, version: 7 });
+  const card = "card:00000000-0000-4000-8000-000000000001", broken = "card:00000000-0000-4000-8000-000000000002";
+  const custom = { [card]: { parts: { trend: "pin" }, chart: "bar" }, [broken]: { chart: "pie" }, recent: { accent: "blue" } };
+  const saved = homeLayout({ items: ["goals", "accounts", "recent"], cells: { accounts: { w: 0, h: 4 }, recent: { w: 6, h: 2 } }, custom, version: 7 });
+  expect(saved).toEqual({ items: ["goals", "accounts", "recent"], cells: { recent: { w: 6, h: 2 } }, custom: { [card]: { parts: { trend: "pin" }, chart: "bar" } }, version: 7 });
   expect(widgetCells("accounts", saved?.cells ?? {})).toEqual(builtinCells("accounts"));
   expect(homeLayout({ items: ["goals", "goals"], version: 2 })).toBeNull();
 });
