@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canFold, fit, foldRows, growHint, LIST_FOOTER, PART_GAP, smallestHeight, type PartSizing } from "./fit";
+import { canFold, fit, foldRows, growHint, LIST_FOOTER, PART_GAP, smallestHeight, withChoices, type PartSizing } from "./fit";
 
 const headline: PartSizing = { id: "head", priority: "always", base: 60 };
 const chart: PartSizing = { id: "chart", priority: "room", base: 0, grow: { min: 80, max: 200 } };
@@ -61,5 +61,28 @@ describe("fitting parts into a card", () => {
     const parts = [headline, { ...rows(3), side: true }];
     expect(fit(parts, 600, 200).columns.map(column => column.map(placed => placed.id))).toEqual([["head"], ["rows"]]);
     expect(fit(parts, 400, 200).columns.map(column => column.map(placed => placed.id))).toEqual([["head", "rows"]]);
+  });
+});
+
+describe("the owner's pins and hides", () => {
+  const body = (cells: number) => cells * 56 + (cells - 1) * 12 - 52;
+  const extra: PartSizing = { id: "extra", priority: "large", base: 200 };
+
+  it("keeps a pinned part like an always part, even one meant only for large cards, and grows the smallest size to fit it", () => {
+    const parts = [headline, extra];
+    expect(fit(parts, 300, 400).hidden).toEqual(["extra"]);
+    const pinned = withChoices(parts, { extra: "pin" });
+    expect(fit(pinned, 300, 400).hidden).toEqual([]);
+    expect(fit(pinned, 300, 200).hidden).toEqual(["extra"]);
+    expect(smallestHeight(parts, 300, body)).toBe(2);
+    expect(smallestHeight(pinned, 300, body)).toBe(5);
+  });
+
+  it("never shows a hidden part, even an always part with room to spare, and drops it from the smallest size", () => {
+    const parts = [headline, { ...rows(5), priority: "always" as const }];
+    const hidden = withChoices(parts, { rows: "hide" });
+    expect(fit(hidden, 300, 2000).columns.flat().map(placed => placed.id)).toEqual(["head"]);
+    expect(smallestHeight(parts, 300, body)).toBe(3);
+    expect(smallestHeight(hidden, 300, body)).toBe(2);
   });
 });
