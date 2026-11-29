@@ -5,19 +5,22 @@ import Link from "next/link";
 import { MoreHorizontal, X } from "lucide-react";
 import type { Cells } from "@/lib/home-cells";
 import { cellPixels, GRID_GAP, pixelCells } from "@/lib/home-pack";
+import type { WidgetCustom } from "@/lib/widget-custom";
 import { widgetCard } from "./widget-style";
+import { WidgetCustomize, type CustomizeOptions } from "./widget-customize";
 
 export type WidgetFit = { smallest?: number; hint?: string };
-export type WidgetSlot = { label: string; cells: Cells; smallest: Cells; defaults: Cells; hide?: () => void; resetSize?: () => void; report: (fit: WidgetFit) => void };
+export type WidgetSlot = { label: string; cells: Cells; smallest: Cells; defaults: Cells; hide?: () => void; resetSize?: () => void; report: (fit: WidgetFit) => void;
+  custom?: WidgetCustom; customize?: (next: WidgetCustom | undefined, text: string) => void; knowParts?: (ids: string[]) => void };
 export const WidgetSlotContext = createContext<WidgetSlot | null>(null);
 export const useWidgetSlot = () => useContext(WidgetSlotContext);
 
 type WidgetFrameProps = {
   title: ReactNode; name?: string; label?: string; id?: string; icon?: ReactNode; meta?: ReactNode; actions?: ReactNode;
-  open?: string; onOpen?: () => void; ask?: string; ai?: boolean; busy?: boolean; loading?: boolean; fitted?: boolean; className?: string; children?: ReactNode;
+  open?: string; onOpen?: () => void; ask?: string; ai?: boolean; busy?: boolean; loading?: boolean; fitted?: boolean; customize?: CustomizeOptions; className?: string; children?: ReactNode;
 };
 
-export function WidgetFrame({ title, name, label, id, icon, meta, actions, open, onOpen, ask, ai, busy, loading, fitted, className, children }: WidgetFrameProps) {
+export function WidgetFrame({ title, name, label, id, icon, meta, actions, open, onOpen, ask, ai, busy, loading, fitted, customize, className, children }: WidgetFrameProps) {
   const heading = useId();
   const slot = useWidgetSlot();
   const named = name ?? (typeof title === "string" ? title : label) ?? slot?.label ?? "Widget";
@@ -26,7 +29,7 @@ export function WidgetFrame({ title, name, label, id, icon, meta, actions, open,
     <header className="flex min-h-7 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1">
       <h2 id={heading} className="flex min-w-0 items-center gap-2 text-sm font-medium">{icon}<span className="min-w-0 truncate">{title}</span></h2>
       {meta && <span className="min-w-0 truncate font-mono text-[11px] text-subtle max-sm:order-last max-sm:basis-full">{meta}</span>}
-      <span className="ml-auto flex shrink-0 items-center gap-2">{actions}<WidgetMenu name={named} open={open} onOpen={onOpen} ask={ask} ai={ai} /></span>
+      <span className="ml-auto flex shrink-0 items-center gap-2">{actions}<WidgetMenu name={named} open={open} onOpen={onOpen} ask={ask} ai={ai} customize={customize} /></span>
     </header>
     {loading && <p role="status" className="sr-only">Loading…</p>}
     {slot ? <FitBody slot={slot} fitted={fitted} open={open} onOpen={onOpen} className={className}>{children}</FitBody> : children}
@@ -83,9 +86,11 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
 const item = "flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-muted focus-visible:bg-muted focus-visible:outline-none disabled:opacity-40 disabled:hover:bg-transparent";
 const sized = ({ w, h }: Cells) => `${w}×${h}`;
 
-function WidgetMenu({ name, open, onOpen, ask, ai }: { name: string; open?: string; onOpen?: () => void; ask?: string; ai?: boolean }) {
+function WidgetMenu({ name, open, onOpen, ask, ai, customize }: { name: string; open?: string; onOpen?: () => void; ask?: string; ai?: boolean; customize?: CustomizeOptions }) {
   const slot = useWidgetSlot();
   const [shown, setShown] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
+  const canCustomize = slot?.customize && customize && (customize.parts.length > 1 || customize.charts) ? slot.customize : null;
   const root = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -116,10 +121,12 @@ function WidgetMenu({ name, open, onOpen, ask, ai }: { name: string; open?: stri
       {onOpen ? <button role="menuitem" type="button" onClick={onOpen} className={item}>Open full view</button>
         : open && <Link role="menuitem" href={open} className={item}>Open full view</Link>}
       {ask && <Link role="menuitem" href={ask} className={item}>Ask AI</Link>}
+      {canCustomize && <button role="menuitem" type="button" aria-haspopup="dialog" onClick={() => setCustomizing(true)} className={item}>Customize…</button>}
       {slot?.resetSize && <button role="menuitem" type="button" disabled={atDefault ?? false} onClick={slot.resetSize} className={item}>Reset to {ai ? "suggested" : "default"} size ({sized(slot.defaults)})</button>}
       {slot?.hide && <button role="menuitem" type="button" onClick={slot.hide} className={item}>Hide</button>}
       {about && <p className="border-t border-border px-2.5 pt-1.5 pb-1 text-xs text-muted-foreground">{about}</p>}
     </div>}
+    {customizing && canCustomize && customize && <WidgetCustomize name={name} options={customize} customize={canCustomize} anchor={button} onClose={() => setCustomizing(false)} />}
   </span>;
 }
 

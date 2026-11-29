@@ -5,12 +5,14 @@ export const dashboardLayouts = pgTable("dashboard_layouts", {
   workspaceId: uuid("workspace_id").primaryKey().references((): AnyPgColumn => workspaces.id, { onDelete: "cascade" }),
   items: text("items").array().notNull(),
   cells: jsonb("cells").notNull().default({}),
+  custom: jsonb("custom").notNull().default({}),
   version: integer("version").notNull().default(1),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   check("dashboard_layouts_items_check", sql`cardinality(${table.items}) <= 50`),
   check("dashboard_layouts_version_check", sql`${table.version} > 0`),
   check("dashboard_layouts_cells_check", sql`jsonb_typeof(${table.cells}) = 'object'`),
+  check("dashboard_layouts_custom_check", sql`jsonb_typeof(${table.custom}) = 'object'`),
 ]);
 
 const authUsers = pgSchema("auth").table("users", { id: uuid("id").primaryKey() });

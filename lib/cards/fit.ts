@@ -1,3 +1,5 @@
+import type { PartChoice } from "@/lib/widget-custom";
+
 export type Priority = "always" | "room" | "large";
 export type ListMode = "breakdown" | "feed";
 export type ListSizing = { rows: number; rowHeight: number; folds: boolean };
@@ -77,6 +79,10 @@ function fitColumn(parts: PartSizing[], height: number, large: boolean): Placed[
     growing = growing.filter(slot => slotHeight(slot) < (slot.part.grow?.max ?? Infinity));
   }
   return shown.map(slot => ({ id: slot.part.id, height: slotHeight(slot), rows: slot.rows }));
+}
+
+export function withChoices(parts: PartSizing[], choices: Partial<Record<string, PartChoice>> = {}): PartSizing[] {
+  return parts.flatMap(part => choices[part.id] === "hide" ? [] : choices[part.id] === "pin" ? [{ ...part, priority: "always" as const }] : [part]);
 }
 
 export function fit(parts: PartSizing[], width: number, height: number): Fitted {

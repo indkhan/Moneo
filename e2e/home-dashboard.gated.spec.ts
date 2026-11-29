@@ -1,5 +1,7 @@
 import { test, expect, type Locator, type Page, type Request } from "@playwright/test";
 import postgres from "postgres";
+import { randomUUID } from "node:crypto";
+import { compileCard } from "../lib/cards/sandbox";
 import { e2eStorageStatePath, ensureAccount, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
 
 const state = e2eStorageStatePath();
@@ -148,6 +150,79 @@ test("Home widgets are moved, resized, hidden and added back in place, and stay 
   await restored;
   await expect(goals.getByRole("heading", { name: "Goals" })).toBeVisible({ timeout: 30_000 });
   expect(await order(page)).toEqual(beforeReset);
+});
+
+const PARTS_CARD = `export default function Card() {
+  return <>
+    <Kit.Part id="total" label="Total" priority="always"><Kit.Stat label="Spent" minor="123400" currency="EUR" /></Kit.Part>
+    <Kit.Part id="trend" label="Trend" grow min={90}><Kit.Chart type="line" labels={["Jan", "Feb", "Mar"]} series={[{ name: "Spent", values: [1, 3, 2] }]} /></Kit.Part>
+    <Kit.Part id="note" label="Note" priority="large"><p style={{ margin: 0 }}>Only on large cards</p></Kit.Part>
+  </>;
+}`;
+
+test("an AI card's parts are hidden, pinned and redrawn by the owner on Home without asking the server, and Reset puts the card back", async ({ page }) => {
+  const title = `Parts QA ${randomUUID().slice(0, 8)}`;
+  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const [{ id: workspace }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
+  const [{ id: artifact }] = await db`insert into public.artifacts (workspace_id, title) values (${workspace}, ${title}) returning id`;
+  try {
+    const [{ id: cardId }] = await db`insert into public.artifact_cards (workspace_id, artifact_id, title) values (${workspace}, ${artifact}, ${title}) returning id`;
+    await db`insert into public.artifact_card_versions (workspace_id, card_id, version, title, kind, source, compiled, prompt, suggested_w, suggested_h)
+      values (${workspace}, ${cardId}, 1, ${title}, 'code', ${PARTS_CARD}, ${compileCard(PARTS_CARD)}, 'Spending with a trend', 4, 5)`;
+    await db`update public.artifact_cards set published_version = 1 where id = ${cardId}`;
+    await db`insert into public.dashboard_layouts (workspace_id, items, cells) values (${workspace}, ${["overview", `card:${cardId}`]}, ${db.json({ [`card:${cardId}`]: { w: 4, h: 5 } })})`;
+
+    await page.goto("/", { waitUntil: "networkidle" });
+    const card = page.getByRole("region", { name: title, exact: true });
+    const part = (id: string) => card.locator(`[data-part="${id}"]`);
+    await expect(part("trend")).toBeVisible({ timeout: 30_000 });
+    await expect(part("note")).toHaveCount(0);
+    const fetched: string[] = [];
+    page.on("request", request => { if (request.url().includes("/api/cards/")) fetched.push(request.url()); });
+    const panel = page.getByRole("dialog", { name: `Customize ${title}` });
+    const customize = async () => {
+      await card.getByRole("button", { name: `Options for ${title}` }).click();
+      await page.getByRole("menuitem", { name: "Customize…" }).click();
+      await expect(panel).toBeVisible();
+    };
+
+    await customize();
+    let saving = saved(page);
+    await panel.getByRole("group", { name: "Trend" }).getByRole("button", { name: "Hide" }).click();
+    await saving;
+    await expect(part("trend")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    saving = saved(page);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await saving;
+    await expect(part("trend")).toBeVisible();
+
+    await customize();
+    saving = saved(page);
+    await panel.getByRole("group", { name: "Note" }).getByRole("button", { name: "Pin" }).click();
+    await saving;
+    await expect(part("note")).toHaveText("Only on large cards");
+    saving = saved(page);
+    await panel.getByRole("group", { name: "Chart type" }).getByRole("button", { name: "Bar" }).click();
+    await saving;
+    await expect(part("trend").locator("svg rect")).toHaveCount(3);
+    expect(fetched).toEqual([]);
+
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(part("note")).toHaveText("Only on large cards", { timeout: 30_000 });
+    await expect(part("trend").locator("svg rect")).toHaveCount(3);
+
+    await page.getByRole("button", { name: "Home options" }).click();
+    saving = saved(page);
+    await page.getByRole("menuitem", { name: "Reset Home layout" }).click();
+    await saving;
+    await expect(part("note")).toHaveCount(0);
+    await expect(part("trend").locator("svg polyline")).toHaveCount(1);
+  } finally {
+    await db`delete from public.artifacts where id = ${artifact}`;
+    await db.end();
+  }
 });
 
 test("a long press drags a widget on a phone, and a swipe still scrolls", async ({ browser }) => {

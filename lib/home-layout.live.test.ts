@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { Database } from "@/lib/database";
+import { homeLayout } from "@/lib/finance/dashboard";
 
 const enabled = process.env.RUN_HOME_LAYOUT_DB_TESTS === "1";
 let db: ReturnType<typeof postgres>;
@@ -91,4 +92,21 @@ it.skipIf(!enabled)("publishes a card and places it on Home in one step, applyin
   users.push(stranger);
   await db`insert into auth.users(id,email) values(${stranger},${`qa-${stranger}@example.invalid`})`;
   expect((await ownerClient(stranger).rpc("publish_home_card", { p_card_id: id, p_target_version: 1 })).error?.message).toMatch(/Card not found/);
+});
+
+it.skipIf(!enabled)("keeps the owner's card customizations with the layout, rejects a malformed column and drops a card's customizations when it leaves Home", { timeout: 30_000 }, async () => {
+  const { user, workspace, artifact } = await owner();
+  const client = ownerClient(user);
+  const key = await card(workspace, artifact, { versions: [[6, 4]] });
+  const id = key.slice("card:".length);
+  await db`insert into public.dashboard_layouts(workspace_id,items) values(${workspace},${["overview"]})`;
+  expect((await client.rpc("publish_home_card", { p_card_id: id, p_target_version: 1 })).error).toBeNull();
+  const custom = { [key]: { parts: { chart: "pin", rows: "hide" }, chart: "bar", accent: "violet" } };
+  expect((await client.from("dashboard_layouts").update({ custom }).eq("workspace_id", workspace)).error).toBeNull();
+  const { data } = await client.from("dashboard_layouts").select("items, cells, custom, version").eq("workspace_id", workspace).single();
+  expect(homeLayout(data)?.custom).toEqual(custom);
+  expect((await client.from("dashboard_layouts").update({ custom: [] }).eq("workspace_id", workspace)).error?.code).toBe("23514");
+
+  expect((await client.rpc("unpublish_home_card", { p_card_id: id })).error).toBeNull();
+  expect((await db<{ custom: unknown }[]>`select custom from public.dashboard_layouts where workspace_id=${workspace}`)[0]?.custom).toEqual({});
 });

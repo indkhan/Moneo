@@ -1,7 +1,7 @@
 import type { Priority } from "./fit";
 import type { CardNode } from "./sandbox";
 
-export type CardPart = { id: string; priority: Priority; grow?: boolean; side?: boolean; min?: number; max?: number; children: CardNode[] };
+export type CardPart = { id: string; label?: string; priority: Priority; grow?: boolean; side?: boolean; min?: number; max?: number; children: CardNode[] };
 export const LEGACY_PART = "card";
 
 export const topLevel = (tree: CardNode) => typeof tree !== "string" && tree.type === "#fragment" ? tree.children : [tree];

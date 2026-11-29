@@ -17,30 +17,34 @@ import { saveHomeLayout } from "./dashboard-actions";
 
 beforeEach(() => { fixture.writes = []; fixture.result = { data: { version: 4 }, error: null }; vi.mocked(revalidatePath).mockClear(); vi.mocked(refresh).mockClear(); });
 
-it("saves the grid's order and cells against the version it loaded, without re-rendering Home", async () => {
-  await expect(saveHomeLayout(3, ["accounts", "overview"], { accounts: { w: 6, h: 4 }, overview: { w: 20, h: 4 }, unknown: { w: 4, h: 4 } })).resolves.toEqual({ version: 4 });
-  expect(fixture.writes).toEqual([{ op: "update", values: expect.objectContaining({ items: ["accounts", "overview"], cells: { accounts: { w: 6, h: 4 } }, version: 4 }), version: 3 }]);
+const CARD = "card:00000000-0000-4000-8000-000000000001", GONE = "card:00000000-0000-4000-8000-000000000002";
+
+it("saves the grid's order, cells and card customizations against the version it loaded, without re-rendering Home", async () => {
+  const custom = { [CARD]: { parts: { chart: "pin", list: "hide" }, chart: "bar", accent: "blue" }, [GONE]: { chart: "area" }, accounts: { chart: "bar" } };
+  await expect(saveHomeLayout(3, ["accounts", CARD, "overview"], { accounts: { w: 6, h: 4 }, overview: { w: 20, h: 4 }, unknown: { w: 4, h: 4 } }, custom)).resolves.toEqual({ version: 4 });
+  expect(fixture.writes).toEqual([{ op: "update", values: expect.objectContaining({ items: ["accounts", CARD, "overview"], cells: { accounts: { w: 6, h: 4 } },
+    custom: { [CARD]: { parts: { chart: "pin", list: "hide" }, chart: "bar", accent: "blue" } }, version: 4 }), version: 3 }]);
   expect(revalidatePath).not.toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
 });
 
 it("refreshes Home only when a widget was added, so its content arrives", async () => {
-  await saveHomeLayout(3, ["accounts", "goals"], {}, true);
+  await saveHomeLayout(3, ["accounts", "goals"], {}, {}, true);
   expect(refresh).toHaveBeenCalledOnce();
 });
 
 it("creates the first layout and reports another tab's save instead of overwriting it", async () => {
   fixture.result = { data: { version: 1 }, error: null };
-  await expect(saveHomeLayout(0, ["goals"], {})).resolves.toEqual({ version: 1 });
+  await expect(saveHomeLayout(0, ["goals"], {}, {})).resolves.toEqual({ version: 1 });
   expect(fixture.writes[0]).toMatchObject({ op: "insert", values: { workspace_id: "workspace", items: ["goals"], cells: {} } });
   fixture.result = { data: null, error: { code: "23505" } };
-  await expect(saveHomeLayout(0, ["goals"], {})).resolves.toEqual({ error: "Home changed in another tab" });
+  await expect(saveHomeLayout(0, ["goals"], {}, {})).resolves.toEqual({ error: "Home changed in another tab" });
   fixture.result = { data: null, error: null };
-  await expect(saveHomeLayout(2, ["goals"], {})).resolves.toEqual({ error: "Home changed in another tab" });
+  await expect(saveHomeLayout(2, ["goals"], {}, {})).resolves.toEqual({ error: "Home changed in another tab" });
 });
 
 it("rejects widgets that do not exist or appear twice", async () => {
-  await expect(saveHomeLayout(1, ["goals", "goals"], {})).rejects.toThrow();
-  await expect(saveHomeLayout(1, ["constructor"], {})).rejects.toThrow();
+  await expect(saveHomeLayout(1, ["goals", "goals"], {}, {})).rejects.toThrow();
+  await expect(saveHomeLayout(1, ["constructor"], {}, {})).rejects.toThrow();
   expect(fixture.writes).toEqual([]);
 });

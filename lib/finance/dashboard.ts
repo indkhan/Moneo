@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CARD_SMALLEST, DEFAULT_WIDGETS, HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
+import { ACCENT_NAMES, CHART_TYPES, PART_CHOICES, type HomeCustom, type WidgetCustom } from "@/lib/widget-custom";
 
 export { CARD_SMALLEST, defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 
@@ -57,14 +58,27 @@ export const widgetCellsSchema = z.record(z.string(), z.unknown()).transform(sav
     return isWidgetKey(key) && cells.success ? [[key, cells.data] as const] : [];
   })));
 
+const PART_ID = /^[A-Za-z][\w-]{0,60}$/;
+const widgetCustomSchema = z.object({
+  parts: z.record(z.string().regex(PART_ID), z.enum(PART_CHOICES)).refine(parts => Object.keys(parts).length <= 50).optional(),
+  chart: z.enum(CHART_TYPES).optional(),
+  accent: z.enum(ACCENT_NAMES).optional(),
+}).strict();
+export const homeCustomSchema = z.record(z.string(), z.unknown()).transform((saved): HomeCustom =>
+  Object.fromEntries(Object.entries(saved).flatMap(([key, value]) => {
+    const custom = widgetCustomSchema.safeParse(value);
+    return cardIdFromKey(key) && custom.success ? [[key, custom.data satisfies WidgetCustom] as const] : [];
+  })));
+
 export const widgetLabel = (key: BuiltinWidget) => BUILTIN_WIDGETS[key].split(",")[0];
 
-export function homeLayout(row: { items: unknown; cells?: unknown; version?: number } | null) {
+export function homeLayout(row: { items: unknown; cells?: unknown; custom?: unknown; version?: number } | null) {
   const items = row ? dashboardLayoutSchema.safeParse(row.items) : null;
   if (items && !items.success) return null;
   const shown = dashboardItems(items?.data ?? null);
   const cells = widgetCellsSchema.safeParse(row?.cells ?? {}).data ?? {};
-  return { items: shown, cells, version: row?.version ?? 0 };
+  const custom = homeCustomSchema.safeParse(row?.custom ?? {}).data ?? {};
+  return { items: shown, cells, custom, version: row?.version ?? 0 };
 }
 
 export function widgetCells(key: string, cells: Partial<Record<string, Cells>>, fallback?: Cells): Cells {

@@ -533,14 +533,14 @@ isOneToOne: false
                   ]
                 },"dashboard_layouts": {
                   Row: {
-                    "cells": NonNullable<Json>,"items": (string)[],"updated_at": string,"version": number,"workspace_id": string
+                    "cells": NonNullable<Json>,"custom": NonNullable<Json>,"items": (string)[],"updated_at": string,"version": number,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cells"?: NonNullable<Json>,"items": (string)[],"updated_at"?: string,"version"?: number,"workspace_id": string
+                    "cells"?: NonNullable<Json>,"custom"?: NonNullable<Json>,"items": (string)[],"updated_at"?: string,"version"?: number,"workspace_id": string
                   }
                   Update: {
-                    "cells"?: NonNullable<Json>,"items"?: (string)[],"updated_at"?: string,"version"?: number,"workspace_id"?: string
+                    "cells"?: NonNullable<Json>,"custom"?: NonNullable<Json>,"items"?: (string)[],"updated_at"?: string,"version"?: number,"workspace_id"?: string
                   }
                   Relationships: [
                     {

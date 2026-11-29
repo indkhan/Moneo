@@ -10,10 +10,11 @@ import { defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } fro
 import { distanceToBox, dropSide, moveWidget, type Point } from "@/lib/home-grid-drop";
 import { GRID_GAP, GRID_ROW, packHome, type Packed } from "@/lib/home-pack";
 import { useTimeout } from "@/lib/use-timeout";
+import { homeCustom, type HomeCustom, type WidgetCustom } from "@/lib/widget-custom";
 import { saveHomeLayout, setWidgetCells } from "./dashboard-actions";
 import { SectionFallback } from "./section-fallback";
 
-type Layout = { items: string[]; cells: Record<string, Cells> };
+type Layout = { items: string[]; cells: Record<string, Cells>; custom: HomeCustom };
 type Drag = { id: string; from: string[]; clone: HTMLElement; width: number; height: number; touch: boolean };
 type Notice = { text: string; action?: { label: string; run: () => void } };
 type Saved = { version: number } | { error: string };
@@ -29,8 +30,8 @@ const same = (a: Cells, b: Cells) => a.w === b.w && a.h === b.h;
 const sized = ({ w, h }: Cells) => `${w}×${h}`;
 const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
 
-export function HomeGrid({ version, editable, items, cells, widgets, labels, defaults, smallest, resetLayout }: HomeGridProps) {
-  const [layout, setLayout] = useState<Layout>({ items, cells });
+export function HomeGrid({ version, editable, items, cells, custom, widgets, labels, defaults, smallest, resetLayout }: HomeGridProps) {
+  const [layout, setLayout] = useState<Layout>({ items, cells, custom });
   const currentLayout = useRef(layout);
   useLayoutEffect(() => { currentLayout.current = layout; }, [layout]);
   const saved = useRef(version);
@@ -49,6 +50,7 @@ export function HomeGrid({ version, editable, items, cells, widgets, labels, def
   const rects = useRef(new Map<string, { x: number; y: number }>());
   const skip = useRef<string | null>(null);
   const pointer = useRef<Point | null>(null);
+  const known = useRef<Record<string, string[]>>({});
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
@@ -105,7 +107,7 @@ export function HomeGrid({ version, editable, items, cells, widgets, labels, def
     });
   }
   const explicit = (next: Layout) => Object.fromEntries(next.items.map(key => [key, savedCells(key, next)]));
-  const persist = (next: Layout, added = false) => save(() => saveHomeLayout(saved.current, next.items, explicit(next), added));
+  const persist = (next: Layout, added = false) => save(() => saveHomeLayout(saved.current, next.items, explicit(next), homeCustom(next.custom, next.items, known.current), added));
   function change(next: Layout, added = false) { remember(); setLayout(next); persist(next, added); }
   const undoable = (text: string, before: Layout, added = false) => setNotice({ text, action: { label: "Undo", run: () => {
     setNotice(null);
@@ -231,16 +233,17 @@ export function HomeGrid({ version, editable, items, cells, widgets, labels, def
   function hide(key: string) {
     const before = layout;
     setSelected(null);
-    const cells = { ...layout.cells };
+    const cells = { ...layout.cells }, custom = { ...layout.custom };
     delete cells[key];
-    change({ items: layout.items.filter(item => item !== key), cells });
+    delete custom[key];
+    change({ items: layout.items.filter(item => item !== key), cells, custom });
     setNotice({ text: `${labels[key] ?? "Widget"} hidden`, action: { label: "Undo", run: () => {
       setNotice(null);
       const current = currentLayout.current;
       const items = current.items.filter(item => item !== key);
       items.splice(Math.min(before.items.indexOf(key), items.length), 0, key);
       setAdding(current => current.includes(key) ? current : [...current, key]);
-      change({ items, cells: { ...current.cells, [key]: savedCells(key, before) } }, true);
+      change({ items, cells: { ...current.cells, [key]: savedCells(key, before) }, custom: { ...current.custom, [key]: before.custom[key] } }, true);
     } } });
   }
   function add(key: string) {
@@ -252,11 +255,19 @@ export function HomeGrid({ version, editable, items, cells, widgets, labels, def
     setMenu(null);
     const before = currentLayout.current;
     const builtins = defaultHomeItems(), at = builtins.indexOf("overview") + 1;
-    const next = { items: [...builtins.slice(0, at), ...before.items.filter(key => key.startsWith(CARD_KEY)), ...builtins.slice(at)], cells: { ...defaults } };
+    const next = { items: [...builtins.slice(0, at), ...before.items.filter(key => key.startsWith(CARD_KEY)), ...builtins.slice(at)], cells: { ...defaults }, custom: {} };
     setAdding(current => [...new Set([...current, ...next.items.filter(key => !Object.hasOwn(widgets, key))])]);
     change(next, true);
     undoable("Home layout reset", before, true);
   }
+  function customize(key: string, next: WidgetCustom | undefined, text: string) {
+    const before = currentLayout.current, custom = { ...before.custom };
+    if (next) custom[key] = next;
+    else delete custom[key];
+    change({ ...before, custom });
+    undoable(text, before);
+  }
+  const knowParts = useCallback((key: string, ids: string[]) => { known.current[key] = ids; }, []);
   useTimeout(() => {
     if (editable) reset();
     history.replaceState(history.state, "", "/");
@@ -301,6 +312,7 @@ export function HomeGrid({ version, editable, items, cells, widgets, labels, def
       <div ref={grid} className="grid auto-rows-[56px] grid-cols-4 gap-3 lg:grid-cols-12">
         {[...placed, ...blank].map(card => <Widget key={card.key} blank={empty.includes(card.key)} onEmpty={reportEmpty} id={card.key} label={labels[card.key] ?? "Widget"} placed={card} saved={savedCells(card.key)} defaults={defaults[card.key] ?? FALLBACK} least={least(card.key)}
           hint={fits[card.key]?.hint} lifted={drag?.id === card.key} selected={selected === card.key || customizing} resizing={resizing?.key === card.key} report={report}
+          custom={layout.custom[card.key]} onCustomize={(next, text) => customize(card.key, next, text)} knowParts={knowParts}
           onHide={() => hide(card.key)} onReset={() => resize(card.key, defaults[card.key] ?? FALLBACK)} onMoveKey={event => moveKey(card.key, event)}
           onResizeStart={event => startResize(card.key, event)} onResizeKey={event => resizeKey(card.key, event)}>
           {widgets[card.key] ?? <SectionFallback title={labels[card.key] ?? "Widget"} />}
@@ -320,11 +332,11 @@ export function HomeGrid({ version, editable, items, cells, widgets, labels, def
   </DndContext>;
 }
 
-type WidgetProps = { blank: boolean; onEmpty: (key: string, empty: boolean) => void; id: string; label: string; placed: Packed; saved: Cells; defaults: Cells; least: Cells; hint?: string; lifted: boolean; selected: boolean; resizing: boolean; children: ReactNode;
+type WidgetProps = { custom?: WidgetCustom; onCustomize: (next: WidgetCustom | undefined, text: string) => void; knowParts: (key: string, ids: string[]) => void; blank: boolean; onEmpty: (key: string, empty: boolean) => void; id: string; label: string; placed: Packed; saved: Cells; defaults: Cells; least: Cells; hint?: string; lifted: boolean; selected: boolean; resizing: boolean; children: ReactNode;
   report: (key: string, fit: WidgetFit) => void; onHide: () => void; onReset: () => void; onMoveKey: (event: KeyboardEvent) => void;
   onResizeStart: (event: ReactPointerEvent<HTMLElement>) => void; onResizeKey: (event: KeyboardEvent) => void };
 
-function Widget({ blank, onEmpty, id, label, placed, saved, defaults, least, hint, lifted, selected, resizing, children, report, onHide, onReset, onMoveKey, onResizeStart, onResizeKey }: WidgetProps) {
+function Widget({ custom, onCustomize, knowParts, blank, onEmpty, id, label, placed, saved, defaults, least, hint, lifted, selected, resizing, children, report, onHide, onReset, onMoveKey, onResizeStart, onResizeKey }: WidgetProps) {
   const { setNodeRef, setActivatorNodeRef, listeners, attributes } = useSortable({ id });
   const node = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
@@ -337,11 +349,12 @@ function Widget({ blank, onEmpty, id, label, placed, saved, defaults, least, hin
     return () => observer.disconnect();
   }, [id, onEmpty]);
   const [keyed, setKeyed] = useState(false);
-  const actions = useRef({ onHide, onReset });
-  useLayoutEffect(() => { actions.current = { onHide, onReset }; });
+  const actions = useRef({ onHide, onReset, onCustomize });
+  useLayoutEffect(() => { actions.current = { onHide, onReset, onCustomize }; });
   const { w, h } = placed, cells = { w, h }, { w: leastW, h: leastH } = least;
   const slot = useMemo<WidgetSlot>(() => ({ label, cells: { w, h }, smallest: { w: leastW, h: leastH }, defaults, report: fit => report(id, fit),
-    hide: () => actions.current.onHide(), resetSize: () => actions.current.onReset() }), [id, label, w, h, leastW, leastH, defaults, report]);
+    hide: () => actions.current.onHide(), resetSize: () => actions.current.onReset(),
+    custom, customize: (next, text) => actions.current.onCustomize(next, text), knowParts: ids => knowParts(id, ids) }), [id, label, w, h, leastW, leastH, defaults, report, custom, knowParts]);
   const { onTouchStart, onMouseDown } = (listeners ?? {}) as Record<string, (event: SyntheticEvent) => void>;
   const tools = `transition-opacity ${lifted ? "invisible" : selected || resizing || keyed ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`;
   const phone = phoneCells(cells);
