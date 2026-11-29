@@ -1,0 +1,44 @@
+{
+  "cli_version": "0.12.1",
+  "checkpoint_id": "01M8KH7N61KT3T7PJFCY4HX4YS",
+  "strategy": "manual-commit",
+  "branch": "t3/home-grid-ai-widgets",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "app/cash-flow-view.tsx",
+    "app/home-trend-chart.tsx",
+    "app/insights/panel.tsx",
+    "components/chart.tsx",
+    "components/widget-frame.tsx"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 21693,
+    "cache_read_tokens": 2302821,
+    "output_tokens": 9558,
+    "api_call_count": 17
+  },
+  "redaction": {
+    "replacements": 27,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 4,
+      "credentialed_uri": 0,
+      "entropy": 17,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
