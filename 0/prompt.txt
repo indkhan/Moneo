@@ -1,0 +1,31 @@
+i have to make a launch video for moneo. You can go full control and make the video as you like. I want this video to be the most elaborately, insanely amazing video someone has ever seen, with all sorts of graphics, transitions, whatever you want. I believe you can make it amazing because you have taste and you have the ability. Good luck, Claude.
+build it as per the current release that is there already 
+you can use any skills if you want and any way to build it
+
+---
+
+the olddata it has looks weird and fake make it look like real data also for the artifacts aswell make what u think will look the most flashly dont get infuenced by other videos u have to make the full decison and u are the director with full control
+
+---
+
+<task-notification>
+<task-id>b3yzjk2td</task-id>
+<tool-use-id>toolu_016Nn4yWSanoz978Wo5gHaRJ</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\b22f843e96e2c09f\60147f75-9d2d-4731-ba36-76a2fac59096\tasks\b3yzjk2td.output</output-file>
+<status>completed</status>
+<summary>Background command "Install promo project dependencies" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Continue where you left off.
+
+---
+
+<task-notification>
+<task-id>b56wt7rr5</task-id>
+<tool-use-id>toolu_017QVhzJP6A9PiTB8KCwKazD</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\b22f843e96e2c09f\60147f75-9d2d-4731-ba36-76a2fac59096\tasks\b56wt7rr5.output</output-file>
+<status>completed</status>
+<summary>Background command "Render the full launch video" completed (exit code 0)</summary>
+</task-notification>
