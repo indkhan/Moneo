@@ -6,7 +6,7 @@ import { RotateCcw } from "lucide-react";
 import type { WidgetFit } from "@/components/widget-frame";
 import { CardCells } from "@/components/cards/card-cells";
 import { CARD_SMALLEST, cellsLabel, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
-import { cellPixels, GRID_GAP, GRID_ROW, PREVIEW_COLUMN } from "@/lib/home-pack";
+import { cellPixels, GRID_GAP, GRID_ROW, PREVIEW_COLUMN, spanPixels } from "@/lib/home-pack";
 import { resizeCardVersion } from "../actions";
 
 const PHONE_COLUMNS = 4;
@@ -14,7 +14,7 @@ const PHONE_BELOW = 640;
 const same = (a: Cells, b: Cells) => a.w === b.w && a.h === b.h;
 const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
 const notSaved = () => ({ error: "The new size could not be saved; try again" });
-const line = "color-mix(in oklab, var(--color-border) 70%, transparent)";
+const line = "color-mix(in oklab, var(--color-border) 45%, transparent)";
 
 type Props = { cardId: string; version: number; label: string; suggested: Cells; original: Cells; home: Cells | null; children: ReactNode };
 
@@ -40,7 +40,7 @@ export function CardResizer({ cardId, version, label, suggested, original, home,
 
   const phone = width > 0 && width < PHONE_BELOW;
   const columns = phone ? PHONE_COLUMNS : HOME_COLUMNS;
-  const column = width ? Math.min(PREVIEW_COLUMN.desktop, (width - GRID_GAP * (columns - 1)) / columns) : PREVIEW_COLUMN.desktop;
+  const column = phone ? (width - GRID_GAP * (columns - 1)) / columns : PREVIEW_COLUMN.desktop;
   const least: Cells = { w: CARD_SMALLEST.w, h: Math.max(CARD_SMALLEST.h, fit.smallest ?? CARD_SMALLEST.h) };
   const wanted = dragging ?? (pending ? saving : null) ?? suggested;
   const shown = { w: wanted.w, h: Math.max(wanted.h, least.h) };
@@ -92,24 +92,27 @@ export function CardResizer({ cardId, version, label, suggested, original, home,
   }
 
   const reset = same(suggested, original) ? undefined : () => save(original);
-  const guides = { minHeight: cellPixels(shown.h + 2), backgroundImage: `repeating-linear-gradient(to right, ${line} 0 1px, transparent 1px ${column + GRID_GAP}px), repeating-linear-gradient(to bottom, ${line} 0 1px, transparent 1px ${GRID_ROW + GRID_GAP}px)` };
+  const guides = { width: spanPixels(HOME_COLUMNS, column), minHeight: cellPixels(shown.h + 2),
+    backgroundImage: `repeating-linear-gradient(to right, transparent 0 ${column}px, ${line} ${column}px ${column + GRID_GAP}px), repeating-linear-gradient(to bottom, transparent 0 ${GRID_ROW}px, ${line} ${GRID_ROW}px ${GRID_ROW + GRID_GAP}px)` };
   const status = pending ? `Saving ${cellsLabel(shown)}…` : error;
   return <div className="flex min-w-0 flex-col gap-3">
     <div role="group" aria-label={`Size of ${label}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-xs">
       <span className="font-mono text-foreground">{cellsLabel(phone ? phoneCells(shown) : shown)}{phone ? " on a phone" : ""}{shown.w <= least.w && shown.h <= least.h ? " · smallest" : ""}</span>
-      <span className="text-muted-foreground">Suggested {cellsLabel(original)}{home && !same(home, shown) ? ` · Home shows it at ${cellsLabel(home)}` : ""}</span>
+      <span className="text-muted-foreground">{same(shown, original) ? "Suggested size" : `Suggested ${cellsLabel(original)}`}{home && !same(home, shown) ? ` · Home shows it at ${cellsLabel(home)}` : ""}</span>
       {fit.hint && <span className="min-w-0 truncate text-muted-foreground">{fit.hint}</span>}
       <button type="button" disabled={!reset || pending} onClick={reset} className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-lg px-2 font-medium hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent">
         <RotateCcw className="size-3.5" aria-hidden="true" />Reset to suggested</button>
       {status && <p role="status" className="basis-full text-muted-foreground">{status}</p>}
     </div>
-    <div ref={area} className="min-w-0 rounded-lg" style={phone ? undefined : guides}>
+    <div ref={area} className="min-w-0 overflow-x-auto pb-1">
+      <div style={phone ? undefined : guides}>
       <div className={`relative w-fit max-w-full ${dragging ? "rounded-xl outline-2 outline-brand" : ""}`}>
         <CardCells label={label} cells={phone ? phoneCells(shown) : shown} column={column} defaults={original} onFit={onFit} resetSize={reset}>{children}</CardCells>
         {!phone && <button type="button" aria-label={`Resize ${label}, now ${cellsLabel(shown)}`} title="Drag to resize, or use the arrow keys. Saves a new version." disabled={pending}
           onPointerDown={startResize} onKeyDown={resizeKey}
           className="absolute right-0 bottom-0 z-30 flex size-6 cursor-nwse-resize touch-none items-end justify-end rounded-br-xl p-1 disabled:opacity-40">
           <span aria-hidden="true" className="size-3 border-r-2 border-b-2 border-muted-foreground/70 hover:border-brand" /></button>}
+      </div>
       </div>
     </div>
   </div>;
