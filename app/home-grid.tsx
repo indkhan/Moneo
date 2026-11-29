@@ -321,7 +321,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
         </Widget>)}
       </div>
     </SortableContext>
-    <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" }}>
+    <DragOverlay className="pointer-events-none" dropAnimation={{ duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" }}>
       {drag && <div ref={node => { if (node && !node.firstChild) node.append(drag.clone); }} style={{ width: drag.width, height: drag.height }}
         className="pointer-events-none rotate-[0.6deg] scale-[1.02] cursor-grabbing rounded-2xl shadow-2xl ring-1 ring-border [&>*]:h-full [&>*>section]:h-full" />}
     </DragOverlay>

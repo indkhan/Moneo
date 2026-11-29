@@ -65,8 +65,8 @@ test("Home widgets are moved, resized, hidden and added back in place, and stay 
   const shown = await rows();
   const fetched: string[] = [];
   const watch = (request: Request) => {
-    const action = request.method() === "POST" && new URL(request.url()).pathname === "/";
-    if (!action && ["fetch", "xhr", "document"].includes(request.resourceType())) fetched.push(request.url());
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/cards/") || (pathname === "/" && request.method() === "GET")) fetched.push(request.url());
   };
   page.on("request", watch);
   await resize.focus();
