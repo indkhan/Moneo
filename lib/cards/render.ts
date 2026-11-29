@@ -77,12 +77,12 @@ export async function checkCard(source: string, queries: ArtifactQuery[], params
   for (const end of ["min", "max"] as const) {
     const moved = Object.fromEntries(params.flatMap((param): [string, number | boolean][] => param.kind === "number" ? [[param.name, param[end]]] : param.kind === "toggle" ? [[param.name, !param.default]] : []));
     if (!Object.keys(moved).length) break;
-    try { sanitizeTree(await runCard(compiled, { data, params: { ...values, ...moved } }), { scope: CHECK_SCOPE }); }
+    try { sanitizeTree(await runCard(compiled, { data, params: { ...values, ...moved } }, { sizeless: true }), { scope: CHECK_SCOPE }); }
     catch (cause) { errors.push(`With sliders at their ${end} and switches flipped (${JSON.stringify(moved)}): ${cause instanceof Error ? cause.message : String(cause)}`); }
   }
   let tree: CardNode | null = null, suggested: Suggested | null = null;
   try {
-    tree = sanitizeTree(await runCard(compiled, { data, params: values }), { scope: CHECK_SCOPE });
+    tree = sanitizeTree(await runCard(compiled, { data, params: values }, { sizeless: true }), { scope: CHECK_SCOPE });
     const declared = cardSuggestion(await cardExport(compiled, "suggested"));
     if (declared.success) suggested = declared.data;
     else errors.push(declared.error);

@@ -58,10 +58,15 @@ ${body}
   }
 }
 
-export async function runCard(compiled: string, props: CardProps): Promise<CardNode> {
+export const SIZE_PROP_GONE = "The card reads the size prop, which no longer exists: build the whole widget once with Kit.Part priorities and let Home fit it, and drop every size branch";
+
+export async function runCard(compiled: string, props: CardProps, { sizeless = false } = {}): Promise<CardNode> {
+  const input = JSON.stringify(JSON.stringify(props));
   return await evaluate(compiled, `const Card = module.exports.default || exports.default;
       if (typeof Card !== "function") throw new Error("The card must export a default function");
-      return JSON.stringify(h(Card, JSON.parse(${JSON.stringify(JSON.stringify(props))})));`) as CardNode;
+      ${sizeless ? `const props = Object.assign(JSON.parse(${input}), { children: [] });
+      Object.defineProperty(props, "size", { enumerable: false, get() { throw new Error(${JSON.stringify(SIZE_PROP_GONE)}); } });
+      return JSON.stringify(Card(props));` : `return JSON.stringify(h(Card, JSON.parse(${input})));`}`) as CardNode;
 }
 
 export async function cardExport(compiled: string, name: string): Promise<unknown> {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compileCard, runCard } from "./sandbox";
+import { SIZE_PROP_GONE } from "./engine";
 import { CardTreeError, sanitizeTree, scopeCss } from "./tree";
 import { cardParts, declaredParts } from "./parts";
 import { resolveParams } from "./params";
@@ -181,6 +182,17 @@ describe("presets", () => {
     const hidden = await checkCard(`export const suggested = { w: 4, h: 3, why: "small" };
 export default function Card() { return <p>no control</p>; }`, [], month, context);
     expect(hidden.errors).toEqual(['Declared params without a <Kit.Param name="…" /> control: month']);
+  });
+
+  it("refuses an edited card that still branches on the old size prop, so it is never saved without the size it reads", async () => {
+    const context = { settings: { timezone: "UTC" }, workspace: { locale: "en" } } as never;
+    const suggested = `export const suggested = { w: 4, h: 3, why: "small" };
+`;
+    const old = await checkCard(`${suggested}export default function Card({ data, size }) { return <p>{size === "S" ? "small" : "large"}</p>; }`, [], [], context);
+    expect(old.errors).toEqual([expect.stringContaining(SIZE_PROP_GONE)]);
+    const spread = await checkCard(`${suggested}const Inner = ({ data }) => <p>ok</p>;
+export default function Card(props) { return <Inner {...props} />; }`, [], [], context);
+    expect(spread.errors).toEqual([]);
   });
 
   it("counts the data rows a card's code leaves out before Kit.List can fit them, whether or not it says so", async () => {
