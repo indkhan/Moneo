@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moneo People Deep Dive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Moneo's own tokens (app/globals.css), light and dark. */
+:root {
+  --bg: #f4f3ee; --card: #ffffff; --fg: #141413; --muted: #ecebe5; --muted-fg: #5c5d58; --border: #e2e0d8;
+  --brand: #4a6400; --brand-soft: #f0f7dc; --brand-solid: #cbf26b; --brand-ink: #141413;
+  --ai: #5b45c9; --ai-soft: #f1eeff; --ai-border: #d6cffb;
+  --warn: #a8441c; --warn-soft: #fff1ea; --danger: #b42318; --danger-soft: #fef3f2;
+  --blue: #2a78d6; --blue-soft: #eaf2fc;
+  --shadow: 0 1px 0 rgba(20,20,19,.03), 0 18px 40px -28px rgba(20,20,19,.28);
+  --sans: "Geist", ui-sans-serif, system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+  --display: "Bricolage Grotesque", "Geist", sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0f1011; --card: #16171a; --fg: #eeece6; --muted: #1d1e22; --muted-fg: #a3a39e; --border: #24262a;
+  --brand: #cbf26b; --brand-soft: #1c2410; --brand-solid: #cbf26b; --brand-ink: #141413;
+  --ai: #b8a6ff; --ai-soft: #1a1922; --ai-border: #3d3760;
+  --warn: #ff9a76; --warn-soft: #2a1b14; --danger: #ff7a6b; --danger-soft: #2e1614;
+  --blue: #6aa8f0; --blue-soft: #14202e;
+  --shadow: 0 1px 0 rgba(0,0,0,.2), 0 18px 40px -28px rgba(0,0,0,.8);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; }
+body { font: 17px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+code, .mono { font-family: var(--mono); }
+
+/* A fixed 1600×900 stage, scaled to the window, so it records the same at any size. */
+#stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; transform-origin: center; display: flex; background: var(--bg); transition: background .3s; }
+
+/* Left rail, like Moneo's main navigation. */
+.rail { width: 96px; flex: none; display: flex; flex-direction: column; align-items: center; padding: 22px 0; gap: 4px; border-right: 1px solid var(--border); }
+.logo { width: 44px; height: 44px; border-radius: 50%; background: var(--brand-solid); color: var(--brand-ink); display: grid; place-items: center; font: 700 22px var(--display); margin-bottom: 14px; }
+.rail button { all: unset; cursor: pointer; width: 76px; padding: 6px 0 5px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--muted-fg); font-size: 10.5px; line-height: 1.15; text-align: center; }
+.rail button b { font: 500 12px var(--mono); width: 26px; height: 22px; border-radius: 8px; display: grid; place-items: center; }
+.rail button:hover { color: var(--fg); }
+.rail button[aria-current="true"] { background: var(--muted); color: var(--fg); }
+.rail button[aria-current="true"] b { background: var(--fg); color: var(--bg); }
+
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.top { height: 72px; flex: none; display: flex; align-items: center; gap: 18px; padding: 0 52px; border-bottom: 1px solid var(--border); }
+.crumb { font: 500 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted-fg); }
+.crumb strong { color: var(--fg); font-weight: 500; }
+.progress { flex: 1; height: 4px; border-radius: 9px; background: var(--muted); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--brand); border-radius: 9px; transition: width .4s ease; }
+.keys { font-size: 12px; color: var(--muted-fg); display: flex; gap: 10px; align-items: center; }
+kbd { font: 500 11px var(--mono); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; background: var(--card); color: var(--fg); }
+
+.scenes { position: relative; flex: 1; }
+.scene { position: absolute; inset: 0; padding: 40px 52px 36px; display: none; flex-direction: column; }
+.scene.on { display: flex; animation: enter .45s ease both; }
+@keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+
+/* Step reveals: anything with data-s shows once the scene reaches that step. */
+[data-s] { opacity: 0; transform: translateY(10px); transition: opacity .45s ease, transform .45s ease; }
+[data-s].shown { opacity: 1; transform: none; }
+svg [data-s] { transform: none; }
+.draw { stroke-dasharray: 600; stroke-dashoffset: 600; transition: stroke-dashoffset .8s ease, opacity .2s; }
+.draw.shown { stroke-dashoffset: 0; }
+
+.eyebrow { font: 500 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted-fg); margin: 0 0 10px; }
+h1, h2 { font-family: var(--display); letter-spacing: -.025em; margin: 0; font-weight: 600; }
+h1 { font-size: 92px; line-height: .98; }
+h2 { font-size: 46px; line-height: 1.05; margin-bottom: 8px; }
+.lede { font-size: 21px; color: var(--muted-fg); max-width: 60ch; margin: 0; }
+.head { margin-bottom: 26px; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 22px 24px; box-shadow: var(--shadow); }
+.card h3 { margin: 0 0 6px; font: 600 21px/1.2 var(--display); letter-spacing: -.01em; }
+.card p { margin: 0; color: var(--muted-fg); font-size: 15.5px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; padding: 4px 9px; border-radius: 99px; margin-bottom: 10px; background: var(--muted); color: var(--muted-fg); }
+.p-ai { background: var(--ai-soft); color: var(--ai); }
+.p-brand { background: var(--brand-soft); color: var(--brand); }
+.p-warn { background: var(--warn-soft); color: var(--warn); }
+.p-danger { background: var(--danger-soft); color: var(--danger); }
+.p-blue { background: var(--blue-soft); color: var(--blue); }
+.code { font: 13.5px/1.6 var(--mono); background: var(--muted); border-radius: 14px; padding: 16px 18px; margin: 0; white-space: pre; color: var(--fg); overflow: hidden; }
+.code .k { color: var(--ai); } .code .s { color: var(--brand); } .code .c { color: var(--muted-fg); } .code .n { color: var(--warn); }
+.grid { display: grid; gap: 18px; }
+.g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g5 { grid-template-columns: repeat(5, 1fr); }
+.big { font: 600 44px/1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.tag-line { margin-top: auto; font: 500 22px/1.35 var(--display); letter-spacing: -.01em; border-left: 4px solid var(--brand); padding: 4px 0 4px 18px; }
+.tag-line span { color: var(--muted-fg); }
+ul.ticks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+ul.ticks li { padding-left: 28px; position: relative; font-size: 16px; }
+ul.ticks li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 14px; height: 14px; border-radius: 5px; background: var(--brand-soft); border: 1.5px solid var(--brand); }
+ul.ticks.x li::before { background: var(--danger-soft); border-color: var(--danger); }
+
+/* Scene 1 */
+.hero { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px; align-items: center; flex: 1; }
+.stack-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 34px; }
+.stack-tags span { font: 500 13px var(--mono); border: 1px solid var(--border); background: var(--card); padding: 6px 12px; border-radius: 99px; color: var(--muted-fg); }
+.mock { position: relative; height: 560px; }
+.mock .card { position: absolute; }
+.slider { height: 6px; border-radius: 9px; background: var(--muted); position: relative; margin: 14px 0 6px; }
+.slider i { position: absolute; left: 0; top: 0; bottom: 0; width: 46%; border-radius: 9px; background: var(--brand); }
+.slider b { position: absolute; left: 46%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--card); border: 2px solid var(--brand); }
+.example { position: absolute; right: 0; bottom: -6px; font: 500 11px var(--mono); color: var(--muted-fg); letter-spacing: .08em; text-transform: uppercase; }
+
+/* Diagrams */
+.diagram { position: relative; flex: 1; }
+.node { position: absolute; background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px 18px; box-shadow: var(--shadow); }
+.node h4 { margin: 0 0 4px; font: 600 19px/1.2 var(--display); letter-spacing: -.01em; }
+.node p { margin: 0; font-size: 14px; color: var(--muted-fg); line-height: 1.45; }
+.node .mono { font-size: 12.5px; color: var(--muted-fg); display: block; margin-top: 8px; line-height: 1.55; }
+.node.ai { border-color: var(--ai-border); }
+.node.hl { border-color: var(--brand); }
+.lane { position: absolute; left: 0; font: 500 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted-fg); display: flex; align-items: center; gap: 10px; }
+.lane::after { content: ""; width: 1100px; height: 1px; background: var(--border); }
+svg.wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+svg.wires path { fill: none; stroke: var(--muted-fg); stroke-width: 2; }
+svg.wires path.ai { stroke: var(--ai); }
+svg.wires path.brand { stroke: var(--brand); }
+svg.wires path.danger { stroke: var(--danger); stroke-dasharray: 6 6; }
+svg.wires text { font: 500 12px var(--mono); fill: var(--muted-fg); }
+
+/* Sandbox nesting */
+.nest { border: 1.5px solid var(--border); border-radius: 22px; padding: 18px 20px 20px; background: var(--card); }
+.nest .nest { background: var(--bg); margin-top: 14px; }
+.nest .nest .nest { background: var(--card); border-color: var(--brand); border-width: 2px; }
+.nest-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.nest-title h4 { margin: 0; font: 600 18px var(--display); }
+.nest-title code { font-size: 12.5px; color: var(--muted-fg); }
+.hdr { font: 12.5px/1.6 var(--mono); color: var(--muted-fg); margin-top: 8px; }
+.hdr b { color: var(--fg); font-weight: 500; }
+.exits { display: grid; gap: 9px; }
+.exit { display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 11px 14px; }
+.exit span:first-child { font: 500 14px var(--mono); text-decoration: line-through; text-decoration-color: var(--danger); text-decoration-thickness: 2px; }
+.exit span:last-child { font-size: 14px; color: var(--muted-fg); }
+
+/* Pipeline row */
+.pipe { display: flex; align-items: stretch; gap: 0; }
+.pipe .card { flex: 1; padding: 18px; }
+.pipe .arrow { width: 34px; flex: none; display: grid; place-items: center; color: var(--muted-fg); font-size: 22px; }
+.pipe .card h3 { font-size: 18px; }
+.pipe .card p { font-size: 14px; }
+
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 15.5px; }
+th { text-align: left; font: 500 11.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted-fg); padding: 0 16px 10px; }
+td { padding: 16px; border-top: 1px solid var(--border); vertical-align: top; }
+td:first-child { font-weight: 600; width: 30%; }
+td:nth-child(2) { color: var(--muted-fg); width: 22%; }
+tbody tr { background: var(--card); }
+
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; flex: 1; }
+.timeline { display: grid; gap: 12px; }
+.day { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; }
+.day small { display: block; font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted-fg); }
+.day strong { font: 600 18px var(--display); }
+.day code { font-size: 14px; }
+.arrowtxt { color: var(--brand); font-weight: 600; }
+
+.loop { position: relative; width: 620px; height: 430px; }
+.callout { background: var(--ai-soft); border: 1px solid var(--ai-border); color: var(--fg); border-radius: 16px; padding: 14px 18px; font-size: 15px; }
+.callout b { color: var(--ai); }
+.close-big { font: 600 74px/1.02 var(--display); letter-spacing: -.035em; max-width: 16ch; }
+.close-big em { font-style: normal; color: var(--brand); }
+:root[data-theme="dark"] .close-big em { color: var(--brand-solid); }
+
+/* Small tables inside cards */
+table.mini { margin-top: 8px; font-size: 14.5px; }
+table.mini th { padding: 0 10px 5px; text-align: right; }
+table.mini td { padding: 5px 10px; width: auto; text-align: right; color: var(--fg); font-family: var(--mono); font-weight: 400; }
+table.mini td:first-child { text-align: left; font-family: var(--sans); width: 46%; color: var(--muted-fg); }
+table.mini tr.sum td { font-weight: 600; color: var(--fg); background: var(--brand-soft); }
+table.mini td.warn { color: var(--warn); } table.mini td.good { color: var(--brand); }
+table.paths td { padding: 9px 0; width: auto; font-weight: 400; color: var(--muted-fg); font-size: 14px; }
+table.paths td:first-child { width: 58%; color: var(--fg); }
+table.paths code { font-size: 13px; }
+tbody tr[data-s] td:first-child { width: 28%; }
+.scene[data-short="Problems"] td { padding-top: 12px; padding-bottom: 12px; }
+
+.hide-rail .rail { display: none; }
+
+/* People deep dive */
+.row { display: flex; align-items: center; gap: 12px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font: 500 14px var(--sans); border: 1px solid var(--border); background: var(--card); border-radius: 99px; padding: 6px 12px; }
+.chip.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip.ai { background: var(--ai-soft); color: var(--ai); border-color: var(--ai-border); }
+.chip.ok { background: var(--brand-soft); color: var(--brand); border-color: transparent; }
+.chip.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font: 600 14px var(--display); flex: none; }
+.a1 { background: #cbf26b; color: #141413; } .a2 { background: #d6cffb; color: #2a1f6b; } .a3 { background: #ffd7c2; color: #6b2a10; } .a0 { background: var(--fg); color: var(--bg); }
+.line { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--border); font-size: 15.5px; }
+.line:first-of-type { border-top: 0; }
+.line small { display: block; color: var(--muted-fg); font-size: 13px; }
+.amt { font: 600 17px var(--mono); font-variant-numeric: tabular-nums; }
+.amt.good { color: var(--brand); } .amt.warn { color: var(--warn); }
+:root[data-theme="dark"] .amt.good, :root[data-theme="dark"] .p-brand { color: var(--brand-solid); }
+.src { font: 500 12px var(--mono); color: var(--blue); }
+.btn { display: inline-flex; align-items: center; justify-content: center; font: 500 14px var(--sans); border-radius: 10px; padding: 8px 14px; border: 1px solid var(--border); background: var(--card); }
+.btn.solid { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.btn.brand { background: var(--brand-solid); color: var(--brand-ink); border-color: transparent; }
+.flow { display: flex; align-items: center; gap: 0; }
+.flow .node { position: static; flex: 1; }
+.flow .arrow { width: 44px; flex: none; text-align: center; color: var(--muted-fg); font-size: 26px; }
+.q { background: var(--muted); border-radius: 14px; padding: 12px 16px; font: 500 15px var(--sans); text-align: center; }
+.big2 { font: 600 34px/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.month { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px 20px; }
+.month h4 { margin: 0 0 10px; font: 600 18px var(--display); }
+.bar { height: 14px; border-radius: 9px; background: var(--muted); overflow: hidden; display: flex; margin: 8px 0; }
+.bar i { display: block; height: 100%; }
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted-fg); }
+.legend b { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.four { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.col-title { font: 500 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted-fg); margin: 0 0 12px; }
+.silent li::before { background: var(--ai-soft) !important; border-color: var(--ai) !important; }
+.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 26px; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: baseline; font-size: 16px; }
+.steps li::before { content: counter(s, decimal-leading-zero); font: 500 13px var(--mono); color: var(--brand); }
+.qr { width: 92px; height: 92px; border-radius: 10px; background:
+  conic-gradient(from 90deg at 25% 25%, var(--fg) 25%, transparent 0) 0 0/18px 18px, var(--card); border: 6px solid var(--card); outline: 1px solid var(--border); }
+.receipt { font: 14px/1.7 var(--mono); background: var(--card); border: 1px dashed var(--border); border-radius: 14px; padding: 14px 16px; }
+.receipt div { display: grid; grid-template-columns: 1fr auto 34px; gap: 10px; align-items: center; }
+.receipt .av { width: 24px; height: 24px; font-size: 11px; }
+.size { font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted-fg); margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <nav class="rail" aria-label="Chapters">
+    <div class="logo" aria-hidden="true">m</div>
+  </nav>
+  <div class="main">
+    <header class="top">
+      <div class="crumb" id="crumb"></div>
+      <div class="progress"><i id="bar"></i></div>
+      <div class="keys"><kbd>←</kbd><kbd>→</kbd> page <kbd>D</kbd> theme <kbd>F</kbd> full screen</div>
+    </header>
+    <div class="scenes">
+
+
+<!-- 1 · Title -->
+<section class="scene" data-title="People and shared money" data-short="Intro">
+  <div class="hero">
+    <div>
+      <p class="eyebrow">Moneo · plan · issue #354</p>
+      <h1>People and shared money</h1>
+      <p class="lede" style="margin-top:22px;font-size:24px">Say who a purchase was for. Moneo works out who owes what, notices when they pay you back, and only bothers you when it isn't sure.</p>
+      <div class="stack-tags">
+        <span>Split with people</span><span>Many payments ↔ many purchases</span><span>Bank matching</span><span>Cash</span><span>Recurring bills</span><span>Calm AI</span>
+      </div>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <div class="card" style="left:10px;top:30px;width:560px">
+        <span class="pill">Wealth · People</span>
+        <div class="row" style="justify-content:space-between"><div class="row"><span class="av a1">A</span><h3 style="margin:0">Ali owes you</h3></div><span class="big2">€79</span></div>
+        <div style="margin-top:14px">
+          <div class="line"><span class="av a0" style="font-size:11px">🛒</span><div>Baraka · Nov 20<small>€29 of €87 · <span class="src">↗ transaction</span></small></div><span class="amt">€29</span></div>
+          <div class="line"><span class="av a0" style="font-size:11px">€</span><div>Cash · Nov 22<small>you said in chat “gave Ali 50 cash” · <span class="src">↗ chat</span></small></div><span class="amt">€50</span></div>
+          <div class="line"><span class="av a0" style="font-size:11px">✓</span><div>Lidl · Nov 12<small>paid back Nov 24 · <span class="chip ai" style="padding:1px 8px;font-size:11px">✓ AI</span> · Undo</small></div><span class="amt good">€0</span></div>
+        </div>
+        <div class="row" style="margin-top:14px"><span class="btn solid">Settle</span><span class="btn">Copy reminder</span><span class="btn">Lend more</span></div>
+      </div>
+      <div class="card" style="left:300px;top:390px;width:300px" data-s="3">
+        <span class="pill p-ai">Home</span>
+        <p style="color:var(--fg)">Owed to you <b>€137</b> · You owe <b>€12</b></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · The idea -->
+<section class="scene" data-title="The idea" data-short="Idea">
+  <div class="head"><p class="eyebrow">Two building blocks</p><h2>Who it was for, and what paid it back</h2>
+    <p class="lede">Everything else (people, Home, net worth, chat) only reads these two.</p></div>
+  <div class="flow" style="margin-top:10px">
+    <div class="node" data-s="1"><span class="pill">Purchase</span><h4>Baraka · €87</h4><p>Your bank or cash, unchanged</p></div>
+    <div class="arrow" data-s="2">→</div>
+    <div class="node hl" data-s="2"><span class="pill p-brand">1 · Split</span><h4>Who was it for?</h4><p>Me €29 · Ali €29 · Sara €29</p></div>
+    <div class="arrow" data-s="3">→</div>
+    <div class="node" data-s="3"><span class="pill p-warn">Owes you</span><h4>Ali €29 · Sara €29</h4><p>One line each, with its source</p></div>
+    <div class="arrow" data-s="4">→</div>
+    <div class="node hl" data-s="4"><span class="pill p-brand">2 · Payback</span><h4>What closed it?</h4><p>Bank · cash · offset · forgive · elsewhere</p></div>
+    <div class="arrow" data-s="5">→</div>
+    <div class="node" data-s="5"><span class="pill p-blue">Person</span><h4>Ali owes €0</h4><p>History kept, every step undoable</p></div>
+  </div>
+  <div class="three" style="margin-top:40px">
+    <div class="card" data-s="6"><h3>Works both ways</h3><p>“Ali owes me” and “I owe Ali” are the same kind of line. Netting and overpaying fall out for free.</p></div>
+    <div class="card" data-s="7"><h3>Any source</h3><p>A bank purchase, a cash gift, something you said in chat or voice, a monthly bill.</p></div>
+    <div class="card" data-s="8"><h3>Replaces “Lent to X”</h3><p>The manual wealth entries go away. One system, no duplicates.</p></div>
+  </div>
+  <p class="tag-line" data-s="9">Your share is your spending. Their share is money owed to you. <span>Never both.</span></p>
+</section>
+
+<!-- 3 · Split a purchase -->
+<section class="scene" data-title="Split a purchase" data-short="Split">
+  <div class="head"><p class="eyebrow">Transactions · drawer</p><h2>One normal Split, people first</h2>
+    <p class="lede">At a merchant you've split before, it opens already filled in. One tap to save.</p></div>
+  <div class="two" style="flex:1">
+    <div class="card" data-s="1">
+      <div class="row" style="justify-content:space-between"><h3>Baraka · Nov 20</h3><span class="big2">€87.00</span></div>
+      <div class="row" style="margin:14px 0 6px;flex-wrap:wrap"><span class="chip on">Flatmates</span><span class="chip on">Ali</span><span class="chip on">Sara</span><span class="chip">Jonas</span><span class="chip">+ Add person</span></div>
+      <div class="line"><span class="av a0">Me</span><div>Me (the rest)<small>Groceries</small></div><span class="amt">€29.00</span></div>
+      <div class="line"><span class="av a1">A</span><div>Ali</div><span class="amt">€29.00</span></div>
+      <div class="line"><span class="av a2">S</span><div>Sara</div><span class="amt">€29.00</span></div>
+      <div class="row" style="margin-top:12px"><span class="chip on">Evenly</span><span class="chip">By %</span><span class="chip">By receipt</span><span style="flex:1"></span><span class="btn brand">Save</span></div>
+      <p style="margin-top:14px;color:var(--fg)">You €29 · Ali owes €29 · Sara owes €29</p>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="card" data-s="2"><span class="pill">By receipt</span><h3>Tap an item, pick a person</h3>
+        <div class="receipt" style="margin-top:10px">
+          <div><span>Rice 5 kg</span><span>12.40</span><span class="av a1">A</span></div>
+          <div><span>Chicken</span><span>18.90</span><span class="av a0">Me</span></div>
+          <div><span>Snacks</span><span>6.20</span><span class="av a2">S</span></div>
+          <div style="color:var(--muted-fg)"><span>Discount −2.00</span><span>pro rata</span><span></span></div>
+        </div>
+        <p style="margin-top:8px">The AI reads the receipt. The maths is exact code, and any rounding cent goes to Me.</p></div>
+      <div class="card" data-s="3"><span class="pill p-ai">Gets smarter</span><h3>“Always split Baraka with Flatmates?”</h3><p>Offered after the second time. Can fix earlier Baraka purchases too. A rent split asks “Every month?”.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · Many to many -->
+<section class="scene" data-title="Many payments, many purchases" data-short="Flexible">
+  <div class="head"><p class="eyebrow">No fixed shapes</p><h2>Any payment can close any lines</h2>
+    <p class="lede">Several purchases, one payment. Someone paying for a friend. All fine.</p></div>
+  <div class="diagram" style="flex:none;height:430px">
+    <svg class="wires" viewBox="0 0 1400 430">
+      <path class="draw" data-s="2" d="M280 50 C410 50 410 26 540 26"/>
+      <path class="draw" data-s="2" d="M280 50 C410 50 410 111 540 111"/>
+      <path class="draw" data-s="2" d="M280 215 C410 215 410 196 540 196"/>
+      <path class="draw" data-s="2" d="M280 380 C410 380 410 281 540 281"/>
+      <path class="draw" data-s="2" d="M280 380 C410 380 410 366 540 366"/>
+      <path class="draw brand" data-s="3" d="M840 26 C970 26 970 47 1100 47"/>
+      <path class="draw brand" data-s="3" d="M840 196 C970 196 970 47 1100 47"/>
+      <path class="draw brand" data-s="4" d="M840 281 C970 281 970 215 1100 215"/>
+      <path class="draw ai" data-s="4" d="M840 111 C970 111 970 215 1100 215"/>
+      <path class="draw brand" data-s="5" d="M840 366 C970 366 970 377 1100 377"/>
+    </svg>
+    <div class="node" style="left:0;top:10px;width:280px" data-s="1"><h4>Baraka · €87</h4><p>Nov 20 · you paid</p></div>
+    <div class="node" style="left:0;top:175px;width:280px" data-s="1"><h4>Lidl · €40</h4><p>Nov 12 · you paid</p></div>
+    <div class="node" style="left:0;top:340px;width:280px" data-s="1"><h4>Cinema · €36</h4><p>Nov 25 · you paid</p></div>
+    <div class="node" style="left:540px;top:0;width:300px;padding:8px 16px" data-s="2"><div class="row"><span class="av a1">A</span><b>Ali owes €29</b><span style="color:var(--muted-fg);font-size:13px">Baraka</span></div></div>
+    <div class="node" style="left:540px;top:85px;width:300px;padding:8px 16px" data-s="2"><div class="row"><span class="av a2">S</span><b>Sara owes €29</b><span style="color:var(--muted-fg);font-size:13px">Baraka</span></div></div>
+    <div class="node" style="left:540px;top:170px;width:300px;padding:8px 16px" data-s="2"><div class="row"><span class="av a1">A</span><b>Ali owes €20</b><span style="color:var(--muted-fg);font-size:13px">Lidl</span></div></div>
+    <div class="node" style="left:540px;top:255px;width:300px;padding:8px 16px" data-s="2"><div class="row"><span class="av a1">A</span><b>Ali owes €12</b><span style="color:var(--muted-fg);font-size:13px">Cinema</span></div></div>
+    <div class="node" style="left:540px;top:340px;width:300px;padding:8px 16px" data-s="2"><div class="row"><span class="av a2">S</span><b>Sara owes €12</b><span style="color:var(--muted-fg);font-size:13px">Cinema</span></div></div>
+    <div class="node hl" style="left:1100px;top:0;width:300px" data-s="3"><h4>Ali → you · €49</h4><p>One bank payment, two purchases</p></div>
+    <div class="node ai" style="left:1100px;top:155px;width:300px" data-s="4"><h4>Ali → you · €41</h4><p>His cinema + <b style="color:var(--ai)">Sara's Baraka</b>: paid by Ali, closes Sara's line</p></div>
+    <div class="node hl" style="left:1100px;top:335px;width:300px" data-s="5"><h4>Sara · €12 cash</h4><p>Cash counts too</p></div>
+  </div>
+  <div class="four" style="margin-top:auto">
+    <div class="card" data-s="6"><h3>Part now, rest later</h3><p>The line stays partly open.</p></div>
+    <div class="card" data-s="7"><h3>Overpaid</h3><p>“You owe Ali €5 (he overpaid)”.</p></div>
+    <div class="card" data-s="8"><h3>Netting</h3><p>Owes €30, you owe €10: €20 closes both.</p></div>
+    <div class="card" data-s="9"><h3>Forgive</h3><p>Becomes your spending, that month.</p></div>
+  </div>
+</section>
+
+<!-- 5 · Money comes in -->
+<section class="scene" data-title="When a friend pays you" data-short="Payback">
+  <div class="head"><p class="eyebrow">Incoming payment</p><h2>Certain? It's done. Not sure? It waits.</h2></div>
+  <div class="flow">
+    <div class="node" data-s="1"><span class="pill">Bank</span><h4>+€49 · “A. KHAN”</h4><p>Arrives with a bank sync</p></div>
+    <div class="arrow" data-s="2">→</div>
+    <div class="node" data-s="2"><span class="pill p-blue">Who is it?</span><h4>Certain only via</h4><p>reference <code>MON-7K2</code> · IBAN · a name you confirmed before</p></div>
+    <div class="arrow" data-s="3">→</div>
+    <div class="node" data-s="3"><span class="pill p-blue">What fits?</span><h4>Exactly one set</h4><p>of Ali's open lines adds up to €49, same currency</p></div>
+  </div>
+  <div class="three" style="margin-top:34px">
+    <div class="card" style="border-color:var(--brand)" data-s="4"><span class="pill p-brand">Yes to both</span><h3>Settled by itself</h3><p>Shows “✓ AI” on the payment and on Ali, with one-tap Undo. Listed in the activity log.</p></div>
+    <div class="card" style="border-color:var(--ai-border)" data-s="5"><span class="pill p-ai">Close, not certain</span><h3>One line on the payment</h3><p>“Ali paying back Baraka €29? ✓”. Ali's lines pre-ticked oldest first. Also waits in To check.</p></div>
+    <div class="card" data-s="6"><span class="pill">No match</span><h3>Stays income</h3><p>Nobody asks. A gift is just money in. You can still link it any time.</p></div>
+  </div>
+  <div class="card" style="margin-top:22px;display:flex;gap:22px;align-items:center" data-s="7">
+    <div class="qr" aria-hidden="true"></div>
+    <div><h3>The reminder makes the next match certain</h3><p>“Hi Ali, €79 for Baraka (Nov 20) and cash (Nov 22)” + your IBAN + a SEPA QR code + reference <code>MON-7K2</code>. When the money comes back with that reference, there's no guessing, even with two friends called Ali.</p></div>
+  </div>
+</section>
+
+<!-- 6 · Where it counts -->
+<section class="scene" data-title="Where the money counts" data-short="Totals">
+  <div class="head"><p class="eyebrow">Spending, income, net worth</p><h2>Your share, in the month it happened</h2></div>
+  <div class="two" style="flex:1">
+    <div class="grid" style="align-content:start">
+      <div class="month" data-s="1"><h4>November</h4>
+        <p style="margin:0;color:var(--muted-fg)">Baraka €87 paid by you</p>
+        <div class="bar"><i style="width:33%;background:var(--brand)"></i><i style="width:67%;background:var(--warn-soft)"></i></div>
+        <div class="legend"><span><b style="background:var(--brand)"></b>Groceries €29 (yours)</span><span><b style="background:var(--warn-soft)"></b>€58 owed to you, not spending</span></div></div>
+      <div class="month" data-s="2"><h4>December</h4>
+        <p style="margin:0;color:var(--muted-fg)">Ali sends €29, Sara sends €29</p>
+        <div class="bar"><i style="width:100%;background:var(--muted)"></i></div>
+        <div class="legend"><span>Income €0 · budgets unchanged · owed to you goes to €0</span></div></div>
+      <div class="callout" data-s="3"><b>Past months only change for a reason you can see:</b> a split saved later, a forgive, or a refund. The budget shows it: “November groceries −€29 · split with Ali”.</div>
+    </div>
+    <table data-s="4">
+      <thead><tr><th>Where</th><th></th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td>Spending, budgets</td><td>only yours</td><td>Your share, purchase month</td></tr>
+        <tr><td>Income</td><td>never</td><td>A payback is not income</td></tr>
+        <tr><td>Net worth</td><td>once</td><td>+ owed to you, − you owe. “Includes €137 owed to you”</td></tr>
+        <tr><td>Forecast</td><td>when dated</td><td>Expected paybacks from monthly shares</td></tr>
+        <tr><td>Someone paid for you</td><td>yours</td><td>Your spending that month; paying them back isn't spending again</td></tr>
+        <tr><td>Chat, voice, artifacts</td><td>same numbers</td><td>They read the same lines</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 7 · People on Wealth -->
+<section class="scene" data-title="People" data-short="People">
+  <div class="head"><p class="eyebrow">Wealth · People (replaces “Lent to …”)</p><h2>Every euro shows where it came from</h2></div>
+  <div class="two" style="flex:1">
+    <div class="card" data-s="1">
+      <div class="line"><span class="av a1">A</span><div><b>Ali owes you</b><small>oldest 3 weeks</small></div><div class="row"><span class="amt">€79</span><span class="btn">Settle</span><span class="btn">Remind</span></div></div>
+      <div class="line"><span class="av a2">S</span><div><b>Sara owes you</b><small>reminded Nov 26</small></div><div class="row"><span class="amt">€58</span><span class="btn">Settle</span><span class="btn">Remind</span></div></div>
+      <div class="line"><span class="av a3">J</span><div><b>You owe Jonas</b><small>dinner he paid · Nov 18</small></div><div class="row"><span class="amt warn">€12</span><span class="btn">Pay</span></div></div>
+      <div class="line"><span class="av a0">F</span><div><b>Flatmates</b><small>group · rent half each</small></div><div class="row"><span class="chip">group</span></div></div>
+    </div>
+    <div class="card" data-s="2"><span class="pill">Ali · statement</span>
+      <div class="line"><span class="av a0" style="font-size:11px">🛒</span><div>Baraka · Nov 20<small>€29 of €87 · <span class="src">↗ transaction</span></small></div><span class="amt">€29</span></div>
+      <div class="line"><span class="av a0" style="font-size:11px">€</span><div>Cash · Nov 22<small>you said in chat “gave Ali 50 cash” · <span class="src">↗ chat</span></small></div><span class="amt">€50</span></div>
+      <div class="line"><span class="av a0" style="font-size:11px">↻</span><div>Rent · Dec 1<small>half of €900 · <span class="src">↗ recurring</span></small></div><span class="amt">€450</span></div>
+      <div class="line"><span class="av a0" style="font-size:11px">✓</span><div>Paid back · Dec 2<small>bank · <span class="src">↗ transaction</span> · ✓ AI · Undo</small></div><span class="amt good">−€450</span></div>
+      <div class="line"><span class="av a0" style="font-size:11px">⋯</span><div style="color:var(--muted-fg)">as “A. KHAN” · merged · Undo merge</div><span></span></div>
+      <div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="btn solid">Settle all</span><span class="btn">Copy reminder</span><span class="btn">Lend / I owe</span><span class="btn">Merge</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 · Home -->
+<section class="scene" data-title="On Home" data-short="Home">
+  <div class="head"><p class="eyebrow">Home card · snapped grid sizes</p><h2>A glance, then one tap to the person</h2></div>
+  <div class="grid" style="grid-template-columns:300px 520px 1fr;align-items:start">
+    <div data-s="1"><p class="size">Small</p><div class="card"><span class="pill">People</span><p style="color:var(--fg);font-size:17px">Owed to you <b>€137</b><br>You owe <b>€12</b></p></div></div>
+    <div data-s="2"><p class="size">Medium</p><div class="card"><div class="row" style="justify-content:space-between"><span class="pill">People</span><span class="chip ai">2 to check</span></div>
+      <p style="color:var(--fg)">Owed to you <b>€137</b> · You owe <b>€12</b></p>
+      <div class="line"><span class="av a1">A</span><div>Ali</div><div class="row"><span class="amt">€79</span><span class="chip warn">3 wk</span></div></div>
+      <div class="line"><span class="av a2">S</span><div>Sara</div><div class="row"><span class="amt">€58</span><span class="chip">1 wk</span></div></div>
+      <div class="line"><span class="av a3">J</span><div>Jonas</div><span class="amt warn">−€12</span></div></div></div>
+    <div data-s="3"><p class="size">Large</p><div class="card"><div class="row" style="justify-content:space-between"><span class="pill">People</span><span class="chip ai">2 to check</span></div>
+      <div class="two"><div>
+        <div class="line"><span class="av a1">A</span><div>Ali</div><div class="row"><span class="amt">€79</span><span class="btn">Remind</span></div></div>
+        <div class="line"><span class="av a2">S</span><div>Sara</div><div class="row"><span class="amt">€58</span><span class="btn">Remind</span></div></div>
+        <div class="line"><span class="av a3">J</span><div>Jonas</div><span class="amt warn">−€12</span></div></div>
+        <div><p class="col-title">Recent</p>
+        <div class="line"><span class="av a1">A</span><div>Paid back €29<small>Baraka · ✓ AI · Undo</small></div><span></span></div>
+        <div class="line"><span class="av a2">S</span><div>Paid €12 cash<small>Cinema</small></div><span></span></div></div></div></div></div>
+  </div>
+  <p class="tag-line" data-s="4">Empty: “Split a purchase to track who owes you.” <span>Net worth and Spending cards use the same numbers.</span></p>
+</section>
+
+<!-- 9 · Recurring and trips -->
+<section class="scene" data-title="Bills and trips" data-short="Recurring">
+  <div class="head"><p class="eyebrow">Set it once</p><h2>Monthly bills and trips split themselves</h2></div>
+  <div class="two" style="flex:1">
+    <div class="card" data-s="1"><span class="pill p-brand">Recurring</span><h3>Rent €900 · Ali pays half</h3>
+      <div class="timeline" style="margin-top:14px">
+        <div class="day"><div><small>Dec 1</small><strong>Rent −€900</strong></div><span>Ali owes €450 opens by itself</span></div>
+        <div class="day"><div><small>Dec 2</small><strong>Ali +€450</strong></div><span class="arrowtxt">✓ AI settled · expected, exact</span></div>
+        <div class="day"><div><small>Forecast</small><strong>Your rent €450</strong></div><span>Only your half counts</span></div>
+      </div></div>
+    <div class="card" data-s="2"><span class="pill p-blue">Trip or household</span><h3>Barcelona · with Flatmates</h3>
+      <p style="margin-top:8px">Everything tagged with the trip is split with the group by default. Change any one purchase in the drawer.</p>
+      <div class="line"><span class="av a0" style="font-size:11px">✈</span><div>Flights €360<small>÷ 3</small></div><span class="amt">€120 you</span></div>
+      <div class="line"><span class="av a0" style="font-size:11px">🍽</span><div>Dinner €96<small>÷ 3</small></div><span class="amt">€32 you</span></div>
+      <div class="line"><span class="av a0" style="font-size:11px">🏨</span><div>Hotel €420<small>Sara paid · you owe her</small></div><span class="amt warn">€140</span></div>
+      <p style="margin-top:12px;color:var(--fg)">End of trip: <b>Settle everything</b> with each person in one tap.</p></div>
+  </div>
+</section>
+
+<!-- 10 · Cash -->
+<section class="scene" data-title="Cash" data-short="Cash">
+  <div class="head"><p class="eyebrow">Accounts · cash</p><h2>“How much cash do you have now?”</h2>
+    <p class="lede">One number. The gap gets a one-tap answer, most likely first.</p></div>
+  <div class="flow" style="margin-top:10px">
+    <div class="node" data-s="1"><h4>Last time €120</h4></div><div class="arrow" data-s="2">→</div>
+    <div class="node" data-s="2"><h4>Now €40</h4></div><div class="arrow" data-s="3">→</div>
+    <div class="node hl" data-s="3"><h4>€80 went somewhere</h4></div>
+  </div>
+  <div class="row" style="margin-top:28px;flex-wrap:wrap;gap:14px" data-s="4">
+    <span class="btn brand" style="font-size:17px;padding:14px 20px">Spent · Eating out</span>
+    <span class="btn" style="font-size:17px;padding:14px 20px">Gave or lent to…</span>
+    <span class="btn" style="font-size:17px;padding:14px 20px">Paid back by…</span>
+    <span class="btn" style="font-size:17px;padding:14px 20px">Deposited</span>
+    <span class="btn" style="font-size:17px;padding:14px 20px">Don't know</span>
+  </div>
+  <div class="three" style="margin-top:34px">
+    <div class="card" data-s="5"><h3>Lent → People</h3><p>Becomes “Ali owes €50”, source “cash, Nov 22”.</p></div>
+    <div class="card" data-s="6"><h3>ATM → Cash</h3><p>Withdrawals already move into cash, so the gap is only real spending.</p></div>
+    <div class="card" data-s="7"><h3>Don't know</h3><p>Counted as “Unexplained cash”, visible in insights, never hidden.</p></div>
+  </div>
+</section>
+
+<!-- 11 · Calm AI -->
+<section class="scene" data-title="A calm bookkeeper" data-short="Calm">
+  <div class="head"><p class="eyebrow">Least interruption</p><h2>Do what's certain. Ask once, in one place.</h2></div>
+  <div class="three" style="flex:1">
+    <div class="card" data-s="1"><p class="col-title">Just happens · ✓ AI · Undo</p>
+      <ul class="ticks silent">
+        <li>Exact, certain paybacks</li><li>Splits you name in chat or voice</li><li>Pending purchase books → split moves</li>
+        <li>Currency difference under 2% / €1</li><li>Refund on a shared purchase, by share</li><li>Merchant refund with one clear match</li><li>Links re-pointed after a bank re-send</li>
+      </ul></div>
+    <div class="card" data-s="2"><p class="col-title">Waits in “To check”</p>
+      <ul class="ticks">
+        <li>A payback that's close but not certain</li><li>A link that looks wrong</li><li>A pattern to always split</li><li>A bigger currency difference</li>
+      </ul>
+      <div class="callout" style="margin-top:16px">Grouped per person: <b>“Ali: 2 things”</b>. Swipe through on mobile. Mentioned once a day in the briefing, never as a pop-up.</div></div>
+    <div class="card" data-s="3"><p class="col-title">Never asked</p>
+      <ul class="ticks x">
+        <li>“Is this a repayment?” Unmatched money stays income</li><li>“Is A. KHAN Ali?” Confirming a payback teaches it</li><li>The same briefing line twice</li>
+      </ul>
+      <p style="margin-top:16px">Weekly: “AI settled 4 payments, €212”.</p></div>
+  </div>
+</section>
+
+<!-- 12 · Link checker -->
+<section class="scene" data-title="Link checker" data-short="Checks">
+  <div class="head"><p class="eyebrow">New agent · after every import and sync</p><h2>Someone re-checks the links</h2></div>
+  <div class="flow">
+    <div class="node" data-s="1"><span class="pill">Trigger</span><h4>Import · bank sync · Scalable sync</h4></div>
+    <div class="arrow" data-s="2">→</div>
+    <div class="node ai" data-s="2"><span class="pill p-ai">Link checker</span><h4>Does every link still add up?</h4></div>
+  </div>
+  <div class="two" style="margin-top:28px">
+    <div class="card" data-s="3"><p class="col-title">Fixes quietly</p><ul class="ticks silent"><li>Bank re-sent a row, same amount: link moves to it</li><li>Pending row booked: split moves to it</li></ul></div>
+    <div class="card" data-s="4"><p class="col-title">Asks: Unlink or Keep (Keep is remembered)</p><ul class="ticks"><li>Linked row changed amount or vanished</li><li>Transfer pair drifted, or a better match appeared</li><li>Payback in another currency with no rate</li><li>“Own account” IBAN later paid by an outsider</li><li>Same purchase split twice, or a linked duplicate</li><li>Monthly bill matched the wrong payment (once per series)</li></ul></div>
+  </div>
+</section>
+
+<!-- 13 · Safety -->
+<section class="scene" data-title="It never breaks" data-short="Safety">
+  <div class="head"><p class="eyebrow">Rules the database enforces</p><h2>Money can't go missing</h2></div>
+  <div class="three" style="flex:1">
+    <div class="card" data-s="1"><h3>Always adds up</h3><p>Split lines equal the purchase. “Me” is the rest. Exact cents.</p></div>
+    <div class="card" data-s="2"><h3>Never over-paid</h3><p>A payment can't close more than it is; a line can't be closed past its amount, even with two tabs open.</p></div>
+    <div class="card" data-s="3"><h3>Nothing silently deleted</h3><p>Undo a split that was paid back → the money becomes “you owe Ali”. Bank changes are flagged, never dropped.</p></div>
+    <div class="card" data-s="4"><h3>Everything undoable</h3><p>Splits, paybacks, forgives, merges, AI actions. One tap each.</p></div>
+    <div class="card" data-s="5"><h3>Source untouched</h3><p>The bank row and import stay exactly as they came.</p></div>
+    <div class="card" data-s="6"><h3>Same numbers everywhere</h3><p>Ledger, budgets, net worth, Home, chat, voice, artifacts read one source.</p></div>
+  </div>
+</section>
+
+<!-- 14 · What goes and build -->
+<section class="scene" data-title="Build plan" data-short="Build">
+  <div class="head"><p class="eyebrow">One pull request, built in steps</p><h2>What goes away, what gets built</h2></div>
+  <div class="grid" style="grid-template-columns:420px 1fr;gap:30px">
+    <div class="card" data-s="1"><p class="col-title">Removed</p><ul class="ticks x">
+      <li>“Lent to / Owed to” wealth items</li><li>Old IOU repayment matching and its chat tools</li><li>Friend paybacks as “refunds”</li><li>The bank-style cash balance form</li></ul></div>
+    <ol class="steps" data-s="2">
+      <li>Data, locked rules, undo</li><li>Every report understands shares</li>
+      <li>The new Split (people, groups, receipt, pending)</li><li>“Pays back…” and “Pays what I owe”</li>
+      <li>People on Wealth, reminders, merge</li><li>Cash gap</li>
+      <li>Monthly bills and trips</li><li>AI: auto-settle, suggestions, chat and voice</li>
+      <li>Link checker</li><li>Home card, palette, briefing</li>
+      <li>Rules, docs, screenshots, speed</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 15 · Feedback -->
+<section class="scene" data-title="Tell us" data-short="Feedback">
+  <div class="hero" style="grid-template-columns:1fr 1fr">
+    <div><p class="close-big">Does this work the way <em>you</em> would split money?</p></div>
+    <div class="card" data-s="1"><h3>Where your input helps most</h3>
+      <ul class="ticks" style="margin-top:12px">
+        <li>A case from your life this doesn't cover</li>
+        <li>Anything that would ask you too often</li>
+        <li>Anything the AI does alone that you'd rather confirm</li>
+        <li>Words on screen that feel unclear</li>
+        <li>What you'd want on the Home card</li>
+      </ul>
+      <p style="margin-top:16px">Comment on <a href="https://github.com/indkhan/Moneo/issues/354" style="color:var(--blue)">issue #354</a>.</p></div>
+  </div>
+</section>
+
+
+    </div>
+  </div>
+</div>
+<script>
+const scenes = [...document.querySelectorAll(".scene")];
+const rail = document.querySelector(".rail");
+let index = 0;
+
+scenes.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.innerHTML = `<b>${String(i + 1).padStart(2, "0")}</b>${s.dataset.short}`;
+  b.onclick = () => go(i);
+  rail.append(b);
+});
+
+// One page per scene: everything on it fades in by itself, in its data-s order, so only a scene change needs a key.
+function render() {
+  scenes.forEach((s, i) => s.classList.toggle("on", i === index));
+  const s = scenes[index];
+  const parts = [...s.querySelectorAll("[data-s]")];
+  parts.forEach(e => { e.classList.remove("shown"); e.style.transitionDelay = `${(+e.dataset.s - 1) * 90}ms`; });
+  requestAnimationFrame(() => requestAnimationFrame(() => parts.forEach(e => e.classList.add("shown"))));
+  [...rail.querySelectorAll("button")].forEach((b, i) => b.setAttribute("aria-current", i === index));
+  document.getElementById("crumb").innerHTML = `<strong>${String(index + 1).padStart(2, "0")}</strong> / ${scenes.length} · ${s.dataset.title}`;
+  document.getElementById("bar").style.width = `${((index + 1) / scenes.length) * 100}%`;
+  try { history.replaceState(null, "", `#${index + 1}`); } catch {}
+}
+function go(i) { index = Math.max(0, Math.min(scenes.length - 1, i)); render(); }
+function next() { if (index < scenes.length - 1) go(index + 1); }
+function prev() { if (index > 0) go(index - 1); }
+
+addEventListener("keydown", e => {
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); next(); }
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(scenes.length - 1);
+  else if (e.key.toLowerCase() === "d") setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  else if (e.key.toLowerCase() === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+  else if (e.key.toLowerCase() === "r") document.body.classList.toggle("hide-rail");
+});
+document.querySelector(".scenes").addEventListener("click", e => { if (!e.target.closest("button,a")) next(); });
+
+function setTheme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem("moneo-deep-dive-theme", t); } catch {} }
+let saved = null; try { saved = localStorage.getItem("moneo-deep-dive-theme"); } catch {}
+setTheme(saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+
+function fit() {
+  const k = Math.min(innerWidth / 1600, innerHeight / 900);
+  document.getElementById("stage").style.transform = `translate(-50%, -50%) scale(${k})`;
+}
+addEventListener("resize", fit); fit();
+
+const m = /^#(\d+)/.exec(location.hash);
+go(m ? +m[1] - 1 : 0);
+</script>
+</body>
+</html>
