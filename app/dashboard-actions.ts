@@ -3,7 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeCustomSchema, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
+import { cardIdFromKey, cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeCustomSchema, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
 import type { HomeCustom } from "@/lib/widget-custom";
 import { safely, type SafeState } from "@/lib/safe-action";
 
@@ -15,7 +15,7 @@ const CHANGED = "Home changed in another tab";
 type Written = { items: string[]; cells: Record<string, Cells>; custom: HomeCustom };
 
 async function writeLayout({ supabase, workspace }: Workspace, version: number, { items, cells, custom }: Written) {
-  const kept = Object.fromEntries(Object.entries(custom).filter(([key]) => items.includes(key)));
+  const kept = Object.fromEntries(Object.entries(custom).filter(([key]) => items.includes(key) || cardIdFromKey(key)));
   const result = version === 0
     ? await supabase.from("dashboard_layouts").insert({ workspace_id: workspace.id, items, cells, custom: kept }).select("version").single()
     : await supabase.from("dashboard_layouts").update({ items, cells, custom: kept, version: version + 1, updated_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("version", version).select("version").maybeSingle();

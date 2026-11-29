@@ -12,7 +12,7 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { canFold, foldRows, LIST_FOOTER, type ListMode } from "@/lib/cards/fit";
 import { listRowHeight } from "@/lib/cards/kit-size";
 import { cardParts } from "@/lib/cards/parts";
-import { ACCENTS, isChartType, keepParts, type WidgetCustom } from "@/lib/widget-custom";
+import { ACCENTS, isChartType, type WidgetCustom } from "@/lib/widget-custom";
 import { useWidgetSlot, WidgetFrame, WidgetFullView, WidgetNote } from "@/components/widget-frame";
 import type { CustomizeOptions } from "@/components/widget-customize";
 import { Figure } from "@/components/figure";
@@ -130,7 +130,7 @@ function List({ node, rows, mode, empty, className, style }: Look & { node: obje
   return <div data-fit-list={budget.index(node)} data-shown={shown.length} data-total={rows.length} data-folded={folded?.other?.count} className={`min-w-0 ${className ?? ""}`} style={style}>
     <ul>
       {shown.map((row, index) => <ListLine key={index} row={row} label={row.label} height={height} locale={locale} />)}
-      {folded?.other && <ListLine row={{ label: "", minor: folded.other.minor.toString(), currency: folded.other.currency, share: folded.other.share }} label={`Other (${folded.other.count})`} muted height={height} locale={locale} />}
+      {folded?.other && <ListLine row={{ label: "", minor: folded.other.minor.toString(), currency: folded.other.currency, share: folded.other.share, signed: rows.some(row => row.signed) }} label={`Other (${folded.other.count})`} muted height={height} locale={locale} />}
     </ul>
     {cut && !folded && (budget.open ? <button type="button" onClick={budget.open} className="block max-w-full truncate text-xs text-muted-foreground hover:text-foreground hover:underline" style={footer}>{more} →</button>
       : <p className="truncate text-xs text-muted-foreground" style={footer}>{more}</p>)}
@@ -219,9 +219,9 @@ function render(node: CardNode, scope: string, key?: number): ReactNode {
   }
 }
 
-export type CardViewProps = { cardId: string; title: string; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; ask?: string; locale?: string };
+export type CardViewProps = { cardId: string; title: string; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; ask?: string; locale?: string; declared?: readonly string[] };
 
-export function CardView({ cardId, title, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, ask, locale }: CardViewProps) {
+export function CardView({ cardId, title, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, ask, locale, declared = [] }: CardViewProps) {
   const [view, setView] = useState({ tree: initialTree, error: initialError ?? null, params: initialParams, local: initialLocal });
   const [busy, start] = useTransition();
   const [full, setFull] = useState(false);
@@ -265,9 +265,9 @@ export function CardView({ cardId, title, tree: initialTree, error: initialError
   }
   const slot = useWidgetSlot();
   const { ids, parts, charts } = useMemo(() => customizable(view.tree), [view.tree]);
-  const known = ids.join(" "), knowParts = slot?.knowParts;
+  const known = [...new Set([...declared, ...ids])].join(" "), knowParts = slot?.knowParts;
   useEffect(() => { if (view.tree) knowParts?.(known ? known.split(" ") : []); }, [known, knowParts, view.tree]);
-  const custom = keepParts(slot?.custom, ids);
+  const custom = slot?.custom;
   const options: CustomizeOptions = { parts, charts, custom };
   const live = { params: view.params, setParam, busy: busy || !hydrated, locale, look: custom };
   const draw = (node: CardNode, key: number) => render(node, scope, key);

@@ -38,7 +38,7 @@ export async function RecentTransactions({ db, workspaceId, locale, names: pendi
   const rows = (data ?? []) as { id: string; posted_on: string; description: string | null; amount_minor: string; currency_code: string; status: string; account_id: string; review_reasons: string[] | null }[];
   return <WidgetFrame title="Recent transactions" open="/money/transactions" actions={<Link href="/money/transactions" className="text-sm font-medium text-brand hover:underline">All {count ?? 0}</Link>}>
     {error ? <WidgetNote kind="error" className="mt-3">Recent transactions are unavailable right now.</WidgetNote>
-      : rows.length ? <ul className="mt-2 divide-y divide-border">{rows.map(row => <li key={row.id}>
+      : rows.length ? <ul data-feed className="mt-2 divide-y divide-border">{rows.map(row => <li key={row.id}>
         <Link href={`/money/transactions?transaction=${row.id}`} className="flex items-center gap-3 py-2 text-sm hover:bg-muted">
           <span className="w-20 shrink-0 font-mono text-xs text-muted-foreground">{displayFormat(locale).date(row.posted_on)}</span>
           <span className="min-w-0 flex-1"><span title={row.description ?? undefined} className="line-clamp-2 break-words">{row.description ?? "Recorded posting"}</span><span className="block truncate text-xs text-muted-foreground">{names.get(row.account_id) ?? "Account"}{row.status === "pending" ? " · pending" : ""}{row.review_reasons?.length ? " · needs review" : ""}</span></span>

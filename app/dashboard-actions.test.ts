@@ -17,13 +17,13 @@ import { saveHomeLayout } from "./dashboard-actions";
 
 beforeEach(() => { fixture.writes = []; fixture.result = { data: { version: 4 }, error: null }; vi.mocked(revalidatePath).mockClear(); vi.mocked(refresh).mockClear(); });
 
-const CARD = "card:00000000-0000-4000-8000-000000000001", GONE = "card:00000000-0000-4000-8000-000000000002";
+const CARD = "card:00000000-0000-4000-8000-000000000001", HIDDEN = "card:00000000-0000-4000-8000-000000000002";
 
-it("saves the grid's order, cells and card customizations against the version it loaded, without re-rendering Home", async () => {
-  const custom = { [CARD]: { parts: { chart: "pin", list: "hide" }, chart: "bar", accent: "blue" }, [GONE]: { chart: "area" }, accounts: { chart: "bar" } };
+it("saves the grid's order, cells and card customizations against the version it loaded, keeping a hidden card's choices, without re-rendering Home", async () => {
+  const custom = { [CARD]: { parts: { chart: "pin", list: "hide" }, chart: "bar", accent: "blue" }, [HIDDEN]: { chart: "area" }, accounts: { chart: "bar" } };
   await expect(saveHomeLayout(3, ["accounts", CARD, "overview"], { accounts: { w: 6, h: 4 }, overview: { w: 20, h: 4 }, unknown: { w: 4, h: 4 } }, custom)).resolves.toEqual({ version: 4 });
   expect(fixture.writes).toEqual([{ op: "update", values: expect.objectContaining({ items: ["accounts", CARD, "overview"], cells: { accounts: { w: 6, h: 4 } },
-    custom: { [CARD]: { parts: { chart: "pin", list: "hide" }, chart: "bar", accent: "blue" } }, version: 4 }), version: 3 }]);
+    custom: { [CARD]: { parts: { chart: "pin", list: "hide" }, chart: "bar", accent: "blue" }, [HIDDEN]: { chart: "area" } }, version: 4 }), version: 3 }]);
   expect(revalidatePath).not.toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
 });

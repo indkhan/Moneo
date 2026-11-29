@@ -159,5 +159,5 @@ it("tells the chat what the card showed at each size it was looked at, once per 
   ];
   vi.mocked(generateText).mockResolvedValueOnce({ text: DESIGNED } as never).mockResolvedValueOnce({ text: "OK" } as never);
   const result = await cardRun([]).call("write_card", { title: "Spending", brief: "By category", queries: input.queries, params: [] });
-  expect(result.fits).toEqual(["At 6×4 it shows 5 of 9 rows of the list starting \"Rent\" and folds 4 into Other", "At 12×8 it shows everything"]);
+  expect((result.fits as { at: string; leavesOut: string[] }[]).map(fit => [fit.at, fit.leavesOut.length])).toEqual([["6×4", 1], ["12×8", 0]]);
 });

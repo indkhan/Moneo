@@ -9,7 +9,7 @@ import type { WidgetCustom } from "@/lib/widget-custom";
 import { widgetCard } from "./widget-style";
 import { WidgetCustomize, type CustomizeOptions } from "./widget-customize";
 
-export type WidgetFit = { smallest?: number; hint?: string };
+export type WidgetFit = { smallest?: number; tallest?: number; hint?: string };
 export type WidgetSlot = { label: string; cells: Cells; smallest: Cells; defaults: Cells; hide?: () => void; resetSize?: () => void; report: (fit: WidgetFit) => void;
   custom?: WidgetCustom; customize?: (next: WidgetCustom | undefined, text: string) => void; knowParts?: (ids: string[]) => void };
 export const WidgetSlotContext = createContext<WidgetSlot | null>(null);
@@ -32,12 +32,13 @@ export function WidgetFrame({ title, name, label, id, icon, meta, actions, open,
       <span className="ml-auto flex shrink-0 items-center gap-2">{actions}<WidgetMenu name={named} open={open} onOpen={onOpen} ask={ask} ai={ai} customize={customize} /></span>
     </header>
     {loading && <p role="status" className="sr-only">Loading…</p>}
-    {slot ? <FitBody slot={slot} fitted={fitted} open={open} onOpen={onOpen} className={className}>{children}</FitBody> : children}
+    {slot ? <FitBody slot={slot} fitted={fitted || loading} open={open} onOpen={onOpen} className={className}>{children}</FitBody> : children}
   </section>;
 }
 
 const FOOTER = 24;
-const topRows = (content: HTMLElement) => [...content.querySelectorAll<HTMLElement>("li")].filter(row => !row.parentElement?.closest("li") && row.getClientRects().length > 0);
+const GROW_LEAST = 96;
+const feedRows = (content: HTMLElement) => [...content.querySelectorAll<HTMLElement>("[data-feed] > li")].filter(row => row.getClientRects().length > 0);
 
 function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: WidgetSlot; fitted?: boolean; open?: string; onOpen?: () => void; className?: string; children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
@@ -49,11 +50,26 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
     if (fitted || !box || !content || !frame) return;
     const fitRows = () => {
       for (const row of content.querySelectorAll("[data-fit-cut]")) row.removeAttribute("data-fit-cut");
-      const rows = topRows(content), room = box.clientHeight;
+      const grow = content.querySelector<HTMLElement>("[data-fit-grow]");
+      grow?.style.removeProperty("height");
+      const drops = [...content.querySelectorAll<HTMLElement>("[data-fit-drop]")];
+      const rows = feedRows(content), room = box.clientHeight, whole = content.offsetHeight, chrome = frame.offsetHeight - room;
       const heights = rows.map(row => row.offsetHeight);
       const first = rows.map(row => !row.previousElementSibling);
       const cuttable = heights.reduce((sum, height, index) => first[index] ? sum : sum + height, 0);
-      const needed = content.offsetHeight - cuttable + (cuttable ? FOOTER : 0);
+      for (const drop of drops) drop.setAttribute("data-fit-cut", "");
+      const bare = content.offsetHeight;
+      for (const drop of drops) drop.removeAttribute("data-fit-cut");
+      const squeeze = grow && !drops.includes(grow) ? Math.max(0, grow.offsetHeight - GROW_LEAST) : 0;
+      const needed = bare - squeeze - cuttable + (cuttable ? FOOTER : 0);
+      const stretched = grow ? grow.offsetHeight + room - whole : 0;
+      if (grow && (stretched >= GROW_LEAST || squeeze)) grow.style.height = `${Math.max(stretched, GROW_LEAST)}px`;
+      const dropped: HTMLElement[] = [];
+      for (const drop of drops.reverse()) {
+        if (content.offsetHeight <= room) break;
+        drop.setAttribute("data-fit-cut", "");
+        dropped.push(drop);
+      }
       const hidden: number[] = [];
       if (content.offsetHeight > room) for (let index = rows.length - 1; index >= 0 && content.offsetHeight > room - FOOTER; index--) {
         if (first[index]) continue;
@@ -66,7 +82,8 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
       });
       let gained = 0, more = 0;
       for (const index of hidden) { gained += heights[index] ?? 0; if (gained > cellPixels(1) + GRID_GAP) break; more++; }
-      report.current({ smallest: pixelCells(needed + frame.offsetHeight - room), hint: hidden.length ? more ? `One row taller shows ${more} more` : "Taller shows more rows" : undefined });
+      report.current({ smallest: pixelCells(needed + chrome), tallest: grow ? undefined : pixelCells(whole + chrome),
+        hint: dropped.length ? "Taller shows more" : hidden.length ? more ? `One row taller shows ${more} more` : "Taller shows more rows" : undefined });
     };
     fitRows();
     const observer = new ResizeObserver(fitRows);
@@ -78,8 +95,9 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
   const more = cut && `${cut.shown} of ${cut.total} →`;
   return <div ref={body} className="relative min-h-0 flex-1 overflow-hidden [&_[data-fit-cut]]:hidden">
     <div ref={inner} className={`flow-root ${className ?? ""}`}>{children}</div>
-    {more && (onOpen ? <button type="button" onClick={onOpen} className="absolute inset-x-0 bottom-0 h-6 text-left text-xs font-medium text-brand hover:underline">{more}</button>
-      : open && <Link href={open} className="absolute inset-x-0 bottom-0 block h-6 pt-1 text-xs font-medium text-brand hover:underline">{more}</Link>)}
+    {more && (onOpen ? <button type="button" onClick={onOpen} className="h-6 text-left text-xs font-medium text-brand hover:underline">{more}</button>
+      : open ? <Link href={open} className="block h-6 w-fit pt-1 text-xs font-medium text-brand hover:underline">{more}</Link>
+      : <p className="h-6 pt-1 text-xs text-muted-foreground">{cut.shown} of {cut.total} · taller shows all</p>)}
   </div>;
 }
 

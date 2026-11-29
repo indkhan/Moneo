@@ -7,7 +7,7 @@ export type ChartMarker = { index: number; side: "BUY" | "SELL"; label: string }
 
 const WIDTH = 640, HEIGHT = 140, PAD = 6;
 
-export function NetWorthChart({ points, label, markers = [], byDate = false }: { points: NetWorthPoint[]; label: string; markers?: ChartMarker[]; byDate?: boolean }) {
+export function NetWorthChart({ points, label, markers = [], byDate = false, fill = false }: { points: NetWorthPoint[]; label: string; markers?: ChartMarker[]; byDate?: boolean; fill?: boolean }) {
   const [active, setActive] = useState<number | null>(null);
   const gradient = useId();
   const values = points.map(point => point.y);
@@ -23,9 +23,9 @@ export function NetWorthChart({ points, label, markers = [], byDate = false }: {
   };
   const shown = active === null ? null : points[active];
   const move = (step: number) => setActive(current => Math.max(0, Math.min(points.length - 1, (current ?? points.length) + step)));
-  return <div className="relative" onPointerLeave={() => setActive(null)}>
+  return <div className={fill ? "relative flex h-full flex-col" : "relative"} onPointerLeave={() => setActive(null)}>
     <svg role="img" aria-label={`${label}.${points.some(point => point.uncertain) ? " Some days can't be proven and are marked." : ""} Use the arrow keys to read each point.`} tabIndex={0} onBlur={() => setActive(null)}
-      onKeyDown={event => { const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0; if (step) { event.preventDefault(); move(step); } }} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" className="h-[140px] w-full cursor-crosshair touch-pan-y overflow-visible rounded text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      onKeyDown={event => { const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0; if (step) { event.preventDefault(); move(step); } }} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" className={`${fill ? "min-h-12 flex-1" : "h-[140px]"} w-full cursor-crosshair touch-pan-y overflow-visible rounded text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
       onPointerMove={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())} onPointerDown={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())}>
       <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity={0.22} /><stop offset="100%" stopColor="currentColor" stopOpacity={0} /></linearGradient></defs>
       <polygon points={`0,${HEIGHT} ${line} ${WIDTH},${HEIGHT}`} fill={`url(#${gradient})`} />

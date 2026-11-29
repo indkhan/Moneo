@@ -18,12 +18,14 @@ describe("breakdown lists fold hidden rows into Other", () => {
     expect(shown.other).toEqual({ count: 3, minor: 9007199254740998n, currency: "EUR", share: 0.5 });
   });
 
-  it("only folds rows that share one currency, carry typed minor units and all or none have a share", () => {
+  it("only folds rows that share one currency, carry typed minor units and all or none have a share of one total", () => {
     expect(canFold([{ minor: "100", currency: "EUR" }, { minor: 5, currency: "EUR" }])).toBe(true);
     expect(canFold([{ minor: "100", currency: "EUR" }, { minor: "5", currency: "USD" }])).toBe(false);
     expect(canFold([{ minor: "100", currency: "EUR" }, { currency: "EUR" }])).toBe(false);
     expect(canFold([{ minor: 1.5, currency: "EUR" }, { minor: "5", currency: "EUR" }])).toBe(false);
     expect(canFold([{ minor: "100", currency: "EUR", share: 0.9 }, { minor: "5", currency: "EUR" }])).toBe(false);
+    expect(canFold([{ minor: "600", currency: "EUR", share: 0.6 }, { minor: "400", currency: "EUR", share: 0.4 }])).toBe(true);
+    expect(canFold([{ minor: "600", currency: "EUR", share: 1 }, { minor: "400", currency: "EUR", share: 0.67 }, { minor: "300", currency: "EUR", share: 0.5 }])).toBe(false);
   });
 
   it("gives a folding list the row Other takes instead of a footer line", () => {

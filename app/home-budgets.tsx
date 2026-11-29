@@ -12,7 +12,7 @@ export async function HomeBudgets({ evidence, currency, today, locale }: { evide
   return <WidgetFrame title="Budgets" open="/plan/spending" actions={<Link href="/plan/spending" className="text-xs font-medium text-brand underline">Manage</Link>}>
     {rows === null ? <WidgetNote kind="error" className="mt-3">Budgets are unavailable right now.</WidgetNote>
       : !rows.length ? <WidgetNote kind="empty" className="mt-3">No budgets yet. <Link href="/plan/spending" className="text-brand underline">Set one up</Link>.</WidgetNote>
-      : <ul className="mt-4 space-y-5">{rows.map(({ budget, name, progress }) => {
+      : <ul data-feed className="mt-4 space-y-5">{rows.map(({ budget, name, progress }) => {
         const { spentMinor, allowanceMinor, remainingMinor, carriedMinor } = progress;
         const over = remainingMinor !== null && remainingMinor < 0n;
         const share = allowanceMinor && allowanceMinor > 0n ? Math.min(100, Number(spentMinor * 100n / allowanceMinor)) : spentMinor > 0n ? 100 : 0;

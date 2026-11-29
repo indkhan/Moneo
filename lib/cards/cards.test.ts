@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { compileCard, runCard } from "./sandbox";
+import { SIZE_PROP_GONE } from "./engine";
 import { CardTreeError, sanitizeTree, scopeCss } from "./tree";
-import { cardParts } from "./parts";
+import { cardParts, declaredParts } from "./parts";
 import { resolveParams } from "./params";
 import { PRESETS, checkPresetBindings, presetSource } from "./presets";
 import { checkCard } from "./render";
-import { rowCoverage } from "./coverage";
+import { rowGaps } from "./coverage";
 import { format as chartValue } from "@/components/cards/card-chart";
 
 const render = async (source: string, data: unknown = {}, params: Record<string, string> = {}) =>
@@ -79,6 +80,19 @@ describe("card tree checks", () => {
     const chart = sanitizeTree(tree("kit:Chart", { type: "bar", labels: ["Nov"], series: [{ name: "Food", values: [40], to: groceries }] }), { scope: "c1" });
     expect(typeof list !== "string" && (list.props.rows as { to: unknown }[])[0].to).toEqual(groceries);
     expect(typeof chart !== "string" && (chart.props.series as { to: unknown }[])[0].to).toEqual(groceries);
+  });
+
+  it("knows every part a card declares, including one a switch hides now, so the owner's pin on it survives", async () => {
+    const source = `export default function Card({ params }) {
+      return <>
+        <Kit.Part id="total" priority="always"><p>Total</p></Kit.Part>
+        {params.detail && <Kit.Part label="Detail" id='detail'><p>Detail</p></Kit.Part>}
+        {[1, 2].map(index => <Kit.Part key={index} id={"row" + index}><p>Row</p></Kit.Part>)}
+      </>;
+    }`;
+    const shown = cardParts(await render(source, {}, {})).parts.map(part => part.id);
+    expect(shown).not.toContain("detail");
+    expect(declaredParts(compileCard(source))).toEqual(["total", "detail"]);
   });
 
   it("takes Kit.Part only at the top of a card, so every part the fit engine sees is one it can show or hide", () => {
@@ -170,19 +184,30 @@ export default function Card() { return <p>no control</p>; }`, [], month, contex
     expect(hidden.errors).toEqual(['Declared params without a <Kit.Param name="…" /> control: month']);
   });
 
+  it("refuses an edited card that still branches on the old size prop, so it is never saved without the size it reads", async () => {
+    const context = { settings: { timezone: "UTC" }, workspace: { locale: "en" } } as never;
+    const suggested = `export const suggested = { w: 4, h: 3, why: "small" };
+`;
+    const old = await checkCard(`${suggested}export default function Card({ data, size }) { return <p>{size === "S" ? "small" : "large"}</p>; }`, [], [], context);
+    expect(old.errors).toEqual([expect.stringContaining(SIZE_PROP_GONE)]);
+    const spread = await checkCard(`${suggested}const Inner = ({ data }) => <p>ok</p>;
+export default function Card(props) { return <Inner {...props} />; }`, [], [], context);
+    expect(spread.errors).toEqual([]);
+  });
+
   it("counts the data rows a card's code leaves out before Kit.List can fit them, whether or not it says so", async () => {
     const holdings = { positions: { items: ["Apple Inc.", "Microsoft", "Nvidia", "Alphabet", "Amazon", "Tesla", "Meta", "ASML", "SAP"].map((name, index) => ({ name, value_minor: String(1000 * (index + 1)) })) } };
     const sliced = await render(`export default function Card({ data }) {
       return <ul>{data.positions.items.slice(0, 3).map(item => <li>{item.name}</li>)}</ul>;
     }`, holdings);
-    expect(rowCoverage(holdings, sliced)).toEqual(["The card's code passes only 3 of 9 positions.items to what it draws, with nothing saying the rest are left out, so how many fit at each size is not known for the rest"]);
+    expect(rowGaps(holdings, sliced)).toEqual([{ path: "positions.items", shown: 3, total: 9, saysMore: false }]);
     const said = await render(`export default function Card({ data }) {
       return <ul>{data.positions.items.slice(0, 2).map(item => <li>{item.name}</li>)}<li>+7 more</li></ul>;
     }`, holdings);
-    expect(rowCoverage(holdings, said)).toEqual([`The card's code passes only 2 of 9 positions.items to what it draws and says "+N more", so how many fit at each size is not known for the rest`]);
+    expect(rowGaps(holdings, said)).toEqual([{ path: "positions.items", shown: 2, total: 9, saysMore: true }]);
     const listed = await render(`export default function Card({ data }) {
       return <Kit.List rows={data.positions.items.map(item => ({ label: item.name, minor: item.value_minor, currency: "EUR" }))} />;
     }`, holdings);
-    expect(rowCoverage(holdings, listed)).toEqual([]);
+    expect(rowGaps(holdings, listed)).toEqual([]);
   });
 });

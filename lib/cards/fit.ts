@@ -113,13 +113,15 @@ export type FoldRow = { minor?: string | number; currency?: string; share?: numb
 export type Other = { count: number; minor: bigint; currency: string; share?: number };
 
 const INTEGER = /^-?\d+$/;
+const WHOLE = 1.001;
 const typedMinor = (row: FoldRow) => typeof row.minor === "number" ? Number.isSafeInteger(row.minor) : typeof row.minor === "string" && INTEGER.test(row.minor);
 
 export function canFold(rows: FoldRow[]) {
   const first = rows[0];
   if (!first?.currency) return false;
   const shares = rows.filter(row => row.share !== undefined).length;
-  return rows.every(row => typedMinor(row) && row.currency === first.currency) && (shares === 0 || shares === rows.length);
+  const ofOneTotal = shares === 0 || (shares === rows.length && rows.reduce((sum, row) => sum + (row.share ?? 0), 0) <= WHOLE);
+  return rows.every(row => typedMinor(row) && row.currency === first.currency) && ofOneTotal;
 }
 
 export function foldRows<Row extends FoldRow>(rows: Row[], budget: number): { rows: Row[]; other: Other | null } {

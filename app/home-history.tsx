@@ -27,8 +27,8 @@ export async function HomeHistory({ db, workspaceId, locale, timeZone, names: pe
   if (!changes.length) return null;
   const when = (iso: string) => new Intl.DateTimeFormat(locale, { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(iso));
   return <WidgetFrame title="History" icon={<History className="size-4" aria-hidden="true" />} open="/ai/activity" meta="Every change can be undone">
-    <div className="mt-4 grid overflow-hidden rounded-lg border border-border sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
-    {changes.map(change => <article key={change.key} className="-mt-px -ml-px flex flex-col justify-between gap-3 border-t border-l border-border p-4">
+    <div className="mt-3 grid overflow-hidden rounded-lg border border-border sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+    {changes.map(change => <article key={change.key} className="-mt-px -ml-px flex flex-col justify-between gap-3 border-t border-l border-border p-3.5">
       <h3 className="line-clamp-2 text-[13px] font-medium">{change.title}</h3>
       <div className="flex items-center justify-between gap-2"><p className="truncate font-mono text-[11px] text-subtle">{change.source} · {when(change.at)}</p>
         <Link href={change.href} className="shrink-0 rounded-lg border border-input px-2.5 py-1 text-xs hover:bg-muted">Undo</Link></div>

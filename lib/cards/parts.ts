@@ -3,6 +3,9 @@ import type { CardNode } from "./sandbox";
 
 export type CardPart = { id: string; label?: string; priority: Priority; grow?: boolean; side?: boolean; min?: number; max?: number; children: CardNode[] };
 export const LEGACY_PART = "card";
+const DECLARED_PART = /\bh\(\s*Kit\.Part\s*,\s*\{[^{}]*?\bid:\s*(["'])([A-Za-z][\w-]*)\1\s*[,}]/g;
+
+export const declaredParts = (compiled: string) => [...new Set([...compiled.matchAll(DECLARED_PART)].flatMap(match => match[2] ? [match[2]] : []))];
 
 export const topLevel = (tree: CardNode) => typeof tree !== "string" && tree.type === "#fragment" ? tree.children : [tree];
 export const isPart = (node: CardNode): node is Exclude<CardNode, string> => typeof node !== "string" && node.type === "kit:Part";

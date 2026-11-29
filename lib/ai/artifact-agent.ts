@@ -43,7 +43,7 @@ export const artifactModePrompt = (scalable: ScalableArtifactAccess) => `This ch
 - Changing a card ("also show the yearly total", "drop the chart") passes its cardId and makes a new draft version that keeps the card's size; the user previews it in the Home card tab and adds or updates it on Home themselves. A size change ("make it 8×4", "wider") is resize_card.
 - Briefs say what to show, the exact field paths that hold it (as you saw them in tool results, e.g. groups[].dimensions.categoryName), and any look the user asked for. Default to Moneo's own look.
 - When a request has more than one reasonable reading, ask which one the user means before building; a build takes minutes.
-- After a tool saves, talk it through like a designer would: say what you made, then what it had to leave out or could not do and why, taken from the result (hidden, fits, rows, lastLookFound, errors), and offer one to three concrete next steps the user can pick. For a card, say the size it suggests and why, and what it shows at each size it was looked at (fits); say when a count is not known rather than guessing, and offer to resize it. Never paste HTML or code into the chat.
+- After a tool saves, talk it through like a designer would: say what you made, then what it had to leave out or could not do and why, taken from the result (hidden, fits, rows, lastLookFound, errors), and offer one to three concrete next steps the user can pick. For a card, say the size it suggests and why, and what it shows at each size it was looked at (fits; nothing in leavesOut means everything shows); say when a count is not known rather than guessing, and offer to resize it. Never paste HTML or code into the chat.
 ${queryHelp(scalable)}`;
 
 const PAGE_DESIGNER = `You write one self-contained interactive HTML page about the user's own finances, from a brief.
@@ -63,7 +63,7 @@ const CARD_DESIGNER = `You write one Moneo Home widget as a TSX module with two 
 - params: the current value of each declared param: a string for month/period/choice, a number for a number param (minor units for money), a boolean for a toggle. Sliders and switches can be at any value in their range, so the card must stay correct at both ends.
 - Build the whole widget once, as it looks at its largest. Home shows it at any size the owner picks, from ${cellsLabel(CARD_SMALLEST)} to ${cellsLabel({ w: HOME_COLUMNS, h: HOME_ROWS })} cells (a column is about ${PREVIEW_COLUMN.desktop} px wide, a row ${GRID_ROW} px, ${GRID_GAP} px gaps), and the app shows the parts that fit. There is no size prop: never branch on size or drop content yourself. Nothing scrolls.
 - Wrap every top-level piece in <Kit.Part id="…" label? priority="always|room|large" grow? min? max? side?>. id: a short stable name (headline, chart, categories), kept across edits because the owner pins and hides parts by it; label: a few words naming it in that menu. priority: always for the headline and every Kit.Param, room for what helps when there is space, large for what only belongs on big cards.  grow takes leftover height between min and max px: give it to lists and charts. side puts the part in a second column on wide cards. The app shows the title above; don't repeat it.
-- Pass every row to Kit.List, never a slice, and put each list in its own grow part. mode="breakdown" for shares of one total (categories, holdings): give every row minor and currency in one currency, and share, so rows that don't fit fold into "Other (n) €x" and the visible rows still add up. mode="feed" for dated items (transactions, bills, upcoming), which ends "Latest 4 of 9 →" when rows don't fit.
+- Pass every row to Kit.List, never a slice, and put each list in its own grow part. mode="breakdown" for shares of one total (categories, holdings): give every row minor and currency in one currency, and share as its part of that total, so rows that don't fit fold into "Other (n) €x" and the visible rows still add up. mode="feed" for dated items (transactions, bills, upcoming), which ends "Latest 4 of 9 →" when rows don't fit.
 - suggested: the size an owner would pick on Home (w columns, h rows) at which the always parts and the main list or chart show; why: a few words for the owner, e.g. "the chart needs width". A figure is small (4×3), a list tall (4×6), a chart wide (6×4).
 - Elements: HTML (div, span, p, h1–h6, ul, ol, li, table, strong, small, time, progress…) and SVG (svg, g, path, rect, circle, line, polyline, polygon, text, defs, linearGradient, radialGradient, stop, clipPath, filter, feGaussianBlur, feDropShadow…). SVG ids and url(#id) references work. No links, images, buttons, forms, scripts or event handlers.
 - Style with style={{ … }} objects and <Kit.Style css={"…"} /> for classes, :hover, @keyframes and @media; its CSS applies only inside this card. No url() or @import. Colours: var(--color-foreground), --color-muted-foreground, --color-card, --color-muted, --color-border, --color-brand, --color-ai, --color-success, --color-warning, --color-danger, --color-chart-input, --color-chart-out (they follow light and dark). Fonts: var(--font-sans), var(--font-display), var(--font-mono). Utility classes that exist: eyebrow, font-display, font-mono, tabular-nums, truncate, text-muted-foreground, text-sm, text-xs, font-medium, font-semibold.
@@ -133,21 +133,22 @@ const CARD_SHOTS = (suggested: Cells, path: (cells: PreviewCells, theme: Preview
 ];
 const previewUnavailable = (cause: unknown) => { logError("ai", "artifact_preview_failed", "artifact preview failed", cause); return null; };
 
-type Reviewed = { text: string; looked: string[]; remaining: string[]; fits: string[] };
-function fitsOf(seen: Seen[]) {
+type Fit = { at: string; leavesOut: string[] };
+type Reviewed = { text: string; looked: string[]; remaining: string[]; fits: Fit[] };
+function fitsOf(seen: Seen[]): Fit[] {
   const sizes = new Map<string, string[]>();
   for (const shot of seen) if (shot.cells) {
     const at = `${shot.cells}${shot.phone ? " on a phone" : ""}`;
     if (!sizes.has(at)) sizes.set(at, shot.hidden ?? []);
   }
-  return [...sizes].map(([at, lines]) => `At ${at} it ${lines.length ? lines.join("; ") : "shows everything"}`);
+  return [...sizes].map(([at, leavesOut]) => ({ at, leavesOut }));
 }
 async function review(run: Run, { system, prompt, text, what, shots, accept }: {
   system: string; prompt: string; text: string; what: "document" | "module";
   shots: (text: string) => { shots: Shot[]; done: () => void } | null;
   accept: (text: string) => Promise<boolean>;
 }): Promise<Reviewed> {
-  let current = text, looked: string[] = [], remaining: string[] = [], fits: string[] = [];
+  let current = text, looked: string[] = [], remaining: string[] = [], fits: Fit[] = [];
   for (let round = 0; round < LOOK_ROUNDS; round++) {
     const planned = shots(current);
     if (!planned) break;

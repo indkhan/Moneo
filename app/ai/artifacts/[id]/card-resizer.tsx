@@ -13,6 +13,7 @@ const PHONE_COLUMNS = 4;
 const PHONE_BELOW = 640;
 const same = (a: Cells, b: Cells) => a.w === b.w && a.h === b.h;
 const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
+const STEPS: Partial<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const notSaved = () => ({ error: "The new size could not be saved; try again" });
 const line = "color-mix(in oklab, var(--color-border) 30%, transparent)";
 
@@ -22,6 +23,7 @@ export function CardResizer({ cardId, version, label, suggested, original, home,
   const area = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [dragging, setDragging] = useState<Cells | null>(null);
+  const [held, setHeld] = useState<Cells | null>(null);
   const [saving, setSaving] = useState<Cells | null>(null);
   const [fit, setFit] = useState<WidgetFit>({});
   const onFit = useCallback((next: WidgetFit) => setFit(current => current.smallest === next.smallest && current.hint === next.hint ? current : next), []);
@@ -42,7 +44,7 @@ export function CardResizer({ cardId, version, label, suggested, original, home,
   const columns = phone ? PHONE_COLUMNS : HOME_COLUMNS;
   const column = phone ? (width - GRID_GAP * (columns - 1)) / columns : PREVIEW_COLUMN.desktop;
   const least: Cells = { w: CARD_SMALLEST.w, h: Math.max(CARD_SMALLEST.h, fit.smallest ?? CARD_SMALLEST.h) };
-  const wanted = dragging ?? (pending ? saving : null) ?? suggested;
+  const wanted = dragging ?? held ?? (pending ? saving : null) ?? suggested;
   const shown = { w: wanted.w, h: Math.max(wanted.h, least.h) };
 
   function save(next: Cells) {
@@ -60,7 +62,7 @@ export function CardResizer({ cardId, version, label, suggested, original, home,
   }
   function startResize(event: ReactPointerEvent<HTMLElement>) {
     const handle = event.currentTarget, node = handle.parentElement;
-    if (!node || event.button !== 0 || phone) return;
+    if (!node || event.button !== 0 || phone || pending) return;
     event.preventDefault();
     handle.setPointerCapture(event.pointerId);
     const startX = event.clientX, startY = event.clientY, boxWidth = node.offsetWidth, boxHeight = node.offsetHeight, from = shown;
@@ -85,10 +87,17 @@ export function CardResizer({ cardId, version, label, suggested, original, home,
     handle.addEventListener("pointercancel", end, { once: true });
   }
   function resizeKey(event: KeyboardEvent) {
-    const step = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[event.key];
+    if (event.key === "Enter") return commitHeld();
+    const step = STEPS[event.key];
     if (!step) return;
     event.preventDefault();
-    save({ w: clamp(shown.w + step[0], least.w, HOME_COLUMNS), h: clamp(shown.h + step[1], least.h, Math.max(least.h, HOME_ROWS)) });
+    if (pending) return;
+    setHeld({ w: clamp(shown.w + step[0], least.w, HOME_COLUMNS), h: clamp(shown.h + step[1], least.h, Math.max(least.h, HOME_ROWS)) });
+  }
+  function commitHeld() {
+    if (!held) return;
+    setHeld(null);
+    save(held);
   }
 
   const reset = same(suggested, original) ? undefined : () => save(original);
@@ -108,9 +117,9 @@ export function CardResizer({ cardId, version, label, suggested, original, home,
       <div style={phone ? undefined : guides}>
       <div className={`relative w-fit max-w-full ${dragging ? "rounded-xl outline-2 outline-brand" : ""}`}>
         <CardCells label={label} cells={phone ? phoneCells(shown) : shown} column={column} defaults={original} onFit={onFit} resetSize={reset}>{children}</CardCells>
-        {!phone && <button type="button" aria-label={`Resize ${label}, now ${cellsLabel(shown)}`} title="Drag to resize, or use the arrow keys. Saves a new version." disabled={pending}
-          onPointerDown={startResize} onKeyDown={resizeKey}
-          className="absolute right-0 bottom-0 z-30 flex size-6 cursor-nwse-resize touch-none items-end justify-end rounded-br-xl p-1 disabled:opacity-40">
+        {!phone && <button type="button" aria-label={`Resize ${label}, now ${cellsLabel(shown)}`} title="Drag to resize, or use the arrow keys. Saves a new version." aria-disabled={pending}
+          onPointerDown={startResize} onKeyDown={resizeKey} onKeyUp={event => { if (STEPS[event.key]) commitHeld(); }} onBlur={commitHeld}
+          className="absolute right-0 bottom-0 z-30 flex size-6 cursor-nwse-resize touch-none items-end justify-end rounded-br-xl p-1 aria-disabled:opacity-40">
           <span aria-hidden="true" className="size-3 border-r-2 border-b-2 border-muted-foreground/70 hover:border-brand" /></button>}
       </div>
       </div>

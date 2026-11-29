@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { builtinCells, cardIdFromKey, cardWidgetKey, dashboardItems, dashboardLayoutSchema, homeLayout, phoneCells, setWidget, suggestedCells, widgetCells, widgetCellsSchema } from "@/lib/finance/dashboard";
+import { PREVIEW_COLUMN, spanPixels } from "@/lib/home-pack";
+import { builtinCells, CARD_SMALLEST, HOME_COLUMNS, cardIdFromKey, cardWidgetKey, dashboardItems, dashboardLayoutSchema, homeLayout, phoneCells, setWidget, suggestedCells, widgetCells, widgetCellsSchema } from "@/lib/finance/dashboard";
 
 const id = "11111111-1111-4111-8111-111111111111";
 
@@ -58,7 +59,10 @@ it("sizes AI cards from their version's suggestion, or the default until a versi
   expect(suggestedCells(null)).toEqual({ w: 6, h: 5 });
 });
 
-it("puts cards seven or more columns wide across the phone and the rest at half width, keeping their height", () => {
-  expect(phoneCells({ w: 7, h: 3 })).toEqual({ w: 4, h: 3 });
-  expect(phoneCells({ w: 6, h: 5 })).toEqual({ w: 2, h: 5 });
+it("never draws a card on a phone narrower than its smallest desktop width, and keeps its height", () => {
+  for (let w = CARD_SMALLEST.w; w <= HOME_COLUMNS; w++) {
+    const phone = phoneCells({ w, h: 5 });
+    expect(phone.h).toBe(5);
+    expect(spanPixels(phone.w, PREVIEW_COLUMN.phone)).toBeGreaterThanOrEqual(spanPixels(CARD_SMALLEST.w, PREVIEW_COLUMN.desktop));
+  }
 });
