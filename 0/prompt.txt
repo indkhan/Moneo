@@ -1,0 +1,1 @@
+the html is the full plan for us when we start making ticket to solve it and how everysmall part should work is that there in the issue or not if not add it as a md file to the pr
