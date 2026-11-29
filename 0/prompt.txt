@@ -1,0 +1,41 @@
+look at issue https://github.com/indkhan/Moneo/issues/354
+
+
+see is it connected to each things and all or should we connect it to more things it should actually feel like having a human there to check and it sits there and finds things and thinks and all the things and all is there something that issue missed to take into consideration and add the connection to 
+and for transactions if someone pays me easier for me to connect it to a bigger transaction that i spent before 
+
+this is building new connections in the application and removing bad connections in the application as well 
+once done tell me in simple and consice words
+
+---
+
+True, but the thing is, we should not make it a really rigid thing. It could also be that a few different people are using that same thing, or it could also be that I made two or three payments for my friend, and one friend is paying for all two or three of them in the same thing. Plus, if I look at the transaction, it should be easy for me to link it to someone, for example, this payment, so it should be that okay, this one is for this person, this one is for this person, this one is for this person, and it will already open a lend button for that thing. That's another thing in the lint section, and if that person pays, it shows me in it directly and I can be like, Yeah, he gave it back to me. so yeah, this is like a really big change. A lot of things, a lot of connected pieces you have to think about all the connective pieces and how should they be, and all of that. So, think about it and see if anything is missing and it should be broad enough that no matter what happens, it works, it does not break, but for the most use cases, it should work really smoothly and really nicely and really easily. So, think about it and let me know
+
+---
+
+So, the answer for the first question is that it is as per the month of the purchase, and the second thing is AI settles exact name match payments by itself and just shows it in one place where it shows all the AI activity and all. So, what I want you to do is since it is mostly done, I want you to get an audit from a sub-agent and tell it that okay, we are building this thing, it should be like a human as if he is checking it himself. Do you think we are missing something to check, or we are doing something wrong? So, he has to audit on this plan and suggest if we can improve something or tell us to remove something or anything
+
+---
+
+No, so the things that it found is correct. The only thing is the things that it said that should be built later. We do not want all of them to be built later. We need to have splitting by recept item saved group recurring shared bill someone paying for someone else, then like we want to have all the things now only, also the things which you have like drop as well that all should be there in the new thing. So plan for them as well so that you plan the whole big picture. So think about all of these cases and how everything should connect because I wanted that once this feature land, even though it's going to be a really big PR, the linking people and all of that should be working amazingly. Another thing is that right now in transactions the split into category should be for people and should look normal not so weird and the wealth page with the lent to this person lent to that person should be more simpler with the amounts like the transaction showing where did it come from like it linking to a transaction if it was a bank thing and if it was the cash thing it should show that okay this per like me said this thing that I gave this much and this that I hope that makes sense and it keeps adding there right now it's like a manual entry thing in the lent thing and that and length should be the same for this case so think about it and it is completely okay for us to remove a part or something because right now it's only me using the application and building it so even if we remove a whole feature we don't have to worry about doing backfilling the things that people have right now and all okay you can directly fully remove it so yeah we have to do it in such a way that in lent it shows that okay this this this person or if it is a part so there's this transaction on transactions page then I will write okay this person owes me this this person owes me this this person owes me this and then in lent it shows exactly okay this one from this this test and if you paste any one of them then it directly does the thing and we also have to think how will it look in overview page about the card
+
+---
+
+get a fresh audit for what we building makes sense or not and is the best way and most ux friendly way with the least intruption to the user way right
+
+---
+
+yes to the decison 
+before u go ahead can you tell me if u think this is the best way of building it and it will be the best thing related to it in the market after checking what our competition does and we know what we are building is the best way check research what the industry does for it and see if we are doing it in the best way
+
+---
+
+yes fold the findings that you think we should add and the audit changes and get a fresh audit that now it is perfect plan 
+
+see the thing is if you call audit check it will anyhow make a problme cuz nothing is perfect so when it has findings if something big or real then only change the plan otherwise we good and if that is the case create a html that i can share to toehrs that has how this thing will work fully (with less text and more diagrams and all ) so we get what and how it will be working and if we see something as not how it should work or some place where we have some input we will tell u 
+
+add it as a pr towards main as well attached to the issue
+
+---
+
+and tell audit to see if eveyrhting is connected in the correct way in the plan
