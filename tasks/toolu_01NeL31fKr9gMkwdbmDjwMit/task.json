@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01NeL31fKr9gMkwdbmDjwMit",
+  "agent_id": "a982592db835b55fe",
+  "subagent_type": "general-purpose",
+  "task_description": "Read-only review of branch diff",
+  "token_usage": {
+    "input_tokens": 66,
+    "cache_creation_tokens": 196404,
+    "cache_read_tokens": 4380339,
+    "output_tokens": 28704,
+    "api_call_count": 33
+  },
+  "started_at": "2026-11-29T02:18:23.6080465+01:00",
+  "completed_at": "2026-11-29T02:24:45.6706802+01:00"
+}
