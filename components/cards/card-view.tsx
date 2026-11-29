@@ -130,7 +130,7 @@ function List({ node, rows, mode, empty, className, style }: Look & { node: obje
   return <div data-fit-list={budget.index(node)} data-shown={shown.length} data-total={rows.length} data-folded={folded?.other?.count} className={`min-w-0 ${className ?? ""}`} style={style}>
     <ul>
       {shown.map((row, index) => <ListLine key={index} row={row} label={row.label} height={height} locale={locale} />)}
-      {folded?.other && <ListLine row={{ label: "", minor: folded.other.minor.toString(), currency: folded.other.currency, share: folded.other.share }} label={`Other (${folded.other.count})`} muted height={height} locale={locale} />}
+      {folded?.other && <ListLine row={{ label: "", minor: folded.other.minor.toString(), currency: folded.other.currency, share: folded.other.share, signed: rows.some(row => row.signed) }} label={`Other (${folded.other.count})`} muted height={height} locale={locale} />}
     </ul>
     {cut && !folded && (budget.open ? <button type="button" onClick={budget.open} className="block max-w-full truncate text-xs text-muted-foreground hover:text-foreground hover:underline" style={footer}>{more} →</button>
       : <p className="truncate text-xs text-muted-foreground" style={footer}>{more}</p>)}
