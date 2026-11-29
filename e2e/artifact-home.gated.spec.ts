@@ -26,6 +26,8 @@ test("an artifact card lands on Home at its suggested size, reacts to its contro
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const [layout] = await db`select items, cells from public.dashboard_layouts where workspace_id = ${workspaceId}`;
   await ensureAccount(db, workspaceId);
+  const [scopes] = await db`select ai_data_scopes from public.workspace_settings where workspace_id = ${workspaceId}`;
+  if (scopes) await db`update public.workspace_settings set ai_data_scopes = array(select distinct unnest(ai_data_scopes || '{accounts}')) where workspace_id = ${workspaceId}`;
   const [{ id }] = await db`insert into public.artifacts (workspace_id, title) values (${workspaceId}, ${title}) returning id`;
   let cardId = "";
   const homeCells = async () => (await db`select cells from public.dashboard_layouts where workspace_id = ${workspaceId}`)[0]?.cells?.[`card:${cardId}`];
@@ -132,6 +134,7 @@ test("an artifact card lands on Home at its suggested size, reacts to its contro
   } finally {
     if (layout) await db`update public.dashboard_layouts set items = ${layout.items}, cells = ${layout.cells}, version = version + 1 where workspace_id = ${workspaceId}`;
     else await db`delete from public.dashboard_layouts where workspace_id = ${workspaceId}`;
+    if (scopes) await db`update public.workspace_settings set ai_data_scopes = ${scopes.ai_data_scopes} where workspace_id = ${workspaceId}`;
     await db`delete from public.artifacts where id = ${id}`;
     await db.end();
   }
