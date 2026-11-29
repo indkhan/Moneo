@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compileCard, runCard } from "./sandbox";
 import { CardTreeError, sanitizeTree, scopeCss } from "./tree";
-import { cardParts } from "./parts";
+import { cardParts, declaredParts } from "./parts";
 import { resolveParams } from "./params";
 import { PRESETS, checkPresetBindings, presetSource } from "./presets";
 import { checkCard } from "./render";
@@ -79,6 +79,19 @@ describe("card tree checks", () => {
     const chart = sanitizeTree(tree("kit:Chart", { type: "bar", labels: ["Nov"], series: [{ name: "Food", values: [40], to: groceries }] }), { scope: "c1" });
     expect(typeof list !== "string" && (list.props.rows as { to: unknown }[])[0].to).toEqual(groceries);
     expect(typeof chart !== "string" && (chart.props.series as { to: unknown }[])[0].to).toEqual(groceries);
+  });
+
+  it("knows every part a card declares, including one a switch hides now, so the owner's pin on it survives", async () => {
+    const source = `export default function Card({ params }) {
+      return <>
+        <Kit.Part id="total" priority="always"><p>Total</p></Kit.Part>
+        {params.detail && <Kit.Part label="Detail" id='detail'><p>Detail</p></Kit.Part>}
+        {[1, 2].map(index => <Kit.Part key={index} id={"row" + index}><p>Row</p></Kit.Part>)}
+      </>;
+    }`;
+    const shown = cardParts(await render(source, {}, {})).parts.map(part => part.id);
+    expect(shown).not.toContain("detail");
+    expect(declaredParts(compileCard(source))).toEqual(["total", "detail"]);
   });
 
   it("takes Kit.Part only at the top of a card, so every part the fit engine sees is one it can show or hide", () => {
