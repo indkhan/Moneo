@@ -40,6 +40,7 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 | --- | --- | --- | --- |
 | `card_preset` | artifact builder | Make or change a Home card from one of our preset shapes, when one fits exactly. config paths poi… | `lib/ai/artifact-agent.ts` |
 | `remove_card` | artifact builder | Delete one of this artifact's Home cards (it also leaves Home). | `lib/ai/artifact-agent.ts` |
+| `resize_card` | artifact builder | Change the Home size a card suggests ("make it 8×4", "wider"), with the same content. | `lib/ai/artifact-agent.ts` |
 | `write_card` | artifact builder | Make or change a Home card with its own design: a designer model writes the card's React from you… | `lib/ai/artifact-agent.ts` |
 | `write_page` | artifact builder | Build or change the artifact's full interactive Page. | `lib/ai/artifact-agent.ts` |
 | `accounts_getBalances` | chat | Get dated balances, provenance and source coverage | `app/api/chat/route.ts` |
