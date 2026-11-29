@@ -1,40 +1,48 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent, type UniqueIdentifier } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable } from "@dnd-kit/sortable";
-import { GripHorizontal, Plus, X } from "lucide-react";
-import { HomeCardSize } from "@/components/cards/card-view";
-import { CARD_SIZES, type CardSize } from "@/lib/cards/sizes";
+import { GripHorizontal, MoreHorizontal, Plus, X } from "lucide-react";
+import { WidgetSlotContext, type WidgetFit, type WidgetSlot } from "@/components/widget-frame";
+import { defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 import { distanceToBox, dropSide, moveWidget, type Point } from "@/lib/home-grid-drop";
+import { GRID_GAP, GRID_ROW, packHome, type Packed } from "@/lib/home-pack";
 import { useTimeout } from "@/lib/use-timeout";
-import { resizeHomeCard, saveHomeLayout } from "./dashboard-actions";
+import { saveHomeLayout, setWidgetCells } from "./dashboard-actions";
 import { SectionFallback } from "./section-fallback";
 
-type Layout = { items: string[]; sizes: Record<string, CardSize> };
+type Layout = { items: string[]; cells: Record<string, Cells> };
 type Drag = { id: string; from: string[]; clone: HTMLElement; width: number; height: number; touch: boolean };
 type Notice = { text: string; action?: { label: string; run: () => void } };
-export type HomeGridProps = Layout & { version: number; editable: boolean; widgets: Record<string, ReactNode>; labels: Record<string, string>; options: Record<string, CardSize[]> };
+type Saved = { version: number } | { error: string };
+export type HomeGridProps = Layout & { version: number; editable: boolean; widgets: Record<string, ReactNode>; labels: Record<string, string>;
+  defaults: Record<string, Cells>; smallest: Record<string, Cells>; resetLayout?: boolean };
 
 const CARD_KEY = "card:";
+const FALLBACK: Cells = { w: 6, h: 5 };
 const stay = () => null;
 const autoScroll = { threshold: { x: 0, y: 0.12 }, acceleration: 10 };
 const dragsWidget = (target: EventTarget) => target instanceof Element && !!target.closest("h2, h3") && !target.closest("a, button, input, select, textarea, summary");
-const nearest = (options: CardSize[], columns: number) => options.reduce((best, size) => Math.abs(CARD_SIZES[size].columns - columns) < Math.abs(CARD_SIZES[best].columns - columns) ? size : best);
+const same = (a: Cells, b: Cells) => a.w === b.w && a.h === b.h;
+const sized = ({ w, h }: Cells) => `${w}×${h}`;
+const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
 
-export function HomeGrid({ version, editable, items, sizes, widgets, labels, options }: HomeGridProps) {
-  const [layout, setLayout] = useState<Layout>({ items, sizes });
+export function HomeGrid({ version, editable, items, cells, widgets, labels, defaults, smallest, resetLayout }: HomeGridProps) {
+  const [layout, setLayout] = useState<Layout>({ items, cells });
   const currentLayout = useRef(layout);
   useLayoutEffect(() => { currentLayout.current = layout; }, [layout]);
   const saved = useRef(version);
   const queue = useRef(Promise.resolve());
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [resizing, setResizing] = useState<{ key: string; size: CardSize } | null>(null);
+  const [resizing, setResizing] = useState<{ key: string; cells: Cells } | null>(null);
+  const [fits, setFits] = useState<Record<string, WidgetFit>>({});
+  const [empty, setEmpty] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [adding, setAdding] = useState<string[]>([]);
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<"add" | "more" | null>(null);
   const [customizing, setCustomizing] = useState(false);
   const [said, setSaid] = useState("");
   const grid = useRef<HTMLDivElement>(null);
@@ -46,35 +54,40 @@ export function HomeGrid({ version, editable, items, sizes, widgets, labels, opt
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
   );
 
+  const least = (key: string): Cells => {
+    const declared = smallest[key] ?? { w: 1, h: 1 };
+    return { w: Math.min(HOME_COLUMNS, declared.w), h: clamp(fits[key]?.smallest ?? 1, declared.h, Math.max(declared.h, HOME_ROWS * 2)) };
+  };
+  const savedCells = (key: string, from: Layout = layout) => from.cells[key] ?? defaults[key] ?? FALLBACK;
+  const shownCells = (key: string): Cells => {
+    const wanted = resizing?.key === key ? resizing.cells : savedCells(key), floor = least(key);
+    return { w: clamp(wanted.w, floor.w, HOME_COLUMNS), h: Math.max(wanted.h, floor.h) };
+  };
+  const shown = layout.items.filter(key => Object.hasOwn(widgets, key) || adding.includes(key));
+  const placed = packHome(shown.filter(key => !empty.includes(key)).map(key => ({ key, ...shownCells(key) })), HOME_COLUMNS);
+  const blank = shown.filter(key => empty.includes(key)).map(key => ({ key, x: 0, y: 0, ...shownCells(key) }));
+  const order = placed.map(card => card.key);
+
   function measure() {
     const origin = grid.current?.getBoundingClientRect();
-    if (!origin) return [];
-    return [...grid.current!.querySelectorAll<HTMLElement>(":scope > [data-widget]")].map(node => {
+    if (!origin || !grid.current) return [];
+    return [...grid.current.querySelectorAll<HTMLElement>(":scope > [data-widget]")].map(node => {
       node.getAnimations().forEach(animation => animation.cancel());
       const rect = node.getBoundingClientRect();
-      const at = { x: rect.left - origin.left, y: rect.top - origin.top };
-      return [node, at] as const;
+      return [node, { x: rect.left - origin.left, y: rect.top - origin.top }] as const;
     });
   }
-  useLayoutEffect(() => {
+  const placement = placed.map(card => `${card.key}:${card.x},${card.y},${card.w},${card.h}`).join(" ");
+  const animate = useEffectEvent(() => {
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (const [node, at] of measure()) {
-      const key = node.dataset.widget!, from = rects.current.get(key);
-      if (from && !still && key !== drag?.id && (from.x !== at.x || from.y !== at.y)) node.animate([{ transform: `translate(${from.x - at.x}px, ${from.y - at.y}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+      const key = node.dataset.widget ?? "", from = rects.current.get(key);
+      if (from && !still && key !== drag?.id && key !== resizing?.key && (from.x !== at.x || from.y !== at.y)) node.animate([{ transform: `translate(${from.x - at.x}px, ${from.y - at.y}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
       rects.current.set(key, at);
     }
-  }, [layout, resizing]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => {
-    const node = grid.current;
-    if (!node) return;
-    const rows = new ResizeObserver(entries => {
-      for (const entry of entries) (entry.target as HTMLElement).style.setProperty("--rows", String(Math.ceil((entry.borderBoxSize[0].blockSize + 16) / 4)));
-      node.dataset.masonry = "";
-    });
-    for (const child of node.children) rows.observe(child);
-    return () => rows.disconnect();
-  }, [layout.items, adding]);
-  const remember = () => { for (const [node, at] of measure()) rects.current.set(node.dataset.widget!, at); };
+  });
+  useLayoutEffect(() => animate(), [placement]);
+  const remember = () => { for (const [node, at] of measure()) rects.current.set(node.dataset.widget ?? "", at); };
 
   useTimeout(() => setNotice(null), notice && !notice.action ? 6000 : null, notice);
   useEffect(() => {
@@ -84,15 +97,21 @@ export function HomeGrid({ version, editable, items, sizes, widgets, labels, opt
     return () => document.removeEventListener("pointerdown", away);
   }, [selected]);
 
-  function save(run: () => Promise<{ version: number } | { error: string } | void>) {
+  function save(run: () => Promise<Saved>) {
     queue.current = queue.current.then(async () => {
       const result = await run().catch(() => ({ error: "Home could not be saved" }));
-      if (result && "error" in result) return setNotice({ text: `${result.error}. Reload to see the latest.`, action: { label: "Reload", run: () => location.reload() } });
-      if (result) saved.current = result.version;
+      if ("error" in result) return setNotice({ text: `${result.error}; reload to see the latest.`, action: { label: "Reload", run: () => location.reload() } });
+      saved.current = result.version;
     });
   }
-  const persist = (next: Layout, added = false) => save(() => saveHomeLayout(saved.current, next.items, next.sizes, added));
+  const explicit = (next: Layout) => Object.fromEntries(next.items.map(key => [key, savedCells(key, next)]));
+  const persist = (next: Layout, added = false) => save(() => saveHomeLayout(saved.current, next.items, explicit(next), added));
   function change(next: Layout, added = false) { remember(); setLayout(next); persist(next, added); }
+  const undoable = (text: string, before: Layout, added = false) => setNotice({ text, action: { label: "Undo", run: () => {
+    setNotice(null);
+    setAdding(current => [...new Set([...current, ...before.items.filter(key => !Object.hasOwn(widgets, key))])]);
+    change(before, added);
+  } } });
 
   function dragStart({ active, activatorEvent }: DragStartEvent) {
     const id = String(active.id), node = grid.current?.querySelector<HTMLElement>(`:scope > [data-widget="${CSS.escape(id)}"]`);
@@ -100,6 +119,7 @@ export function HomeGrid({ version, editable, items, sizes, widgets, labels, opt
     remember();
     const clone = node.cloneNode(true) as HTMLElement;
     clone.removeAttribute("data-widget");
+    clone.removeAttribute("style");
     clone.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
     const canvases = clone.querySelectorAll("canvas");
     node.querySelectorAll("canvas").forEach((canvas, index) => canvases[index]?.getContext("2d")?.drawImage(canvas, 0, 0));
@@ -107,6 +127,8 @@ export function HomeGrid({ version, editable, items, sizes, widgets, labels, opt
     const touch = typeof TouchEvent !== "undefined" && activatorEvent instanceof TouchEvent;
     if (touch) navigator.vibrate?.(10);
     setSelected(null);
+    const from = [...order, ...layout.items.filter(key => !order.includes(key))];
+    setLayout(current => ({ ...current, items: from }));
     setDrag({ id, from: layout.items, clone, width: node.offsetWidth, height: node.offsetHeight, touch });
   }
   const nearestWidget: CollisionDetection = args => {
@@ -133,113 +155,156 @@ export function HomeGrid({ version, editable, items, sizes, widgets, labels, opt
     if (!drag) return;
     skip.current = null;
     setDrag(null);
-    if (!event) return setLayout(current => ({ ...current, items: drag.from }));
-    if (layout.items.join() !== drag.from.join()) persist(layout);
-    else if (drag.touch) setSelected(drag.id);
+    const before = { ...layout, items: drag.from };
+    if (!event) return setLayout(before);
+    if (layout.items.join() !== drag.from.join()) {
+      persist(layout);
+      undoable(`${labels[drag.id] ?? "Widget"} moved`, before);
+    } else if (drag.touch) setSelected(drag.id);
   }
 
-  function resize(key: string, size: CardSize) {
-    const next = { ...layout, sizes: { ...layout.sizes, [key]: size } };
+  function resize(key: string, next: Cells) {
+    const before = layout, was = savedCells(key);
+    if (same(was, next)) return;
     remember();
-    setLayout(next);
-    if (key.startsWith(CARD_KEY)) save(() => resizeHomeCard(key.slice(CARD_KEY.length), size));
-    else persist(next);
+    setLayout({ ...layout, cells: { ...layout.cells, [key]: next } });
+    save(() => setWidgetCells(saved.current, key, next));
+    setNotice({ text: `${labels[key] ?? "Widget"} is now ${sized(next)}`, action: { label: "Undo", run: () => {
+      setNotice(null);
+      remember();
+      setLayout(current => ({ ...current, cells: { ...current.cells, [key]: before.cells[key] ?? was } }));
+      save(() => setWidgetCells(saved.current, key, was));
+    } } });
   }
   function startResize(key: string, event: ReactPointerEvent<HTMLElement>) {
     const handle = event.currentTarget, node = handle.closest<HTMLElement>("[data-widget]"), area = grid.current;
     if (!node || !area || event.button !== 0) return;
     event.preventDefault();
     handle.setPointerCapture(event.pointerId);
-    const gap = parseFloat(getComputedStyle(area).columnGap) || 0, column = (area.clientWidth + gap) / 6;
-    const startX = event.clientX, startWidth = node.getBoundingClientRect().width, from = layout.sizes[key];
-    let size = from;
+    const column = (area.clientWidth - GRID_GAP * (HOME_COLUMNS - 1)) / HOME_COLUMNS;
+    const startX = event.clientX, startY = event.clientY, width = node.offsetWidth, height = node.offsetHeight, from = shownCells(key);
+    let cells = from;
+    setResizing({ key, cells });
     const move = (moved: PointerEvent) => {
-      const next = nearest(options[key], (startWidth + moved.clientX - startX + gap) / column);
-      if (next !== size) { size = next; remember(); setResizing({ key, size }); }
+      const floor = least(key);
+      const next = { w: clamp(Math.round((width + moved.clientX - startX + GRID_GAP) / (column + GRID_GAP)), floor.w, HOME_COLUMNS),
+        h: clamp(Math.round((height + moved.clientY - startY + GRID_GAP) / (GRID_ROW + GRID_GAP)), floor.h, Math.max(floor.h, HOME_ROWS)) };
+      if (same(next, cells)) return;
+      cells = next;
+      remember();
+      setResizing({ key, cells });
     };
     const end = (event: PointerEvent) => {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);
       setResizing(null);
-      if (event.type !== "pointercancel" && size !== from) resize(key, size);
+      if (event.type !== "pointercancel" && !same(cells, from)) resize(key, cells);
     };
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end, { once: true });
     handle.addEventListener("pointercancel", end, { once: true });
   }
+  function resizeKey(key: string, event: KeyboardEvent) {
+    const step = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const now = shownCells(key), floor = least(key);
+    const next = { w: clamp(now.w + step[0], floor.w, HOME_COLUMNS), h: clamp(now.h + step[1], floor.h, Math.max(floor.h, HOME_ROWS)) };
+    if (same(next, now)) return setSaid(`${labels[key] ?? "Widget"} is already ${step[0] < 0 || step[1] < 0 ? "at its smallest" : "at its largest"} size, ${sized(now)}.`);
+    resize(key, next);
+    setSaid(`${labels[key] ?? "Widget"} is now ${sized(next)}.`);
+  }
   function moveKey(key: string, event: KeyboardEvent) {
     const by = ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[event.key];
     if (!by) return;
     event.preventDefault();
-    const from = layout.items.indexOf(key), to = from + by;
-    if (to < 0 || to >= layout.items.length) return;
-    change({ ...layout, items: arrayMove(layout.items, from, to) });
-    setSaid(`${labels[key] ?? "Widget"} moved to position ${to + 1} of ${layout.items.length}.`);
+    const from = order.indexOf(key), to = from + by;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    const before = layout;
+    change({ ...layout, items: [...arrayMove(order, from, to), ...layout.items.filter(item => !order.includes(item))] });
+    undoable(`${labels[key] ?? "Widget"} moved`, before);
+    setSaid(`${labels[key] ?? "Widget"} moved to position ${to + 1} of ${order.length}.`);
     requestAnimationFrame(() => grid.current?.querySelector<HTMLElement>(`:scope > [data-widget="${CSS.escape(key)}"] [data-grip]`)?.focus());
-  }
-  function resizeKey(key: string, event: KeyboardEvent) {
-    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-    const choices = options[key], next = choices[choices.indexOf(layout.sizes[key]) + step];
-    if (!step) return;
-    event.preventDefault();
-    if (!next) return;
-    resize(key, next);
-    setSaid(`${labels[key] ?? "Widget"} is now ${next}.`);
   }
 
   function hide(key: string) {
     const before = layout;
     setSelected(null);
-    change({ ...layout, items: layout.items.filter(item => item !== key) });
+    const cells = { ...layout.cells };
+    delete cells[key];
+    change({ items: layout.items.filter(item => item !== key), cells });
     setNotice({ text: `${labels[key] ?? "Widget"} hidden`, action: { label: "Undo", run: () => {
       setNotice(null);
       const current = currentLayout.current;
       const items = current.items.filter(item => item !== key);
       items.splice(Math.min(before.items.indexOf(key), items.length), 0, key);
       setAdding(current => current.includes(key) ? current : [...current, key]);
-      change({ ...current, items }, true);
+      change({ items, cells: { ...current.cells, [key]: savedCells(key, before) } }, true);
     } } });
   }
   function add(key: string) {
-    setMenu(false);
+    setMenu(null);
     setAdding(current => [...current, key]);
     change({ ...layout, items: [...layout.items, key] }, true);
   }
+  function reset() {
+    setMenu(null);
+    const before = currentLayout.current;
+    const builtins = defaultHomeItems(), at = builtins.indexOf("overview") + 1;
+    const next = { items: [...builtins.slice(0, at), ...before.items.filter(key => key.startsWith(CARD_KEY)), ...builtins.slice(at)], cells: { ...defaults } };
+    setAdding(current => [...new Set([...current, ...next.items.filter(key => !Object.hasOwn(widgets, key))])]);
+    change(next, true);
+    undoable("Home layout reset", before, true);
+  }
+  useTimeout(() => {
+    if (editable) reset();
+    history.replaceState(history.state, "", "/");
+  }, resetLayout ? 0 : null, resetLayout);
 
-  const shown = layout.items.filter(key => Object.hasOwn(widgets, key) || adding.includes(key));
-  const hidden = Object.keys(options).filter(key => !layout.items.includes(key));
+  const report = useCallback((key: string, fit: WidgetFit) =>
+    setFits(current => current[key]?.smallest === fit.smallest && current[key]?.hint === fit.hint ? current : { ...current, [key]: fit }), []);
+  const reportEmpty = useCallback((key: string, nothing: boolean) =>
+    setEmpty(current => current.includes(key) === nothing ? current : nothing ? [...current, key] : current.filter(item => item !== key)), []);
+
+  const hidden = Object.keys(defaults).filter(key => !layout.items.includes(key));
   const name = (id: UniqueIdentifier) => labels[String(id)] ?? "Widget";
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${name(active.id)}.`,
-    onDragOver: ({ active, over }) => over ? `${name(active.id)} is at position ${shown.indexOf(String(active.id)) + 1} of ${shown.length}.` : undefined,
-    onDragEnd: ({ active }) => `${name(active.id)} dropped at position ${shown.indexOf(String(active.id)) + 1}.`,
+    onDragOver: ({ active, over }) => over ? `${name(active.id)} is at position ${order.indexOf(String(active.id)) + 1} of ${order.length}.` : undefined,
+    onDragEnd: ({ active }) => `${name(active.id)} dropped at position ${order.indexOf(String(active.id)) + 1}.`,
     onDragCancel: ({ active }) => `Moving ${name(active.id)} was cancelled.`,
   };
+  const toolbar = "flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:min-h-9";
 
   return <DndContext id="home-grid" sensors={sensors} autoScroll={autoScroll} collisionDetection={nearestWidget} onDragStart={dragStart} onDragMove={dragMove} onDragEnd={dragEnd} onDragCancel={() => dragEnd(null)}
     accessibility={{ announcements, screenReaderInstructions: { draggable: "Use the arrow keys to move this widget one place at a time." } }}>
     {editable && <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-      {customizing && <p className="mr-auto text-sm text-muted-foreground">Drag a widget by its handle, or focus the handle and use the arrow keys. On a phone, hold a widget to drag it.</p>}
+      {customizing && <p className="mr-auto text-sm text-muted-foreground">Drag a widget by its title, resize it from its corner, or focus a handle and use the arrow keys. On a phone, hold a widget to drag it.</p>}
       {hidden.length > 0 && <div className="relative">
-        <button type="button" aria-expanded={menu} onClick={() => setMenu(open => !open)}
-          className="flex min-h-11 items-center gap-1.5 rounded-lg border border-input px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:min-h-9">
+        <button type="button" aria-expanded={menu === "add"} onClick={() => setMenu(open => open === "add" ? null : "add")} className={`${toolbar} border border-input`}>
           <Plus className="size-4" aria-hidden="true" />Add widget</button>
-        {menu && <ul aria-label="Hidden widgets" className="absolute top-full right-0 z-20 mt-2 w-max min-w-56 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
+        {menu === "add" && <ul aria-label="Hidden widgets" className="absolute top-full right-0 z-20 mt-2 w-max min-w-56 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
           {hidden.map(key => <li key={key}><button type="button" onClick={() => add(key)} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-muted">{labels[key]}</button></li>)}
         </ul>}
       </div>}
-      <button type="button" aria-pressed={customizing} onClick={() => { setCustomizing(on => !on); setMenu(false); }} className="min-h-11 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:min-h-9">{customizing ? "Done" : "Customize"}</button>
+      <button type="button" aria-pressed={customizing} onClick={() => { setCustomizing(on => !on); setMenu(null); }} className={toolbar}>{customizing ? "Done" : "Customize"}</button>
+      <div className="relative">
+        <button type="button" aria-label="Home options" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu(open => open === "more" ? null : "more")} className={toolbar}>
+          <MoreHorizontal className="size-4" aria-hidden="true" /></button>
+        {menu === "more" && <div role="menu" aria-label="Home options" className="absolute top-full right-0 z-20 mt-2 w-max min-w-48 rounded-xl border border-border bg-card p-1 shadow-lg">
+          <button role="menuitem" type="button" onClick={reset} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted">Reset Home layout</button>
+        </div>}
+      </div>
     </div>}
-    <SortableContext items={shown} strategy={stay}>
-      <div ref={grid} className="grid items-start gap-4 lg:grid-flow-row-dense lg:grid-cols-6 lg:data-masonry:auto-rows-[4px] lg:data-masonry:gap-y-0 lg:data-masonry:[&>*]:[grid-row-end:span_var(--rows,1)]">
-        {shown.map(key => {
-          const size = resizing?.key === key ? resizing.size : layout.sizes[key] ?? "M";
-          return <Widget key={key} id={key} label={labels[key] ?? "Widget"} size={size} lifted={drag?.id === key} options={options[key] ?? []} selected={selected === key || customizing} resizing={resizing?.key === key}
-            onHide={() => hide(key)} onMoveKey={event => moveKey(key, event)} onResizeStart={event => startResize(key, event)} onResizeKey={event => resizeKey(key, event)}>
-            <HomeCardSize.Provider value={layout.sizes[key] ?? null}>{widgets[key] ?? <SectionFallback title={labels[key] ?? "Widget"} />}</HomeCardSize.Provider>
-          </Widget>;
-        })}
+    <SortableContext items={order} strategy={stay}>
+      <div ref={grid} className="grid auto-rows-[56px] grid-cols-4 gap-3 lg:grid-cols-12">
+        {[...placed, ...blank].map(card => <Widget key={card.key} blank={empty.includes(card.key)} onEmpty={reportEmpty} id={card.key} label={labels[card.key] ?? "Widget"} placed={card} saved={savedCells(card.key)} defaults={defaults[card.key] ?? FALLBACK} least={least(card.key)}
+          hint={fits[card.key]?.hint} lifted={drag?.id === card.key} selected={selected === card.key || customizing} resizing={resizing?.key === card.key} report={report}
+          onHide={() => hide(card.key)} onReset={() => resize(card.key, defaults[card.key] ?? FALLBACK)} onMoveKey={event => moveKey(card.key, event)}
+          onResizeStart={event => startResize(card.key, event)} onResizeKey={event => resizeKey(card.key, event)}>
+          {widgets[card.key] ?? <SectionFallback title={labels[card.key] ?? "Widget"} />}
+        </Widget>)}
       </div>
     </SortableContext>
     <DragOverlay dropAnimation={{ duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" }}>
@@ -255,24 +320,46 @@ export function HomeGrid({ version, editable, items, sizes, widgets, labels, opt
   </DndContext>;
 }
 
-type WidgetProps = { id: string; label: string; size: CardSize; lifted: boolean; options: CardSize[]; selected: boolean; resizing: boolean; children: ReactNode;
-  onHide: () => void; onMoveKey: (event: KeyboardEvent) => void; onResizeStart: (event: ReactPointerEvent<HTMLElement>) => void; onResizeKey: (event: KeyboardEvent) => void };
+type WidgetProps = { blank: boolean; onEmpty: (key: string, empty: boolean) => void; id: string; label: string; placed: Packed; saved: Cells; defaults: Cells; least: Cells; hint?: string; lifted: boolean; selected: boolean; resizing: boolean; children: ReactNode;
+  report: (key: string, fit: WidgetFit) => void; onHide: () => void; onReset: () => void; onMoveKey: (event: KeyboardEvent) => void;
+  onResizeStart: (event: ReactPointerEvent<HTMLElement>) => void; onResizeKey: (event: KeyboardEvent) => void };
 
-function Widget({ id, label, size, lifted, options, selected, resizing, children, onHide, onMoveKey, onResizeStart, onResizeKey }: WidgetProps) {
+function Widget({ blank, onEmpty, id, label, placed, saved, defaults, least, hint, lifted, selected, resizing, children, report, onHide, onReset, onMoveKey, onResizeStart, onResizeKey }: WidgetProps) {
   const { setNodeRef, setActivatorNodeRef, listeners, attributes } = useSortable({ id });
+  const node = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const element = node.current;
+    if (!element) return;
+    const check = () => onEmpty(id, !!element.firstElementChild?.hasAttribute("data-tools"));
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(element, { childList: true });
+    return () => observer.disconnect();
+  }, [id, onEmpty]);
+  const [keyed, setKeyed] = useState(false);
+  const actions = useRef({ onHide, onReset });
+  useLayoutEffect(() => { actions.current = { onHide, onReset }; });
+  const { w, h } = placed, cells = { w, h }, { w: leastW, h: leastH } = least;
+  const slot = useMemo<WidgetSlot>(() => ({ label, cells: { w, h }, smallest: { w: leastW, h: leastH }, defaults, report: fit => report(id, fit),
+    hide: () => actions.current.onHide(), resetSize: () => actions.current.onReset() }), [id, label, w, h, leastW, leastH, defaults, report]);
   const { onTouchStart, onMouseDown } = (listeners ?? {}) as Record<string, (event: SyntheticEvent) => void>;
-  const tools = `transition-opacity ${lifted ? "invisible" : selected || resizing ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`;
-  return <div ref={setNodeRef} data-widget={id} onTouchStart={onTouchStart} onMouseDown={event => { if (dragsWidget(event.target)) onMouseDown?.(event); }}
-    className={`group relative min-w-0 ${CARD_SIZES[size].span} [&:has(>[data-tools]:first-child)]:hidden touch-manipulation [-webkit-touch-callout:none] pointer-coarse:select-none [&>section]:h-full [&_h2]:cursor-grab [&_h3:first-child]:cursor-grab ${lifted ? "rounded-2xl bg-muted/50 outline-2 outline-offset-0 outline-dashed outline-input [&>*]:opacity-0" : ""} ${selected ? "rounded-2xl outline-2 outline-brand" : ""}`}>
-    {children}
+  const tools = `transition-opacity ${lifted ? "invisible" : selected || resizing || keyed ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`;
+  const phone = phoneCells(cells);
+  const style = { "--x": placed.x + 1, "--y": placed.y + 1, "--w": placed.w, "--h": placed.h, "--pw": phone.w } as CSSProperties;
+  const smallestNow = cells.w <= least.w && cells.h <= least.h;
+  return <div ref={element => { node.current = element; setNodeRef(element); }} hidden={blank} data-widget={id} data-cells={sized(cells)} style={style} onTouchStart={onTouchStart} onMouseDown={event => { if (dragsWidget(event.target)) onMouseDown?.(event); }}
+    className={`group relative min-w-0 [grid-column:span_var(--pw)] [grid-row:span_var(--h)] lg:[grid-column:var(--x)/span_var(--w)] lg:[grid-row:var(--y)/span_var(--h)] touch-manipulation [-webkit-touch-callout:none] pointer-coarse:select-none [&_h2]:cursor-grab [&_h3:first-child]:cursor-grab ${lifted ? "rounded-xl bg-muted/50 outline-2 outline-offset-0 outline-dashed outline-input [&>*]:opacity-0" : ""} ${selected ? "rounded-xl outline-2 outline-brand" : ""} ${resizing ? "z-10 rounded-xl outline-2 outline-brand" : ""}`}>
+    <WidgetSlotContext.Provider value={slot}>{children}</WidgetSlotContext.Provider>
     <div data-tools className={`absolute -top-3 left-1/2 z-10 flex -translate-x-1/2 items-center rounded-full border border-border bg-card shadow-sm ${tools}`}>
       <button type="button" ref={setActivatorNodeRef} {...attributes} aria-label={`Move ${label}`} data-grip title="Drag to move" onMouseDown={onMouseDown} onKeyDown={onMoveKey}
-        className="flex h-7 cursor-grab items-center rounded-l-full px-2.5 pointer-coarse:h-11 pointer-coarse:px-4 text-muted-foreground hover:text-foreground active:cursor-grabbing"><GripHorizontal className="size-4" aria-hidden="true" /></button>
-      <button type="button" aria-label={`Hide ${label}`} title="Hide" onClick={onHide}
-        className="flex h-7 items-center rounded-r-full border-l border-border px-2 pointer-coarse:h-11 pointer-coarse:px-4 text-muted-foreground hover:text-foreground"><X className="size-3.5" aria-hidden="true" /></button>
+        className="flex h-7 cursor-grab items-center rounded-full px-2.5 pointer-coarse:h-11 pointer-coarse:px-4 text-muted-foreground hover:text-foreground active:cursor-grabbing"><GripHorizontal className="size-4" aria-hidden="true" /></button>
     </div>
-    {options.length > 1 && <button type="button" aria-label={`Resize ${label}, now ${size}`} title="Drag to resize" onPointerDown={onResizeStart} onKeyDown={onResizeKey}
-      className={`absolute top-1/2 -right-2 z-10 hidden h-12 w-4 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center lg:flex ${tools}`}>
-      <span className="h-10 w-1.5 rounded-full bg-input group-hover:bg-muted-foreground/60" aria-hidden="true" /></button>}
+    {(resizing || keyed) && <div aria-hidden="true" className="pointer-events-none absolute inset-x-2 bottom-2 z-20 flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-foreground shadow-lg">
+      <span className="shrink-0 font-mono">{sized(cells)}{smallestNow ? " · smallest" : ""}{!same(saved, cells) && !resizing && saved.h < cells.h ? ` · needs ${cells.h} rows` : ""}</span>
+      {hint && <span className="truncate text-muted-foreground">{hint}</span>}
+    </div>}
+    <button type="button" aria-label={`Resize ${label}, now ${sized(cells)}`} title="Drag to resize, or use the arrow keys" onPointerDown={onResizeStart} onKeyDown={event => { setKeyed(true); onResizeKey(event); }} onBlur={() => setKeyed(false)}
+      className={`absolute right-0 bottom-0 z-30 hidden size-6 cursor-nwse-resize touch-none items-end justify-end rounded-br-xl p-1 lg:flex ${tools}`}>
+      <span aria-hidden="true" className="size-3 border-r-2 border-b-2 border-muted-foreground/70 group-hover:border-brand" /></button>
   </div>;
 }

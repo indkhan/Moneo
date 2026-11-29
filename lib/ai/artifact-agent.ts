@@ -9,7 +9,7 @@ import { cardParamsSchema, resolveParams, type CardParam } from "@/lib/cards/par
 import { PRESETS, PRESET_GUIDE, PRESET_NAMES, checkPresetBindings, presetSource, type PresetName } from "@/lib/cards/presets";
 import { checkCard } from "@/lib/cards/render";
 import { pageScriptErrors } from "@/lib/ai/page-check";
-import { CARD_BODY_HEIGHT, CARD_HEIGHT, CARD_SIZES, CARD_SIZE_KEYS, type CardSize } from "@/lib/cards/sizes";
+import { CARD_BODY_HEIGHT, CARD_FRAME_PADDING, CARD_HEIGHT, CARD_SIZES, CARD_SIZE_KEYS, type CardSize } from "@/lib/cards/sizes";
 import { lookAt, type Session, type Shot } from "@/lib/ai/artifact-preview";
 import { newestOnBranch } from "@/lib/ai/chat-tree";
 import { dropDraft, keepDraft } from "@/lib/ai/artifact-drafts";
@@ -62,11 +62,11 @@ const CARD_DESIGNER = `You write one Moneo Home card as a TSX module: \`export d
 - Style with style={{ … }} objects and <Kit.Style css={"…"} /> for classes, :hover, @keyframes and @media; its CSS applies only inside this card. No url() or @import. Colours: var(--color-foreground), --color-muted-foreground, --color-card, --color-muted, --color-border, --color-brand, --color-ai, --color-success, --color-warning, --color-danger, --color-chart-input, --color-chart-out (they follow light and dark). Fonts: var(--font-sans), var(--font-display), var(--font-mono). Utility classes that exist: eyebrow, font-display, font-mono, tabular-nums, truncate, text-muted-foreground, text-sm, text-xs, font-medium, font-semibold.
 - Build from the Kit blocks first. They are drawn by the app, fit every size on their own and match Moneo in light and dark, so a card made of them looks right without pixel work. Use raw elements and SVG only for what no block shows, or when the brief asks for a custom style.
   <Kit.Stat label? minor currency | value tone?="positive|negative" change?={{ minor, currency } | { percent } | both} note? />  (one big figure that shrinks to fit its column; change is coloured by its sign)
-  <Kit.List rows={[{ label, sub?, minor?, currency? | value?, signed?, share?, color? }]} empty? />  (rows with a trailing amount; share 0–1 draws a bar under the row, color a dot. It shows the rows that fit down to the bottom of the card and a "+N more" line for the rest, so pass every row and put it last in its column)
+  <Kit.List rows={[{ label, sub?, minor?, currency? | value?, signed?, share?, color?, to? }]} empty? />  (rows with a trailing amount; share 0–1 draws a bar under the row, color a dot, to the same target as Kit.Link makes the row open it. It shows the rows that fit down to the bottom of the card and a "+N more" line for the rest, so pass every row and put it last in its column)
   <Kit.Progress label? current target text? color? />  (a bar toward a target; text is the right-hand note such as "€300 of €500")
   <Kit.Columns ratio?={[2, 1]}>…</Kit.Columns>  (side-by-side columns that never overlap; one child per column. At S use one column)
   <Kit.Money minor currency signed? compact? />
-  <Kit.Chart type="line|area|bar|hbar|donut|sparkline" labels={string[]} series={[{ name, values: number[], color? }]} stacked? axis? currency? minor? height? />  (with currency, set minor when values are minor units such as cents, so €400.00 sent as 40000 shows as €400)
+  <Kit.Chart type="line|area|bar|hbar|donut|sparkline" labels={string[]} series={[{ name, values: number[], color?, to? }]} stacked? axis? currency? minor? height? />  (to, the same target as Kit.Link, makes that series open it; with currency, set minor when values are minor units such as cents, so €400.00 sent as 40000 shows as €400)
   <Kit.Tabs tabs={[{ label, content: <div>…</div> }]} />  (2–6 panels, switch instantly)
   <Kit.Param name="…" variant?="pills|select" />  (the control for a declared param: pills or a select for month/period/choice, which re-render the card with new data; a slider for a number param and a switch for a toggle, which rerun this code instantly. Every declared param must have one at every size, or the card is refused. Put sliders on their own full-width row)
   <Kit.Link to={{ page: "transactions", category?, merchant?, account?, from?, to?, q?, direction? }}>…</Kit.Link>  (page also: budgets, recurring, goals, accounts, wealth, plan, forecast, artifacts)
@@ -112,8 +112,8 @@ const PAGE_SHOTS = (path: (theme: PreviewTheme) => string): Shot[] => [
   { label: "Phone, light", path: path("light"), width: 390, height: 844, full: true, root: "body", theme: "light" },
 ];
 const CARD_SHOTS = (path: (size: CardSize, theme: PreviewTheme) => string): Shot[] => [
-  ...CARD_SIZE_KEYS.map((size): Shot => ({ label: `${size}, dark`, path: path(size, "dark"), width: CARD_SIZES[size].width + 40, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "dark" })),
-  { label: "M, light", path: path("M", "light"), width: CARD_SIZES.M.width + 40, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "light" },
+  ...CARD_SIZE_KEYS.map((size): Shot => ({ label: `${size}, dark`, path: path(size, "dark"), width: CARD_SIZES[size].width + CARD_FRAME_PADDING, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "dark" })),
+  { label: "M, light", path: path("M", "light"), width: CARD_SIZES.M.width + CARD_FRAME_PADDING, height: CARD_HEIGHT, full: false, root: "[data-card]", theme: "light" },
 ];
 const previewUnavailable = (cause: unknown) => { logError("ai", "artifact_preview_failed", "artifact preview failed", cause); return null; };
 

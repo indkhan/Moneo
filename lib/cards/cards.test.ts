@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compileCard, runCard } from "./sandbox";
 import { CardTreeError, sanitizeTree, scopeCss } from "./tree";
+import { cardParts } from "./parts";
 import { resolveParams } from "./params";
 import { PRESETS, checkPresetBindings, presetSource } from "./presets";
 import { checkCard } from "./render";
@@ -68,6 +69,29 @@ describe("card tree checks", () => {
     const columns = sanitizeTree(tree("kit:Columns", { ratio: [2, 1] }, [tree("kit:Stat", { minor: "164072", currency: "EUR", change: { percent: -38.4 } }),
       tree("kit:List", { rows: [{ label: "Cash", minor: "75557", currency: "EUR", share: 0.46 }] })]), { scope: "c1" });
     expect(typeof columns !== "string" && columns.children.map(child => typeof child === "string" ? child : child.type)).toEqual(["kit:Stat", "kit:List"]);
+  });
+
+  it("lets list rows and chart series link only to the app's own pages", () => {
+    const groceries = { page: "transactions", category: "none", from: "2026-11-01", to: "2026-11-30" };
+    for (const to of [{ page: "https://evil" }, { page: "transactions", href: "https://evil" }])
+      for (const bad of [tree("kit:List", { rows: [{ label: "Food", value: "1", to }] }), tree("kit:Chart", { type: "bar", series: [{ name: "Food", values: [1], to }] })])
+        expect(() => sanitizeTree(bad, { scope: "c1" }), JSON.stringify(bad)).toThrow(CardTreeError);
+    const list = sanitizeTree(tree("kit:List", { rows: [{ label: "Food", minor: "-4000", currency: "EUR", to: groceries }] }), { scope: "c1" });
+    const chart = sanitizeTree(tree("kit:Chart", { type: "bar", labels: ["Nov"], series: [{ name: "Food", values: [40], to: groceries }] }), { scope: "c1" });
+    expect(typeof list !== "string" && (list.props.rows as { to: unknown }[])[0].to).toEqual(groceries);
+    expect(typeof chart !== "string" && (chart.props.series as { to: unknown }[])[0].to).toEqual(groceries);
+  });
+
+  it("takes Kit.Part only at the top of a card, so every part the fit engine sees is one it can show or hide", () => {
+    const part = (id: string, props: Record<string, unknown> = {}, children: unknown[] = [tree("p", {}, ["x"])]) => tree("kit:Part", { id, ...props }, children);
+    for (const bad of [tree("div", {}, [part("a")]), part("a", {}, [part("b")]), tree("#fragment", {}, [part("a"), tree("p")]), tree("#fragment", {}, [part("a"), part("a")]),
+      part("a", { min: 80 }), part("a", { grow: true, min: 200, max: 100 }), part("a", { priority: "sometimes" }), tree("kit:List", { rows: [], mode: "top" }),
+      tree("kit:Tabs", { tabs: [{ label: "a", content: part("x") }, { label: "b", content: "y" }] })])
+      expect(() => sanitizeTree(bad, { scope: "c1" }), JSON.stringify(bad)).toThrow(CardTreeError);
+    const checked = sanitizeTree(tree("#fragment", {}, [tree("kit:Style", { css: "p{}" }), part("head", { priority: "always" }), " ", part("chart", { grow: true, min: 80, side: true })]), { scope: "c1" });
+    expect(cardParts(checked).parts.map(({ id, priority, grow }) => ({ id, priority, grow }))).toEqual([{ id: "head", priority: "always", grow: undefined }, { id: "chart", priority: "room", grow: true }]);
+    const legacy = sanitizeTree(tree("div", {}, ["old card"]), { scope: "c1" });
+    expect(cardParts(legacy).parts).toEqual([{ id: "card", priority: "always", grow: true, children: [legacy] }]);
   });
 
   it("scopes card CSS to the card, renames keyframes and drops anything that loads or escapes", () => {

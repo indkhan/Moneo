@@ -1,6 +1,7 @@
 import postcss from "postcss";
 import { z } from "zod";
 import type { CardNode } from "./sandbox";
+import { isLoose, isPart, topLevel } from "./parts";
 
 const HTML = ["div", "span", "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "strong", "em", "b", "i", "small", "br", "hr",
   "table", "thead", "tbody", "tfoot", "tr", "th", "td", "section", "header", "footer", "article", "figure", "figcaption", "time", "abbr",
@@ -47,16 +48,16 @@ const KIT = {
     note: z.string().max(120).optional(), ...look,
   }).strict().refine(stat => shown(stat) && (stat.minor !== undefined || stat.value !== undefined), SHOWN),
   List: z.object({
-    rows: z.array(z.object({ label: z.string().max(120), sub: z.string().max(120).optional(), ...amount, signed: z.boolean().optional(), share: z.number().min(0).max(1).optional(), color: color.optional() })
+    rows: z.array(z.object({ label: z.string().max(120), sub: z.string().max(120).optional(), ...amount, signed: z.boolean().optional(), share: z.number().min(0).max(1).optional(), color: color.optional(), to: linkTarget.optional() })
       .strict().refine(shown, SHOWN)).max(200),
-    empty: z.string().max(120).optional(), ...look,
+    mode: z.enum(["breakdown", "feed"]).optional(), empty: z.string().max(120).optional(), ...look,
   }).strict(),
   Progress: z.object({ label: z.string().max(80).optional(), current: z.number().finite(), target: z.number().finite().positive(), text: z.string().max(80).optional(), color: color.optional(), ...look }).strict(),
   Columns: z.object({ ratio: z.array(z.number().int().min(1).max(6)).min(2).max(4).optional(), ...look }).strict(),
   Chart: z.object({
     type: z.enum(["line", "area", "bar", "hbar", "donut", "sparkline"]),
     labels: z.array(z.string().max(80)).max(400).default([]),
-    series: z.array(z.object({ name: z.string().max(80), values: z.array(z.number().finite().nullable()).max(400), color: color.optional() }).strict()).min(1).max(8),
+    series: z.array(z.object({ name: z.string().max(80), values: z.array(z.number().finite().nullable()).max(400), color: color.optional(), to: linkTarget.optional() }).strict()).min(1).max(8),
     stacked: z.boolean().optional(), axis: z.boolean().optional(), currency: z.string().regex(/^[A-Z]{3}$/).optional(), minor: z.boolean().optional(),
     height: z.number().min(24).max(600).optional(), ...look,
   }).strict(),
@@ -64,6 +65,11 @@ const KIT = {
   Param: z.object({ name: z.string().max(40), variant: z.enum(["pills", "select"]).optional(), ...look }).strict(),
   Link: z.object({ to: linkTarget, ...look }).strict(),
   Style: z.object({ css: z.string().max(50000) }).strict(),
+  Part: z.object({
+    id: z.string().regex(ID), priority: z.enum(["always", "room", "large"]).default("room"), grow: z.boolean().optional(), side: z.boolean().optional(),
+    min: z.number().int().min(0).max(2000).optional(), max: z.number().int().min(0).max(2000).optional(),
+  }).strict().refine(part => part.grow || part.min === undefined && part.max === undefined, "min and max need grow")
+    .refine(part => part.min === undefined || part.max === undefined || part.max >= part.min, "max must be at least min"),
 };
 export type KitName = keyof typeof KIT;
 
@@ -117,13 +123,13 @@ export function scopeCss(css: string, scope: string) {
   return root.toString().replace(/</g, "\\3c ");
 }
 
-export function sanitizeTree(node: unknown, context: TreeContext): CardNode {
+function sanitizeNode(node: unknown, context: TreeContext): CardNode {
   if (typeof node === "string") return node;
   if (typeof node === "number") return String(node);
   if (!node || typeof node !== "object") throw new CardTreeError("A card must return elements");
   const { type, props = {}, children = [] } = node as { type?: unknown; props?: Record<string, unknown>; children?: unknown[] };
   if (typeof type !== "string" || typeof props !== "object" || !Array.isArray(children)) throw new CardTreeError("Malformed element");
-  const kids = () => children.map(child => sanitizeTree(child, context));
+  const kids = () => children.map(child => sanitizeNode(child, context));
   if (type === "#fragment") return { type, props: {}, children: kids() };
   if (type.startsWith("kit:")) {
     const name = type.slice(4) as KitName;
@@ -134,8 +140,8 @@ export function sanitizeTree(node: unknown, context: TreeContext): CardNode {
     const checked = parsed.data as Record<string, unknown>;
     if ("style" in checked) checked.style = sanitizeStyle(checked.style);
     if (name === "Style") checked.css = scopeCss(checked.css as string, context.scope);
-    if (name === "Tabs") checked.tabs = (checked.tabs as { label: string; content: unknown }[]).map(tab => ({ label: tab.label, content: sanitizeTree(tab.content ?? "", context) }));
-    return { type, props: checked, children: name === "Link" || name === "Columns" ? kids() : [] };
+    if (name === "Tabs") checked.tabs = (checked.tabs as { label: string; content: unknown }[]).map(tab => ({ label: tab.label, content: sanitizeNode(tab.content ?? "", context) }));
+    return { type, props: checked, children: name === "Link" || name === "Columns" || name === "Part" ? kids() : [] };
   }
   if (!ELEMENTS.has(type)) throw new CardTreeError(`<${type}> is not allowed`);
   const safe: Record<string, unknown> = {};
@@ -144,4 +150,23 @@ export function sanitizeTree(node: unknown, context: TreeContext): CardNode {
     safe[name] = attribute(name, raw, context);
   }
   return { type, props: safe, children: kids() };
+}
+
+function everyPart(node: CardNode): number {
+  if (typeof node === "string") return 0;
+  const tabs = node.type === "kit:Tabs" ? (node.props.tabs as { content: CardNode }[]).map(tab => tab.content) : [];
+  return (isPart(node) ? 1 : 0) + [...node.children, ...tabs].reduce((sum, child) => sum + everyPart(child), 0);
+}
+
+function checkParts(tree: CardNode) {
+  const top = topLevel(tree), parts = top.filter(isPart);
+  if (everyPart(tree) !== parts.length) throw new CardTreeError("Kit.Part must sit at the top of the card, never inside another element or Kit.Part");
+  if (parts.length && !top.every(node => isPart(node) || isLoose(node))) throw new CardTreeError("Once a card uses Kit.Part, wrap every top-level element in a Kit.Part");
+  const ids = parts.map(part => part.props.id);
+  if (new Set(ids).size !== ids.length) throw new CardTreeError("Every Kit.Part needs its own id");
+  return tree;
+}
+
+export function sanitizeTree(node: unknown, context: TreeContext): CardNode {
+  return checkParts(sanitizeNode(node, context));
 }

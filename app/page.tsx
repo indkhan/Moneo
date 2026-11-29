@@ -3,12 +3,13 @@ import { CoverageNote } from "@/components/coverage-note";
 import { HomeLiquidity } from "./account-liquidity-summary";
 import { ManualBalanceForm } from "./manual-balance-form";
 import { loadInsightEvidence, WeeklyBriefing } from "./insights/panel";
-import { CashFlowPanel, Figure, RecentTransactions } from "./home-sections";
-import { SectionFallback, card } from "./section-fallback";
+import { CashFlowPanel, RecentTransactions } from "./home-sections";
+import { Figure } from "@/components/figure";
+import { SectionFallback } from "./section-fallback";
+import { WidgetFrame, WidgetNote } from "@/components/widget-frame";
 import { Suspense, type ReactNode } from "react";
-import { BUILTIN_WIDGETS, cardIdFromKey, homeLayout, isBuiltinWidget, sizeOptions, widgetLabel, widgetSize } from "@/lib/finance/dashboard";
+import { BUILTIN_WIDGETS, builtinCells, cardIdFromKey, homeLayout, isBuiltinWidget, smallestCells, suggestedCells, widgetCells, widgetLabel, type Cells } from "@/lib/finance/dashboard";
 import { CardSkeleton, HomeCard } from "@/components/cards/home-card";
-import { cardSize, type CardSize } from "@/lib/cards/sizes";
 import { HomeGrid } from "./home-grid";
 import { HomeNotices } from "./home-notices";
 import type { QueryShared } from "@/lib/ai/artifact-data";
@@ -49,9 +50,10 @@ import { awaitedLater } from "@/lib/awaited-later";
 
 const upcomingEventsShowNoPriceChangeWhenLookupFails = () => new Map<string, never>();
 
-export default async function Home({ searchParams }: { searchParams?: Promise<{ account?: string }> } = {}) {
+export default async function Home({ searchParams }: { searchParams?: Promise<{ account?: string; layout?: string }> } = {}) {
   const params = await searchParams;
   const accountId = typeof params?.account === "string" ? params.account : undefined;
+  const resetLayout = params?.layout === "reset";
   const supabaseConfig = getSupabaseConfig();
   if (supabaseConfig.status !== "configured") return <main className="mx-auto max-w-3xl p-8">{supabaseConfig.detail}</main>;
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
@@ -75,11 +77,11 @@ export default async function Home({ searchParams }: { searchParams?: Promise<{ 
       <Suspense fallback={null}><HomeOrganize db={supabase} workspace={workspace} /></Suspense>
       <Suspense fallback={null}><HomeAttention waiting={waitingPromise} review={reviewPromise} locale={workspace.locale} /></Suspense>
       <Suspense fallback={null}><RecurringDetection supabase={supabase} workspace={workspace} /></Suspense>
-      <Suspense fallback={null}><HomeDashboard context={context} asOf={asOf} today={today} accountId={accountId} /></Suspense>
+      <Suspense fallback={null}><HomeDashboard context={context} asOf={asOf} today={today} accountId={accountId} resetLayout={resetLayout} /></Suspense>
     </main>;
 }
 
-async function HomeDashboard({ context, asOf, today, accountId }: { context: Awaited<ReturnType<typeof requireWorkspace>>; asOf: string; today: string; accountId?: string }) {
+async function HomeDashboard({ context, asOf, today, accountId, resetLayout }: { context: Awaited<ReturnType<typeof requireWorkspace>>; asOf: string; today: string; accountId?: string; resetLayout?: boolean }) {
   const { supabase, workspace } = context;
   const displayCurrency: string = workspace.display_currency;
   const locale = workspace.locale;
@@ -91,8 +93,8 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
   const wealthPromise = awaitedLater(allWealthPromise.then(items => items.filter(item => !item.removed_at)));
   const sourceMetadataPromise = loadSourceCoverageMetadata(supabase, workspace.id, true);
   const wealthEventsPromise = loadWealthEvents(supabase, workspace.id);
-  const layoutPromise = Promise.resolve(supabase.from("dashboard_layouts").select("items, version, sizes").eq("workspace_id", workspace.id).maybeSingle());
-  const pinnedPromise = supabase.from("artifact_cards").select("id, artifact_id, title, size, published_version, artifacts!inner(deleted_at)").eq("workspace_id", workspace.id)
+  const layoutPromise = Promise.resolve(supabase.from("dashboard_layouts").select("items, version, sizes, cells").eq("workspace_id", workspace.id).maybeSingle());
+  const pinnedPromise = supabase.from("artifact_cards").select("id, artifact_id, title, size, published_version, artifacts!inner(deleted_at), artifact_card_versions(version, suggested_w, suggested_h)").eq("workspace_id", workspace.id)
     .is("deleted_at", null).is("artifacts.deleted_at", null).not("published_version", "is", null);
   const accountsPromise = awaitedLater(Promise.all([balanceEvidencePromise, sourceMetadataPromise]).then(([evidence, metadata]) =>
     resolveBalances(evidence.accounts, evidence.snapshots, evidence.ledger, evidence.asOf, workspace.timezone, metadata).filter(account => !account.archived_at)));
@@ -112,8 +114,11 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
   const ordered = saved.items.filter(key => { const id = cardIdFromKey(key); return !id || cards.has(id); });
   const shared: QueryShared = {};
   const keys = [...new Set([...ordered, ...[...cards.keys()].map(id => `card:${id}`), ...Object.keys(BUILTIN_WIDGETS)])];
-  const sizes: Record<string, CardSize> = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? widgetSize(key, saved.sizes) : cardSize(cards.get(cardIdFromKey(key)!)!.size)]));
-  const labels = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? widgetLabel(key) : cards.get(cardIdFromKey(key)!)!.title]));
+  const cardOf = (key: string) => { const id = cardIdFromKey(key); return id ? cards.get(id) : undefined; };
+  const suggested = (key: string) => { const card = cardOf(key); return card ? suggestedCells(card.artifact_card_versions.find(item => item.version === card.published_version) ?? null, card.size) : undefined; };
+  const defaults: Record<string, Cells> = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? builtinCells(key) : suggested(key) ?? widgetCells(key, {})]));
+  const cells: Record<string, Cells> = Object.fromEntries(keys.map(key => [key, widgetCells(key, saved.cells, defaults[key])]));
+  const labels = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? widgetLabel(key) : cardOf(key)?.title ?? "Card"]));
   const sectionProps = { db: supabase, workspaceId: workspace.id, currency: displayCurrency, today, locale };
 
   const needsProjection = ordered.some(key => key === "upcoming" || key === "planning" || key === "insights");
@@ -148,12 +153,9 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
     const monthWords = describeMonthSplit(split, minor => money(minor, displayCurrency));
     const signedMoney = (minor: bigint) => `${minor > 0n ? "+" : ""}${money(minor, displayCurrency)}`;
     const historyNote = portfolios.data?.history_status !== "failed" ? null : evidence.scalable.rows.length ? "Scalable's calculated history failed its latest check, so older days show the last good run." : "Scalable's earlier days could not be worked out, so its part of the chart starts at your first sync.";
-    return <section aria-label="Net worth" className={`${card} flex flex-col gap-5`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5"><h2 className="text-sm font-medium">Net worth</h2>
-            {convertedCount > 0 && <span className="rounded-md border border-dashed border-input px-2 py-0.5 font-mono text-[11px] text-muted-foreground">traced · {accounts.length} accounts · {valuations.included.length} valuations</span>}</div>
-          <Link href="/plan/currency" className="rounded-lg border border-input px-2.5 py-1 font-mono text-xs text-muted-foreground hover:text-foreground">{displayCurrency}</Link>
-        </div>
+    return <WidgetFrame title="Net worth" open="/money/wealth" className="flex flex-col gap-5"
+        meta={convertedCount > 0 && <span className="rounded-md border border-dashed border-input px-2 py-0.5 text-muted-foreground">traced · {accounts.length} accounts · {valuations.included.length} valuations</span>}
+        actions={<Link href="/plan/currency" className="rounded-lg border border-input px-2.5 py-1 font-mono text-xs text-muted-foreground hover:text-foreground">{displayCurrency}</Link>}>
         {!accounts.length && !wealthItems.length ? <p className="text-sm text-muted-foreground">Add your money to see your net worth.</p>
           : convertedCount > 0 ? <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1"><Figure value={money(netWorthMinor, displayCurrency)} compact={formatCompactMoney(netWorthMinor, displayCurrency, locale)} digits={minorDigits(displayCurrency)} className="display-figure text-5xl sm:text-7xl" />
             {monthChange !== 0n && <span className="font-mono text-sm text-muted-foreground"><span className={monthChange > 0n ? "text-brand" : "text-warning"}>{signedMoney(monthChange)}</span> this month{monthBase !== null && monthBase > 0n ? ` · ${monthChange > 0n ? "+" : ""}${(Number(monthChange * 1000n / monthBase) / 10).toFixed(1)}%` : ""}</span>}</div>
@@ -172,7 +174,7 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
           {([["Accounts", parts.cash, "/money/accounts"], ["Investments & assets", parts.assets, "/money/wealth"], ["Debts", parts.debts, "/money/wealth"]] as const).map(([label, amount, href]) =>
             <div key={label} className="bg-card"><Link href={href} className="flex flex-col gap-1 px-4 py-3.5 hover:bg-muted"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-mono">{money(amount, displayCurrency)}</dd></Link></div>)}
         </dl>}
-    </section>;
+    </WidgetFrame>;
   }
 
   async function homeAccounts() {
@@ -182,10 +184,9 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
     if (bankAccounts.error) throw bankAccounts.error;
     const synced = new Set((bankAccounts.data ?? []).map(connected => JSON.stringify([connected.account_name, connected.currency_code])));
     const ago = (iso: string) => display.ago(iso, balanceEvidence.asOf);
-    return <section aria-labelledby="home-accounts" className={card}>
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="home-accounts" className="text-sm font-medium"><Link href="/money/accounts" className="hover:underline">Accounts</Link></h2>
-        <div className="flex gap-2"><Link href="/import" className="rounded-lg border border-input px-2.5 py-1 text-xs hover:bg-muted">Import file</Link><Link href="/money/accounts?connect=bank#connected" className="rounded-lg border border-input px-2.5 py-1 text-xs hover:bg-muted">Connect bank</Link></div></div>
-      {!accounts.length && <p className="mt-3 text-sm text-muted-foreground">No accounts yet. <Link className="text-brand underline" href="/import">Import a statement</Link> or <Link className="text-brand underline" href="/money/accounts">add one</Link>.</p>}
+    return <WidgetFrame title={<Link href="/money/accounts" className="hover:underline">Accounts</Link>} name="Accounts" open="/money/accounts"
+      actions={<><Link href="/import" className="rounded-lg border border-input px-2.5 py-1 text-xs hover:bg-muted">Import file</Link><Link href="/money/accounts?connect=bank#connected" className="rounded-lg border border-input px-2.5 py-1 text-xs hover:bg-muted">Connect bank</Link></>}>
+      {!accounts.length && <WidgetNote kind="empty" className="mt-3">No accounts yet. <Link className="text-brand underline" href="/import">Import a statement</Link> or <Link className="text-brand underline" href="/money/accounts">add one</Link>.</WidgetNote>}
       <ul className="mt-3 divide-y divide-border border-t border-border">{accounts.map(account => { const { balance } = account; const isSynced = synced.has(JSON.stringify([account.name, account.currency_code])); return <li key={account.id}><article className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
         <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold">{account.name.trim().charAt(0).toUpperCase()}</span>
         <div className="min-w-0 flex-1"><h3 title={account.name} className="line-clamp-2 break-words text-sm font-medium">{account.name}</h3><p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground"><span className="rounded border border-input px-1 font-mono text-[9px] uppercase">{isSynced ? "Bank" : "Manual"}</span>{balance.as_of ? `${isSynced ? "synced" : "set"} ${ago(balance.as_of)}` : "Add a dated balance"}</p></div>
@@ -194,7 +195,7 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
         {balance.warnings.length > 0 && <p className="w-full text-xs text-warning">{balance.warnings.join("; ")}</p>}
         {balance.status === "stale" && balance.snapshot_amount_minor !== null && <p className="w-full text-xs text-muted-foreground">Last set to {money(balance.snapshot_amount_minor, balance.currency_code)}, plus activity recorded since. Update the balance to confirm.</p>}
       </article></li>; })}</ul>
-    </section>;
+    </WidgetFrame>;
   }
 
   async function homeUpcoming(plan: NonNullable<typeof projection>) {
@@ -203,21 +204,20 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
 
     const upcoming = (projection.input?.events ?? []).filter(event => event.expectedMinor < 0n && event.source !== "estimated").sort((a, b) => a.date.localeCompare(b.date));
     const upcomingMinor = upcoming.reduce((sum, event) => sum + event.expectedMinor, 0n);
-    return <section aria-labelledby="home-upcoming" className={card}>
-      <div className="flex items-baseline justify-between gap-2"><h2 id="home-upcoming" className="text-sm font-medium"><Link href="/money/recurring" className="hover:underline">Coming up</Link></h2>
-        {upcoming.length > 0 && <span className="font-mono text-[11px] text-subtle">{money(-upcomingMinor, displayCurrency)} · {projection.input?.horizonDays ?? 30} days</span>}</div>
+    return <WidgetFrame title={<Link href="/money/recurring" className="hover:underline">Coming up</Link>} name="Coming up" open="/money/recurring"
+      actions={upcoming.length > 0 && <span className="font-mono text-[11px] text-subtle">{money(-upcomingMinor, displayCurrency)} · {projection.input?.horizonDays ?? 30} days</span>}>
       {upcoming.length ? <ul className="mt-3 divide-y divide-border">{upcoming.slice(0, 6).map((event, index) => <li key={`${event.accountId}:${event.date}:${index}`} className="flex items-center gap-3 py-3">
         <span className="flex w-10 shrink-0 flex-col items-center rounded-lg border border-border py-1 leading-none"><span className="font-mono text-[9px] uppercase text-subtle">{dateTile(event.date).month}</span><span className="mt-0.5 font-mono text-[15px] font-semibold">{dateTile(event.date).day}</span></span>
         <span className="min-w-0 flex-1"><span title={event.name ?? undefined} className="line-clamp-2 break-words text-sm font-medium">{event.name ?? "Confirmed payment"}</span><span className="block truncate text-xs text-muted-foreground">{(price => price ? <span className={price.changeMinor > 0n ? "text-warning" : "text-brand"}>Price {price.changeMinor > 0n ? "up" : "down"} {money(price.changeMinor > 0n ? price.changeMinor : -price.changeMinor, price.currencyCode)}</span>
           : <>{event.source === "debt" ? "Loan payment" : "Recurring"} · {accountNames.get(event.accountId) ?? "Account"}</>)(priceChanges.get(`${event.accountId}:${event.name}`))}</span></span>
         <span className="shrink-0 whitespace-nowrap font-mono text-sm tabular-nums">{money(event.expectedMinor, displayCurrency)}</span></li>)}</ul>
-        : <p className="mt-3 text-sm text-muted-foreground">No confirmed payments in the next {projection.input?.horizonDays ?? 30} days.</p>}
-    </section>;
+        : <WidgetNote kind="empty" className="mt-3">No confirmed payments in the next {projection.input?.horizonDays ?? 30} days.</WidgetNote>}
+    </WidgetFrame>;
   }
 
   async function homePlanning(plan: NonNullable<typeof projection>) {
     const [projection, accountNames] = await Promise.all([plan, accountNamesPromise]);
-    return projection.liquidity && <section aria-label="Available funds"><HomeLiquidity liquidity={projection.liquidity} accountId={accountId} names={accountNames} locale={locale} coverage={<SourceCoverageDetails coverage={projection.sourceCoverage} locale={locale} />} /></section>;
+    return projection.liquidity && <WidgetFrame title="Available funds" open="/plan"><HomeLiquidity liquidity={projection.liquidity} accountId={accountId} names={accountNames} locale={locale} coverage={<SourceCoverageDetails coverage={projection.sourceCoverage} locale={locale} />} /></WidgetFrame>;
   }
 
   async function homeGoals() {
@@ -227,12 +227,11 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
       supabase.from("goal_allocations").select("goal_id, account_id, amount_minor::text").eq("workspace_id", workspace.id),
     ]);
     if (goals.error || allocations.error) throw goals.error ?? allocations.error;
-    return <section className={card}>
-      <div className="flex items-baseline justify-between gap-2"><h2 className="text-sm font-medium">Goals</h2><Link href="/plan" className="text-sm font-medium text-brand hover:underline">Plan</Link></div>
+    return <WidgetFrame title="Goals" open="/plan" actions={<Link href="/plan" className="text-sm font-medium text-brand hover:underline">Plan</Link>}>
       <p className="mt-1 text-xs text-muted-foreground">Reserving money for a goal does not move it.</p>
       <ul className="mt-2 divide-y divide-border">{(goals.data ?? []).map(goal => { const reservations = (allocations.data ?? []).filter(row => row.goal_id === goal.id); const comparable = reservations.every(row => accounts.find(account => account.id === row.account_id)?.currency_code === goal.currency_code); const reserved = reservations.reduce((sum, row) => sum + BigInt(row.amount_minor), 0n); return <li key={goal.id} className="py-2 text-sm"><Link href="/plan" className="font-medium hover:underline">{goal.name}</Link><p className="text-xs text-muted-foreground">{comparable ? money(reserved, goal.currency_code) : "Reservation conversion required"} reserved of {money(goal.target_minor, goal.currency_code)}{goal.target_date ? ` · target ${fullDate(goal.target_date)}` : ""}</p></li>; })}</ul>
-      {!goals.data?.length && <p className="mt-3 text-sm text-muted-foreground">No goals yet. <Link href="/plan" className="underline">Create a goal</Link>.</p>}
-    </section>;
+      {!goals.data?.length && <WidgetNote kind="empty" className="mt-3">No goals yet. <Link href="/plan" className="underline">Create a goal</Link>.</WidgetNote>}
+    </WidgetFrame>;
   }
 
   async function homeInsights(plan: NonNullable<typeof projection>, evidence: NonNullable<typeof insightEvidence>) {
@@ -242,7 +241,7 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
 
   const widgets: Record<string, () => ReactNode> = {
     ...Object.fromEntries([...cards.values()].map(row => [`card:${row.id}`, () => <Suspense key={row.id} fallback={<CardSkeleton title={row.title} />}>
-      <HomeCard card={row} context={context} shared={shared} open={`/ai/artifacts/${row.artifact_id}?tab=cards`} />
+      <HomeCard card={row} context={context} shared={shared} ask={`/ai/artifacts/${row.artifact_id}?tab=cards&card=${row.id}`} />
     </Suspense>])),
     spending: () => <Suspense fallback={<SectionFallback title="Cash flow · 6 months" chart={240} />}>{spending && <CashFlowPanel data={spending} currency={displayCurrency} locale={locale} />}</Suspense>,
     recent: () => <Suspense fallback={<SectionFallback title="Recent transactions" />}><RecentTransactions db={supabase} workspaceId={workspace.id} locale={locale} names={accountNamesPromise} /></Suspense>,
@@ -262,8 +261,8 @@ async function HomeDashboard({ context, asOf, today, accountId }: { context: Awa
   return <>
     {steps.show && <FirstSteps steps={steps} />}
     <Suspense fallback={null}>{notices}</Suspense>
-    <HomeGrid editable={steps.canCustomize} version={saved.version} items={ordered} sizes={sizes} labels={labels} options={Object.fromEntries(keys.map(key => [key, sizeOptions(key)]))}
-      widgets={visibleWidgets} />
+    <HomeGrid editable={steps.canCustomize} version={saved.version} items={ordered} cells={cells} defaults={defaults} labels={labels} resetLayout={resetLayout}
+      smallest={Object.fromEntries(keys.map(key => [key, smallestCells(key)]))} widgets={visibleWidgets} />
   </>;
 }
 

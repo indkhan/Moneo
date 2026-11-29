@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
 import { formatMoney } from "@/lib/finance/format";
 import { TrendChart } from "./home-trend-chart";
+import { segment, segmentedGroup } from "@/components/segmented";
 
 type Flow = "in" | "out";
 type Group = { id: string | null; incomeMinor: bigint; spendingMinor: bigint };
@@ -46,8 +47,18 @@ function TopList({ title, groups, metric, names, param, from, to, currency, loca
   </div>;
 }
 
-export function CashFlowView({ months, categoryNames, merchantNames, currency, locale, ask }: {
-  months: CashFlowMonth[]; categoryNames: Record<string, string>; merchantNames: Record<string, string>; currency: string; locale: string; ask: ReactNode;
+export function CashFlowShow() {
+  const search = useSearchParams();
+  const show = flowOf(search.get("show")), flow = flowOf(search.get("flow"));
+  return <span role="group" aria-label="Show" className={segmentedGroup}>
+    {([[undefined, "Both", null], ["in", "In", "bg-brand"], ["out", "Out", "bg-chart-out"]] as const).map(([key, label, swatch]) =>
+      <CashFlowLink key={label} changes={{ show: key, flow: key ?? flow }} aria-pressed={show === key} className={segment(show === key)}>
+        {swatch && <span aria-hidden="true" className={`size-2 rounded-sm ${swatch}`} />}{label}</CashFlowLink>)}
+  </span>;
+}
+
+export function CashFlowView({ months, categoryNames, merchantNames, currency, locale }: {
+  months: CashFlowMonth[]; categoryNames: Record<string, string>; merchantNames: Record<string, string>; currency: string; locale: string;
 }) {
   const search = useSearchParams();
   const show = flowOf(search.get("show")), flow = flowOf(search.get("flow"));
@@ -55,13 +66,6 @@ export function CashFlowView({ months, categoryNames, merchantNames, currency, l
   const when = `in ${selected.name}`;
   const lists = { currency, locale, from: selected.from, to: selected.to };
   return <>
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-medium">Cash flow · 6 months</h2>
-      <span className="flex items-center gap-2"><span role="group" aria-label="Show" className="inline-flex rounded-lg border border-border p-0.5">
-        {([[undefined, "Both", null], ["in", "In", "bg-brand"], ["out", "Out", "bg-chart-out"]] as const).map(([key, label, swatch]) =>
-          <CashFlowLink key={label} changes={{ show: key, flow: key ?? flow }} aria-pressed={show === key}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs ${show === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-            {swatch && <span aria-hidden="true" className={`size-2 rounded-sm ${swatch}`} />}{label}</CashFlowLink>)}
-      </span>{ask}</span></div>
     <div className="mt-4"><TrendChart height={240} flow={show} selected={flow ? months.indexOf(selected) : undefined} picked={flow} months={months.map(row => row.month)} labels={months.map(row => row.label)}
       income={months.map(row => row.incomeMinor)} spending={months.map(row => row.spendingMinor)} currency={currency} locale={locale} /></div>
     {flow === "in" && <div className="mt-5 grid gap-6 border-t border-border pt-5 md:grid-cols-2">

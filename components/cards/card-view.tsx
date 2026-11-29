@@ -1,27 +1,25 @@
 "use client";
 
-import { createContext, createElement, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
+import { createContext, createElement, Fragment, useContext, useEffect, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { formatCompactMoney, formatMoney } from "@/lib/finance/format";
 import type { CardNode } from "@/lib/cards/sandbox";
 import type { LocalControl, ParamState } from "@/lib/cards/params";
 import type { LocalRun } from "@/lib/cards/local";
-import type { z } from "zod";
-import type { linkTarget } from "@/lib/cards/tree";
-import { CARD_HEIGHT, type CardSize } from "@/lib/cards/sizes";
+import { linkHref, type LinkTarget } from "@/lib/cards/links";
+import { minorDigits } from "@/lib/finance/fx";
+import { CARD_BODY_HEIGHT, type CardSize } from "@/lib/cards/sizes";
 import { useHydrated } from "@/lib/use-hydrated";
+import { canFold, foldRows, LIST_FOOTER, type ListMode } from "@/lib/cards/fit";
+import { listRowHeight } from "@/lib/cards/kit-size";
+import { useWidgetSlot, WidgetFrame, WidgetFullView, WidgetNote } from "@/components/widget-frame";
+import { Figure } from "@/components/figure";
+import { segment, segmentedGroup } from "@/components/segmented";
 import { CardChart, type CardChartProps } from "./card-chart";
+import { FitBox, useFitBudget } from "./fit-box";
 
 type Live = { params: ParamState[]; setParam: (name: string, value: string) => void; busy: boolean; locale?: string };
 const LiveCard = createContext<Live>({ params: [], setParam: () => {}, busy: false });
-export const HomeCardSize = createContext<CardSize | null>(null);
-
-const PAGES: Record<z.infer<typeof linkTarget>["page"], string> = { transactions: "/money/transactions", budgets: "/plan/spending", recurring: "/money/recurring",
-  goals: "/plan", accounts: "/money/accounts", wealth: "/money/wealth", plan: "/plan", forecast: "/plan", artifacts: "/ai/artifacts" };
-export function linkHref({ page, ...filters }: z.infer<typeof linkTarget>) {
-  const query = new URLSearchParams(Object.entries(filters).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-  return `${PAGES[page]}${page === "transactions" && query.size ? `?${query}` : ""}`;
-}
 
 function Money({ minor, currency, signed, compact, className, style }: { minor: string | number; currency: string; signed?: boolean; compact?: boolean; className?: string; style?: React.CSSProperties }) {
   const { locale } = useContext(LiveCard);
@@ -35,7 +33,8 @@ function Money({ minor, currency, signed, compact, className, style }: { minor: 
 
 function LocalizedChart(props: CardChartProps) {
   const { locale } = useContext(LiveCard);
-  return <CardChart {...props} locale={locale} />;
+  const { chartHeight } = useFitBudget();
+  return <CardChart {...props} locale={locale} height={chartHeight ?? props.height} />;
 }
 
 type Look = { className?: string; style?: React.CSSProperties };
@@ -45,6 +44,10 @@ function amountText({ minor, currency, value }: Amount, locale?: string, signed?
   if (minor === undefined || !currency) return value ?? "";
   const amount = BigInt(minor);
   try { return `${signed && amount > 0n ? "+" : ""}${formatMoney(amount, currency, locale)}`; } catch { return `${amount} ${currency}`; }
+}
+function figureParts({ minor, currency, value }: Amount, locale?: string) {
+  if (minor === undefined || !currency) return { compact: value ?? "", digits: 0 };
+  try { return { compact: formatCompactMoney(BigInt(minor), currency, locale), digits: minorDigits(currency) }; } catch { return { compact: `${minor} ${currency}`, digits: 0 }; }
 }
 const toneClass = (sign: number) => sign > 0 ? "text-success" : sign < 0 ? "text-danger" : "text-muted-foreground";
 
@@ -56,8 +59,8 @@ function Stat({ label, tone, change, note, className, style, ...amount }: Amount
   const sign = change ? Math.sign(change.minor !== undefined ? Number(change.minor) : change.percent ?? 0) : 0;
   return <div className={`@container min-w-0 ${className ?? ""}`} style={style}>
     {label && <p className="eyebrow truncate text-muted-foreground">{label}</p>}
-    <p className={`display-figure mt-1 whitespace-nowrap tabular-nums ${tone === "positive" ? "text-success" : tone === "negative" ? "text-danger" : ""}`}
-      style={{ fontSize: `min(48px, calc(100cqi / ${Math.max(figure.length, 5) * 0.6}))` }}>{figure}</p>
+    <Figure value={figure} {...figureParts(amount, locale)} className={`display-figure mt-1 ${tone === "positive" ? "text-success" : tone === "negative" ? "text-danger" : ""}`}
+      style={{ fontSize: `min(48px, calc(100cqi / ${Math.max(figure.length, 5) * 0.6}))` }} />
     {(moved || percent || note) && <p className="mt-1.5 truncate text-xs text-muted-foreground">
       {(moved || percent) && <span className={`font-mono tabular-nums ${toneClass(sign)}`}>{[moved, percent && (moved ? `(${percent})` : percent)].filter(Boolean).join(" ")}</span>}
       {note && <span>{moved || percent ? " · " : ""}{note}</span>}
@@ -65,40 +68,42 @@ function Stat({ label, tone, change, note, className, style, ...amount }: Amount
   </div>;
 }
 
-type ListRow = Amount & { label: string; sub?: string; signed?: boolean; share?: number; color?: string };
-const ROW_HEIGHT = 32, SUB_ROW_HEIGHT = 42, BAR_HEIGHT = 6, MORE_HEIGHT = 20;
+type ListRow = Amount & { label: string; sub?: string; signed?: boolean; share?: number; color?: string; to?: LinkTarget };
+const MORE = { feed: "Latest", breakdown: "Top" } as const;
 
-function List({ rows, empty, className, style }: Look & { rows: ListRow[]; empty?: string }) {
+function ListLine({ row, label, muted, height, locale }: { row: ListRow; label: string; muted?: boolean; height: number; locale?: string }) {
+  const content = <>
+    <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <span className="flex min-w-0 items-center gap-2">
+        {row.color && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: row.color }} />}
+        <span className="min-w-0"><span className={`block truncate text-sm ${muted ? "text-muted-foreground" : ""} ${row.to ? "group-hover:underline" : ""}`}>{label}</span>{row.sub && <span className="block truncate text-xs text-muted-foreground">{row.sub}</span>}</span>
+      </span>
+      <span className={`shrink-0 text-sm tabular-nums ${row.signed && row.minor !== undefined ? toneClass(Math.sign(Number(row.minor))) : ""}`}>{amountText(row, locale, row.signed)}</span>
+    </div>
+    {row.share !== undefined && <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${row.share * 100}%`, background: muted ? "var(--color-chart-out)" : row.color ?? "var(--color-brand)" }} /></div>}
+  </>;
+  return <li className={row.share === undefined ? "border-b border-border last:border-b-0" : ""} style={{ height }}>
+    {row.to ? <Link href={linkHref(row.to)} className="group -mx-2 flex h-full flex-col justify-center rounded-md px-2 hover:bg-muted">{content}</Link>
+      : <div className="flex h-full flex-col justify-center">{content}</div>}
+  </li>;
+}
+
+function List({ node, rows, mode, empty, className, style }: Look & { node: object; rows: ListRow[]; mode?: ListMode; empty?: string }) {
   const { locale } = useContext(LiveCard);
-  const box = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState(rows.length);
-  const height = (rows.some(row => row.sub) ? SUB_ROW_HEIGHT : ROW_HEIGHT) + (rows.some(row => row.share !== undefined) ? BAR_HEIGHT : 0);
-  useLayoutEffect(() => {
-    const element = box.current, body = element?.closest<HTMLElement>("[data-card]");
-    if (!element || !body) return;
-    const measure = () => {
-      const bottom = body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom);
-      const room = bottom - element.getBoundingClientRect().top;
-      setFit(rows.length * height <= room ? rows.length : Math.max(1, Math.floor((room - MORE_HEIGHT) / height)));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(body);
-    return () => observer.disconnect();
-  }, [rows.length, height]);
-  if (!rows.length) return <p className={`text-sm text-muted-foreground ${className ?? ""}`} style={style}>{empty ?? "Nothing to show yet."}</p>;
-  return <div ref={box} className={`min-w-0 ${className ?? ""}`} style={style}>
-    <ul>{rows.slice(0, fit).map((row, index) => <li key={index} className={`flex flex-col justify-center ${row.share === undefined ? "border-b border-border last:border-b-0" : ""}`} style={{ height }}>
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2">
-          {row.color && <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: row.color }} />}
-          <span className="min-w-0"><span className="block truncate text-sm">{row.label}</span>{row.sub && <span className="block truncate text-xs text-muted-foreground">{row.sub}</span>}</span>
-        </span>
-        <span className={`shrink-0 font-mono text-xs tabular-nums ${row.signed && row.minor !== undefined ? toneClass(Math.sign(Number(row.minor))) : ""}`}>{amountText(row, locale, row.signed)}</span>
-      </div>
-      {row.share !== undefined && <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${row.share * 100}%`, background: row.color ?? "var(--color-brand)" }} /></div>}
-    </li>)}</ul>
-    {fit < rows.length && <p className="truncate text-xs text-muted-foreground" style={{ height: MORE_HEIGHT, lineHeight: `${MORE_HEIGHT}px` }}>+{rows.length - fit} more</p>}
+  const budget = useFitBudget();
+  if (!rows.length) return <WidgetNote kind="empty" className={className}>{empty ?? "Nothing to show yet."}</WidgetNote>;
+  const fits = Math.min(rows.length, budget.rows(node) ?? rows.length), cut = fits < rows.length;
+  const folded = cut && mode === "breakdown" && canFold(rows) ? foldRows(rows, fits) : null;
+  const shown = folded?.rows ?? rows.slice(0, fits), height = listRowHeight(rows);
+  const more = `${mode ? MORE[mode] : "Showing"} ${fits} of ${rows.length}`;
+  const footer = { height: LIST_FOOTER, lineHeight: `${LIST_FOOTER}px` };
+  return <div data-fit-list={budget.index(node)} data-shown={shown.length} data-total={rows.length} className={`min-w-0 ${className ?? ""}`} style={style}>
+    <ul>
+      {shown.map((row, index) => <ListLine key={index} row={row} label={row.label} height={height} locale={locale} />)}
+      {folded?.other && <ListLine row={{ label: "", minor: folded.other.minor.toString(), currency: folded.other.currency, share: folded.other.share }} label={`Other (${folded.other.count})`} muted height={height} locale={locale} />}
+    </ul>
+    {cut && !folded && (budget.open ? <button type="button" onClick={budget.open} className="block max-w-full truncate text-xs text-muted-foreground hover:text-foreground hover:underline" style={footer}>{more} →</button>
+      : <p className="truncate text-xs text-muted-foreground" style={footer}>{more}</p>)}
   </div>;
 }
 
@@ -120,8 +125,8 @@ function Columns({ ratio, className, style, children }: Look & { ratio?: number[
 function Tabs({ tabs, className, style, scope }: { tabs: { label: string; content: CardNode }[]; className?: string; style?: React.CSSProperties; scope: string }) {
   const [open, setOpen] = useState(0);
   return <div className={className} style={style}>
-    <div role="tablist" className="mb-2 inline-flex rounded-lg border border-border p-0.5">{tabs.map((tab, index) => <button key={tab.label} type="button" role="tab" aria-selected={open === index}
-      onClick={() => setOpen(index)} className="rounded-md px-2.5 py-1 text-xs text-muted-foreground aria-selected:bg-muted aria-selected:text-foreground">{tab.label}</button>)}</div>
+    <div role="tablist" className={`mb-2 ${segmentedGroup}`}>{tabs.map((tab, index) => <button key={tab.label} type="button" role="tab" aria-selected={open === index}
+      onClick={() => setOpen(index)} className={segment(open === index)}>{tab.label}</button>)}</div>
     {tabs.map((tab, index) => <div key={tab.label} role="tabpanel" hidden={open !== index}>{render(tab.content, scope)}</div>)}
   </div>;
 }
@@ -149,7 +154,7 @@ function LocalParam({ param, control, className, style }: { param: ParamState; c
     <span className="max-w-[40%] shrink-0 truncate text-muted-foreground">{control.label}</span>
     <input type="range" min={control.min} max={control.max} step={control.step} value={value} disabled={busy} aria-valuetext={controlValue(control, value, locale)}
       onChange={event => setParam(param.name, event.target.value)} className="h-4 min-w-0 flex-1 cursor-pointer accent-brand disabled:opacity-60" />
-    <span className="shrink-0 text-right font-mono tabular-nums text-foreground">{controlValue(control, value, locale)}</span>
+    <span className="shrink-0 text-right tabular-nums text-foreground">{controlValue(control, value, locale)}</span>
   </label>;
 }
 
@@ -160,8 +165,8 @@ function Param({ name, variant, className, style }: { name: string; variant?: "p
   if (param.control) return <LocalParam param={param} control={param.control} className={className} style={style} />;
   if (variant === "select" || param.options.length > 5) return <select aria-label={name} value={param.value} disabled={busy} onChange={event => setParam(name, event.target.value)}
     className={`h-7 rounded-lg border border-border bg-card px-2 text-xs ${className ?? ""}`} style={style}>{param.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>;
-  return <div className={`inline-flex rounded-lg border border-border p-0.5 ${className ?? ""}`} style={style}>{param.options.map(option => <button key={option.value} type="button" aria-pressed={param.value === option.value}
-    disabled={busy} onClick={() => setParam(name, option.value)} className="rounded-md px-2 py-0.5 font-mono text-[11px] text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground">{option.label}</button>)}</div>;
+  return <div role="group" aria-label={name} className={`w-fit ${segmentedGroup} ${className ?? ""}`} style={style}>{param.options.map(option => <button key={option.value} type="button" aria-pressed={param.value === option.value}
+    disabled={busy} onClick={() => setParam(name, option.value)} className={segment(param.value === option.value)}>{option.label}</button>)}</div>;
 }
 
 function render(node: CardNode, scope: string, key?: number): ReactNode {
@@ -173,23 +178,25 @@ function render(node: CardNode, scope: string, key?: number): ReactNode {
     case "kit:Money": return <Money key={key} {...(props as ComponentProps<typeof Money>)} />;
     case "kit:Chart": return <LocalizedChart key={key} {...(props as CardChartProps)} />;
     case "kit:Stat": return <Stat key={key} {...(props as ComponentProps<typeof Stat>)} />;
-    case "kit:List": return <List key={key} {...(props as ComponentProps<typeof List>)} />;
+    case "kit:List": return <List key={key} node={node} {...(props as Omit<ComponentProps<typeof List>, "node">)} />;
     case "kit:Progress": return <Progress key={key} {...(props as ComponentProps<typeof Progress>)} />;
     case "kit:Columns": return <Columns key={key} {...(props as Omit<ComponentProps<typeof Columns>, "children">)}>{children}</Columns>;
     case "kit:Tabs": return <Tabs key={key} {...(props as ComponentProps<typeof Tabs>)} scope={scope} />;
     case "kit:Param": return <Param key={key} {...(props as ComponentProps<typeof Param>)} />;
-    case "kit:Link": { const { to, ...rest } = node.props as { to: z.infer<typeof linkTarget> }; return <Link key={key} href={linkHref(to)} {...rest} className={`hover:underline ${(rest as { className?: string }).className ?? ""}`}>{children}</Link>; }
+    case "kit:Link": { const { to, ...rest } = node.props as { to: LinkTarget }; return <Link key={key} href={linkHref(to)} {...rest} className={`hover:underline ${(rest as { className?: string }).className ?? ""}`}>{children}</Link>; }
     case "kit:Style": return <style key={key}>{(node.props as { css: string }).css}</style>;
     default: return createElement(node.type, { key, ...(node.props as object) }, ...(children.length ? children : []));
   }
 }
 
-export type CardViewProps = { cardId: string; title: string; size: CardSize; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; open?: string; locale?: string };
+export type CardViewProps = { cardId: string; title: string; size: CardSize; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; ask?: string; locale?: string };
 
-export function CardView({ cardId, title, size: renderedSize, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, open, locale }: CardViewProps) {
-  const size = useContext(HomeCardSize) ?? renderedSize;
+export function CardView({ cardId, title, size: renderedSize, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, ask, locale }: CardViewProps) {
+  const size = renderedSize;
+  const inGrid = !!useWidgetSlot();
   const [view, setView] = useState({ tree: initialTree, error: initialError ?? null, params: initialParams, size: renderedSize, local: initialLocal });
   const [busy, start] = useTransition();
+  const [full, setFull] = useState(false);
   const hydrated = useHydrated();
   const [seen, setSeen] = useState(initialTree);
   if (seen !== initialTree) { setSeen(initialTree); setView({ tree: initialTree, error: initialError ?? null, params: initialParams, size: renderedSize, local: initialLocal }); }
@@ -229,13 +236,20 @@ export function CardView({ cardId, title, size: renderedSize, tree: initialTree,
     void rerun(view.local, params);
   }
   useEffect(() => { request.current++; if (size !== view.size) load(view.params); }, [size]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <section aria-label={title} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card" style={{ height: CARD_HEIGHT }}>
-    <div className="flex items-baseline justify-between gap-2 px-5 pt-4 pb-2"><h2 className="truncate text-sm font-medium">{title}</h2>{open && <Link href={open} className="shrink-0 text-sm font-medium text-brand hover:underline">Open</Link>}</div>
-    <div data-card={scope} className={`relative isolate min-h-0 flex-1 overflow-clip px-5 pb-4 transition-opacity [contain:layout_paint_style] ${busy ? "opacity-60" : ""}`}>
-      <LiveCard.Provider value={{ params: view.params, setParam, busy: busy || !hydrated, locale }}>
-        {view.tree ? render(view.tree, scope) : null}
+  const live = { params: view.params, setParam, busy: busy || !hydrated, locale };
+  const draw = (node: CardNode, key: number) => render(node, scope, key);
+  return <WidgetFrame title={title} onOpen={() => setFull(true)} ask={ask} ai busy={busy} fitted>
+    <div data-card={scope} className={`relative isolate mt-3 overflow-clip [contain:layout_paint_style] ${inGrid ? "min-h-0 flex-1" : ""}`} style={inGrid ? undefined : { height: CARD_BODY_HEIGHT }}>
+      <LiveCard.Provider value={live}>
+        {view.tree ? <FitBox tree={view.tree} render={draw} onOpen={() => setFull(true)} /> : null}
       </LiveCard.Provider>
-      {view.error && <p role="alert" className="text-sm text-muted-foreground">{view.error}</p>}
+      {view.error && <WidgetNote kind="error">{view.error}</WidgetNote>}
     </div>
-  </section>;
+    {full && <WidgetFullView title={title} onClose={() => setFull(false)}>
+      <div data-card={scope} className="relative isolate [contain:layout_paint_style]">
+        <LiveCard.Provider value={live}>{view.tree ? <FitBox tree={view.tree} render={draw} full /> : null}</LiveCard.Provider>
+        {view.error && <WidgetNote kind="error">{view.error}</WidgetNote>}
+      </div>
+    </WidgetFullView>}
+  </WidgetFrame>;
 }

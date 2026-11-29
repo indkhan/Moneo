@@ -151,14 +151,14 @@ isOneToOne: false
                   ]
                 },"artifact_card_versions": {
                   Row: {
-                    "card_id": string,"compiled": string,"created_at": string,"id": string,"kind": string,"model": string | null,"params": NonNullable<Json>,"preset": string | null,"prompt": string,"queries": NonNullable<Json>,"request_id": string | null,"source": string,"title": string,"version": number,"workspace_id": string
+                    "card_id": string,"compiled": string,"created_at": string,"id": string,"kind": string,"legacy_size": string | null,"model": string | null,"params": NonNullable<Json>,"preset": string | null,"prompt": string,"queries": NonNullable<Json>,"request_id": string | null,"source": string,"suggested_h": number | null,"suggested_w": number | null,"title": string,"version": number,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "card_id": string,"compiled": string,"created_at"?: string,"id"?: string,"kind": string,"model"?: string | null,"params"?: NonNullable<Json>,"preset"?: string | null,"prompt": string,"queries"?: NonNullable<Json>,"request_id"?: string | null,"source": string,"title": string,"version": number,"workspace_id": string
+                    "card_id": string,"compiled": string,"created_at"?: string,"id"?: string,"kind": string,"legacy_size"?: string | null,"model"?: string | null,"params"?: NonNullable<Json>,"preset"?: string | null,"prompt": string,"queries"?: NonNullable<Json>,"request_id"?: string | null,"source": string,"suggested_h"?: number | null,"suggested_w"?: number | null,"title": string,"version": number,"workspace_id": string
                   }
                   Update: {
-                    "card_id"?: string,"compiled"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"model"?: string | null,"params"?: NonNullable<Json>,"preset"?: string | null,"prompt"?: string,"queries"?: NonNullable<Json>,"request_id"?: string | null,"source"?: string,"title"?: string,"version"?: number,"workspace_id"?: string
+                    "card_id"?: string,"compiled"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"legacy_size"?: string | null,"model"?: string | null,"params"?: NonNullable<Json>,"preset"?: string | null,"prompt"?: string,"queries"?: NonNullable<Json>,"request_id"?: string | null,"source"?: string,"suggested_h"?: number | null,"suggested_w"?: number | null,"title"?: string,"version"?: number,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -533,14 +533,14 @@ isOneToOne: false
                   ]
                 },"dashboard_layouts": {
                   Row: {
-                    "items": (string)[],"sizes": NonNullable<Json>,"updated_at": string,"version": number,"workspace_id": string
+                    "cells": NonNullable<Json>,"items": (string)[],"sizes": NonNullable<Json>,"updated_at": string,"version": number,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "items": (string)[],"sizes"?: NonNullable<Json>,"updated_at"?: string,"version"?: number,"workspace_id": string
+                    "cells"?: NonNullable<Json>,"items": (string)[],"sizes"?: NonNullable<Json>,"updated_at"?: string,"version"?: number,"workspace_id": string
                   }
                   Update: {
-                    "items"?: (string)[],"sizes"?: NonNullable<Json>,"updated_at"?: string,"version"?: number,"workspace_id"?: string
+                    "cells"?: NonNullable<Json>,"items"?: (string)[],"sizes"?: NonNullable<Json>,"updated_at"?: string,"version"?: number,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2427,6 +2427,12 @@ isOneToOne: false
 "cancel_financial_review":
 { Args: { "p_job_id": string }; Returns: string
                            },
+"card_size_cells":
+{ Args: { "p_size": string }; Returns: Json
+                           },
+"card_suggested_cells":
+{ Args: { "p_card": Omit<Database["public"]['Tables']["artifact_cards"]['Row'], Database["public"]['Tables']["artifact_cards"]['ComputedFields']>,"p_version": number }; Returns: Json
+                           },
 "chat_set_category":
 { Args: { "p_category": string,"p_request_id": string,"p_transaction_id": string }; Returns: Json
                            },
@@ -2659,6 +2665,9 @@ isOneToOne: false
                            },
 "ingest_import_row_internal":
 { Args: { "p_account_id": string,"p_import_id": string,"p_review": boolean,"p_row": Json,"p_run_version": number,"p_workspace_id": string }; Returns: Json
+                           },
+"legacy_home_cells":
+{ Args: { "p_workspace_id": string }; Returns: Json
                            },
 "link_actor":
 { Args: { "p_workspace_id": string }; Returns: string
@@ -2919,6 +2928,9 @@ isOneToOne: false
                            },
 "preview_import_undo":
 { Args: { "p_import_id": string }; Returns: Json
+                           },
+"publish_home_card":
+{ Args: { "p_card_id": string,"p_expected_layout_version"?: number,"p_expected_published"?: number,"p_target_version": number }; Returns: number
                            },
 "raise_organize_question":
 { Args: { "p_created_by": string,"p_identity_id": string,"p_identity_key": string,"p_question": string,"p_transaction_ids": (string)[],"p_workspace": string }; Returns: string
@@ -3374,6 +3386,9 @@ isOneToOne: false
                            },
 "undo_wealth_event":
 { Args: { "p_event_id": string,"p_expected_version": number }; Returns: undefined
+                           },
+"unpublish_home_card":
+{ Args: { "p_card_id": string,"p_expected_layout_version"?: number }; Returns: number
                            },
 "wealth_record":
 { Args: { "item": Omit<Database["public"]['Tables']["wealth_items"]['Row'], Database["public"]['Tables']["wealth_items"]['ComputedFields']> }; Returns: Json

@@ -56,7 +56,7 @@ begin
     if target_table='pending_hold_resolutions' then data := data || jsonb_build_object('pending_transaction_id',md5('transactions'||seed_ws)::uuid,'released_minor','100','operation','cancel','input','{}'::jsonb,'receipt','{}'::jsonb,'note','Synthetic foreign hold'); end if;
     if target_table='chat_steers' then data := data || jsonb_build_object('chat_request_id',md5('chat_requests'||seed_ws)::uuid); end if;
     if target_table='balance_snapshots' then data := data - 'source_transaction_id'; end if;
-    if target_table='dashboard_layouts' then data := data || '{"items":[]}'::jsonb; end if;
+    if target_table='dashboard_layouts' then data := data || '{"items":["accounts"],"cells":{"accounts":{"w":4,"h":3}}}'::jsonb; end if;
     if target_table='transaction_splits' then data := data || jsonb_build_object('parent_transaction_id',md5('transactions'||seed_ws)::uuid,'split_set_id',md5('transaction_split_sets'||seed_ws)::uuid,'ordinal',1); end if;
     if target_table='ai_usage' then data := data || '{"task":"chat","model_id":"gpt-test","source":"openai","status":"succeeded"}'::jsonb; end if;
     if target_table='app_logs' then data := data || '{"level":"info","area":"ai","event":"ai.chat","message":"synthetic"}'::jsonb; end if;

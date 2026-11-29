@@ -6,7 +6,9 @@ export const CARD_SIZES = {
 } as const;
 export type CardSize = keyof typeof CARD_SIZES;
 export const CARD_SIZE_KEYS = Object.keys(CARD_SIZES) as CardSize[];
-export const CARD_HEIGHT = 300;
 export const CARD_BODY_HEIGHT = 236;
+export const CARD_FRAME_PADDING = 56;
+const CARD_HEADER_HEIGHT = 28, CARD_BODY_GAP = 12;
+export const CARD_HEIGHT = CARD_BODY_HEIGHT + CARD_HEADER_HEIGHT + CARD_BODY_GAP + CARD_FRAME_PADDING;
 const isCardSize = (value: unknown): value is CardSize => typeof value === "string" && Object.hasOwn(CARD_SIZES, value);
 export const cardSize = (value: string): CardSize => isCardSize(value) ? value : "M";

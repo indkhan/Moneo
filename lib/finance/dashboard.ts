@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { CARD_SIZE_KEYS, type CardSize } from "@/lib/cards/sizes";
+import { DEFAULT_WIDGETS, HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
+
+export { defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 
 export const BUILTIN_WIDGETS = { overview: "Net worth", insights: "Weekly briefing", upcoming: "Coming up", spending: "Cash flow over six months, with where money came from and went",
   budgets: "Budgets", accounts: "Accounts", agents: "Agent team", history: "History of recent changes", recent: "Recent transactions", planning: "Available funds by account", goals: "Goals" };
-const DEFAULT_WIDGETS = ["overview", "insights", "upcoming", "spending", "budgets", "accounts", "agents", "history"];
 const CARD_KEY = /^card:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const isWidgetKey = (key: string) => Object.hasOwn(BUILTIN_WIDGETS, key) || CARD_KEY.test(key);
 export const dashboardLayoutSchema = z.array(z.string()).max(50)
@@ -24,26 +25,62 @@ export function setWidget(items: string[], key: string, on: boolean) {
   return [...items.slice(0, at), key, ...items.slice(at)];
 }
 
+export const cellsSchema = z.object({ w: z.number().int().min(1).max(HOME_COLUMNS), h: z.number().int().min(1).max(HOME_ROWS) });
+
 type BuiltinWidget = keyof typeof BUILTIN_WIDGETS;
 export const isBuiltinWidget = (key: string): key is BuiltinWidget => Object.hasOwn(BUILTIN_WIDGETS, key);
-const DEFAULT_SIZES: Record<BuiltinWidget, CardSize> = { overview: "L", history: "XL", spending: "L", insights: "L", recent: "L", accounts: "M", agents: "M",
-  upcoming: "S", budgets: "S", planning: "S", goals: "S" };
-const MIN_SIZES: Partial<Record<BuiltinWidget, CardSize>> = { overview: "M", spending: "M", insights: "M" };
+const BUILTIN_CELLS: Record<BuiltinWidget, { cells: Cells; smallest: Cells }> = {
+  overview: { cells: { w: 8, h: 7 }, smallest: { w: 6, h: 5 } },
+  insights: { cells: { w: 8, h: 5 }, smallest: { w: 6, h: 3 } },
+  upcoming: { cells: { w: 4, h: 7 }, smallest: { w: 3, h: 3 } },
+  spending: { cells: { w: 8, h: 6 }, smallest: { w: 6, h: 5 } },
+  budgets: { cells: { w: 4, h: 5 }, smallest: { w: 3, h: 3 } },
+  accounts: { cells: { w: 4, h: 6 }, smallest: { w: 3, h: 3 } },
+  agents: { cells: { w: 6, h: 4 }, smallest: { w: 4, h: 3 } },
+  history: { cells: { w: 6, h: 4 }, smallest: { w: 4, h: 3 } },
+  recent: { cells: { w: 6, h: 5 }, smallest: { w: 4, h: 3 } },
+  planning: { cells: { w: 4, h: 5 }, smallest: { w: 3, h: 3 } },
+  goals: { cells: { w: 4, h: 4 }, smallest: { w: 3, h: 3 } },
+};
+const CARD_SMALLEST: Cells = { w: 3, h: 3 };
+const LETTER_COLUMNS: Record<string, number> = { S: 4, M: 6, L: 8, XL: 12 };
+export const LEGACY_CARD_ROWS = 5;
 
-export const widgetSizesSchema = z.record(z.string(), z.unknown()).transform(saved =>
-  Object.fromEntries(Object.entries(saved).filter((entry): entry is [BuiltinWidget, CardSize] =>
-    isBuiltinWidget(entry[0]) && sizeOptions(entry[0]).includes(entry[1] as CardSize))));
-
-export function sizeOptions(key: string): CardSize[] {
-  return isBuiltinWidget(key) && MIN_SIZES[key] ? CARD_SIZE_KEYS.slice(CARD_SIZE_KEYS.indexOf(MIN_SIZES[key])) : CARD_SIZE_KEYS;
+export const builtinCells = (key: BuiltinWidget) => BUILTIN_CELLS[key].cells;
+export const smallestCells = (key: string): Cells => isBuiltinWidget(key) ? BUILTIN_CELLS[key].smallest : CARD_SMALLEST;
+export const letterCells = (letter: string): Cells | null => {
+  const w = Object.hasOwn(LETTER_COLUMNS, letter) ? LETTER_COLUMNS[letter] : undefined;
+  return w ? { w, h: LEGACY_CARD_ROWS } : null;
+};
+export function cellsLetter({ w }: Cells) {
+  return w <= 4 ? "S" : w <= 6 ? "M" : w <= 9 ? "L" : "XL";
 }
+export function suggestedCells(version: { suggested_w: number | null; suggested_h: number | null } | null, letter: string): Cells {
+  const saved = cellsSchema.safeParse({ w: version?.suggested_w, h: version?.suggested_h });
+  return saved.success ? saved.data : letterCells(letter) ?? { w: 6, h: LEGACY_CARD_ROWS };
+}
+
+export const widgetCellsSchema = z.record(z.string(), z.unknown()).transform(saved =>
+  Object.fromEntries(Object.entries(saved).flatMap(([key, value]) => {
+    const cells = cellsSchema.safeParse(value);
+    return isWidgetKey(key) && cells.success ? [[key, cells.data] as const] : [];
+  })));
 
 export const widgetLabel = (key: BuiltinWidget) => BUILTIN_WIDGETS[key].split(",")[0];
 
-export function homeLayout(row: { items: unknown; sizes?: unknown; version?: number } | null) {
+export function homeLayout(row: { items: unknown; sizes?: unknown; cells?: unknown; version?: number } | null) {
   const items = row ? dashboardLayoutSchema.safeParse(row.items) : null;
   if (items && !items.success) return null;
-  return { items: dashboardItems(items?.data ?? null), sizes: widgetSizesSchema.safeParse(row?.sizes ?? {}).data ?? {}, version: row?.version ?? 0 };
+  const shown = dashboardItems(items?.data ?? null);
+  const cells = widgetCellsSchema.safeParse(row?.cells ?? {}).data ?? {};
+  const sizes = z.record(z.string(), z.unknown()).safeParse(row?.sizes ?? {}).data ?? {};
+  for (const [key, letter] of Object.entries(sizes)) {
+    const width = typeof letter === "string" ? letterCells(letter)?.w : undefined;
+    if (isBuiltinWidget(key) && shown.includes(key) && width && !cells[key]) cells[key] = { w: width, h: builtinCells(key).h };
+  }
+  return { items: shown, cells, version: row?.version ?? 0 };
 }
 
-export const widgetSize = (key: BuiltinWidget, sizes: Partial<Record<string, CardSize>>): CardSize => sizes[key] ?? DEFAULT_SIZES[key];
+export function widgetCells(key: string, cells: Partial<Record<string, Cells>>, fallback?: Cells): Cells {
+  return cells[key] ?? (isBuiltinWidget(key) ? builtinCells(key) : fallback ?? { w: 6, h: LEGACY_CARD_ROWS });
+}

@@ -10,7 +10,7 @@ import { branchOf, newestOnBranch, versionsOnBranch, visiblePath } from "@/lib/a
 import { cardWidgetKey, homeLayout } from "@/lib/finance/dashboard";
 import { CARD_SIZES, CARD_SIZE_KEYS, cardSize } from "@/lib/cards/sizes";
 
-import { publishCardSafely, setCardSizeSafely, unpublishCardSafely } from "@/app/dashboard-actions";
+import { publishCardSafely, setWidgetCellsSafely, unpublishCardSafely } from "@/app/dashboard-actions";
 import { SafeForm } from "@/components/safe-form";
 import { DeleteArtifactButton } from "../delete-artifact-button";
 import { ArtifactChat, SendButton } from "./artifact-chat";
@@ -108,7 +108,7 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
           </BarMenu>
           : <span className="max-w-40 truncate px-1 font-medium">{name}</span>}
         {stepper(shown, newest, version => at({ card: card.id, cv: String(version) }), "", ` of ${card.title}`, all[all.indexOf(shown) - 1] ?? 0, all[all.indexOf(shown) + 1] ?? newest + 1)}
-        <SafeForm action={setCardSizeSafely}><input type="hidden" name="id" value={card.id} />
+        <SafeForm action={setWidgetCellsSafely}><input type="hidden" name="id" value={card.id} />
           <span role="group" aria-label={`Size of ${card.title}. Applies on Home straight away.`} title="Applies on Home straight away" className="inline-flex rounded-lg border border-border p-0.5">{CARD_SIZE_KEYS.map(key =>
             <PendingSubmit key={key} name="size" value={key} aria-pressed={size === key} className="min-h-7 min-w-7 rounded-md px-2 py-0.5 font-mono text-xs text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground">{CARD_SIZES[key].label}</PendingSubmit>)}</span></SafeForm>
         {!onHome ? publish(<><HousePlus className="size-3.5" aria-hidden="true" />Add to Home</>)

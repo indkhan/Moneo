@@ -1,16 +1,18 @@
 import { sql } from "drizzle-orm";
-import { pgTable, pgSchema, uuid, text, timestamp, date, bigint, integer, numeric, jsonb, boolean, uniqueIndex, unique, index, check, primaryKey, foreignKey, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { pgTable, pgSchema, uuid, text, smallint, timestamp, date, bigint, integer, numeric, jsonb, boolean, uniqueIndex, unique, index, check, primaryKey, foreignKey, type AnyPgColumn } from "drizzle-orm/pg-core";
 
 export const dashboardLayouts = pgTable("dashboard_layouts", {
   workspaceId: uuid("workspace_id").primaryKey().references((): AnyPgColumn => workspaces.id, { onDelete: "cascade" }),
   items: text("items").array().notNull(),
   sizes: jsonb("sizes").notNull().default({}),
+  cells: jsonb("cells").notNull().default({}),
   version: integer("version").notNull().default(1),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   check("dashboard_layouts_items_check", sql`cardinality(${table.items}) <= 50`),
   check("dashboard_layouts_version_check", sql`${table.version} > 0`),
   check("dashboard_layouts_sizes_check", sql`jsonb_typeof(${table.sizes}) = 'object'`),
+  check("dashboard_layouts_cells_check", sql`jsonb_typeof(${table.cells}) = 'object'`),
 ]);
 
 const authUsers = pgSchema("auth").table("users", { id: uuid("id").primaryKey() });
@@ -1009,6 +1011,9 @@ export const artifactCardVersions = pgTable("artifact_card_versions", {
   prompt: text("prompt").notNull(),
   model: text("model"),
   requestId: uuid("request_id").references(() => chatRequests.id, { onDelete: "set null" }),
+  suggestedW: smallint("suggested_w"),
+  suggestedH: smallint("suggested_h"),
+  legacySize: text("legacy_size"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   index("artifact_card_versions_request").on(table.requestId).where(sql`${table.requestId} is not null`),
@@ -1017,6 +1022,10 @@ export const artifactCardVersions = pgTable("artifact_card_versions", {
   check("artifact_card_versions_version_check", sql`${table.version} >= 1`),
   check("artifact_card_versions_title_check", sql`length(btrim(${table.title})) between 1 and 80`),
   check("artifact_card_versions_kind_check", sql`${table.kind} in ('preset','code')`),
+  check("artifact_card_versions_suggested_w_check", sql`${table.suggestedW} between 1 and 12`),
+  check("artifact_card_versions_suggested_h_check", sql`${table.suggestedH} between 1 and 12`),
+  check("artifact_card_versions_suggested_check", sql`(${table.suggestedW} is null) = (${table.suggestedH} is null)`),
+  check("artifact_card_versions_legacy_size_check", sql`${table.legacySize} in ('S','M','L','XL')`),
 ]);
 
 export const recurringSeries = pgTable("recurring_series", {
