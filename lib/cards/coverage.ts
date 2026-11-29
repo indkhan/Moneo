@@ -55,11 +55,15 @@ function visibleText(node: CardNode): string {
   return node.children.map(visibleText).join(inline ? "" : "\n");
 }
 
-export function rowCoverage(data: unknown, tree: CardNode): string[] {
-  const text = visibleText(tree);
+export type RowGap = { path: string; shown: number; total: number; saysMore: boolean };
+
+export function rowGaps(data: unknown, tree: CardNode): RowGap[] {
+  const text = visibleText(tree), saysMore = MORE_LINE.test(text);
   return dataLists(data).flatMap(list => {
     const shown = list.labels.filter(label => text.includes(label)).length;
-    if (shown < 2 || shown >= list.labels.length) return [];
-    return [`The card's code passes only ${shown} of ${list.labels.length} ${list.path} to what it draws${MORE_LINE.test(text) ? ' and says "+N more"' : ", with nothing saying the rest are left out"}, so how many fit at each size is not known for the rest`];
+    return shown < 2 || shown >= list.labels.length ? [] : [{ path: list.path, shown, total: list.labels.length, saysMore }];
   });
 }
+
+export const rowCoverage = (data: unknown, tree: CardNode) => rowGaps(data, tree).map(({ path, shown, total, saysMore }) =>
+  `The card's code passes only ${shown} of ${total} ${path} to what it draws${saysMore ? ' and says "+N more"' : ", with nothing saying the rest are left out"}, so how many fit at each size is not known for the rest`);

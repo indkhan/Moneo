@@ -6,7 +6,7 @@ import { cardParts, declaredParts } from "./parts";
 import { resolveParams } from "./params";
 import { PRESETS, checkPresetBindings, presetSource } from "./presets";
 import { checkCard } from "./render";
-import { rowCoverage } from "./coverage";
+import { rowGaps } from "./coverage";
 import { format as chartValue } from "@/components/cards/card-chart";
 
 const render = async (source: string, data: unknown = {}, params: Record<string, string> = {}) =>
@@ -200,14 +200,14 @@ export default function Card(props) { return <Inner {...props} />; }`, [], [], c
     const sliced = await render(`export default function Card({ data }) {
       return <ul>{data.positions.items.slice(0, 3).map(item => <li>{item.name}</li>)}</ul>;
     }`, holdings);
-    expect(rowCoverage(holdings, sliced)).toEqual(["The card's code passes only 3 of 9 positions.items to what it draws, with nothing saying the rest are left out, so how many fit at each size is not known for the rest"]);
+    expect(rowGaps(holdings, sliced)).toEqual([{ path: "positions.items", shown: 3, total: 9, saysMore: false }]);
     const said = await render(`export default function Card({ data }) {
       return <ul>{data.positions.items.slice(0, 2).map(item => <li>{item.name}</li>)}<li>+7 more</li></ul>;
     }`, holdings);
-    expect(rowCoverage(holdings, said)).toEqual([`The card's code passes only 2 of 9 positions.items to what it draws and says "+N more", so how many fit at each size is not known for the rest`]);
+    expect(rowGaps(holdings, said)).toEqual([{ path: "positions.items", shown: 2, total: 9, saysMore: true }]);
     const listed = await render(`export default function Card({ data }) {
       return <Kit.List rows={data.positions.items.map(item => ({ label: item.name, minor: item.value_minor, currency: "EUR" }))} />;
     }`, holdings);
-    expect(rowCoverage(holdings, listed)).toEqual([]);
+    expect(rowGaps(holdings, listed)).toEqual([]);
   });
 });

@@ -43,7 +43,7 @@ export const artifactModePrompt = (scalable: ScalableArtifactAccess) => `This ch
 - Changing a card ("also show the yearly total", "drop the chart") passes its cardId and makes a new draft version that keeps the card's size; the user previews it in the Home card tab and adds or updates it on Home themselves. A size change ("make it 8×4", "wider") is resize_card.
 - Briefs say what to show, the exact field paths that hold it (as you saw them in tool results, e.g. groups[].dimensions.categoryName), and any look the user asked for. Default to Moneo's own look.
 - When a request has more than one reasonable reading, ask which one the user means before building; a build takes minutes.
-- After a tool saves, talk it through like a designer would: say what you made, then what it had to leave out or could not do and why, taken from the result (hidden, fits, rows, lastLookFound, errors), and offer one to three concrete next steps the user can pick. For a card, say the size it suggests and why, and what it shows at each size it was looked at (fits); say when a count is not known rather than guessing, and offer to resize it. Never paste HTML or code into the chat.
+- After a tool saves, talk it through like a designer would: say what you made, then what it had to leave out or could not do and why, taken from the result (hidden, fits, rows, lastLookFound, errors), and offer one to three concrete next steps the user can pick. For a card, say the size it suggests and why, and what it shows at each size it was looked at (fits; nothing in leavesOut means everything shows); say when a count is not known rather than guessing, and offer to resize it. Never paste HTML or code into the chat.
 ${queryHelp(scalable)}`;
 
 const PAGE_DESIGNER = `You write one self-contained interactive HTML page about the user's own finances, from a brief.
@@ -133,21 +133,22 @@ const CARD_SHOTS = (suggested: Cells, path: (cells: PreviewCells, theme: Preview
 ];
 const previewUnavailable = (cause: unknown) => { logError("ai", "artifact_preview_failed", "artifact preview failed", cause); return null; };
 
-type Reviewed = { text: string; looked: string[]; remaining: string[]; fits: string[] };
-function fitsOf(seen: Seen[]) {
+type Fit = { at: string; leavesOut: string[] };
+type Reviewed = { text: string; looked: string[]; remaining: string[]; fits: Fit[] };
+function fitsOf(seen: Seen[]): Fit[] {
   const sizes = new Map<string, string[]>();
   for (const shot of seen) if (shot.cells) {
     const at = `${shot.cells}${shot.phone ? " on a phone" : ""}`;
     if (!sizes.has(at)) sizes.set(at, shot.hidden ?? []);
   }
-  return [...sizes].map(([at, lines]) => `At ${at} it ${lines.length ? lines.join("; ") : "shows everything"}`);
+  return [...sizes].map(([at, leavesOut]) => ({ at, leavesOut }));
 }
 async function review(run: Run, { system, prompt, text, what, shots, accept }: {
   system: string; prompt: string; text: string; what: "document" | "module";
   shots: (text: string) => { shots: Shot[]; done: () => void } | null;
   accept: (text: string) => Promise<boolean>;
 }): Promise<Reviewed> {
-  let current = text, looked: string[] = [], remaining: string[] = [], fits: string[] = [];
+  let current = text, looked: string[] = [], remaining: string[] = [], fits: Fit[] = [];
   for (let round = 0; round < LOOK_ROUNDS; round++) {
     const planned = shots(current);
     if (!planned) break;
