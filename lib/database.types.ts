@@ -183,14 +183,14 @@ isOneToOne: false
                   ]
                 },"artifact_cards": {
                   Row: {
-                    "artifact_id": string,"created_at": string,"deleted_at": string | null,"id": string,"published_version": number | null,"size": string,"title": string,"updated_at": string,"workspace_id": string
+                    "artifact_id": string,"created_at": string,"deleted_at": string | null,"id": string,"published_version": number | null,"title": string,"updated_at": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "artifact_id": string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"published_version"?: number | null,"size"?: string,"title": string,"updated_at"?: string,"workspace_id": string
+                    "artifact_id": string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"published_version"?: number | null,"title": string,"updated_at"?: string,"workspace_id": string
                   }
                   Update: {
-                    "artifact_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"published_version"?: number | null,"size"?: string,"title"?: string,"updated_at"?: string,"workspace_id"?: string
+                    "artifact_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"id"?: string,"published_version"?: number | null,"title"?: string,"updated_at"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -533,14 +533,14 @@ isOneToOne: false
                   ]
                 },"dashboard_layouts": {
                   Row: {
-                    "cells": NonNullable<Json>,"items": (string)[],"sizes": NonNullable<Json>,"updated_at": string,"version": number,"workspace_id": string
+                    "cells": NonNullable<Json>,"items": (string)[],"updated_at": string,"version": number,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cells"?: NonNullable<Json>,"items": (string)[],"sizes"?: NonNullable<Json>,"updated_at"?: string,"version"?: number,"workspace_id": string
+                    "cells"?: NonNullable<Json>,"items": (string)[],"updated_at"?: string,"version"?: number,"workspace_id": string
                   }
                   Update: {
-                    "cells"?: NonNullable<Json>,"items"?: (string)[],"sizes"?: NonNullable<Json>,"updated_at"?: string,"version"?: number,"workspace_id"?: string
+                    "cells"?: NonNullable<Json>,"items"?: (string)[],"updated_at"?: string,"version"?: number,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2427,9 +2427,6 @@ isOneToOne: false
 "cancel_financial_review":
 { Args: { "p_job_id": string }; Returns: string
                            },
-"card_size_cells":
-{ Args: { "p_size": string }; Returns: Json
-                           },
 "card_suggested_cells":
 { Args: { "p_card": Omit<Database["public"]['Tables']["artifact_cards"]['Row'], Database["public"]['Tables']["artifact_cards"]['ComputedFields']>,"p_version": number }; Returns: Json
                            },
@@ -2665,9 +2662,6 @@ isOneToOne: false
                            },
 "ingest_import_row_internal":
 { Args: { "p_account_id": string,"p_import_id": string,"p_review": boolean,"p_row": Json,"p_run_version": number,"p_workspace_id": string }; Returns: Json
-                           },
-"legacy_home_cells":
-{ Args: { "p_workspace_id": string }; Returns: Json
                            },
 "link_actor":
 { Args: { "p_workspace_id": string }; Returns: string

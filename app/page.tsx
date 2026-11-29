@@ -93,8 +93,8 @@ async function HomeDashboard({ context, asOf, today, accountId, resetLayout }: {
   const wealthPromise = awaitedLater(allWealthPromise.then(items => items.filter(item => !item.removed_at)));
   const sourceMetadataPromise = loadSourceCoverageMetadata(supabase, workspace.id, true);
   const wealthEventsPromise = loadWealthEvents(supabase, workspace.id);
-  const layoutPromise = Promise.resolve(supabase.from("dashboard_layouts").select("items, version, sizes, cells").eq("workspace_id", workspace.id).maybeSingle());
-  const pinnedPromise = supabase.from("artifact_cards").select("id, artifact_id, title, size, published_version, artifacts!inner(deleted_at), artifact_card_versions(version, suggested_w, suggested_h)").eq("workspace_id", workspace.id)
+  const layoutPromise = Promise.resolve(supabase.from("dashboard_layouts").select("items, version, cells").eq("workspace_id", workspace.id).maybeSingle());
+  const pinnedPromise = supabase.from("artifact_cards").select("id, artifact_id, title, published_version, artifacts!inner(deleted_at), artifact_card_versions(version, suggested_w, suggested_h)").eq("workspace_id", workspace.id)
     .is("deleted_at", null).is("artifacts.deleted_at", null).not("published_version", "is", null);
   const accountsPromise = awaitedLater(Promise.all([balanceEvidencePromise, sourceMetadataPromise]).then(([evidence, metadata]) =>
     resolveBalances(evidence.accounts, evidence.snapshots, evidence.ledger, evidence.asOf, workspace.timezone, metadata).filter(account => !account.archived_at)));
@@ -115,7 +115,7 @@ async function HomeDashboard({ context, asOf, today, accountId, resetLayout }: {
   const shared: QueryShared = {};
   const keys = [...new Set([...ordered, ...[...cards.keys()].map(id => `card:${id}`), ...Object.keys(BUILTIN_WIDGETS)])];
   const cardOf = (key: string) => { const id = cardIdFromKey(key); return id ? cards.get(id) : undefined; };
-  const suggested = (key: string) => { const card = cardOf(key); return card ? suggestedCells(card.artifact_card_versions.find(item => item.version === card.published_version) ?? null, card.size) : undefined; };
+  const suggested = (key: string) => { const card = cardOf(key); return card ? suggestedCells(card.artifact_card_versions.find(item => item.version === card.published_version) ?? null) : undefined; };
   const defaults: Record<string, Cells> = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? builtinCells(key) : suggested(key) ?? widgetCells(key, {})]));
   const cells: Record<string, Cells> = Object.fromEntries(keys.map(key => [key, widgetCells(key, saved.cells, defaults[key])]));
   const labels = Object.fromEntries(keys.map(key => [key, isBuiltinWidget(key) ? widgetLabel(key) : cardOf(key)?.title ?? "Card"]));

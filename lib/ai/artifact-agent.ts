@@ -358,14 +358,14 @@ export async function artifactBriefing(supabase: SupabaseClient, workspaceId: st
   const [artifact, page, cards] = await Promise.all([
     supabase.from("artifacts").select("title").eq("workspace_id", workspaceId).eq("id", artifactId).maybeSingle(),
     pageOnBranch(supabase, workspaceId, artifactId, branch, "queries"),
-    supabase.from("artifact_cards").select("id, title, size, published_version, artifact_card_versions(version, kind, preset, queries, params, request_id, suggested_w, suggested_h)").eq("workspace_id", workspaceId).eq("artifact_id", artifactId).is("deleted_at", null).order("created_at"),
+    supabase.from("artifact_cards").select("id, title, published_version, artifact_card_versions(version, kind, preset, queries, params, request_id, suggested_w, suggested_h)").eq("workspace_id", workspaceId).eq("artifact_id", artifactId).is("deleted_at", null).order("created_at"),
   ]);
   if (artifact.error || cards.error) throw artifact.error ?? cards.error;
   const lines = [`Artifact: ${artifact.data?.title ?? "(new)"}`,
     page ? `Page: version ${page.version}, queries ${JSON.stringify(page.queries)}` : "Page: not built yet",
     ...(cards.data ?? []).map(card => {
       const latest = newestOnBranch(card.artifact_card_versions, branch);
-      const size = latest?.suggested_w && latest.suggested_h ? `suggests ${cellsLabel({ w: latest.suggested_w, h: latest.suggested_h })}` : `old size ${card.size}`;
+      const size = latest?.suggested_w && latest.suggested_h ? `suggests ${cellsLabel({ w: latest.suggested_w, h: latest.suggested_h })}` : "no suggested size";
       return `Card ${card.id} "${card.title}": latest v${latest?.version ?? 0} ${latest?.kind ?? ""}${latest?.preset ? ` ${latest.preset}` : ""}, ${size}, ${card.published_version ? `on Home at v${card.published_version}` : "not on Home"}; queries ${JSON.stringify(latest?.queries ?? [])}; params ${JSON.stringify(latest?.params ?? [])}`;
     })];
   return lines.join("\n");
