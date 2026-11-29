@@ -41,19 +41,19 @@ it("keeps saved cells only for real widgets and whole cells inside the grid", ()
   expect(widgetCellsSchema.safeParse(["accounts"]).success).toBe(false);
 });
 
-it("reads a saved layout row the way Home shows it, falling back to defaults for invalid cells and to old widths for shown widgets", () => {
+it("reads a saved layout row the way Home shows it, falling back to defaults for invalid cells", () => {
   expect(homeLayout(null)).toMatchObject({ version: 0, cells: {} });
   expect(homeLayout(null)?.items).toContain("overview");
-  const saved = homeLayout({ items: ["goals", "accounts", "recent"], sizes: { goals: "XL", overview: "S", recent: "XXL" }, cells: { accounts: { w: 0, h: 4 }, recent: { w: 6, h: 2 } }, version: 7 });
-  expect(saved).toEqual({ items: ["goals", "accounts", "recent"], cells: { goals: { w: 12, h: builtinCells("goals").h }, recent: { w: 6, h: 2 } }, version: 7 });
+  const saved = homeLayout({ items: ["goals", "accounts", "recent"], cells: { accounts: { w: 0, h: 4 }, recent: { w: 6, h: 2 } }, version: 7 });
+  expect(saved).toEqual({ items: ["goals", "accounts", "recent"], cells: { recent: { w: 6, h: 2 } }, version: 7 });
   expect(widgetCells("accounts", saved?.cells ?? {})).toEqual(builtinCells("accounts"));
   expect(homeLayout({ items: ["goals", "goals"], version: 2 })).toBeNull();
 });
 
-it("sizes AI cards from their version's suggestion, or their old letter until a version has one", () => {
-  expect(suggestedCells({ suggested_w: 8, suggested_h: 4 }, "S")).toEqual({ w: 8, h: 4 });
-  expect(suggestedCells({ suggested_w: null, suggested_h: null }, "L")).toEqual({ w: 8, h: 5 });
-  expect(suggestedCells(null, "XL")).toEqual({ w: 12, h: 5 });
+it("sizes AI cards from their version's suggestion, or the default until a version has one", () => {
+  expect(suggestedCells({ suggested_w: 8, suggested_h: 4 })).toEqual({ w: 8, h: 4 });
+  expect(suggestedCells({ suggested_w: null, suggested_h: null })).toEqual({ w: 6, h: 5 });
+  expect(suggestedCells(null)).toEqual({ w: 6, h: 5 });
 });
 
 it("puts cards seven or more columns wide across the phone and the rest at half width, keeping their height", () => {

@@ -3,8 +3,8 @@ import { z } from "zod";
 import { desktopRender, isDesktop } from "@/lib/desktop-bridge";
 import { loopbackUrl } from "@/lib/env";
 
-export type Shot = { label: string; path: string; width: number; height: number; full: boolean; root: string; theme: "light" | "dark" };
-export type Seen = { label: string; png: Uint8Array; problems: string[]; hidden?: string[] };
+export type Shot = { label: string; path: string; width: number; height: number; full: boolean; root: string; theme: "light" | "dark"; phone?: boolean };
+export type Seen = { label: string; png: Uint8Array; problems: string[]; hidden?: string[]; cells?: string; phone?: boolean };
 export type Session = { name: string; value: string }[];
 
 export const sessionOf = (request: Request): Session => (request.headers.get("cookie") ?? "").split(";").flatMap(part => {
@@ -75,9 +75,20 @@ export const LAYOUT_PROBLEMS = String.raw`function (selector, theme) {
   }
   var hidden = [];
   if (!page) {
-    leaves.forEach(function (leaf) { var text = (leaf.textContent || "").trim(); if (/^\+\d+ more$/.test(text)) hidden.push("a list ends with \"" + text + "\""); });
+    var drawn = function (element) { return !element.closest("[inert]"); };
+    Array.from(root.querySelectorAll("[data-total]")).filter(drawn).forEach(function (list) {
+      var shownRows = Number(list.getAttribute("data-shown")), total = Number(list.getAttribute("data-total")), folded = Number(list.getAttribute("data-folded") || 0);
+      var first = list.querySelector("li");
+      var about = " of the list starting " + (first ? name(first) : "with nothing");
+      if (folded) hidden.push("shows " + shownRows + " of " + total + " rows" + about + " and folds " + folded + " into Other");
+      else if (shownRows < total) hidden.push("shows " + shownRows + " of " + total + " rows" + about + " and says so");
+    });
+    Array.from(root.querySelectorAll("[data-fit-hidden]")).filter(drawn).forEach(function (box) {
+      hidden.push("leaves out the parts " + box.getAttribute("data-fit-hidden").split(" ").join(", "));
+    });
+    leaves.forEach(function (leaf) { var text = (leaf.textContent || "").trim(); if (/^\+\d+ more$/.test(text)) hidden.push("ends a list with \"" + text + "\""); });
     Array.from(root.querySelectorAll("*")).forEach(function (parent) {
-      if (parent.closest("svg")) return;
+      if (parent.closest("svg") || parent.closest("[data-total]") || !drawn(parent)) return;
       var kids = Array.from(parent.children);
       var kind = function (element) { return element.tagName + "." + element.className; };
       var rows = kids.filter(function (kid) { return kind(kid) === kind(kids[0] || kid); });
@@ -86,7 +97,8 @@ export const LAYOUT_PROBLEMS = String.raw`function (selector, theme) {
       if (gone) hidden.push("shows " + (rows.length - gone) + " of " + rows.length + " rows of the list starting " + name(rows[0]) + ", with nothing saying the rest are left out");
     });
   }
-  return { problems: problems.filter(function (problem, index) { return problems.indexOf(problem) === index; }).slice(0, 20), hidden: hidden };
+  var sized = document.querySelector("[data-cells]");
+  return { problems: problems.filter(function (problem, index) { return problems.indexOf(problem) === index; }).slice(0, 20), hidden: hidden, cells: sized ? sized.getAttribute("data-cells") || undefined : undefined };
 }`;
 
 export const layoutScript = (selector: string, theme: string) => `(${LAYOUT_PROBLEMS})(${JSON.stringify(selector)}, ${JSON.stringify(theme)})`;
@@ -152,7 +164,7 @@ async function renderer(session: Session): Promise<Render | null> {
   return open ? playwrightRender(open, session) : null;
 }
 
-const measured = z.object({ problems: z.array(z.string()), hidden: z.array(z.string()) }).catch({ problems: [], hidden: [] });
+const measured = z.object({ problems: z.array(z.string()), hidden: z.array(z.string()), cells: z.string().max(10).optional() }).catch({ problems: [], hidden: [] });
 
 export async function lookAt(shots: Shot[], session: Session): Promise<Seen[] | null> {
   const render = await renderer(session);
@@ -160,7 +172,7 @@ export async function lookAt(shots: Shot[], session: Session): Promise<Seen[] | 
   const seen: Seen[] = [];
   for (const shot of shots) {
     const { png, result } = await render(shot, layoutScript(shot.root, shot.theme));
-    seen.push({ label: shot.label, png, ...measured.parse(result) });
+    seen.push({ label: shot.label, png, ...measured.parse(result), ...shot.phone && { phone: true } });
   }
   return seen;
 }

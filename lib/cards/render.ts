@@ -5,16 +5,18 @@ import { calendarDate } from "@/lib/finance/calendar";
 import { artifactQueriesSchema, checkQueries, runArtifactQueries, type ArtifactQuery, type QueryShared } from "@/lib/ai/artifact-data";
 import { cardParamsSchema, resolveParams, type CardParam, type ParamState } from "./params";
 import { compileCard, runCard, type CardNode } from "./sandbox";
+import { cardExport } from "./engine";
 import { CardTreeError, sanitizeTree } from "./tree";
-import { CARD_SIZE_KEYS, type CardSize } from "./sizes";
 import { localValues, type LocalRun } from "./local";
+import { cardProps } from "./legacy";
 import { rowCoverage } from "./coverage";
+import { cardSuggestion, type Suggested } from "./suggested";
 
 type Context = ReadonlyWorkspace;
-export type CardVersion = { id: string; card_id: string; version: number; title: string; kind: "preset" | "code"; preset: string | null; compiled: string; queries: unknown; params: unknown };
+export type CardVersion = { id: string; card_id: string; version: number; title: string; kind: "preset" | "code"; preset: string | null; compiled: string; queries: unknown; params: unknown; legacy_size: string | null };
 export type CardRow = { id: string; artifact_id: string; title: string; size: string; published_version: number | null };
 export type RenderedCard = { tree: CardNode | null; error: string | null; params: ParamState[]; local?: LocalRun | null };
-export const CARD_VERSION_COLUMNS = "id, card_id, version, title, kind, preset, compiled, queries, params";
+export const CARD_VERSION_COLUMNS = "id, card_id, version, title, kind, preset, compiled, queries, params, legacy_size";
 
 export const cardScope = (cardId: string) => `c${cardId.replace(/-/g, "").slice(0, 12)}`;
 
@@ -31,7 +33,7 @@ function definition(version: Pick<CardVersion, "queries" | "params">) {
   return { queries: artifactQueriesSchema.parse(version.queries), params: cardParamsSchema.parse(version.params) };
 }
 
-export async function renderCard(version: CardVersion, context: Context, { size, requested = {}, shared }: { size: CardSize; requested?: Record<string, string | undefined>; shared?: QueryShared }): Promise<RenderedCard> {
+export async function renderCard(version: CardVersion, context: Context, { requested = {}, shared }: { requested?: Record<string, string | undefined>; shared?: QueryShared }): Promise<RenderedCard> {
   const today = calendarDate(new Date(), context.settings.timezone);
   let params: ParamState[] = [];
   try {
@@ -39,8 +41,8 @@ export async function renderCard(version: CardVersion, context: Context, { size,
     const { resolved, state } = resolveParams(declared, requested, today, context.workspace.locale);
     params = state;
     const data = await runArtifactQueries(queries, context, today, { params: resolved, shared });
-    const input = { data, params: { ...resolved.values, ...localValues(state) }, size };
-    const local = state.some(param => param.control) ? { compiled: version.compiled, data, values: resolved.values } : null;
+    const input = cardProps({ data, params: { ...resolved.values, ...localValues(state) } }, version.legacy_size);
+    const local = state.some(param => param.control) ? { compiled: version.compiled, data, values: resolved.values, legacySize: version.legacy_size } : null;
     const key = createHash("sha256").update(JSON.stringify([RENDERER_VERSION, context.workspace.id, version.id, input])).digest("base64url");
     const hit = cache.get(key);
     if (hit) return { tree: hit, error: null, params, local };
@@ -71,25 +73,25 @@ export async function checkCard(source: string, queries: ArtifactQuery[], params
   if (queryErrors.length) return { errors: queryErrors };
   const data = await runArtifactQueries(queries, context, today, { params: resolved });
   const errors: string[] = [];
-  const trees: Partial<Record<CardSize, CardNode>> = {};
   const values = { ...resolved.values, ...localValues(state) };
   for (const end of ["min", "max"] as const) {
     const moved = Object.fromEntries(params.flatMap((param): [string, number | boolean][] => param.kind === "number" ? [[param.name, param[end]]] : param.kind === "toggle" ? [[param.name, !param.default]] : []));
     if (!Object.keys(moved).length) break;
-    try { sanitizeTree(await runCard(compiled, { data, params: { ...values, ...moved }, size: "M" }), { scope: CHECK_SCOPE }); }
+    try { sanitizeTree(await runCard(compiled, { data, params: { ...values, ...moved } }), { scope: CHECK_SCOPE }); }
     catch (cause) { errors.push(`With sliders at their ${end} and switches flipped (${JSON.stringify(moved)}): ${cause instanceof Error ? cause.message : String(cause)}`); }
   }
-  for (const size of CARD_SIZE_KEYS) {
-    try {
-      const tree = sanitizeTree(await runCard(compiled, { data, params: values, size }), { scope: CHECK_SCOPE });
-      trees[size] = tree;
-      const shown = controls(tree);
-      const missing = params.filter(param => !shown.has(param.name)).map(param => param.name);
-      if (missing.length) errors.push(`${size}: declared params without a <Kit.Param name="…" /> control: ${missing.join(", ")}`);
-    }
-    catch (cause) { errors.push(`${size}: ${cause instanceof CardTreeError ? "" : "runtime "}${cause instanceof Error ? cause.message : String(cause)}`); }
+  let tree: CardNode | null = null, suggested: Suggested | null = null;
+  try {
+    tree = sanitizeTree(await runCard(compiled, { data, params: values }), { scope: CHECK_SCOPE });
+    const declared = cardSuggestion(await cardExport(compiled, "suggested"));
+    if (declared.success) suggested = declared.data;
+    else errors.push(declared.error);
+    const shown = controls(tree);
+    const missing = params.filter(param => !shown.has(param.name)).map(param => param.name);
+    if (missing.length) errors.push(`Declared params without a <Kit.Param name="…" /> control: ${missing.join(", ")}`);
   }
-  return errors.length ? { errors } : { compiled, errors, data, trees: trees as Record<CardSize, CardNode>, state, hidden: rowCoverage(data, trees) };
+  catch (cause) { errors.push(`${cause instanceof CardTreeError ? "" : "Runtime: "}${cause instanceof Error ? cause.message : String(cause)}`); }
+  return errors.length || !tree || !suggested ? { errors } : { compiled, errors, data, tree, state, suggested, hidden: rowCoverage(data, tree) };
 }
 
 export async function loadCardVersion(supabase: SupabaseClient, workspaceId: string, cardId: string, version?: number | null) {

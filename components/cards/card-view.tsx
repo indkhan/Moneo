@@ -8,11 +8,10 @@ import type { LocalControl, ParamState } from "@/lib/cards/params";
 import type { LocalRun } from "@/lib/cards/local";
 import { linkHref, type LinkTarget } from "@/lib/cards/links";
 import { minorDigits } from "@/lib/finance/fx";
-import { CARD_BODY_HEIGHT, type CardSize } from "@/lib/cards/sizes";
 import { useHydrated } from "@/lib/use-hydrated";
 import { canFold, foldRows, LIST_FOOTER, type ListMode } from "@/lib/cards/fit";
 import { listRowHeight } from "@/lib/cards/kit-size";
-import { useWidgetSlot, WidgetFrame, WidgetFullView, WidgetNote } from "@/components/widget-frame";
+import { WidgetFrame, WidgetFullView, WidgetNote } from "@/components/widget-frame";
 import { Figure } from "@/components/figure";
 import { segment, segmentedGroup } from "@/components/segmented";
 import { CardChart, type CardChartProps } from "./card-chart";
@@ -97,7 +96,7 @@ function List({ node, rows, mode, empty, className, style }: Look & { node: obje
   const shown = folded?.rows ?? rows.slice(0, fits), height = listRowHeight(rows);
   const more = `${mode ? MORE[mode] : "Showing"} ${fits} of ${rows.length}`;
   const footer = { height: LIST_FOOTER, lineHeight: `${LIST_FOOTER}px` };
-  return <div data-fit-list={budget.index(node)} data-shown={shown.length} data-total={rows.length} className={`min-w-0 ${className ?? ""}`} style={style}>
+  return <div data-fit-list={budget.index(node)} data-shown={shown.length} data-total={rows.length} data-folded={folded?.other?.count} className={`min-w-0 ${className ?? ""}`} style={style}>
     <ul>
       {shown.map((row, index) => <ListLine key={index} row={row} label={row.label} height={height} locale={locale} />)}
       {folded?.other && <ListLine row={{ label: "", minor: folded.other.minor.toString(), currency: folded.other.currency, share: folded.other.share }} label={`Other (${folded.other.count})`} muted height={height} locale={locale} />}
@@ -189,28 +188,26 @@ function render(node: CardNode, scope: string, key?: number): ReactNode {
   }
 }
 
-export type CardViewProps = { cardId: string; title: string; size: CardSize; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; ask?: string; locale?: string };
+export type CardViewProps = { cardId: string; title: string; tree: CardNode | null; error?: string | null; params: ParamState[]; local?: LocalRun | null; scope: string; version?: number; ask?: string; locale?: string };
 
-export function CardView({ cardId, title, size: renderedSize, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, ask, locale }: CardViewProps) {
-  const size = renderedSize;
-  const inGrid = !!useWidgetSlot();
-  const [view, setView] = useState({ tree: initialTree, error: initialError ?? null, params: initialParams, size: renderedSize, local: initialLocal });
+export function CardView({ cardId, title, tree: initialTree, error: initialError, params: initialParams, local: initialLocal = null, scope, version, ask, locale }: CardViewProps) {
+  const [view, setView] = useState({ tree: initialTree, error: initialError ?? null, params: initialParams, local: initialLocal });
   const [busy, start] = useTransition();
   const [full, setFull] = useState(false);
   const hydrated = useHydrated();
   const [seen, setSeen] = useState(initialTree);
-  if (seen !== initialTree) { setSeen(initialTree); setView({ tree: initialTree, error: initialError ?? null, params: initialParams, size: renderedSize, local: initialLocal }); }
+  if (seen !== initialTree) { setSeen(initialTree); setView({ tree: initialTree, error: initialError ?? null, params: initialParams, local: initialLocal }); }
   const request = useRef(0);
   useEffect(() => () => { request.current++; }, []);
   function load(values: ParamState[]) {
     const ticket = ++request.current;
-    const query = new URLSearchParams({ size, ...(version ? { v: String(version) } : {}) });
+    const query = new URLSearchParams(version ? { v: String(version) } : {});
     for (const param of values) query.set(`p.${param.name}`, param.value);
     start(async () => {
       const response = await fetch(`/api/cards/${cardId}?${query}`, { cache: "no-store" });
       const body = await response.json().catch(() => ({ error: "Could not load the card" }));
       if (ticket !== request.current) return;
-      setView(current => response.ok ? { tree: body.tree, error: body.error ?? null, params: body.params, size, local: body.local ?? null } : { ...current, error: body.error ?? "Could not load the card" });
+      setView(current => response.ok ? { tree: body.tree, error: body.error ?? null, params: body.params, local: body.local ?? null } : { ...current, error: body.error ?? "Could not load the card" });
     });
   }
   const next = useRef<{ local: LocalRun; params: ParamState[] } | null>(null);
@@ -223,7 +220,7 @@ export function CardView({ cardId, title, size: renderedSize, tree: initialTree,
     const take = () => { const job = next.current; next.current = null; return job; };
     for (let job = take(); job; job = take()) {
       const ticket = request.current;
-      const shown = await rerunCard(job.local, job.params, view.size, scope).then(tree => ({ tree, error: null }),
+      const shown = await rerunCard(job.local, job.params, scope).then(tree => ({ tree, error: null }),
         (cause: unknown) => ({ tree: null, error: `This card could not be shown: ${cause instanceof Error ? cause.message : "unknown error"}` }));
       if (ticket === request.current) setView(current => ({ ...current, ...shown }));
     }
@@ -235,11 +232,10 @@ export function CardView({ cardId, title, size: renderedSize, tree: initialTree,
     setView(current => ({ ...current, params }));
     void rerun(view.local, params);
   }
-  useEffect(() => { request.current++; if (size !== view.size) load(view.params); }, [size]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = { params: view.params, setParam, busy: busy || !hydrated, locale };
   const draw = (node: CardNode, key: number) => render(node, scope, key);
   return <WidgetFrame title={title} onOpen={() => setFull(true)} ask={ask} ai busy={busy} fitted>
-    <div data-card={scope} className={`relative isolate mt-3 overflow-clip [contain:layout_paint_style] ${inGrid ? "min-h-0 flex-1" : ""}`} style={inGrid ? undefined : { height: CARD_BODY_HEIGHT }}>
+    <div data-card={scope} className="relative isolate mt-3 min-h-0 flex-1 overflow-clip [contain:layout_paint_style]">
       <LiveCard.Provider value={live}>
         {view.tree ? <FitBox tree={view.tree} render={draw} onOpen={() => setFull(true)} /> : null}
       </LiveCard.Provider>

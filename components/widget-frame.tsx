@@ -8,7 +8,7 @@ import { cellPixels, GRID_GAP, pixelCells } from "@/lib/home-pack";
 import { widgetCard } from "./widget-style";
 
 export type WidgetFit = { smallest?: number; hint?: string };
-export type WidgetSlot = { label: string; cells: Cells; smallest: Cells; defaults: Cells; hide: () => void; resetSize: () => void; report: (fit: WidgetFit) => void };
+export type WidgetSlot = { label: string; cells: Cells; smallest: Cells; defaults: Cells; hide?: () => void; resetSize?: () => void; report: (fit: WidgetFit) => void };
 export const WidgetSlotContext = createContext<WidgetSlot | null>(null);
 export const useWidgetSlot = () => useContext(WidgetSlotContext);
 
@@ -116,8 +116,8 @@ function WidgetMenu({ name, open, onOpen, ask, ai }: { name: string; open?: stri
       {onOpen ? <button role="menuitem" type="button" onClick={onOpen} className={item}>Open full view</button>
         : open && <Link role="menuitem" href={open} className={item}>Open full view</Link>}
       {ask && <Link role="menuitem" href={ask} className={item}>Ask AI</Link>}
-      {slot && <button role="menuitem" type="button" disabled={atDefault ?? false} onClick={slot.resetSize} className={item}>Reset to {ai ? "suggested" : "default"} size ({sized(slot.defaults)})</button>}
-      {slot && <button role="menuitem" type="button" onClick={slot.hide} className={item}>Hide</button>}
+      {slot?.resetSize && <button role="menuitem" type="button" disabled={atDefault ?? false} onClick={slot.resetSize} className={item}>Reset to {ai ? "suggested" : "default"} size ({sized(slot.defaults)})</button>}
+      {slot?.hide && <button role="menuitem" type="button" onClick={slot.hide} className={item}>Hide</button>}
       {about && <p className="border-t border-border px-2.5 pt-1.5 pb-1 text-xs text-muted-foreground">{about}</p>}
     </div>}
   </span>;

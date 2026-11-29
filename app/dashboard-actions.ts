@@ -3,7 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { cardIdFromKey, cardWidgetKey, cellsLetter, cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeLayout, LEGACY_CARD_ROWS, letterCells, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
+import { cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
 import { safely, type SafeState } from "@/lib/safe-action";
 
 type Workspace = Awaited<ReturnType<typeof requireWorkspace>>;
@@ -13,8 +13,8 @@ const CHANGED = "Home changed in another tab";
 
 async function writeLayout({ supabase, workspace }: Workspace, version: number, items: string[], cells: Record<string, Cells>) {
   const result = version === 0
-    ? await supabase.from("dashboard_layouts").insert({ workspace_id: workspace.id, items, cells, sizes: {} }).select("version").single()
-    : await supabase.from("dashboard_layouts").update({ items, cells, sizes: {}, version: version + 1, updated_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("version", version).select("version").maybeSingle();
+    ? await supabase.from("dashboard_layouts").insert({ workspace_id: workspace.id, items, cells }).select("version").single()
+    : await supabase.from("dashboard_layouts").update({ items, cells, version: version + 1, updated_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("version", version).select("version").maybeSingle();
   if (result.error?.code === "23505") return null;
   if (result.error) throw new Error("Dashboard could not be saved; try again");
   return result.data ? result.data.version : null;
@@ -29,7 +29,7 @@ export async function saveHomeLayout(version: number, items: string[], cells: Re
 }
 
 async function loadLayout({ supabase, workspace }: Workspace) {
-  const layout = await supabase.from("dashboard_layouts").select("items, cells, sizes, version").eq("workspace_id", workspace.id).maybeSingle();
+  const layout = await supabase.from("dashboard_layouts").select("items, cells, version").eq("workspace_id", workspace.id).maybeSingle();
   if (layout.error) throw new Error("Dashboard could not be loaded; try again");
   const saved = homeLayout(layout.data);
   if (!saved) throw new Error("Dashboard preferences are invalid; try again");
@@ -48,12 +48,6 @@ export async function setWidgetCells(version: number | null, key: string, cells:
     const result = await writeLayout(context, saved.version, saved.items, { ...saved.cells, [widget]: next });
     if (result === null) return { error: CHANGED };
     written = result;
-  }
-  const cardId = widget ? cardIdFromKey(widget) : null;
-  if (cardId) {
-    const { supabase, workspace } = context;
-    const mirrored = await supabase.from("artifact_cards").update({ size: cellsLetter(next), updated_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("id", cardId).select("artifact_id").maybeSingle();
-    if (mirrored.error || !mirrored.data) throw new Error("Card size could not be saved; try again");
   }
   return { version: written };
 }
@@ -91,26 +85,10 @@ export async function unpublishCard(id: string) {
   revalidatePath(`/ai/artifacts/${artifactId}`);
 }
 
-async function setCardWidth(id: string, letter: string) {
-  const cardId = z.uuid().parse(id);
-  const width = letterCells(z.string().parse(letter))?.w;
-  if (!width) throw new Error("Pick a card size");
-  const key = cardWidgetKey(cardId);
-  const saved = await loadLayout(await requireWorkspace());
-  const result = await setWidgetCells(null, key, { w: width, h: saved.cells[key]?.h ?? LEGACY_CARD_ROWS });
-  if ("error" in result) throw new Error(`${result.error}; reload`);
-  revalidatePath("/");
-  revalidatePath(`/ai/artifacts/${await cardArtifact(await requireWorkspace(), cardId)}`);
-}
-
 export async function publishCardSafely(_state: SafeState, form: FormData) {
   return safely(form, data => { const shown = String(data.get("shown") ?? ""); return publishCard(String(data.get("id")), Number(data.get("version")), shown ? Number(shown) : null); });
 }
 
 export async function unpublishCardSafely(_state: SafeState, form: FormData) {
   return safely(form, data => unpublishCard(String(data.get("id"))));
-}
-
-export async function setWidgetCellsSafely(_state: SafeState, form: FormData) {
-  return safely(form, data => setCardWidth(String(data.get("id")), String(data.get("size"))));
 }

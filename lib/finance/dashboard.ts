@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { DEFAULT_WIDGETS, HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
+import { CARD_SMALLEST, DEFAULT_WIDGETS, HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
 
-export { defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
+export { CARD_SMALLEST, defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 
 export const BUILTIN_WIDGETS = { overview: "Net worth", insights: "Weekly briefing", upcoming: "Coming up", spending: "Cash flow over six months, with where money came from and went",
   budgets: "Budgets", accounts: "Accounts", agents: "Agent team", history: "History of recent changes", recent: "Recent transactions", planning: "Available funds by account", goals: "Goals" };
@@ -42,22 +42,13 @@ const BUILTIN_CELLS: Record<BuiltinWidget, { cells: Cells; smallest: Cells }> = 
   planning: { cells: { w: 4, h: 5 }, smallest: { w: 3, h: 3 } },
   goals: { cells: { w: 4, h: 4 }, smallest: { w: 3, h: 3 } },
 };
-const CARD_SMALLEST: Cells = { w: 3, h: 3 };
-const LETTER_COLUMNS: Record<string, number> = { S: 4, M: 6, L: 8, XL: 12 };
 export const LEGACY_CARD_ROWS = 5;
 
 export const builtinCells = (key: BuiltinWidget) => BUILTIN_CELLS[key].cells;
 export const smallestCells = (key: string): Cells => isBuiltinWidget(key) ? BUILTIN_CELLS[key].smallest : CARD_SMALLEST;
-export const letterCells = (letter: string): Cells | null => {
-  const w = Object.hasOwn(LETTER_COLUMNS, letter) ? LETTER_COLUMNS[letter] : undefined;
-  return w ? { w, h: LEGACY_CARD_ROWS } : null;
-};
-export function cellsLetter({ w }: Cells) {
-  return w <= 4 ? "S" : w <= 6 ? "M" : w <= 9 ? "L" : "XL";
-}
-export function suggestedCells(version: { suggested_w: number | null; suggested_h: number | null } | null, letter: string): Cells {
+export function suggestedCells(version: { suggested_w: number | null; suggested_h: number | null } | null): Cells {
   const saved = cellsSchema.safeParse({ w: version?.suggested_w, h: version?.suggested_h });
-  return saved.success ? saved.data : letterCells(letter) ?? { w: 6, h: LEGACY_CARD_ROWS };
+  return saved.success ? saved.data : { w: 6, h: LEGACY_CARD_ROWS };
 }
 
 export const widgetCellsSchema = z.record(z.string(), z.unknown()).transform(saved =>
@@ -68,16 +59,11 @@ export const widgetCellsSchema = z.record(z.string(), z.unknown()).transform(sav
 
 export const widgetLabel = (key: BuiltinWidget) => BUILTIN_WIDGETS[key].split(",")[0];
 
-export function homeLayout(row: { items: unknown; sizes?: unknown; cells?: unknown; version?: number } | null) {
+export function homeLayout(row: { items: unknown; cells?: unknown; version?: number } | null) {
   const items = row ? dashboardLayoutSchema.safeParse(row.items) : null;
   if (items && !items.success) return null;
   const shown = dashboardItems(items?.data ?? null);
   const cells = widgetCellsSchema.safeParse(row?.cells ?? {}).data ?? {};
-  const sizes = z.record(z.string(), z.unknown()).safeParse(row?.sizes ?? {}).data ?? {};
-  for (const [key, letter] of Object.entries(sizes)) {
-    const width = typeof letter === "string" ? letterCells(letter)?.w : undefined;
-    if (isBuiltinWidget(key) && shown.includes(key) && width && !cells[key]) cells[key] = { w: width, h: builtinCells(key).h };
-  }
   return { items: shown, cells, version: row?.version ?? 0 };
 }
 

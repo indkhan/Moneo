@@ -1,5 +1,4 @@
 import type { CardNode } from "./sandbox";
-import type { CardSize } from "./sizes";
 
 type DataList = { path: string; labels: string[] };
 
@@ -56,16 +55,11 @@ function visibleText(node: CardNode): string {
   return node.children.map(visibleText).join(inline ? "" : "\n");
 }
 
-export function rowCoverage(data: unknown, trees: Partial<Record<CardSize, CardNode>>): string[] {
-  const texts = Object.entries(trees).map(([size, tree]) => ({ size, text: visibleText(tree as CardNode) }));
-  const hidden: string[] = [];
-  for (const list of dataLists(data)) {
-    const counts = texts.map(({ size, text }) => ({ size, text, shown: list.labels.filter(label => text.includes(label)).length }));
-    if (!counts.some(count => count.shown >= 2)) continue;
-    for (const { size, text, shown } of counts) {
-      if (!shown || shown >= list.labels.length) continue;
-      hidden.push(`${size} shows ${shown} of ${list.labels.length} ${list.path}${MORE_LINE.test(text) ? ' and says "+N more"' : ", with nothing saying the rest are left out"}`);
-    }
-  }
-  return hidden;
+export function rowCoverage(data: unknown, tree: CardNode): string[] {
+  const text = visibleText(tree);
+  return dataLists(data).flatMap(list => {
+    const shown = list.labels.filter(label => text.includes(label)).length;
+    if (shown < 2 || shown >= list.labels.length) return [];
+    return [`The card's code passes only ${shown} of ${list.labels.length} ${list.path} to what it draws${MORE_LINE.test(text) ? ' and says "+N more"' : ", with nothing saying the rest are left out"}, so how many fit at each size is not known for the rest`];
+  });
 }

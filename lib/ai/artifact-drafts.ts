@@ -1,11 +1,10 @@
 import { randomBytes } from "node:crypto";
 import type { CardNode } from "@/lib/cards/sandbox";
 import type { ParamState } from "@/lib/cards/params";
-import type { CardSize } from "@/lib/cards/sizes";
 
 type Owner = { workspaceId: string; artifactId: string };
 export type PageDraft = Owner & { kind: "page"; html: string; data: Record<string, unknown> };
-export type CardDraft = Owner & { kind: "card"; title: string; trees: Record<CardSize, CardNode>; params: ParamState[] };
+export type CardDraft = Owner & { kind: "card"; title: string; tree: CardNode; params: ParamState[] };
 type Draft = PageDraft | CardDraft;
 
 const LIFETIME_MS = 5 * 60_000;

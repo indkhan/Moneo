@@ -7,10 +7,11 @@ import { ArtifactFrame } from "@/components/artifact-frame";
 import { CardSkeleton, HomeCard } from "@/components/cards/home-card";
 import { loadConversation } from "@/lib/ai/conversation-history";
 import { branchOf, newestOnBranch, versionsOnBranch, visiblePath } from "@/lib/ai/chat-tree";
-import { cardWidgetKey, homeLayout } from "@/lib/finance/dashboard";
-import { CARD_SIZES, CARD_SIZE_KEYS, cardSize } from "@/lib/cards/sizes";
+import { cardWidgetKey, homeLayout, suggestedCells } from "@/lib/finance/dashboard";
+import { isResized } from "@/lib/cards/versions";
+import { CardResizer } from "./card-resizer";
 
-import { publishCardSafely, setWidgetCellsSafely, unpublishCardSafely } from "@/app/dashboard-actions";
+import { publishCardSafely, unpublishCardSafely } from "@/app/dashboard-actions";
 import { SafeForm } from "@/components/safe-form";
 import { DeleteArtifactButton } from "../delete-artifact-button";
 import { ArtifactChat, SendButton } from "./artifact-chat";
@@ -23,7 +24,7 @@ const primary = "inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary px
 export const metadata = { title: "Artifact" };
 
 type Search = { v?: string; full?: string; tab?: string; card?: string; cv?: string; branch?: string };
-type CardRow = { id: string; title: string; size: string; published_version: number | null; artifact_card_versions: { version: number; title: string; request_id: string | null }[] };
+type CardRow = { id: string; title: string; published_version: number | null; artifact_card_versions: { version: number; title: string; prompt: string; request_id: string | null; suggested_w: number | null; suggested_h: number | null }[] };
 
 export default async function ArtifactPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
@@ -34,8 +35,8 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
   const [artifact, versions, cards, layout, chat] = await Promise.all([
     supabase.from("artifacts").select("id, title, first_prompt, first_prompt_claimed_at").eq("workspace_id", workspace.id).eq("id", id).is("deleted_at", null).maybeSingle(),
     supabase.from("artifact_versions").select("version, prompt, model, request_id").eq("workspace_id", workspace.id).eq("artifact_id", id).order("version"),
-    supabase.from("artifact_cards").select("id, title, size, published_version, artifact_card_versions(version, title, request_id)").eq("workspace_id", workspace.id).eq("artifact_id", id).is("deleted_at", null).order("created_at"),
-    supabase.from("dashboard_layouts").select("items").eq("workspace_id", workspace.id).maybeSingle(),
+    supabase.from("artifact_cards").select("id, title, published_version, artifact_card_versions(version, title, prompt, request_id, suggested_w, suggested_h)").eq("workspace_id", workspace.id).eq("artifact_id", id).is("deleted_at", null).order("created_at"),
+    supabase.from("dashboard_layouts").select("items, cells").eq("workspace_id", workspace.id).maybeSingle(),
     supabase.from("conversations").select("id").eq("workspace_id", workspace.id).eq("artifact_id", id).maybeSingle(),
   ]);
   for (const result of [artifact, versions, cards, layout, chat]) if (result.error) throw result.error;
@@ -74,7 +75,8 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
     <div className="min-h-0 flex-1">{frame}</div>
   </div>;
 
-  const homeItems = homeLayout(layout.data)?.items ?? [];
+  const saved = homeLayout(layout.data);
+  const homeItems = saved?.items ?? [];
   const buildCard = "Make a Home card from this page.";
   const home = Object.fromEntries((cards.data ?? []).map(card => [card.id, homeItems.includes(cardWidgetKey(card.id)) ? card.published_version : null]));
   const tabLink = (name: "page" | "cards", label: string) => <Link href={at({ tab: name })} aria-current={tab === name ? "page" : undefined}
@@ -96,8 +98,9 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
     const newest = all.at(-1) ?? 0;
     const shown = search.card === card.id && all.includes(Number(search.cv)) ? Number(search.cv) : newest;
     const onHome = card.published_version !== null && homeItems.includes(cardWidgetKey(card.id));
-    const size = cardSize(card.size);
-    const name = card.artifact_card_versions.find(item => item.version === shown)?.title ?? card.title;
+    const row = card.artifact_card_versions.find(item => item.version === shown);
+    const name = row?.title ?? card.title;
+    const designed = [...card.artifact_card_versions].sort((a, b) => b.version - a.version).find(item => item.version <= shown && !isResized(item.prompt));
     const publish = (label: ReactNode) => <SafeForm action={publishCardSafely}><input type="hidden" name="id" value={card.id} /><input type="hidden" name="version" value={shown} /><input type="hidden" name="shown" value={card.published_version ?? ""} /><PendingSubmit className={primary}>{label}</PendingSubmit></SafeForm>;
     const remove = <SafeForm action={unpublishCardSafely}><input type="hidden" name="id" value={card.id} /><PendingSubmit className={menuItem}><X className="size-3.5" aria-hidden="true" />Remove from Home</PendingSubmit></SafeForm>;
     return {
@@ -108,9 +111,7 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
           </BarMenu>
           : <span className="max-w-40 truncate px-1 font-medium">{name}</span>}
         {stepper(shown, newest, version => at({ card: card.id, cv: String(version) }), "", ` of ${card.title}`, all[all.indexOf(shown) - 1] ?? 0, all[all.indexOf(shown) + 1] ?? newest + 1)}
-        <SafeForm action={setWidgetCellsSafely}><input type="hidden" name="id" value={card.id} />
-          <span role="group" aria-label={`Size of ${card.title}. Applies on Home straight away.`} title="Applies on Home straight away" className="inline-flex rounded-lg border border-border p-0.5">{CARD_SIZE_KEYS.map(key =>
-            <PendingSubmit key={key} name="size" value={key} aria-pressed={size === key} className="min-h-7 min-w-7 rounded-md px-2 py-0.5 font-mono text-xs text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground">{CARD_SIZES[key].label}</PendingSubmit>)}</span></SafeForm>
+        {row && isResized(row.prompt) && <span className="text-muted-foreground">{row.prompt}</span>}
         {!onHome ? publish(<><HousePlus className="size-3.5" aria-hidden="true" />Add to Home</>)
           : card.published_version !== shown ? <span className="inline-flex items-center gap-0.5">
             {publish(<><RefreshCw className="size-3.5" aria-hidden="true" />Update on Home</>)}
@@ -118,8 +119,11 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
           </span>
           : <BarMenu summary={<span className="inline-flex items-center gap-1 font-medium text-brand"><Check className="size-3.5" aria-hidden="true" />On Home</span>}>{remove}</BarMenu>}
       </>,
-      preview: <article aria-label={card.title} className="mx-auto min-w-0" style={{ width: `min(100%, ${CARD_SIZES[size].width}px)` }}>
-        <Suspense fallback={<CardSkeleton title={card.title} />}><HomeCard key={`${card.id}-${shown}-${size}`} card={card} context={context} version={shown} /></Suspense>
+      preview: <article aria-label={`${card.title} preview`} className="min-w-0">
+        <CardResizer key={`${card.id}-${shown}`} cardId={card.id} version={shown} label={name} suggested={suggestedCells(row ?? null)} original={suggestedCells(designed ?? row ?? null)}
+          home={onHome ? saved?.cells[cardWidgetKey(card.id)] ?? null : null}>
+          <Suspense fallback={<CardSkeleton title={name} />}><HomeCard key={`${card.id}-${shown}`} card={card} context={context} version={shown} /></Suspense>
+        </CardResizer>
       </article>,
     };
   })();

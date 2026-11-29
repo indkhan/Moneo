@@ -4,14 +4,12 @@ import { pgTable, pgSchema, uuid, text, smallint, timestamp, date, bigint, integ
 export const dashboardLayouts = pgTable("dashboard_layouts", {
   workspaceId: uuid("workspace_id").primaryKey().references((): AnyPgColumn => workspaces.id, { onDelete: "cascade" }),
   items: text("items").array().notNull(),
-  sizes: jsonb("sizes").notNull().default({}),
   cells: jsonb("cells").notNull().default({}),
   version: integer("version").notNull().default(1),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   check("dashboard_layouts_items_check", sql`cardinality(${table.items}) <= 50`),
   check("dashboard_layouts_version_check", sql`${table.version} > 0`),
-  check("dashboard_layouts_sizes_check", sql`jsonb_typeof(${table.sizes}) = 'object'`),
   check("dashboard_layouts_cells_check", sql`jsonb_typeof(${table.cells}) = 'object'`),
 ]);
 
@@ -982,7 +980,6 @@ export const artifactCards = pgTable("artifact_cards", {
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
   artifactId: uuid("artifact_id").notNull(),
   title: text("title").notNull(),
-  size: text("size").notNull().default("M"),
   publishedVersion: integer("published_version"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -992,7 +989,6 @@ export const artifactCards = pgTable("artifact_cards", {
   foreignKey({ name: "artifact_cards_artifact_id_workspace_id_fkey", columns: [table.artifactId, table.workspaceId], foreignColumns: [artifacts.id, artifacts.workspaceId] }).onDelete("cascade"),
   index("artifact_cards_artifact").on(table.artifactId, table.createdAt).where(sql`${table.deletedAt} is null`),
   check("artifact_cards_title_check", sql`length(btrim(${table.title})) between 1 and 80`),
-  check("artifact_cards_size_check", sql`${table.size} in ('S','M','L','XL')`),
   check("artifact_cards_published_version_check", sql`${table.publishedVersion} >= 1`),
 ]);
 

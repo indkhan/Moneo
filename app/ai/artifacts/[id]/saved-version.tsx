@@ -22,10 +22,10 @@ export function savedVersion(step: ToolStep): Saved | null {
     const version = Number(field(step.output, "pageVersion", "(\\d+)"));
     return version ? { kind: "page", version, model } : null;
   }
-  if (step.name !== "write_card" && step.name !== "card_preset") return null;
+  if (step.name !== "write_card" && step.name !== "card_preset" && step.name !== "resize_card") return null;
   const cardId = field(step.output, "cardId", '"([0-9a-f-]{36})"');
   const version = Number(field(step.output, "version", "(\\d+)"));
-  const title = (step.input as { title?: unknown } | undefined)?.title;
+  const title = (step.input as { title?: unknown } | undefined)?.title ?? field(step.output, "title", '"([^"]+)"');
   return cardId && version ? { kind: "card", cardId, version, model, title: typeof title === "string" ? title : "Home card" } : null;
 }
 

@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { modelIdSchema } from "@/lib/ai/model-id";
+import { saveResizedVersion } from "@/lib/cards/versions";
+import { suggestedCellsSchema } from "@/lib/cards/suggested";
 
 export async function createArtifact(form: FormData) {
   const prompt = z.string().trim().min(1).max(4000).parse(form.get("prompt"));
@@ -50,3 +52,17 @@ export async function renameArtifact(form: FormData) {
 export async function renameArtifactSafely(_state: SafeState, form: FormData) { return safely(form, renameArtifact); }
 
 export async function createArtifactSafely(_state: SafeState, form: FormData) { return safely(form, createArtifact); }
+
+export async function resizeCardVersion(id: string, source: number, cells: unknown): Promise<{ version: number } | { error: string }> {
+  const cardId = z.uuid().parse(id);
+  const version = z.number().int().min(1).parse(source);
+  const size = suggestedCellsSchema.parse(cells);
+  const { supabase, workspace } = await requireWorkspace();
+  const card = await supabase.from("artifact_cards").select("artifact_id").eq("workspace_id", workspace.id).eq("id", cardId).is("deleted_at", null).maybeSingle();
+  if (card.error) throw new Error("Could not resize the card; try again");
+  if (!card.data) return { error: "That card is not available" };
+  const saved = await saveResizedVersion(supabase, { workspaceId: workspace.id, cardId, source: version, cells: size, requestId: null });
+  if (!saved.saved) return { error: saved.errors.join("; ") };
+  revalidatePath(`/ai/artifacts/${card.data.artifact_id}`);
+  return { version: saved.version };
+}
