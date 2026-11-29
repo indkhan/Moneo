@@ -37,7 +37,7 @@ export function WidgetFrame({ title, name, label, id, icon, meta, actions, open,
 }
 
 const FOOTER = 24;
-const topRows = (content: HTMLElement) => [...content.querySelectorAll<HTMLElement>("li")].filter(row => !row.parentElement?.closest("li") && row.getClientRects().length > 0);
+const feedRows = (content: HTMLElement) => [...content.querySelectorAll<HTMLElement>("[data-feed] > li")].filter(row => row.getClientRects().length > 0);
 
 function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: WidgetSlot; fitted?: boolean; open?: string; onOpen?: () => void; className?: string; children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null);
@@ -49,7 +49,7 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
     if (fitted || !box || !content || !frame) return;
     const fitRows = () => {
       for (const row of content.querySelectorAll("[data-fit-cut]")) row.removeAttribute("data-fit-cut");
-      const rows = topRows(content), room = box.clientHeight, whole = content.offsetHeight, chrome = frame.offsetHeight - room;
+      const rows = feedRows(content), room = box.clientHeight, whole = content.offsetHeight, chrome = frame.offsetHeight - room;
       const heights = rows.map(row => row.offsetHeight);
       const first = rows.map(row => !row.previousElementSibling);
       const cuttable = heights.reduce((sum, height, index) => first[index] ? sum : sum + height, 0);
@@ -78,8 +78,8 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
   const more = cut && `${cut.shown} of ${cut.total} →`;
   return <div ref={body} className="relative min-h-0 flex-1 overflow-hidden [&_[data-fit-cut]]:hidden">
     <div ref={inner} className={`flow-root ${className ?? ""}`}>{children}</div>
-    {more && (onOpen ? <button type="button" onClick={onOpen} className="absolute inset-x-0 bottom-0 h-6 text-left text-xs font-medium text-brand hover:underline">{more}</button>
-      : open && <Link href={open} className="absolute inset-x-0 bottom-0 block h-6 pt-1 text-xs font-medium text-brand hover:underline">{more}</Link>)}
+    {more && (onOpen ? <button type="button" onClick={onOpen} className="h-6 text-left text-xs font-medium text-brand hover:underline">{more}</button>
+      : open && <Link href={open} className="block h-6 w-fit pt-1 text-xs font-medium text-brand hover:underline">{more}</Link>)}
   </div>;
 }
 
