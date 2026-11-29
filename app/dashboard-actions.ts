@@ -3,7 +3,8 @@
 import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
+import { cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeCustomSchema, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
+import type { HomeCustom } from "@/lib/widget-custom";
 import { safely, type SafeState } from "@/lib/safe-action";
 
 type Workspace = Awaited<ReturnType<typeof requireWorkspace>>;
@@ -11,25 +12,28 @@ type Saved = { version: number } | { error: string };
 const versionSchema = z.number().int().min(0).max(2147483646);
 const CHANGED = "Home changed in another tab";
 
-async function writeLayout({ supabase, workspace }: Workspace, version: number, items: string[], cells: Record<string, Cells>) {
+type Written = { items: string[]; cells: Record<string, Cells>; custom: HomeCustom };
+
+async function writeLayout({ supabase, workspace }: Workspace, version: number, { items, cells, custom }: Written) {
+  const kept = Object.fromEntries(Object.entries(custom).filter(([key]) => items.includes(key)));
   const result = version === 0
-    ? await supabase.from("dashboard_layouts").insert({ workspace_id: workspace.id, items, cells }).select("version").single()
-    : await supabase.from("dashboard_layouts").update({ items, cells, version: version + 1, updated_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("version", version).select("version").maybeSingle();
+    ? await supabase.from("dashboard_layouts").insert({ workspace_id: workspace.id, items, cells, custom: kept }).select("version").single()
+    : await supabase.from("dashboard_layouts").update({ items, cells, custom: kept, version: version + 1, updated_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("version", version).select("version").maybeSingle();
   if (result.error?.code === "23505") return null;
   if (result.error) throw new Error("Dashboard could not be saved; try again");
   return result.data ? result.data.version : null;
 }
 
-export async function saveHomeLayout(version: number, items: string[], cells: Record<string, unknown>, added = false): Promise<Saved> {
+export async function saveHomeLayout(version: number, items: string[], cells: Record<string, unknown>, custom: Record<string, unknown>, added = false): Promise<Saved> {
   const context = await requireWorkspace();
-  const saved = await writeLayout(context, versionSchema.parse(version), dashboardLayoutSchema.parse(items), widgetCellsSchema.parse(cells));
+  const saved = await writeLayout(context, versionSchema.parse(version), { items: dashboardLayoutSchema.parse(items), cells: widgetCellsSchema.parse(cells), custom: homeCustomSchema.parse(custom) });
   if (saved === null) return { error: CHANGED };
   if (z.boolean().parse(added)) refresh();
   return { version: saved };
 }
 
 async function loadLayout({ supabase, workspace }: Workspace) {
-  const layout = await supabase.from("dashboard_layouts").select("items, cells, version").eq("workspace_id", workspace.id).maybeSingle();
+  const layout = await supabase.from("dashboard_layouts").select("items, cells, custom, version").eq("workspace_id", workspace.id).maybeSingle();
   if (layout.error) throw new Error("Dashboard could not be loaded; try again");
   const saved = homeLayout(layout.data);
   if (!saved) throw new Error("Dashboard preferences are invalid; try again");
@@ -45,7 +49,7 @@ export async function setWidgetCells(version: number | null, key: string, cells:
   if (expected !== null && saved.version !== expected) return { error: CHANGED };
   let written = saved.version;
   if (widget && saved.items.includes(widget)) {
-    const result = await writeLayout(context, saved.version, saved.items, { ...saved.cells, [widget]: next });
+    const result = await writeLayout(context, saved.version, { ...saved, cells: { ...saved.cells, [widget]: next } });
     if (result === null) return { error: CHANGED };
     written = result;
   }
