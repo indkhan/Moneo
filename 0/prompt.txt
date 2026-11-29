@@ -1,0 +1,13 @@
+can you make run it so i can test it in the applicaiton itself if it works and behaves how i want it to
+
+---
+
+example the networth i can not change its height why is that
+
+---
+
+sure sounds good so what all we did till now start releasing it as pr on pr and keep getting it merged to main
+
+---
+
+continue and fix the bugs like in between height vanish and gap and all fix all those things
