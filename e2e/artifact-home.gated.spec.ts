@@ -112,8 +112,9 @@ test("an artifact card lands on Home at its suggested size, reacts to its contro
       .map(row => [row.version, row.same, row.suggested_w, row.suggested_h, row.prompt]))
       .toEqual([[1, true, 4, 4, "Count my accounts on Home"], [2, true, 8, 4, "Resized to 8×4"], [3, true, 8, 5, "Resized to 8×5"], [4, true, 4, 4, "Resized to 4×4"]]);
 
-    await page.goto("/");
+    await page.goto("/", { waitUntil: "networkidle" });
     await expect(widget).toHaveAttribute("data-cells", "4×4", { timeout: 30_000 });
+    await expect(card.getByText("Picked a")).toBeVisible({ timeout: 30_000 });
     await widget.getByRole("button", { name: `Options for ${title} card` }).click();
     await widget.getByRole("menuitem", { name: "Hide" }).click();
     await expect(widget).toHaveCount(0);
