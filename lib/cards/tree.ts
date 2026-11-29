@@ -66,7 +66,7 @@ const KIT = {
   Link: z.object({ to: linkTarget, ...look }).strict(),
   Style: z.object({ css: z.string().max(50000) }).strict(),
   Part: z.object({
-    id: z.string().regex(ID), priority: z.enum(["always", "room", "large"]).default("room"), grow: z.boolean().optional(), side: z.boolean().optional(),
+    id: z.string().regex(ID), label: z.string().trim().min(1).max(40).optional(), priority: z.enum(["always", "room", "large"]).default("room"), grow: z.boolean().optional(), side: z.boolean().optional(),
     min: z.number().int().min(0).max(2000).optional(), max: z.number().int().min(0).max(2000).optional(),
   }).strict().refine(part => part.grow || part.min === undefined && part.max === undefined, "min and max need grow")
     .refine(part => part.min === undefined || part.max === undefined || part.max >= part.min, "max must be at least min"),

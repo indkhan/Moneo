@@ -75,7 +75,7 @@ const TEMPLATES: Record<PresetName, string> = {
   return rows.map((row, index) => {
     const current = num(get(row, config.current)), target = Math.max(1, num(get(row, config.target)));
     const share = Math.min(100, Math.max(0, current / target * 100));
-    return <Kit.Part id={"row" + index} priority={index ? "room" : "always"}><Kit.Progress label={clip(show(get(row, config.label)), 80)} current={current} target={target}
+    return <Kit.Part id={"row" + index} label={clip(show(get(row, config.label)).trim(), 40) || undefined} priority={index ? "room" : "always"}><Kit.Progress label={clip(show(get(row, config.label)), 80)} current={current} target={target}
       text={config.note ? clip(show(get(row, config.note)), 80) : Math.round(share) + "%"} /></Kit.Part>;
   });
 }`,

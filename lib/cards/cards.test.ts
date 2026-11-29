@@ -84,11 +84,11 @@ describe("card tree checks", () => {
   it("takes Kit.Part only at the top of a card, so every part the fit engine sees is one it can show or hide", () => {
     const part = (id: string, props: Record<string, unknown> = {}, children: unknown[] = [tree("p", {}, ["x"])]) => tree("kit:Part", { id, ...props }, children);
     for (const bad of [tree("div", {}, [part("a")]), part("a", {}, [part("b")]), tree("#fragment", {}, [part("a"), tree("p")]), tree("#fragment", {}, [part("a"), part("a")]),
-      part("a", { min: 80 }), part("a", { grow: true, min: 200, max: 100 }), part("a", { priority: "sometimes" }), tree("kit:List", { rows: [], mode: "top" }),
+      part("a", { min: 80 }), part("a", { grow: true, min: 200, max: 100 }), part("a", { priority: "sometimes" }), part("a", { label: " " }), part("a", { label: "x".repeat(41) }), tree("kit:List", { rows: [], mode: "top" }),
       tree("kit:Tabs", { tabs: [{ label: "a", content: part("x") }, { label: "b", content: "y" }] })])
       expect(() => sanitizeTree(bad, { scope: "c1" }), JSON.stringify(bad)).toThrow(CardTreeError);
-    const checked = sanitizeTree(tree("#fragment", {}, [tree("kit:Style", { css: "p{}" }), part("head", { priority: "always" }), " ", part("chart", { grow: true, min: 80, side: true })]), { scope: "c1" });
-    expect(cardParts(checked).parts.map(({ id, priority, grow }) => ({ id, priority, grow }))).toEqual([{ id: "head", priority: "always", grow: undefined }, { id: "chart", priority: "room", grow: true }]);
+    const checked = sanitizeTree(tree("#fragment", {}, [tree("kit:Style", { css: "p{}" }), part("head", { priority: "always" }), " ", part("chart", { label: "Spending chart", grow: true, min: 80, side: true })]), { scope: "c1" });
+    expect(cardParts(checked).parts.map(({ id, label, priority, grow }) => ({ id, label, priority, grow }))).toEqual([{ id: "head", label: undefined, priority: "always", grow: undefined }, { id: "chart", label: "Spending chart", priority: "room", grow: true }]);
     const legacy = sanitizeTree(tree("div", {}, ["old card"]), { scope: "c1" });
     expect(cardParts(legacy).parts).toEqual([{ id: "card", priority: "always", grow: true, children: [legacy] }]);
   });
