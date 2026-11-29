@@ -31,7 +31,7 @@ export const cellsSchema = z.object({ w: z.number().int().min(1).max(HOME_COLUMN
 type BuiltinWidget = keyof typeof BUILTIN_WIDGETS;
 export const isBuiltinWidget = (key: string): key is BuiltinWidget => Object.hasOwn(BUILTIN_WIDGETS, key);
 const BUILTIN_CELLS: Record<BuiltinWidget, { cells: Cells; smallest: Cells }> = {
-  overview: { cells: { w: 8, h: 7 }, smallest: { w: 6, h: 5 } },
+  overview: { cells: { w: 8, h: 7 }, smallest: { w: 6, h: 3 } },
   insights: { cells: { w: 8, h: 6 }, smallest: { w: 6, h: 3 } },
   upcoming: { cells: { w: 4, h: 7 }, smallest: { w: 3, h: 3 } },
   spending: { cells: { w: 8, h: 6 }, smallest: { w: 6, h: 5 } },

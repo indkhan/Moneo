@@ -37,6 +37,7 @@ export function WidgetFrame({ title, name, label, id, icon, meta, actions, open,
 }
 
 const FOOTER = 24;
+const GROW_LEAST = 96;
 const feedRows = (content: HTMLElement) => [...content.querySelectorAll<HTMLElement>("[data-feed] > li")].filter(row => row.getClientRects().length > 0);
 
 function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: WidgetSlot; fitted?: boolean; open?: string; onOpen?: () => void; className?: string; children: ReactNode }) {
@@ -49,11 +50,25 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
     if (fitted || !box || !content || !frame) return;
     const fitRows = () => {
       for (const row of content.querySelectorAll("[data-fit-cut]")) row.removeAttribute("data-fit-cut");
+      const grow = content.querySelector<HTMLElement>("[data-fit-grow]");
+      grow?.style.removeProperty("height");
+      const drops = [...content.querySelectorAll<HTMLElement>("[data-fit-drop]")];
       const rows = feedRows(content), room = box.clientHeight, whole = content.offsetHeight, chrome = frame.offsetHeight - room;
       const heights = rows.map(row => row.offsetHeight);
       const first = rows.map(row => !row.previousElementSibling);
       const cuttable = heights.reduce((sum, height, index) => first[index] ? sum : sum + height, 0);
-      const needed = whole - cuttable + (cuttable ? FOOTER : 0);
+      for (const drop of drops) drop.setAttribute("data-fit-cut", "");
+      const bare = content.offsetHeight;
+      for (const drop of drops) drop.removeAttribute("data-fit-cut");
+      const needed = bare - cuttable + (cuttable ? FOOTER : 0);
+      const stretched = grow ? grow.offsetHeight + room - whole : 0;
+      if (grow && stretched >= GROW_LEAST) grow.style.height = `${stretched}px`;
+      const dropped: HTMLElement[] = [];
+      for (const drop of drops.reverse()) {
+        if (content.offsetHeight <= room) break;
+        drop.setAttribute("data-fit-cut", "");
+        dropped.push(drop);
+      }
       const hidden: number[] = [];
       if (content.offsetHeight > room) for (let index = rows.length - 1; index >= 0 && content.offsetHeight > room - FOOTER; index--) {
         if (first[index]) continue;
@@ -66,7 +81,8 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
       });
       let gained = 0, more = 0;
       for (const index of hidden) { gained += heights[index] ?? 0; if (gained > cellPixels(1) + GRID_GAP) break; more++; }
-      report.current({ smallest: pixelCells(needed + chrome), tallest: pixelCells(whole + chrome), hint: hidden.length ? more ? `One row taller shows ${more} more` : "Taller shows more rows" : undefined });
+      report.current({ smallest: pixelCells(needed + chrome), tallest: grow ? undefined : pixelCells(whole + chrome),
+        hint: dropped.length ? "Taller shows more" : hidden.length ? more ? `One row taller shows ${more} more` : "Taller shows more rows" : undefined });
     };
     fitRows();
     const observer = new ResizeObserver(fitRows);
