@@ -217,6 +217,18 @@ test("an AI card's parts are hidden, pinned and redrawn by the owner on Home wit
     await expect(part("note")).toHaveText("Only on large cards", { timeout: 30_000 });
     await expect(part("trend").locator("svg rect")).toHaveCount(3);
 
+    saving = saved(page);
+    await hide(page.locator(`[data-widget="card:${cardId}"]`), title);
+    await saving;
+    await expect(card).toHaveCount(0);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Add widget", exact: true }).click();
+    saving = saved(page);
+    await page.getByRole("list", { name: "Hidden widgets" }).getByRole("button", { name: title, exact: true }).click();
+    await saving;
+    await expect(part("note")).toHaveText("Only on large cards", { timeout: 30_000 });
+    await expect(part("trend").locator("svg rect")).toHaveCount(3);
+
     await page.getByRole("button", { name: "Home options" }).click();
     saving = saved(page);
     await page.getByRole("menuitem", { name: "Reset Home layout" }).click();

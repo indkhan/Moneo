@@ -108,8 +108,10 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
       saved.current = result.version;
     });
   }
-  const explicit = (next: Layout) => Object.fromEntries(next.items.map(key => [key, savedCells(key, next)]));
-  const persist = (next: Layout, added = false) => save(() => saveHomeLayout(saved.current, next.items, explicit(next), homeCustom(next.custom, next.items, known.current), added));
+  const published = Object.keys(defaults).filter(key => key.startsWith(CARD_KEY));
+  const kept = (next: Layout) => [...new Set([...next.items, ...published])];
+  const explicit = (next: Layout) => Object.fromEntries(kept(next).map(key => [key, savedCells(key, next)]));
+  const persist = (next: Layout, added = false) => save(() => saveHomeLayout(saved.current, next.items, explicit(next), homeCustom(next.custom, kept(next), known.current), added));
   function change(next: Layout, added = false) { remember(); setLayout(next); persist(next, added); }
   const undoable = (text: string, revert: (current: Layout) => Layout, added = false) => setNotice({ text, action: { label: "Undo", run: () => {
     setNotice(null);
@@ -242,8 +244,10 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     const before = layout;
     setSelected(null);
     const cells = { ...layout.cells }, custom = { ...layout.custom };
-    delete cells[key];
-    delete custom[key];
+    if (!key.startsWith(CARD_KEY)) {
+      delete cells[key];
+      delete custom[key];
+    }
     change({ items: layout.items.filter(item => item !== key), cells, custom });
     undoable(`${labels[key] ?? "Widget"} hidden`, current => ({ ...putBack(key, before)(current), cells: { ...current.cells, [key]: savedCells(key, before) }, custom: { ...current.custom, [key]: before.custom[key] } }), true);
   }
