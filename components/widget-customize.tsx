@@ -15,6 +15,7 @@ const CHOICES: { choice: PartChoice | null; label: string; title: string }[] = [
 const SAID = { pin: "pinned", hide: "hidden" } as const;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const PHONE = "(max-width: 639px)";
+const NOTICE_ROOM = 88;
 
 export function WidgetCustomize({ name, options, customize, anchor, onClose }: {
   name: string; options: CustomizeOptions; customize: (next: WidgetCustom | undefined, text: string) => void; anchor: RefObject<HTMLElement | null>; onClose: () => void;
@@ -28,7 +29,7 @@ export function WidgetCustomize({ name, options, customize, anchor, onClose }: {
     const place = () => {
       const rect = opener?.getBoundingClientRect();
       if (!rect || matchMedia(PHONE).matches) { element.style.top = element.style.left = ""; return; }
-      element.style.top = `${Math.max(8, Math.min(rect.bottom + 4, innerHeight - element.offsetHeight - 8))}px`;
+      element.style.top = `${Math.max(8, Math.min(rect.bottom + 4, innerHeight - element.offsetHeight - NOTICE_ROOM))}px`;
       element.style.left = `${Math.max(8, Math.min(rect.right - element.offsetWidth, innerWidth - element.offsetWidth - 8))}px`;
     };
     const toggled = (event: Event) => { if ((event as ToggleEvent).newState === "closed") closed.current(); };
@@ -52,7 +53,7 @@ export function WidgetCustomize({ name, options, customize, anchor, onClose }: {
   const pick = (id: string, label: string, choice: PartChoice | null) => customize(choosePart(custom, id, choice), `${name}: ${label} ${choice ? SAID[choice] : "shown when it fits"}`);
   const heading = "eyebrow mb-1.5 text-muted-foreground";
   return <div ref={panel} popover="auto" role="dialog" aria-label={`Customize ${name}`}
-    className="fixed inset-auto m-0 max-h-[80dvh] w-80 overflow-y-auto rounded-xl border border-border bg-card p-4 text-foreground shadow-lg max-sm:inset-x-0 max-sm:bottom-0 max-sm:w-full max-sm:rounded-b-none max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]">
+    className="fixed inset-auto m-0 max-h-[calc(100dvh-96px)] w-80 overflow-y-auto rounded-xl border border-border bg-card p-4 text-foreground shadow-lg max-sm:inset-x-2 max-sm:bottom-[calc(9rem+env(safe-area-inset-bottom))] max-sm:max-h-[calc(100dvh-10rem)] max-sm:w-auto">
     <div className="mb-3 flex items-center gap-2">
       <p className="mr-auto min-w-0 truncate text-sm font-medium">Customize {name}</p>
       <button type="button" aria-label="Close" onClick={() => panel.current?.hidePopover()} className="-my-1 -mr-1.5 flex size-7 items-center justify-center rounded-md text-subtle hover:bg-muted hover:text-foreground pointer-coarse:size-11">
