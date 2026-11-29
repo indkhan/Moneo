@@ -14,7 +14,7 @@ const PHONE_BELOW = 640;
 const same = (a: Cells, b: Cells) => a.w === b.w && a.h === b.h;
 const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
 const notSaved = () => ({ error: "The new size could not be saved; try again" });
-const line = "color-mix(in oklab, var(--color-border) 45%, transparent)";
+const line = "color-mix(in oklab, var(--color-border) 30%, transparent)";
 
 type Props = { cardId: string; version: number; label: string; suggested: Cells; original: Cells; home: Cells | null; children: ReactNode };
 
