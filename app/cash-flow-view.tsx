@@ -66,7 +66,7 @@ export function CashFlowView({ months, categoryNames, merchantNames, currency, l
   const when = `in ${selected.name}`;
   const lists = { currency, locale, from: selected.from, to: selected.to };
   return <>
-    <div className="mt-4"><TrendChart height={240} flow={show} selected={flow ? months.indexOf(selected) : undefined} picked={flow} months={months.map(row => row.month)} labels={months.map(row => row.label)}
+    <div data-fit-grow className="mt-4 h-[240px]"><TrendChart height="100%" flow={show} selected={flow ? months.indexOf(selected) : undefined} picked={flow} months={months.map(row => row.month)} labels={months.map(row => row.label)}
       income={months.map(row => row.incomeMinor)} spending={months.map(row => row.spendingMinor)} currency={currency} locale={locale} /></div>
     {flow === "in" && <div className="mt-5 grid gap-6 border-t border-border pt-5 md:grid-cols-2">
       <TopList title={`Where money came from ${when}`} groups={selected.incomeMerchants} metric="incomeMinor" names={merchantNames} param="merchant" unknown="Unknown source" {...lists} />

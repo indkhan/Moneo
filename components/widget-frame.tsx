@@ -60,9 +60,10 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
       for (const drop of drops) drop.setAttribute("data-fit-cut", "");
       const bare = content.offsetHeight;
       for (const drop of drops) drop.removeAttribute("data-fit-cut");
-      const needed = bare - cuttable + (cuttable ? FOOTER : 0);
+      const squeeze = grow && !drops.includes(grow) ? Math.max(0, grow.offsetHeight - GROW_LEAST) : 0;
+      const needed = bare - squeeze - cuttable + (cuttable ? FOOTER : 0);
       const stretched = grow ? grow.offsetHeight + room - whole : 0;
-      if (grow && stretched >= GROW_LEAST) grow.style.height = `${stretched}px`;
+      if (grow && (stretched >= GROW_LEAST || squeeze)) grow.style.height = `${Math.max(stretched, GROW_LEAST)}px`;
       const dropped: HTMLElement[] = [];
       for (const drop of drops.reverse()) {
         if (content.offsetHeight <= room) break;
@@ -95,7 +96,8 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
   return <div ref={body} className="relative min-h-0 flex-1 overflow-hidden [&_[data-fit-cut]]:hidden">
     <div ref={inner} className={`flow-root ${className ?? ""}`}>{children}</div>
     {more && (onOpen ? <button type="button" onClick={onOpen} className="h-6 text-left text-xs font-medium text-brand hover:underline">{more}</button>
-      : open && <Link href={open} className="block h-6 w-fit pt-1 text-xs font-medium text-brand hover:underline">{more}</Link>)}
+      : open ? <Link href={open} className="block h-6 w-fit pt-1 text-xs font-medium text-brand hover:underline">{more}</Link>
+      : <p className="h-6 pt-1 text-xs text-muted-foreground">{cut.shown} of {cut.total} · taller shows all</p>)}
   </div>;
 }
 

@@ -11,7 +11,7 @@ export const ReactECharts = dynamic(() => import("./echarts-lean"), { ssr: false
 if (typeof window !== "undefined") void import("./echarts-lean");
 
 export function CashFlowChart({ labels, income, spending, currency, locale, flow, selected, picked, height = 240, onSelect }: {
-  labels: string[]; income: bigint[]; spending: bigint[]; currency: string; locale?: string; flow?: "in" | "out"; selected?: number; picked?: "in" | "out"; height?: number;
+  labels: string[]; income: bigint[]; spending: bigint[]; currency: string; locale?: string; flow?: "in" | "out"; selected?: number; picked?: "in" | "out"; height?: number | "100%";
   onSelect?: (index: number, flow: "in" | "out") => void;
 }) {
   const colors = useThemeColors();
