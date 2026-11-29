@@ -14,8 +14,8 @@ $$;
 
 create function public.legacy_home_cells(p_workspace_id uuid) returns jsonb language sql stable set search_path='' as $$
   with layout as (select items, sizes from public.dashboard_layouts where workspace_id = p_workspace_id),
-  builtin(key, w, h) as (values ('overview',8,7),('insights',8,5),('upcoming',4,7),('spending',8,6),('budgets',4,5),('accounts',4,6),
-    ('agents',6,4),('history',6,4),('recent',6,5),('planning',4,5),('goals',4,4)),
+  builtin(key, w, h) as (values ('overview',8,7),('insights',8,6),('upcoming',4,7),('spending',8,6),('budgets',4,6),('accounts',4,6),
+    ('agents',12,4),('history',12,4),('recent',6,5),('planning',4,5),('goals',4,4)),
   shown as (
     select b.key, case when layout.sizes ? b.key then public.card_size_cells(layout.sizes->>b.key) || jsonb_build_object('h', b.h)
       else jsonb_build_object('w', b.w, 'h', b.h) end as cells

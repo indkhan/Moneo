@@ -9,7 +9,7 @@ import type { WidgetCustom } from "@/lib/widget-custom";
 import { widgetCard } from "./widget-style";
 import { WidgetCustomize, type CustomizeOptions } from "./widget-customize";
 
-export type WidgetFit = { smallest?: number; hint?: string };
+export type WidgetFit = { smallest?: number; tallest?: number; hint?: string };
 export type WidgetSlot = { label: string; cells: Cells; smallest: Cells; defaults: Cells; hide?: () => void; resetSize?: () => void; report: (fit: WidgetFit) => void;
   custom?: WidgetCustom; customize?: (next: WidgetCustom | undefined, text: string) => void; knowParts?: (ids: string[]) => void };
 export const WidgetSlotContext = createContext<WidgetSlot | null>(null);
@@ -32,7 +32,7 @@ export function WidgetFrame({ title, name, label, id, icon, meta, actions, open,
       <span className="ml-auto flex shrink-0 items-center gap-2">{actions}<WidgetMenu name={named} open={open} onOpen={onOpen} ask={ask} ai={ai} customize={customize} /></span>
     </header>
     {loading && <p role="status" className="sr-only">Loading…</p>}
-    {slot ? <FitBody slot={slot} fitted={fitted} open={open} onOpen={onOpen} className={className}>{children}</FitBody> : children}
+    {slot ? <FitBody slot={slot} fitted={fitted || loading} open={open} onOpen={onOpen} className={className}>{children}</FitBody> : children}
   </section>;
 }
 
@@ -49,11 +49,11 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
     if (fitted || !box || !content || !frame) return;
     const fitRows = () => {
       for (const row of content.querySelectorAll("[data-fit-cut]")) row.removeAttribute("data-fit-cut");
-      const rows = topRows(content), room = box.clientHeight;
+      const rows = topRows(content), room = box.clientHeight, whole = content.offsetHeight, chrome = frame.offsetHeight - room;
       const heights = rows.map(row => row.offsetHeight);
       const first = rows.map(row => !row.previousElementSibling);
       const cuttable = heights.reduce((sum, height, index) => first[index] ? sum : sum + height, 0);
-      const needed = content.offsetHeight - cuttable + (cuttable ? FOOTER : 0);
+      const needed = whole - cuttable + (cuttable ? FOOTER : 0);
       const hidden: number[] = [];
       if (content.offsetHeight > room) for (let index = rows.length - 1; index >= 0 && content.offsetHeight > room - FOOTER; index--) {
         if (first[index]) continue;
@@ -66,7 +66,7 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
       });
       let gained = 0, more = 0;
       for (const index of hidden) { gained += heights[index] ?? 0; if (gained > cellPixels(1) + GRID_GAP) break; more++; }
-      report.current({ smallest: pixelCells(needed + frame.offsetHeight - room), hint: hidden.length ? more ? `One row taller shows ${more} more` : "Taller shows more rows" : undefined });
+      report.current({ smallest: pixelCells(needed + chrome), tallest: pixelCells(whole + chrome), hint: hidden.length ? more ? `One row taller shows ${more} more` : "Taller shows more rows" : undefined });
     };
     fitRows();
     const observer = new ResizeObserver(fitRows);

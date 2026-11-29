@@ -58,13 +58,15 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
 
   const least = (key: string): Cells => {
     const declared = smallest[key] ?? { w: 1, h: 1 };
-    return { w: Math.min(HOME_COLUMNS, declared.w), h: clamp(fits[key]?.smallest ?? 1, declared.h, Math.max(declared.h, HOME_ROWS * 2)) };
+    return { w: Math.min(HOME_COLUMNS, declared.w), h: Math.min(clamp(fits[key]?.smallest ?? 1, declared.h, Math.max(declared.h, HOME_ROWS * 2)), tallest(key)) };
   };
+  const tallest = (key: string) => fits[key]?.tallest ?? HOME_ROWS * 2;
   const savedCells = (key: string, from: Layout = layout) => from.cells[key] ?? defaults[key] ?? FALLBACK;
-  const shownCells = (key: string): Cells => {
-    const wanted = resizing?.key === key ? resizing.cells : savedCells(key), floor = least(key);
-    return { w: clamp(wanted.w, floor.w, HOME_COLUMNS), h: Math.max(wanted.h, floor.h) };
+  const fitCells = (key: string, wanted: Cells): Cells => {
+    const floor = least(key);
+    return { w: clamp(wanted.w, floor.w, HOME_COLUMNS), h: clamp(wanted.h, floor.h, tallest(key)) };
   };
+  const shownCells = (key: string) => fitCells(key, resizing?.key === key ? resizing.cells : savedCells(key));
   const shown = layout.items.filter(key => Object.hasOwn(widgets, key) || adding.includes(key));
   const placed = packHome(shown.filter(key => !empty.includes(key)).map(key => ({ key, ...shownCells(key) })), HOME_COLUMNS);
   const blank = shown.filter(key => empty.includes(key)).map(key => ({ key, x: 0, y: 0, ...shownCells(key) }));
@@ -190,7 +192,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     const move = (moved: PointerEvent) => {
       const floor = least(key);
       const next = { w: clamp(Math.round((width + moved.clientX - startX + GRID_GAP) / (column + GRID_GAP)), floor.w, HOME_COLUMNS),
-        h: clamp(Math.round((height + moved.clientY - startY + GRID_GAP) / (GRID_ROW + GRID_GAP)), floor.h, Math.max(floor.h, HOME_ROWS)) };
+        h: clamp(Math.round((height + moved.clientY - startY + GRID_GAP) / (GRID_ROW + GRID_GAP)), floor.h, Math.min(tallest(key), Math.max(floor.h, HOME_ROWS))) };
       if (same(next, cells)) return;
       cells = next;
       remember();
@@ -212,7 +214,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     if (!step) return;
     event.preventDefault();
     const now = shownCells(key), floor = least(key);
-    const next = { w: clamp(now.w + step[0], floor.w, HOME_COLUMNS), h: clamp(now.h + step[1], floor.h, Math.max(floor.h, HOME_ROWS)) };
+    const next = { w: clamp(now.w + step[0], floor.w, HOME_COLUMNS), h: clamp(now.h + step[1], floor.h, Math.min(tallest(key), Math.max(floor.h, HOME_ROWS))) };
     if (same(next, now)) return setSaid(`${labels[key] ?? "Widget"} is already ${step[0] < 0 || step[1] < 0 ? "at its smallest" : "at its largest"} size, ${sized(now)}.`);
     resize(key, next);
     setSaid(`${labels[key] ?? "Widget"} is now ${sized(next)}.`);
@@ -274,7 +276,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
   }, resetLayout ? 0 : null, resetLayout);
 
   const report = useCallback((key: string, fit: WidgetFit) =>
-    setFits(current => current[key]?.smallest === fit.smallest && current[key]?.hint === fit.hint ? current : { ...current, [key]: fit }), []);
+    setFits(current => current[key]?.smallest === fit.smallest && current[key]?.tallest === fit.tallest && current[key]?.hint === fit.hint ? current : { ...current, [key]: fit }), []);
   const reportEmpty = useCallback((key: string, nothing: boolean) =>
     setEmpty(current => current.includes(key) === nothing ? current : nothing ? [...current, key] : current.filter(item => item !== key)), []);
 
@@ -310,7 +312,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     </div>}
     <SortableContext items={order} strategy={stay}>
       <div ref={grid} className="grid auto-rows-[56px] grid-cols-4 gap-3 lg:grid-cols-12">
-        {[...placed, ...blank].map(card => <Widget key={card.key} blank={empty.includes(card.key)} onEmpty={reportEmpty} id={card.key} label={labels[card.key] ?? "Widget"} placed={card} saved={savedCells(card.key)} defaults={defaults[card.key] ?? FALLBACK} least={least(card.key)}
+        {[...placed, ...blank].map(card => <Widget key={card.key} blank={empty.includes(card.key)} onEmpty={reportEmpty} id={card.key} label={labels[card.key] ?? "Widget"} placed={card} saved={savedCells(card.key)} defaults={fitCells(card.key, defaults[card.key] ?? FALLBACK)} least={least(card.key)}
           hint={fits[card.key]?.hint} lifted={drag?.id === card.key} selected={selected === card.key || customizing} resizing={resizing?.key === card.key} report={report}
           custom={layout.custom[card.key]} onCustomize={(next, text) => customize(card.key, next, text)} knowParts={knowParts}
           onHide={() => hide(card.key)} onReset={() => resize(card.key, defaults[card.key] ?? FALLBACK)} onMoveKey={event => moveKey(card.key, event)}
@@ -351,10 +353,10 @@ function Widget({ custom, onCustomize, knowParts, blank, onEmpty, id, label, pla
   const [keyed, setKeyed] = useState(false);
   const actions = useRef({ onHide, onReset, onCustomize });
   useLayoutEffect(() => { actions.current = { onHide, onReset, onCustomize }; });
-  const { w, h } = placed, cells = { w, h }, { w: leastW, h: leastH } = least;
-  const slot = useMemo<WidgetSlot>(() => ({ label, cells: { w, h }, smallest: { w: leastW, h: leastH }, defaults, report: fit => report(id, fit),
+  const { w, h } = placed, cells = { w, h }, { w: leastW, h: leastH } = least, { w: defaultW, h: defaultH } = defaults;
+  const slot = useMemo<WidgetSlot>(() => ({ label, cells: { w, h }, smallest: { w: leastW, h: leastH }, defaults: { w: defaultW, h: defaultH }, report: fit => report(id, fit),
     hide: () => actions.current.onHide(), resetSize: () => actions.current.onReset(),
-    custom, customize: (next, text) => actions.current.onCustomize(next, text), knowParts: ids => knowParts(id, ids) }), [id, label, w, h, leastW, leastH, defaults, report, custom, knowParts]);
+    custom, customize: (next, text) => actions.current.onCustomize(next, text), knowParts: ids => knowParts(id, ids) }), [id, label, w, h, leastW, leastH, defaultW, defaultH, report, custom, knowParts]);
   const { onTouchStart, onMouseDown } = (listeners ?? {}) as Record<string, (event: SyntheticEvent) => void>;
   const tools = `transition-opacity ${lifted ? "invisible" : selected || resizing || keyed ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100"}`;
   const phone = phoneCells(cells);

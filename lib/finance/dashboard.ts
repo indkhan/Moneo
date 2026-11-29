@@ -32,13 +32,13 @@ type BuiltinWidget = keyof typeof BUILTIN_WIDGETS;
 export const isBuiltinWidget = (key: string): key is BuiltinWidget => Object.hasOwn(BUILTIN_WIDGETS, key);
 const BUILTIN_CELLS: Record<BuiltinWidget, { cells: Cells; smallest: Cells }> = {
   overview: { cells: { w: 8, h: 7 }, smallest: { w: 6, h: 5 } },
-  insights: { cells: { w: 8, h: 5 }, smallest: { w: 6, h: 3 } },
+  insights: { cells: { w: 8, h: 6 }, smallest: { w: 6, h: 3 } },
   upcoming: { cells: { w: 4, h: 7 }, smallest: { w: 3, h: 3 } },
   spending: { cells: { w: 8, h: 6 }, smallest: { w: 6, h: 5 } },
-  budgets: { cells: { w: 4, h: 5 }, smallest: { w: 3, h: 3 } },
+  budgets: { cells: { w: 4, h: 6 }, smallest: { w: 3, h: 3 } },
   accounts: { cells: { w: 4, h: 6 }, smallest: { w: 3, h: 3 } },
-  agents: { cells: { w: 6, h: 4 }, smallest: { w: 4, h: 3 } },
-  history: { cells: { w: 6, h: 4 }, smallest: { w: 4, h: 3 } },
+  agents: { cells: { w: 12, h: 4 }, smallest: { w: 4, h: 3 } },
+  history: { cells: { w: 12, h: 4 }, smallest: { w: 4, h: 3 } },
   recent: { cells: { w: 6, h: 5 }, smallest: { w: 4, h: 3 } },
   planning: { cells: { w: 4, h: 5 }, smallest: { w: 3, h: 3 } },
   goals: { cells: { w: 4, h: 4 }, smallest: { w: 3, h: 3 } },
