@@ -43,6 +43,17 @@ function LocalizedChart(props: CardChartProps) {
 }
 
 const humanize = (id: string) => { const words = id.replace(/[-_]+/g, " ").replace(/([a-z])([A-Z0-9])/g, "$1 $2").trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
+const KIT_NAMES: Record<string, string> = { "kit:Chart": "Chart", "kit:List": "List", "kit:Stat": "Figure", "kit:Progress": "Progress", "kit:Param": "Controls", "kit:Tabs": "Tabs" };
+function kitName(nodes: CardNode[]): string | undefined {
+  for (const node of nodes) {
+    if (typeof node === "string") continue;
+    const label = (node.props as { label?: unknown }).label;
+    if (node.type.startsWith("kit:") && typeof label === "string" && label.trim()) return label.trim().slice(0, 40);
+    const named = KIT_NAMES[node.type] ?? kitName(node.children);
+    if (named) return named;
+  }
+  return undefined;
+}
 function hasSwitchableChart(node: CardNode): boolean {
   if (typeof node === "string") return false;
   if (node.type === "kit:Chart" && isChartType(node.props.type)) return true;
@@ -52,7 +63,7 @@ function hasSwitchableChart(node: CardNode): boolean {
 function customizable(tree: CardNode | null) {
   if (!tree) return { ids: [], parts: [], charts: false };
   const { parts, legacy } = cardParts(tree);
-  const shown = legacy ? [] : parts.map(part => ({ id: part.id, label: part.label ?? humanize(part.id) }));
+  const shown = legacy ? [] : parts.map(part => ({ id: part.id, label: part.label ?? kitName(part.children) ?? humanize(part.id) }));
   return { ids: shown.map(part => part.id), parts: shown, charts: hasSwitchableChart(tree) };
 }
 
