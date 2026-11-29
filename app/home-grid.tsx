@@ -111,11 +111,17 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
   const explicit = (next: Layout) => Object.fromEntries(next.items.map(key => [key, savedCells(key, next)]));
   const persist = (next: Layout, added = false) => save(() => saveHomeLayout(saved.current, next.items, explicit(next), homeCustom(next.custom, next.items, known.current), added));
   function change(next: Layout, added = false) { remember(); setLayout(next); persist(next, added); }
-  const undoable = (text: string, before: Layout, added = false) => setNotice({ text, action: { label: "Undo", run: () => {
+  const undoable = (text: string, revert: (current: Layout) => Layout, added = false) => setNotice({ text, action: { label: "Undo", run: () => {
     setNotice(null);
-    setAdding(current => [...new Set([...current, ...before.items.filter(key => !Object.hasOwn(widgets, key))])]);
-    change(before, added);
+    const next = revert(currentLayout.current);
+    setAdding(current => [...new Set([...current, ...next.items.filter(key => !Object.hasOwn(widgets, key))])]);
+    change(next, added);
   } } });
+  const putBack = (key: string, before: Layout) => (current: Layout): Layout => {
+    const items = current.items.filter(item => item !== key);
+    items.splice(Math.min(Math.max(0, before.items.indexOf(key)), items.length), 0, key);
+    return { ...current, items };
+  };
 
   function dragStart({ active, activatorEvent }: DragStartEvent) {
     const id = String(active.id), node = grid.current?.querySelector<HTMLElement>(`:scope > [data-widget="${CSS.escape(id)}"]`);
@@ -163,7 +169,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     if (!event) return setLayout(before);
     if (layout.items.join() !== drag.from.join()) {
       persist(layout);
-      undoable(`${labels[drag.id] ?? "Widget"} moved`, before);
+      undoable(`${labels[drag.id] ?? "Widget"} moved`, putBack(drag.id, before));
     } else if (drag.touch) setSelected(drag.id);
   }
 
@@ -227,7 +233,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     if (from < 0 || to < 0 || to >= order.length) return;
     const before = layout;
     change({ ...layout, items: [...arrayMove(order, from, to), ...layout.items.filter(item => !order.includes(item))] });
-    undoable(`${labels[key] ?? "Widget"} moved`, before);
+    undoable(`${labels[key] ?? "Widget"} moved`, putBack(key, before));
     setSaid(`${labels[key] ?? "Widget"} moved to position ${to + 1} of ${order.length}.`);
     requestAnimationFrame(() => grid.current?.querySelector<HTMLElement>(`:scope > [data-widget="${CSS.escape(key)}"] [data-grip]`)?.focus());
   }
@@ -239,19 +245,13 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     delete cells[key];
     delete custom[key];
     change({ items: layout.items.filter(item => item !== key), cells, custom });
-    setNotice({ text: `${labels[key] ?? "Widget"} hidden`, action: { label: "Undo", run: () => {
-      setNotice(null);
-      const current = currentLayout.current;
-      const items = current.items.filter(item => item !== key);
-      items.splice(Math.min(before.items.indexOf(key), items.length), 0, key);
-      setAdding(current => current.includes(key) ? current : [...current, key]);
-      change({ items, cells: { ...current.cells, [key]: savedCells(key, before) }, custom: { ...current.custom, [key]: before.custom[key] } }, true);
-    } } });
+    undoable(`${labels[key] ?? "Widget"} hidden`, current => ({ ...putBack(key, before)(current), cells: { ...current.cells, [key]: savedCells(key, before) }, custom: { ...current.custom, [key]: before.custom[key] } }), true);
   }
   function add(key: string) {
     setMenu(null);
     setAdding(current => [...current, key]);
     change({ ...layout, items: [...layout.items, key] }, true);
+    undoable(`${labels[key] ?? "Widget"} added`, current => ({ ...current, items: current.items.filter(item => item !== key) }));
   }
   function reset() {
     setMenu(null);
@@ -260,14 +260,14 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     const next = { items: [...builtins.slice(0, at), ...before.items.filter(key => key.startsWith(CARD_KEY)), ...builtins.slice(at)], cells: { ...defaults }, custom: {} };
     setAdding(current => [...new Set([...current, ...next.items.filter(key => !Object.hasOwn(widgets, key))])]);
     change(next, true);
-    undoable("Home layout reset", before, true);
+    undoable("Home layout reset", () => before, true);
   }
   function customize(key: string, next: WidgetCustom | undefined, text: string) {
     const before = currentLayout.current, custom = { ...before.custom };
     if (next) custom[key] = next;
     else delete custom[key];
     change({ ...before, custom });
-    undoable(text, before);
+    undoable(text, current => ({ ...current, custom: { ...current.custom, [key]: before.custom[key] } }));
   }
   const knowParts = useCallback((key: string, ids: string[]) => { known.current[key] = ids; }, []);
   useTimeout(() => {

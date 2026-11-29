@@ -113,19 +113,23 @@ test("Home widgets are moved, resized, hidden and added back in place, and stay 
   await page.getByRole("button", { name: "Add widget", exact: true }).click();
   const other = page.getByRole("list", { name: "Hidden widgets" }).getByRole("button").filter({ hasNotText: /^Goals$/ }).first();
   if (await other.count()) {
+    const otherKey = async () => (await order(page)).find(key => key !== "goals" && !before.includes(key ?? ""));
     const addedOther = saved(page);
     await other.click();
     await addedOther;
-    const restored = saved(page);
+    const added = await otherKey();
+    expect(added).toBeTruthy();
+    const undone = saved(page);
     await page.getByRole("button", { name: "Undo", exact: true }).click();
-    await restored;
-    await expect(goals.getByRole("heading", { name: "Goals", exact: true })).toBeVisible({ timeout: 30_000 });
-  } else {
+    await undone;
+    await expect(page.locator(`[data-widget="${added}"]`)).toHaveCount(0);
+    await expect(goals).toHaveCount(0);
     await page.getByRole("button", { name: "Add widget", exact: true }).click();
-    const restored = saved(page);
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
-    await restored;
   }
+  const goalsBack = saved(page);
+  await page.getByRole("list", { name: "Hidden widgets" }).getByRole("button", { name: "Goals", exact: true }).click();
+  await goalsBack;
+  await expect(goals.getByRole("heading", { name: "Goals", exact: true })).toBeVisible({ timeout: 30_000 });
 
   await goals.hover();
   const hidden = saved(page);
