@@ -164,7 +164,7 @@ const PARTS_CARD = `export default function Card() {
   </>;
 }`;
 
-test("an AI card's parts are hidden, pinned and redrawn by the owner on Home without asking the server, and Reset puts the card back", async ({ page }) => {
+test("an AI card's parts are hidden, pinned and redrawn by the owner on Home without asking the server, kept while it is hidden, and Reset brings it back as built", async ({ page }) => {
   const title = `Parts QA ${randomUUID().slice(0, 8)}`;
   const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspace }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
@@ -229,10 +229,15 @@ test("an AI card's parts are hidden, pinned and redrawn by the owner on Home wit
     await expect(part("note")).toHaveText("Only on large cards", { timeout: 30_000 });
     await expect(part("trend").locator("svg rect")).toHaveCount(3);
 
+    saving = saved(page);
+    await hide(page.locator(`[data-widget="card:${cardId}"]`), title);
+    await saving;
     await page.getByRole("button", { name: "Home options" }).click();
     saving = saved(page);
     await page.getByRole("menuitem", { name: "Reset Home layout" }).click();
     await saving;
+    await expect(part("trend")).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(`[data-widget="card:${cardId}"]`)).toHaveAttribute("data-cells", "4×5");
     await expect(part("note")).toHaveCount(0);
     await expect(part("trend").locator("svg polyline")).toHaveCount(1);
   } finally {

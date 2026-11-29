@@ -261,7 +261,8 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     setMenu(null);
     const before = currentLayout.current;
     const builtins = defaultHomeItems(), at = builtins.indexOf("overview") + 1;
-    const next = { items: [...builtins.slice(0, at), ...before.items.filter(key => key.startsWith(CARD_KEY)), ...builtins.slice(at)], cells: { ...defaults }, custom: {} };
+    const cards = [...new Set([...before.items.filter(key => key.startsWith(CARD_KEY)), ...published])];
+    const next = { items: [...builtins.slice(0, at), ...cards, ...builtins.slice(at)], cells: { ...defaults }, custom: {} };
     setAdding(current => [...new Set([...current, ...next.items.filter(key => !Object.hasOwn(widgets, key))])]);
     change(next, true);
     undoable("Home layout reset", () => before, true);
