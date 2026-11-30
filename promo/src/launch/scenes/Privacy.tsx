@@ -1,12 +1,13 @@
 import { AbsoluteFill } from "remotion";
-import { Letters, Logo } from "../fx";
+import { Logo } from "../fx";
+import { Spoken } from "../voice";
 import { c, clamp, font, IN, lerp, LINEAR, pop, ramp, shake, SNAP, useB } from "../theme";
 import { PRIVACY } from "../timeline";
 import { mono, sans } from "../ui";
 
 const CX = 960, CY = 520, R = 360;
 const CHIPS = ["N26 · €2,931.44", "Rent −€1,140.00", "Salary +€3,412.80", "REWE −€38.17", "All-World · 182.4 shares", "Japan · 71%", "Lieferando −€24.90", "Tax refund +€570.40"];
-const THREATS = [{ label: "cloud sync", x: 260, y: 170 }, { label: "trackers", x: 1680, y: 200 }, { label: "data brokers", x: 1640, y: 880 }];
+const THREATS = [{ label: "cloud sync", x: 260, y: 250 }, { label: "trackers", x: 1680, y: 270 }, { label: "data brokers", x: 1640, y: 880 }];
 const ALLOWED = [{ label: "Your AI provider", x: 250, y: 600 }, { label: "Your bank · optional", x: 520, y: 960 }, { label: "Scalable Capital · optional", x: 1640, y: 560 }];
 const STAMPS = ["No account.", "No sign-up.", "No Moneo server.", "Open source."];
 
@@ -97,7 +98,7 @@ export function Privacy() {
   return <AbsoluteFill style={{ background: c.ink, overflow: "hidden" }}>
     <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 48%, rgb(203 242 107 / ${0.08 * ramp(t, PRIVACY.laptop, PRIVACY.laptop + 2)}), transparent 45%)` }} />
     {t < PRIVACY.laptop + 0.3 && <AbsoluteFill style={{ display: "grid", placeItems: "center", opacity: 1 - ramp(t, PRIVACY.laptop - 0.5, PRIVACY.laptop) }}>
-      <div style={{ ...sans(64, c.mutedFg, 500), fontFamily: font.display, letterSpacing: "-0.03em" }}><Letters text="Now, the part that matters." at={0.3} step={0.03} blur={12} rise={30} /></div>
+      <div style={{ ...sans(64, c.mutedFg, 500), fontFamily: font.display, letterSpacing: "-0.03em" }}><Spoken id="privIntro" at={PRIVACY.intro} /></div>
     </AbsoluteFill>}
     {diagram > 0 && <AbsoluteFill style={{ opacity: diagram, transform: `scale(${lerp(0.85, 1, diagram)})`, filter: diagram < 1 ? `blur(${(1 - diagram) * 14}px)` : undefined }}>
       <Laptop t={t} />
@@ -106,6 +107,7 @@ export function Privacy() {
       <div style={{ position: "absolute", left: 0, right: 0, top: CY + R + 24, textAlign: "center", ...mono(24, c.lime), letterSpacing: "0.1em", opacity: ramp(t, PRIVACY.laptop + 1.8, PRIVACY.laptop + 2.4) * (1 - ramp(t, PRIVACY.allowed, PRIVACY.allowed + 0.5)) }}>127.0.0.1 · EVERYTHING LIVES HERE</div>
       <Threats t={t} />
       <Allowed t={t} />
+      <div style={{ position: "absolute", left: 200, right: 200, top: 46, textAlign: "center", fontFamily: font.display, fontWeight: 600, fontSize: 50, letterSpacing: "-0.03em", opacity: ramp(t, PRIVACY.vo - 0.3, PRIVACY.vo) }}><Spoken id="privBody" at={PRIVACY.vo} accent={/computer|connect/} /></div>
     </AbsoluteFill>}
     <AbsoluteFill style={{ transform: `scale(${lerp(1, 0.5, riser)}) rotate(${riser * riser * 12}deg)`, opacity: 1 - ramp(t, PRIVACY.riser[1] - 0.6, PRIVACY.riser[1], IN), filter: riser > 0.3 ? `blur(${(riser - 0.3) * 20}px)` : undefined }}>
       <Stamps t={t} />

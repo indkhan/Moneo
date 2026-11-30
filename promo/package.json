@@ -5,9 +5,10 @@
   "description": "Moneo's launch video, made with Remotion. Every figure in it is sample data.",
   "scripts": {
     "dev": "remotion studio",
+    "voice": "node scripts/launch-voice.mts",
     "audio": "node scripts/launch-audio.mts",
     "stills": "node scripts/launch-stills.mjs",
-    "render": "npm run audio && remotion render MoneoLaunch out/moneo-launch.mp4"
+    "render": "npm run voice && npm run audio && remotion render MoneoLaunch out/moneo-launch.mp4"
   },
   "dependencies": {
     "@remotion/cli": "4.0.541",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@types/react": "^19.0.0",
+    "kokoro-js": "^1.2.1",
     "typescript": "^5.8.0"
   },
   "type": "module"

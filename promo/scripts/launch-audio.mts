@@ -1,5 +1,6 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import { BEAT, CUES, SECTIONS, START, TOTAL_BEATS } from "../src/launch/timeline.ts";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { BEAT, CUES, SECTIONS, START, TOTAL_BEATS, VOICE_CUES } from "../src/launch/timeline.ts";
+const voice: Record<string, { seconds: number }> = JSON.parse(readFileSync("src/launch/voice.json", "utf8"));
 
 const RATE = 44100;
 const LENGTH = Math.ceil((TOTAL_BEATS * BEAT + 1) * RATE);
@@ -71,19 +72,23 @@ const silent: Mix = { kick: 0, clap: 0, hat: 0, bass: 0, arp: 0, pad: 0, stab: 0
 function mixAt(beat: number): Mix {
   if (inSection(beat, SECTIONS.intro)) return { ...silent, pad: beat < 12 ? 0.5 : 0.8, sub: beat >= 4 && beat < 12 ? 1 : 0, hat: beat >= 8 && beat < 11.5 ? 0.6 : 0 };
   if (inSection(beat, SECTIONS.reveal)) return { ...silent, pad: 1.1, arp: 0.7 };
-  if (beat >= START.call && beat < START.call + 3) return { ...silent, pad: 0.8, arp: 0.5 };
-  if (beat >= START.artifact + 5 && beat < START.artifact + 9.4) return { ...silent, pad: 0.6, arp: 1, hat: 0.8 };
-  if (inSection(beat, SECTIONS.groove)) {
-    const light = beat >= START.call && beat < START.artifact;
-    return { kick: 1, clap: light ? 0.5 : 1, hat: 1, bass: light ? 0.7 : 1, arp: 1, pad: 0.6, stab: light ? 0.3 : 0.8, sub: 0 };
+  if (inSection(beat, SECTIONS.groove)) return { kick: 1, clap: 1, hat: 1, bass: 1, arp: 0.9, pad: 0.6, stab: 0.7, sub: 0 };
+  if (inSection(beat, SECTIONS.call)) {
+    const local = beat - START.call;
+    if (local < 8) return { ...silent, pad: 0.7 };
+    if (local < 31.8) return { ...silent, pad: 0.6, arp: 0.4 };
+    if (local < 70) return { kick: 0.55, clap: 0, hat: 0.6, bass: 0.55, arp: 0.6, pad: 0.5, stab: 0, sub: 0 };
+    return { ...silent, pad: 0.9, arp: 0.7, hat: 0.4 };
   }
+  if ((beat >= START.artifact + 5.2 && beat < START.artifact + 8.8) || (beat >= START.artifact + 18.4 && beat < START.artifact + 19.8)) return { ...silent, pad: 0.6, arp: 1, hat: 0.8 };
+  if (inSection(beat, SECTIONS.groove2)) return { kick: 1, clap: 1, hat: 1, bass: 1, arp: 1, pad: 0.6, stab: 0.8, sub: 0 };
   if (inSection(beat, SECTIONS.breakdown)) {
-    if (beat >= START.privacy + 20) return { ...silent, pad: 0.6, arp: 1.1, hat: 1 };
-    return { ...silent, pad: 1, arp: beat >= START.privacy + 6 ? 0.5 : 0, sub: beat >= START.privacy + 2 && beat < START.privacy + 14 ? 0.8 : 0 };
+    if (beat >= START.privacy + 29) return { ...silent, pad: 0.6, arp: 1.1, hat: 1 };
+    return { ...silent, pad: 1, arp: beat >= START.privacy + 5 ? 0.5 : 0, sub: beat >= START.privacy + 3 && beat < START.privacy + 15 ? 0.7 : 0 };
   }
   if (inSection(beat, SECTIONS.drop)) {
     const install = beat >= START.install;
-    if (install && beat >= START.install + 8) return { ...silent, pad: 0.8, arp: 0.9, hat: 0.8 };
+    if (install && beat >= START.install + 10) return { ...silent, pad: 0.8, arp: 0.9, hat: 0.8 };
     return { kick: 1.1, clap: 1.1, hat: 1.3, bass: 1.1, arp: 1.1, pad: 0.7, stab: install ? 0.6 : 1.2, sub: 0 };
   }
   return silent;
@@ -118,7 +123,29 @@ for (const at of pulses) {
   const first = Math.round(at * RATE), span = RATE * BEAT;
   for (let i = 0; i < span && first + i < LENGTH; i++) envelope[first + i] = Math.min(envelope[first + i], 0.45 + 0.55 * Math.min(1, i / (span * 0.75)));
 }
-for (let i = 0; i < LENGTH; i++) { left[i] *= envelope[i]; right[i] *= envelope[i]; sendL[i] *= envelope[i]; sendR[i] *= envelope[i]; }
+const duck = new Float32Array(LENGTH).fill(1);
+for (const cue of VOICE_CUES) {
+  const from = Math.round((sec(cue.at) - 0.15) * RATE), to = Math.round((sec(cue.at) + voice[cue.id].seconds + 0.25) * RATE);
+  for (let i = Math.max(0, from - RATE * 0.3); i < Math.min(LENGTH, to + RATE * 0.5); i++) {
+    const edge = i < from ? (from - i) / (RATE * 0.3) : i > to ? (i - to) / (RATE * 0.5) : 0;
+    duck[i] = Math.min(duck[i], 0.2 + 0.8 * Math.min(1, edge));
+  }
+}
+for (let i = 0; i < LENGTH; i++) { const g = envelope[i] * duck[i]; left[i] *= g; right[i] *= g; sendL[i] *= g; sendR[i] *= g; }
+
+const [streetFrom, streetTo] = CUES.street.map(sec);
+let rumble = 0, hiss = 0;
+add(streetFrom, streetTo - streetFrom, time => {
+  const fade = Math.min(1, time / 1.5, (streetTo - streetFrom - time) / 1.5);
+  rumble += (noise() - rumble) * 0.004; hiss += (noise() - hiss) * 0.08;
+  const car = Math.max(0, Math.sin(time * 0.37)) ** 6 * 0.6 + Math.max(0, Math.sin(time * 0.23 + 2)) ** 8 * 0.5;
+  return fade * (rumble * (2.2 + car * 3) + hiss * 0.05);
+}, 0.5);
+for (const step of [1.1, 2.9, 4.6]) add(streetFrom + step, 0.06, time => noise() * Math.exp(-time * 70), 0.06, -0.2);
+for (const at of CUES.ring.map(sec)) add(at, 1.6, time => (Math.sin(2 * Math.PI * 440 * time) + Math.sin(2 * Math.PI * 480 * time)) * 0.5 * Math.min(1, time * 60, (1.6 - time) * 60), 0.06);
+[79, 86, 91].forEach((note, i) => bell(sec(CUES.connect) + i * 0.06, note, 0.06, i % 2 ? 0.3 : -0.3));
+[91, 84].forEach((note, i) => bell(sec(CUES.hangup) + i * 0.09, note, 0.06));
+
 
 for (const [from, to] of CUES.typing) for (let at = sec(from); at < sec(to); at += 0.045 + Math.abs(noise()) * 0.05) key(at, 0.28);
 for (const beat of CUES.ticks) tick(sec(beat), 0.12);

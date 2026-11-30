@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { Grain, Vignette } from "./fx";
+import { VoiceTrack } from "./voice";
 import { c } from "./theme";
 import { BEAT, SCENES, START, type SceneName } from "./timeline";
 import { Hook, Reveal } from "./scenes/Opening";
@@ -19,7 +20,7 @@ function Pulse({ children }: { children: React.ReactNode }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const beats = frame / fps / BEAT;
-  const on = (beats >= START.networth && beats < START.privacy) || (beats >= START.wall && beats < START.end);
+  const on = (beats >= START.networth && beats < START.call) || (beats >= START.artifact && beats < START.privacy) || (beats >= START.wall && beats < START.end);
   return <AbsoluteFill style={{ transform: `scale(${on ? 1 + 0.006 * Math.exp(-(beats % 1) * 7) : 1})` }}>{children}</AbsoluteFill>;
 }
 
@@ -36,5 +37,6 @@ export function Launch({ withAudio = true }: { withAudio?: boolean }) {
     <Vignette strength={0.6} />
     <Grain opacity={0.06} />
     {withAudio && <Audio src={staticFile("moneo-launch-track.wav")} />}
+    {withAudio && <VoiceTrack />}
   </AbsoluteFill>;
 }

@@ -1,6 +1,7 @@
 import { AbsoluteFill } from "remotion";
-import { ArrowUp, Mic, Paperclip } from "lucide-react";
-import { Ambient, Burst, Caption, Check, Cursor, Flash, Letters, Ripple, Sparkle, Spinner, Typed, Words, WhipIn, WhipOut } from "../fx";
+import { ArrowUp, Mic as MicIcon, Paperclip } from "lucide-react";
+import { Ambient, Burst, Check, Cursor, Flash, Letters, Ripple, Sparkle, Spinner, Typed, Words, WhipIn, WhipOut } from "../fx";
+import { Spoken, SpokenCaption } from "../voice";
 import { c, clamp, font, lerp, LINEAR, pop, ramp, shake, SNAP, useB } from "../theme";
 import { ASK } from "../timeline";
 import { mono, sans } from "../ui";
@@ -15,7 +16,7 @@ const TOOLS = ["transactions_search", "iou_findRepayments", "finance_detail"];
 const Y = { q1: 0, label1: 130, tools: 178, answer: 240, card: 400, q2: 740, label2: 860, order: 908 };
 
 function scrollAt(t: number) {
-  return lerp(0, -130, ramp(t, ASK.answer[0], ASK.card + 0.5)) + lerp(0, -560, ramp(t, ASK.type2[1], ASK.order + 0.4, SNAP));
+  return lerp(0, -130, ramp(t, ASK.answer[0], ASK.card + 0.5)) + lerp(0, -560, ramp(t, ASK.send2, ASK.order + 0.4, SNAP));
 }
 
 function Bubble({ text, at }: { text: string; at: number }) {
@@ -82,16 +83,17 @@ function OrderCard({ t }: { t: number }) {
 }
 
 function Composer({ t }: { t: number }) {
-  const typing1 = t >= ASK.type[0] && t < ASK.type[1] + 0.15;
-  const typing2 = t >= ASK.type2[0] - 0.3 && t < ASK.type2[1] + 0.15;
-  const send = (t >= ASK.type[1] && t < ASK.type[1] + 0.3) || (t >= ASK.type2[1] && t < ASK.type2[1] + 0.3);
-  return <div style={{ position: "absolute", left: COL.left, width: COL.width, top: 900, height: 140, borderRadius: 30, border: `1px solid ${typing1 || typing2 ? c.aiBorder : c.border}`, background: "#141518", boxSizing: "border-box", padding: "24px 30px", boxShadow: "0 -40px 80px rgb(15 16 17 / .9)" }}>
-    <div style={{ ...sans(27, typing1 || typing2 ? c.fg : c.subtle) }}>
+  const typing1 = t >= ASK.type[0] && t < ASK.send;
+  const typing2 = t >= ASK.type2[0] - 0.3 && t < ASK.send2;
+  const send = (t >= ASK.send - 0.1 && t < ASK.send + 0.25) || (t >= ASK.send2 - 0.1 && t < ASK.send2 + 0.25);
+  const live = typing1 || typing2;
+  return <div style={{ position: "absolute", left: COL.left, width: COL.width, top: 900, height: 140, borderRadius: 30, border: `1px solid ${live ? c.aiBorder : c.border}`, background: "#141518", boxSizing: "border-box", padding: "24px 30px", boxShadow: live ? "0 0 80px rgb(184 166 255 / .15), 0 -40px 80px rgb(15 16 17 / .9)" : "0 -40px 80px rgb(15 16 17 / .9)" }}>
+    <div style={{ ...sans(27, live ? c.fg : c.subtle) }}>
       {typing1 ? <Typed text={Q1} from={ASK.type[0]} to={ASK.type[1]} /> : typing2 ? <Typed text={Q2} from={ASK.type2[0]} to={ASK.type2[1]} /> : "Ask anything about your money"}
     </div>
     <div style={{ position: "absolute", left: 30, bottom: 20, color: c.subtle }}><Paperclip size={24} /></div>
-    <div style={{ position: "absolute", right: 96, bottom: 24, color: c.subtle }}><Mic size={24} /></div>
-    <div style={{ position: "absolute", right: 20, bottom: 14, width: 58, height: 58, borderRadius: 29, background: send ? c.lime : "#3a4a1c", display: "grid", placeItems: "center", color: c.bg, transform: `scale(${send ? 0.9 : 1})` }}><ArrowUp size={26} /></div>
+    <div style={{ position: "absolute", right: 96, bottom: 24, color: c.subtle }}><MicIcon size={24} /></div>
+    <div style={{ position: "absolute", right: 20, bottom: 14, width: 58, height: 58, borderRadius: 29, background: send || live ? c.lime : "#3a4a1c", display: "grid", placeItems: "center", color: c.bg, transform: `scale(${send ? 0.88 : 1})` }}><ArrowUp size={26} /></div>
   </div>;
 }
 
@@ -105,7 +107,7 @@ export function Ask() {
   const cursorP = ramp(t, ASK.cursor, ASK.click - 0.15, SNAP);
   const cursorX = lerp(1720, addX, cursorP), cursorY = lerp(1060, addY, cursorP);
   const tilt = lerp(5, -5, ramp(t, 2, 26, LINEAR));
-  const shift = ramp(t, ASK.caption - 0.5, ASK.caption + 0.3, SNAP) * (1 - ramp(t, 17.4, ASK.type2[0], SNAP)) + ramp(t, ASK.caption2 - 0.5, ASK.caption2 + 0.3, SNAP) * (1 - ramp(t, 26, 27, SNAP));
+  const shift = ramp(t, ASK.vo - 0.5, ASK.vo + 0.3, SNAP) * (1 - ramp(t, ASK.type2[0] - 1.2, ASK.type2[0] - 0.2, SNAP)) + ramp(t, ASK.vo2 - 0.5, ASK.vo2 + 0.3, SNAP) * (1 - ramp(t, ASK.out - 0.5, ASK.out + 0.5, SNAP));
   return <WhipOut at={ASK.out} dir={-1} beats={0.8}>
     <WhipIn beats={0.7}>
       <AbsoluteFill style={{ background: c.bg, overflow: "hidden" }}>
@@ -121,7 +123,7 @@ export function Ask() {
             <span style={{ marginLeft: "auto", ...sans(26, c.fg, 600) }}>Concert tickets with Jonas</span>
           </div>
           <div style={{ position: "absolute", left: COL.left, width: COL.width, top: BASE + scroll }}>
-            <div style={{ position: "absolute", top: Y.q1, width: "100%" }}>{t >= ASK.type[1] && <Bubble text={Q1} at={ASK.type[1]} />}</div>
+            <div style={{ position: "absolute", top: Y.q1, width: "100%" }}>{t >= ASK.send && <Bubble text={Q1} at={ASK.send} />}</div>
             <div style={{ position: "absolute", top: Y.label1 }}><MoneoLabel at={ASK.tools[0] - 0.4} /></div>
             <div style={{ position: "absolute", top: Y.tools, display: "flex", gap: 12 }}>
               {TOOLS.map((tool, i) => {
@@ -136,7 +138,7 @@ export function Ask() {
               {t >= ASK.answer[0] && <Words text={ANSWER} at={ASK.answer[0]} step={(ASK.answer[1] - ASK.answer[0]) / ANSWER.split(" ").length} beats={0.3} highlight={word => /€|Not|Eventim/.test(word) ? { fontWeight: 700, color: word.includes("€") ? c.lime : c.fg } : undefined} />}
             </div>
             <div style={{ position: "absolute", top: Y.card, width: "100%" }}>{t >= ASK.card && <ProposalCard t={t} />}</div>
-            <div style={{ position: "absolute", top: Y.q2, width: "100%" }}>{t >= ASK.type2[1] && <Bubble text={Q2} at={ASK.type2[1]} />}</div>
+            <div style={{ position: "absolute", top: Y.q2, width: "100%" }}>{t >= ASK.send2 && <Bubble text={Q2} at={ASK.send2} />}</div>
             <div style={{ position: "absolute", top: Y.label2 }}>{t >= ASK.order - 0.6 && <MoneoLabel at={ASK.order - 0.6} />}</div>
             <div style={{ position: "absolute", top: Y.order, width: "100%" }}>{t >= ASK.order && <OrderCard t={t} />}</div>
           </div>
@@ -146,9 +148,10 @@ export function Ask() {
           <Burst at={ASK.click} x={addX + 10} y={addY + 6} count={50} spread={320} seed={9} />
         </AbsoluteFill>
         <Toast t={t} />
-        <AbsoluteFill style={{ background: "linear-gradient(90deg, rgb(8 9 10 / .92), rgb(8 9 10 / .5) 45%, transparent 70%)", opacity: (ramp(t, ASK.caption - 0.4, ASK.caption + 0.4) * (1 - ramp(t, 17.4, 18))) + ramp(t, ASK.caption2 - 0.4, ASK.caption2 + 0.4) * (1 - ramp(t, 26, 26.6)) }} />
-        <Caption at={ASK.caption} until={17.4} kicker="Ask in plain words" text="It finds it. You approve it." y={380} size={110} width={760} />
-        <Caption at={ASK.caption2} until={26} kicker="Scalable Capital" text="Nothing moves until you tap." y={380} size={110} width={760} />
+        <AbsoluteFill style={{ background: "linear-gradient(90deg, rgb(8 9 10 / .92), rgb(8 9 10 / .5) 45%, transparent 70%)", opacity: (ramp(t, ASK.vo - 0.4, ASK.vo + 0.4) * (1 - ramp(t, ASK.type2[0] - 1.2, ASK.type2[0] - 0.4))) + ramp(t, ASK.vo2 - 0.4, ASK.vo2 + 0.4) * (1 - ramp(t, ASK.out - 0.3, ASK.out + 0.3)) }} />
+        <SpokenCaption id="askVo" at={ASK.vo} until={ASK.type2[0] - 1.2} kicker="Ask" y={340} size={96} width={760} accent={/records|decide/} />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 128, textAlign: "center", fontFamily: font.display, fontWeight: 600, fontSize: 44, letterSpacing: "-0.03em", opacity: ramp(t, ASK.intro - 0.2, ASK.intro + 0.2) * (1 - ramp(t, ASK.tools[0], ASK.tools[0] + 0.5)), zIndex: 5 }}><Spoken id="askIntro" at={ASK.intro} accent={/plain|words/} /></div>
+        <SpokenCaption id="askBuyVo" at={ASK.vo2} until={ASK.out - 0.3} kicker="Scalable Capital" y={300} size={92} width={760} accent={/tap/} />
         <Flash at={ASK.click} beats={0.25} color={c.lime} max={0.18} />
       </AbsoluteFill>
     </WhipIn>
@@ -157,7 +160,7 @@ export function Ask() {
 
 function Toast({ t }: { t: number }) {
   if (t < ASK.toast || t > ASK.type2[0]) return null;
-  const p = pop(t, ASK.toast, 0.6) * (1 - ramp(t, 17, 17.6));
+  const p = pop(t, ASK.toast, 0.6) * (1 - ramp(t, ASK.vo + 2, ASK.vo + 2.6));
   const roll = ramp(t, ASK.toast + 0.5, ASK.toast + 1.6);
   const value = 6_384_721 + Math.round(8_920 * roll);
   return <div style={{ position: "absolute", right: 60, top: 140, width: 520, padding: "24px 28px", borderRadius: 24, background: "#17190f", border: `1px solid #3b4a1e`, boxShadow: "0 30px 80px rgb(0 0 0 / .6)", opacity: clamp(p * 2), transform: `translateX(${(1 - p) * 200}px)` }}>

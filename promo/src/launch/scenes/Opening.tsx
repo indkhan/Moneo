@@ -82,9 +82,9 @@ export function Hook() {
 export function Reveal() {
   const t = useB();
   const [sx, sy] = shake(t, 0, 22, 1.2);
-  const dive = ramp(t, REVEAL.dive, 12, x => x * x * x * x);
+  const dive = ramp(t, REVEAL.dive, REVEAL.end, x => x * x * x * x);
   const scale = lerp(1, 60, dive);
-  const drift = lerp(1.06, 1, ramp(t, 0, 10, LINEAR));
+  const drift = lerp(1.06, 1, ramp(t, 0, REVEAL.dive, LINEAR));
   return <AbsoluteFill style={{ background: c.ink, overflow: "hidden" }}>
     <AbsoluteFill style={{ background: `radial-gradient(circle at 50% 46%, rgb(203 242 107 / ${0.22 * ramp(t, 0, 0.4)}) 0%, transparent 45%)` }} />
     <GridFloor opacity={0.5 * ramp(t, 0.5, 3)} speed={0.25} color="rgb(203 242 107 / .07)" />
@@ -106,7 +106,7 @@ export function Reveal() {
         </span>
       </div>
     </AbsoluteFill>
-    <AbsoluteFill style={{ background: c.lime, opacity: ramp(t, 11.3, 11.9, LINEAR) }} />
+    <AbsoluteFill style={{ background: c.lime, opacity: ramp(t, REVEAL.end - 0.7, REVEAL.end - 0.1, LINEAR) }} />
     <Flash at={0} beats={0.5} color={c.lime} max={0.9} />
     <AbsoluteFill style={{ background: "#fff", opacity: (1 - ramp(t, 0, 0.12, OUT)) * 0.9 }} />
   </AbsoluteFill>;

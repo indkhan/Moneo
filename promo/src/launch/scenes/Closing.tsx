@@ -17,7 +17,7 @@ export function Install() {
   const t = useB();
   const [b0, b1] = INSTALL.bar;
   const bar = ramp(t, b0, b1, x => x < 0.8 ? x * 0.9 / 0.8 : 0.9 + (x - 0.8) * 0.5);
-  const out = ramp(t, 11.4, 12, IN);
+  const out = ramp(t, INSTALL.out, INSTALL.out + 0.6, IN);
   return <WhipIn beats={0.6}>
     <AbsoluteFill style={{ background: c.bg, overflow: "hidden", transform: `translateX(${out * -1800}px)`, filter: out > 0 ? `blur(${out * 30}px)` : undefined }}>
       <Ambient lime={0.1} ai={0.08} />
@@ -56,7 +56,7 @@ export function Install() {
           const p = ramp(t, INSTALL.lines[i], INSTALL.lines[i] + 0.4, SNAP);
           return <div key={no} style={{ position: "relative", fontFamily: font.display, fontWeight: 700, fontSize: 104, lineHeight: 1.08, letterSpacing: "-0.05em", color: c.fg, opacity: p, transform: `translateX(${(1 - p) * 120}px)` }}>{no}</div>;
         })}
-        <div style={{ ...sans(28, c.mutedFg), marginTop: 26, maxWidth: 700, lineHeight: 1.4, opacity: ramp(t, 9.6, 10.2) }}>Sign in with your <b style={{ color: c.fg }}>ChatGPT</b> or <b style={{ color: c.fg }}>Claude</b> plan, or paste an API key. Or skip AI entirely.</div>
+        <div style={{ ...sans(28, c.mutedFg), marginTop: 26, maxWidth: 700, lineHeight: 1.4, opacity: ramp(t, INSTALL.lines[2] + 0.6, INSTALL.lines[2] + 1.2) }}>Sign in with your <b style={{ color: c.fg }}>ChatGPT</b> or <b style={{ color: c.fg }}>Claude</b> plan, or paste an API key. Or skip AI entirely.</div>
       </div>
     </AbsoluteFill>
   </WhipIn>;
@@ -76,7 +76,7 @@ export function End() {
     <div style={{ position: "absolute", left: 960 - 110, top: 140, transform: `scale(${lerp(1.6, 1, ramp(t, 0, 1.4, SNAP))})` }}><Logo size={220} draw={ramp(t, END.logo, END.logo + 1.3, SNAP)} glow={0.9} /></div>
     <div style={{ position: "absolute", left: 0, right: 0, top: 380, textAlign: "center", fontFamily: font.display, fontWeight: 700, fontSize: 210, lineHeight: 1, letterSpacing: "-0.06em", color: c.fg }}><Letters text="Moneo" at={END.word} step={0.07} beats={0.8} rise={90} blur={24} /></div>
     <div style={{ position: "absolute", left: 0, right: 0, top: 620, textAlign: "center", fontFamily: font.display, fontWeight: 500, fontSize: 62, letterSpacing: "-0.03em", color: c.mutedFg }}>
-      <Letters text="Your money. " at={END.tagline} step={0.03} rise={24} blur={10} /><Letters text="On your computer." at={END.tagline + 0.5} step={0.03} rise={24} blur={10} style={{ color: c.lime }} />
+      <Letters text="Your money. " at={END.tagline} step={0.03} rise={24} blur={10} /><Letters text="On your computer." at={END.tagline2} step={0.03} rise={24} blur={10} style={{ color: c.lime }} />
     </div>
     <div style={{ position: "absolute", left: 0, right: 0, top: 760, display: "flex", justifyContent: "center", opacity: ramp(t, END.cta, END.cta + 0.2), transform: `scale(${lerp(0.6, 1, pop(t, END.cta, 0.7))})` }}>
       <div style={{ display: "flex", alignItems: "center", gap: 18, padding: "26px 46px", borderRadius: 22, background: c.lime, boxShadow: `0 0 ${50 + Math.sin(t * 3) * 20}px rgb(203 242 107 / .45)` }}>

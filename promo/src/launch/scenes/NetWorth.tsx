@@ -1,5 +1,6 @@
 import { AbsoluteFill } from "remotion";
-import { Ambient, Caption, Chip, Odometer, WhipOut } from "../fx";
+import { Ambient, Chip, Odometer, WhipOut } from "../fx";
+import { SpokenCaption } from "../voice";
 import { ACCOUNTS, BUDGETS, COMING_UP, DEBTS, INVESTMENTS, MONTH_DELTA, NET_WORTH, SERIES } from "../data";
 import { c, clamp, font, lerp, LINEAR, money, ramp, SNAP, useB } from "../theme";
 import { NETWORTH } from "../timeline";
@@ -98,8 +99,8 @@ export function NetWorth() {
   const heroScale = lerp(1.42, 1, build), heroX = lerp(960 - (CARD.left + CARD.width / 2), 0, build), heroY = lerp(560 - (CARD.top + CARD.height / 2), 0, build);
   const fly = (offset: number) => ramp(t, NETWORTH.build + 0.4 + offset, NETWORTH.build + 1.6 + offset);
   const orbit = ramp(t, NETWORTH.build + 1.2, NETWORTH.out, LINEAR);
-  const explode = ramp(t, 12, 14.5) * (1 - ramp(t, 16.5, 18));
-  const camera = `perspective(2200px) translateY(${lerp(0, 60, orbit)}px) rotateX(${lerp(0, 22, ramp(t, NETWORTH.build + 1.2, 13))}deg) rotateY(${lerp(0, -18, ramp(t, NETWORTH.build + 1.2, 14))}deg) rotateZ(${lerp(0, 4, orbit)}deg) scale(${lerp(1, 0.86, ramp(t, NETWORTH.build + 1.2, 14))})`;
+  const explode = ramp(t, NETWORTH.build + 5, NETWORTH.build + 7.5) * (1 - ramp(t, NETWORTH.out - 3.5, NETWORTH.out - 1.5));
+  const camera = `perspective(2200px) translateY(${lerp(0, 60, orbit)}px) rotateX(${lerp(0, 22, ramp(t, NETWORTH.build + 1.2, NETWORTH.build + 6))}deg) rotateY(${lerp(0, -18, ramp(t, NETWORTH.build + 1.2, NETWORTH.build + 7))}deg) rotateZ(${lerp(0, 4, orbit)}deg) scale(${lerp(1, 0.86, ramp(t, NETWORTH.build + 1.2, NETWORTH.build + 7))})`;
   const layer = (z: number, offset: number, from: [number, number] = [0, 120]) => ({ transform: `translate3d(${(1 - fly(offset)) * from[0]}px, ${(1 - fly(offset)) * from[1]}px, ${z * explode}px)`, opacity: fly(offset), transformStyle: "preserve-3d" as const });
   return <WhipOut at={NETWORTH.out} beats={0.8}>
     <AbsoluteFill style={{ background: c.bg }}>
@@ -119,9 +120,8 @@ export function NetWorth() {
         <div style={{ position: "absolute", inset: 0, ...layer(150, 0.35, [300, 200]) }}><ComingUp /></div>
         <div style={{ position: "absolute", inset: 0, ...layer(60, 0.45, [0, 300]) }}><Lower /></div>
       </AbsoluteFill>
-      <AbsoluteFill style={{ background: "linear-gradient(90deg, rgb(8 9 10 / .9), transparent 55%)", opacity: ramp(t, NETWORTH.caption - 0.5, NETWORTH.caption + 0.5) * (1 - ramp(t, 17, 18)) }} />
-      <Caption at={NETWORTH.caption} until={13.6} kicker="Overview" text="Every account. One number." y={760} size={92} />
-      <Caption at={14} until={17.4} kicker="Traced" text="Every change explained, to the cent." y={760} size={80} />
+      <AbsoluteFill style={{ background: "linear-gradient(90deg, rgb(8 9 10 / .97), rgb(8 9 10 / .9) 42%, transparent 68%)", opacity: ramp(t, NETWORTH.caption - 0.5, NETWORTH.caption + 0.5) * (1 - ramp(t, NETWORTH.out - 1.5, NETWORTH.out - 0.5)) }} />
+      <SpokenCaption id="nwVo" at={NETWORTH.vo} from={NETWORTH.caption} until={NETWORTH.out - 0.6} kicker="Overview" y={640} size={88} width={900} accent={/number|cent/} />
       <AbsoluteFill style={{ background: c.lime, maskImage: `radial-gradient(circle at 50% 50%, transparent ${iris * 140}%, black ${iris * 140 + 1}%)`, WebkitMaskImage: `radial-gradient(circle at 50% 50%, transparent ${iris * 140}%, black ${iris * 140 + 1}%)`, opacity: clamp(1 - iris * 1.2 + 0.2) }} />
     </AbsoluteFill>
   </WhipOut>;
