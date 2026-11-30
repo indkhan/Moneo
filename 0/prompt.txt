@@ -1,0 +1,87 @@
+i have to make a launch video for moneo. You can go full control and make the video as you like. I want this video to be the most elaborately, insanely amazing video someone has ever seen, with all sorts of graphics, transitions, whatever you want. I believe you can make it amazing because you have taste and you have the ability. Good luck, Claude.
+build it as per the current release that is there already 
+you can use any skills if you want and any way to build it
+
+---
+
+the olddata it has looks weird and fake make it look like real data also for the artifacts aswell make what u think will look the most flashly dont get infuenced by other videos u have to make the full decison and u are the director with full control
+
+---
+
+<task-notification>
+<task-id>b3yzjk2td</task-id>
+<tool-use-id>toolu_016Nn4yWSanoz978Wo5gHaRJ</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\b22f843e96e2c09f\60147f75-9d2d-4731-ba36-76a2fac59096\tasks\b3yzjk2td.output</output-file>
+<status>completed</status>
+<summary>Background command "Install promo project dependencies" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Continue where you left off.
+
+---
+
+<task-notification>
+<task-id>b56wt7rr5</task-id>
+<tool-use-id>toolu_017QVhzJP6A9PiTB8KCwKazD</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\b22f843e96e2c09f\60147f75-9d2d-4731-ba36-76a2fac59096\tasks\b56wt7rr5.output</output-file>
+<status>completed</status>
+<summary>Background command "Render the full launch video" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+it is really reallly good 
+i just think for the call thing if u made it seem like a call that would be really nice so u speak and hear the answer as well and showcase it is on phone even when u out if ur laptop on 
+
+and if u speak the whole time  u speak and showcase like u speak the feautre at place of it just writting again full fredom and u choose how it is editeda nd what is shown and all again up to u amaze me again 
+
+
+show me video which has those in it fully amaze me
+
+---
+
+that key is empty u have to make the sound as well
+
+---
+
+<task-notification>
+<task-id>b8n9bqeme</task-id>
+<tool-use-id>toolu_0156jrU4AKvRpg6wtroAdCJK</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\b22f843e96e2c09f\60147f75-9d2d-4731-ba36-76a2fac59096\tasks\b8n9bqeme.output</output-file>
+<status>completed</status>
+<summary>Background command "Balance voice over music and render full video" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+I would say the video is really good. The only problem is that now it has random audios. At the start it should not start with a user asking, "Where am I?" and then it being like, "Oh you have this much, plus this, this, that." It should be more in a narrative style, like, "Oh the person is showcasing this."
+
+Another problem is that the call thing itself is really nice. I think what would make it even better is him starting by asking one thing, that card showing, and then, "Oh also check this." Violet is saying the first thing is, "Oh before you continue can you check the third thing?" and being like, "Oh okay, and coming back to where I was for the first question." I think that would make it look even crazier. What do you think? 
+
+lets talk about the final edit before i can put on linkedin and x as a nice launch video
+
+---
+
+no need of dictating for ask or artifact either 
+for the call show 3 things at place of 2 things planned now 
+no worries about time 
+
+1. what u think will sound better for it 
+2. as i said three things now as per u how 
+3. no and no need of 4:5 version
+
+---
+
+just that make the artifact more example so 2 artifacts and other one actually cool
+
+---
+
+<task-notification>
+<task-id>bd8u3pujc</task-id>
+<tool-use-id>toolu_01GATQeLfaWbQ59P69UBY2o1</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\b22f843e96e2c09f\60147f75-9d2d-4731-ba36-76a2fac59096\tasks\bd8u3pujc.output</output-file>
+<status>completed</status>
+<summary>Background command "Render, loudness-normalize and export cover frame" completed (exit code 0)</summary>
+</task-notification>
