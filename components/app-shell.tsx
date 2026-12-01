@@ -165,7 +165,7 @@ export function AppShell({ children, shell }: { children: React.ReactNode; shell
   const fullHeight = artifactEditor || chat;
   const tabFor = (item: NavItem) => item === askTab ? chat : railFor(item === mobileTabs[0] ? homeTab : item) === section;
   const sectionTabs = !artifactEditor ? section?.items : undefined;
-  return <div className={cn("min-h-screen bg-background", fullHeight && "h-dvh overflow-hidden")}>
+  return <div className={cn("min-h-screen", fullHeight && "h-dvh overflow-hidden")}>
     <a href="#main-content" className="sr-only z-50 rounded bg-card p-3 text-sm underline focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
     <nav aria-label="Main" className="fixed inset-y-0 left-0 z-30 hidden w-22 flex-col items-center gap-5 overflow-y-auto border-r border-border bg-sidebar px-3 py-5 lg:flex">
       <Link href="/" aria-label="Moneo home" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-lime font-display text-[22px] font-bold tracking-tighter text-[#0f1011]">m</Link>

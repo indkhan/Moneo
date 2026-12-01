@@ -19,7 +19,7 @@ export async function HomeBudgets({ evidence, currency, today, locale }: { evide
         return <li key={budget.id}>
           <div className="flex items-baseline justify-between gap-3 text-sm"><Link href={`/money/transactions?${new URLSearchParams({ category: budget.category_id, from: `${today.slice(0, 7)}-01`, to: today, direction: "outflow" })}`} className="truncate font-medium hover:underline">{name}</Link>
             <span className={`shrink-0 font-mono text-xs ${over ? "text-warning" : ""}`}>{money(spentMinor)} / {allowanceMinor === null ? "?" : money(allowanceMinor)}</span></div>
-          <span aria-hidden="true" className="mt-2 block h-1 rounded-full bg-muted"><span className={`block h-1 rounded-full ${over ? "bg-warning" : share >= 90 ? "bg-foreground" : "bg-brand"}`} style={{ width: `${share}%` }} /></span>
+          <span aria-hidden="true" className="mt-2 block h-1 rounded-full bg-muted"><span className={`glow-bar block h-1 rounded-full ${over ? "bg-danger text-danger" : share >= 90 ? "bg-foreground text-foreground" : "bg-brand text-brand"}`} style={{ width: `${share}%` }} /></span>
           <p className={`mt-1.5 text-xs ${over ? "text-warning" : "text-muted-foreground"}`}>
             {progress.limitation ? progress.limitation
               : over ? `${money(-remainingMinor!)} over`

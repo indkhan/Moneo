@@ -36,7 +36,7 @@ describe("artifact data", () => {
   it("loads the app theme and the Moneo kit, defaulting to a page that follows the OS", () => {
     const dark = inner(artifactDocument("<p>hi</p>", {}, { theme: "dark", origin }));
     expect(dark).toContain("color-scheme:dark");
-    expect(dark).toContain("--moneo-accent:#cbf26b");
+    expect(dark).toContain("--moneo-accent:#c8f542");
     expect(dark).not.toContain("light-dark(");
     expect(dark).toContain(".m-card{");
     expect(inner(artifactDocument("<p>hi</p>", {}, { origin }))).toContain("color-scheme:light dark");
