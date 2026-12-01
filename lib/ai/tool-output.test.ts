@@ -19,8 +19,8 @@ describe("readableToolOutput", () => {
     const names = { account: new Map([["a1", "Checking"]]), category: new Map([["c1", "Groceries"]]) };
     expect(readableToolOutput({ calculationEvidence: {}, currencyCode: "EUR", spendingMinor: "-12345", netWorth: { USD: "100" },
       rows: [{ account_id: "a1", category_id: "c1", merchant_id: "m1", amount_minor: "-500", currency_code: "JPY" }], dimensions: { category: "c1" } }, names)).toEqual({
-      currencyCode: "EUR", spendingMinor: "-12345", spendingFormatted: "-EUR 123.45", netWorth: { USD: "100" }, netWorthFormatted: { USD: "USD 1.00" },
-      rows: [{ account_id: "a1", account_name: "Checking", category_id: "c1", category_name: "Groceries", merchant_id: "m1", amount_minor: "-500", amount_formatted: "-JPY 500", currency_code: "JPY" }],
+      currencyCode: "EUR", spendingMinor: "-12345", spendingFormatted: "-€123.45", netWorth: { USD: "100" }, netWorthFormatted: { USD: "$1.00" },
+      rows: [{ account_id: "a1", account_name: "Checking", category_id: "c1", category_name: "Groceries", merchant_id: "m1", amount_minor: "-500", amount_formatted: "-¥500", currency_code: "JPY" }],
       dimensions: { category: "c1", categoryName: "Groceries" },
     });
   });

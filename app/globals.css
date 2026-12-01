@@ -98,6 +98,9 @@ body::before {
   font-size: clamp(2rem, 1.5rem + 1.6vw, 2.75rem);
   line-height: 1.05;
   letter-spacing: -0.03em;
+  background: linear-gradient(to bottom, var(--color-foreground) 30%, light-dark(var(--color-foreground), var(--color-muted-foreground)));
+  background-clip: text;
+  color: transparent;
 }
 @utility eyebrow {
   font-family: var(--font-mono);
@@ -187,6 +190,10 @@ main select { min-width: 0; max-width: 100%; }
 @media (max-width: 639px) {
   main .flex-wrap > label:has(> :is(input:not([type="checkbox"], [type="radio"], [type="hidden"]), select, textarea)) { flex-basis: 100%; }
   main .flex-wrap > label > :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) { width: 100%; }
+}
+
+@layer components {
+  .border-ai-border.bg-ai-soft { box-shadow: 0 0 44px -14px light-dark(transparent, rgb(169 147 255 / 0.5)); }
 }
 
 @media (prefers-reduced-motion: no-preference) {

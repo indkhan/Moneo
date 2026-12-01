@@ -21,6 +21,6 @@ it("lists confirmed schedules by next date with exact monthly totals", async () 
   expect(html).toContain("2026-10-19");
   expect(html).toContain("2026-10-20");
   expect(html).toContain("Ended");
-  expect(html).toContain("−EUR 56.32");
-  expect(html).toContain("Next 30 days: −EUR 52.99 out");
+  expect(html).toContain("−€56.32");
+  expect(html).toContain("Next 30 days: −€52.99 out");
 });

@@ -16,28 +16,54 @@ function moneyFormats(locale: string) {
 
 let lastMoneyFormats: ReturnType<typeof moneyFormats> | undefined;
 
+type CurrencyAffix = { symbol: string; before: boolean; gap: string };
+const affixes = new Map<string, CurrencyAffix>();
+
+function currencyAffix(currencyCode: string, locale: string): CurrencyAffix {
+  const key = `${locale}|${currencyCode}`;
+  const known = affixes.get(key);
+  if (known) return known;
+  let affix: CurrencyAffix = { symbol: currencyCode, before: true, gap: " " };
+  try {
+    const parts = new Intl.NumberFormat(locale, { style: "currency", currency: currencyCode, currencyDisplay: "symbol" }).formatToParts(1);
+    const at = parts.findIndex(part => part.type === "currency");
+    const number = parts.findIndex(part => part.type === "integer");
+    const between = parts.slice(Math.min(at, number) + 1, Math.max(at, number)).filter(part => part.type === "literal").map(part => part.value).join("");
+    const symbol = parts[at]?.value;
+    if (symbol) affix = { symbol, before: at < number, gap: between ? " " : /[A-Za-z]$/.test(symbol) ? " " : "" };
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+  }
+  affixes.set(key, affix);
+  return affix;
+}
+
+function withCurrency(number: string, negative: boolean, currencyCode: string, locale: string): string {
+  const { symbol, before, gap } = currencyAffix(currencyCode, locale);
+  return `${negative ? "-" : ""}${before ? `${symbol}${gap}${number}` : `${number}${gap}${symbol}`}`;
+}
+
 export function formatMoney(amountMinor: bigint | string | number, currencyCode: string, locale?: string): string {
   const value = exactMinor(amountMinor);
-  const abs = value < 0n ? -value : value;
+  const negative = value < 0n;
+  const abs = negative ? -value : value;
   const digits = minorDigits(currencyCode);
   const divisor = 10n ** BigInt(digits);
   const whole = abs / divisor;
   if (locale) {
     const formats = lastMoneyFormats?.locale === locale ? lastMoneyFormats : (lastMoneyFormats = moneyFormats(locale));
     const integer = formats.integer.format(whole);
-    if (!digits) return `${value < 0n ? "-" : ""}${currencyCode} ${integer}`;
+    if (!digits) return withCurrency(integer, negative, currencyCode, locale);
     let fraction = formats.fractions.get(digits);
     if (!fraction) {
       fraction = new Intl.NumberFormat(locale, { useGrouping: false, minimumIntegerDigits: digits, maximumFractionDigits: 0 });
       formats.fractions.set(digits, fraction);
     }
-    return `${value < 0n ? "-" : ""}${currencyCode} ${integer}${formats.decimal}${fraction.format(abs % divisor)}`;
+    return withCurrency(`${integer}${formats.decimal}${fraction.format(abs % divisor)}`, negative, currencyCode, locale);
   }
-  if (digits === 0) {
-    return `${value < 0n ? "-" : ""}${currencyCode} ${whole}`;
-  }
+  if (digits === 0) return withCurrency(`${whole}`, negative, currencyCode, "en");
   const fraction = (abs % divisor).toString().padStart(digits, "0");
-  return `${value < 0n ? "-" : ""}${currencyCode} ${whole}.${fraction}`;
+  return withCurrency(`${whole}.${fraction}`, negative, currencyCode, "en");
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,7 +107,7 @@ export function formatInputAmount(amountMinor: bigint | string | number, currenc
 }
 
 export function formatCompactMoney(amountMinor: bigint | string | number, currencyCode: string, locale?: string): string {
-  const format = new Intl.NumberFormat(locale, { style: "currency", currency: currencyCode, currencyDisplay: "code", notation: "compact", maximumFractionDigits: 1 });
+  const format = new Intl.NumberFormat(locale, { style: "currency", currency: currencyCode, currencyDisplay: "symbol", notation: "compact", maximumFractionDigits: 1 });
   return format.format(formatInputAmount(amountMinor, currencyCode) as `${number}`).replace(/\s/g, " ");
 }
 

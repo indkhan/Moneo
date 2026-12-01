@@ -37,7 +37,7 @@ test("a bank transfer with one side so far, and money moved between accounts, st
     await page.goto("/money/wealth");
     await expect(page.getByRole("heading", { name: "Needs a look" })).toBeVisible({ timeout: 30_000 });
     await page.getByText(/one side so far/).click();
-    await expect(page.getByRole("listitem").filter({ hasText: "Scalable deposit" }).filter({ hasText: `EUR ${(deposit / 100).toFixed(2)}` })).toHaveCount(1);
+    await expect(page.getByRole("listitem").filter({ hasText: "Scalable deposit" }).filter({ hasText: `€${(deposit / 100).toFixed(2)}` })).toHaveCount(1);
     await shot(page, "wealth-problems");
     await page.goto("/");
     await expect(page.getByText(/one side showing so far/)).toBeVisible({ timeout: 30_000 });
@@ -65,7 +65,7 @@ test("archiving an account with money asks what happened to it, and moving it ke
   const totalBefore = await db`select sum(amount_minor)::text total from public.balance_snapshots where account_id in (${accounts[0].id},${accounts[1].id})`;
   await article.getByText("More", { exact: true }).click();
   await article.getByRole("button", { name: `Archive ${name}`, exact: true }).click();
-  await expect(article.getByText(/still holds EUR 250.00. What happens to it\?/)).toBeVisible();
+  await expect(article.getByText(/still holds €250.00. What happens to it\?/)).toBeVisible();
   await shot(page, "accounts-archive-question");
   await article.getByRole("radio", { name: "I moved it to another of my accounts" }).check();
   await article.getByRole("combobox").last().selectOption({ label: target });
@@ -74,7 +74,7 @@ test("archiving an account with money asks what happened to it, and moving it ke
   const rows = await db`select amount_minor::text,kind,transfer_id is not null linked from public.transactions where account_id in (${accounts[0].id},${accounts[1].id}) order by amount_minor`;
   expect(rows).toEqual([{ amount_minor: "-25000", kind: "transfer", linked: true }, { amount_minor: "25000", kind: "transfer", linked: true }]);
   expect(totalBefore[0].total).toBe("30000");
-  await expect(page.getByRole("textbox", { name: `Name of ${target}`, exact: true }).locator("xpath=ancestor::*[self::article or self::li or self::section][1]")).toContainText("EUR 300.00");
+  await expect(page.getByRole("textbox", { name: `Name of ${target}`, exact: true }).locator("xpath=ancestor::*[self::article or self::li or self::section][1]")).toContainText("€300.00");
 });
 
 async function seedAccount(workspace: string, name: string, minor: number) {
@@ -104,7 +104,7 @@ test("archiving as cash makes a Cash account holding the money, and gone records
   const [cash] = await db`select id from public.accounts where workspace_id=${workspace} and type='cash' and archived_at is null`;
   expect(await db`select amount_minor::text,kind,transfer_id is not null linked from public.transactions where account_id in (${toCash},${cash.id}) order by amount_minor`)
     .toEqual([{ amount_minor: "-12000", kind: "transfer", linked: true }, { amount_minor: "12000", kind: "transfer", linked: true }]);
-  await expect(page.getByRole("region", { name: "Imported and entered by hand" }).getByRole("article", { name: "Cash", exact: true })).toContainText("EUR 120.00");
+  await expect(page.getByRole("region", { name: "Imported and entered by hand" }).getByRole("article", { name: "Cash", exact: true })).toContainText("€120.00");
 
   await archive(page, goneName, "It's gone");
   expect(await db`select amount_minor::text,kind,transfer_id from public.transactions where account_id=${gone}`).toEqual([{ amount_minor: "-3400", kind: "ordinary", transfer_id: null }]);
@@ -145,18 +145,18 @@ test("a cash machine card adds the money to Cash once, counts nothing until acce
 
   await accept(await raise(4000, day(-4)), "Create Cash account and add");
   const [cash] = await db`select id from public.accounts where workspace_id=${workspace} and type='cash' and archived_at is null`;
-  await expect(await cashBalance()).toContainText("EUR 40.00");
+  await expect(await cashBalance()).toContainText("€40.00");
   const rows = await db`select amount_minor::text,kind from public.transactions where account_id=${cash.id}`;
   expect(rows).toEqual([{ amount_minor: "4000", kind: "transfer" }]);
 
   await db`insert into public.balance_snapshots(workspace_id,account_id,amount_minor,currency_code,as_of,provenance,boundary_kind,created_at) values(${workspace},${cash.id},3000,'EUR',${`${day(-1)}T08:00:00Z`},'manual','date_only',now())`;
   await accept(await raise(1500, day(-3)), "Add to cash");
-  await expect(await cashBalance()).toContainText("EUR 45.00");
+  await expect(await cashBalance()).toContainText("€45.00");
   expect(await db`select count(*)::int n from public.transactions where account_id=${cash.id}`).toEqual([{ n: 2 }]);
 
   const declined = await raise(2500, day(-2));
   await dismiss(declined);
-  await expect(await cashBalance()).toContainText("EUR 45.00");
+  await expect(await cashBalance()).toContainText("€45.00");
   expect(await db`select count(*)::int n from public.transactions where account_id=${cash.id}`).toEqual([{ n: 2 }]);
   expect(await db`select count(*)::int n from public.transactions where workspace_id=${workspace} and kind='transfer' and transfer_id is not null and description like ${`%${suffix} 2500`}`).toEqual([{ n: 0 }]);
 });

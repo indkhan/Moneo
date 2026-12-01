@@ -23,7 +23,7 @@ it("proposing a cash balance stores exact minor units and writes no snapshot", a
   const result = await proposeBalance(context, { amount: "115", currency: "EUR", asOf: "2026-10-27" });
   expect(calls).toHaveLength(0);
   expect(inserts[0]).toMatchObject({ table: "agent_proposals", row: { kind: "balance_set", payload: { accountId: wallet.id, amountMinor: "11500", currencyCode: "EUR", asOf: "2026-10-27" } } });
-  expect(result.title).toBe("Set Wallet EUR balance to EUR 115.00");
+  expect(result.title).toBe("Set Wallet EUR balance to €115.00");
 });
 
 it("names the account when several match, and refuses future dates", async () => {
@@ -55,7 +55,7 @@ it("uses the currency's only cash account, asks when several exist, and proposes
   await expect(proposeBalance(several.context, { amount: "5", currency: "EUR" })).rejects.toThrow("Name the EUR account");
   const none = fakeDb({ accounts: [bank] });
   const result = await proposeBalance(none.context, { amount: "115", currency: "EUR" });
-  expect(result.title).toBe("Create a Cash EUR account and set its balance to EUR 115.00");
+  expect(result.title).toBe("Create a Cash EUR account and set its balance to €115.00");
   expect(none.inserts[0].row).toMatchObject({ payload: { accountId: null, amountMinor: "11500" } });
 });
 

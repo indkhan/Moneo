@@ -30,10 +30,10 @@ async function render(account?: string) {
 }
 it("Home labels pooled EUR600 separately and surfaces checking EUR400 deficit/date/bill", async () => {
   const html = await render("checking");
-  expect(html).toContain("EUR 600.00");
-  expect(html).toContain("Checking funding shortfall: EUR 400.00"); expect(html).toContain("Oct 8, 2026");
+  expect(html).toContain("€600.00");
+  expect(html).toContain("Checking funding shortfall: €400.00"); expect(html).toContain("Oct 8, 2026");
   expect(html).toContain("Recurring bill");
-  expect(html).toContain("-EUR 400.00");
+  expect(html).toContain("-€400.00");
   expect(html).toContain('href="/plan?account=checking"'); expect(html).not.toContain('href="/plan"');
 });
 it("Home requires a chosen account and never silently selects savings to hide checking", async () => {
@@ -42,19 +42,19 @@ it("Home requires a chosen account and never silently selects savings to hide ch
   const missing = await render("missing");
   expect(missing).toContain('role="alert"'); expect(missing).toContain('href="/plan"');
   const savings = await render("savings");
-  expect(savings).toContain("Checking funding shortfall: EUR 400.00"); expect(savings).toContain('href="/plan?account=savings"');
+  expect(savings).toContain("Checking funding shortfall: €400.00"); expect(savings).toContain('href="/plan?account=savings"');
 });
 it("Home retains per-account reservations and donor limitation", async () => {
   const protectedInput = { ...input, accounts: [{ ...input.accounts[0], reservedMinor: 1000n }, { ...input.accounts[1], reservedMinor: 90000n }] };
   vi.mocked(evaluatePlanForWorkspace).mockResolvedValue({ sourceCoverage: buildSourceCoverage({ from: "2026-10-01", to: "2026-10-07" }, []), input: protectedInput, forecast: forecastDaily(protectedInput), available: availableToSpend(protectedInput), liquidity: accountLiquidity(protectedInput) } as Awaited<ReturnType<typeof evaluatePlanForWorkspace>>);
   const html = await render("savings");
-  expect(html).toContain("Checking funding shortfall: EUR 410.00"); expect(html).toContain("Protected funds: EUR 900.00");
-  expect(html).toContain("-EUR 310.00");
+  expect(html).toContain("Checking funding shortfall: €410.00"); expect(html).toContain("Protected funds: €900.00");
+  expect(html).toContain("-€310.00");
 });
 it("Home preserves unavailable evidence rather than displaying pooled spending", async () => {
   const unknown = { ...input, missingInputs: ["balance:checking:unreviewed"] };
   vi.mocked(evaluatePlanForWorkspace).mockResolvedValue({ sourceCoverage: buildSourceCoverage({ from: "2026-10-01", to: "2026-10-07" }, []), input: unknown, forecast: forecastDaily(unknown), available: availableToSpend(unknown), liquidity: accountLiquidity(unknown) } as Awaited<ReturnType<typeof evaluatePlanForWorkspace>>);
-  const html = await render("checking"); expect(html).toContain("unreviewed"); expect(html).not.toContain("EUR 600.00");
+  const html = await render("checking"); expect(html).toContain("unreviewed"); expect(html).not.toContain("€600.00");
 });
 
 it("chosen-account spending respects a separately owned workspace buffer", async () => {
@@ -62,8 +62,8 @@ it("chosen-account spending respects a separately owned workspace buffer", async
   try {
     vi.mocked(evaluatePlanForWorkspace).mockResolvedValue({ sourceCoverage: buildSourceCoverage({ from: "2026-10-01", to: "2026-10-07" }, []), input, forecast: forecastDaily(input), available: availableToSpend(input), liquidity: accountLiquidity(input), preferences: { spending_account_id: null }, preferencesVersion: 0 } as Awaited<ReturnType<typeof evaluatePlanForWorkspace>>);
     const html = await render("savings");
-    expect(html).toContain("Workspace buffer: EUR 100.00");
-    expect(html).toContain("EUR 500.00");
-    expect(html).toContain("Checking funding shortfall: EUR 400.00");
+    expect(html).toContain("Workspace buffer: €100.00");
+    expect(html).toContain("€500.00");
+    expect(html).toContain("Checking funding shortfall: €400.00");
   } finally { input.workspaceBufferMinor = 0n; }
 });

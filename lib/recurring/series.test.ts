@@ -10,10 +10,10 @@ describe("recurring review helpers", () => {
   });
 
   it("formats signed minor units without floats", () => {
-    expect(formatMoney("-1099", "EUR")).toBe("−EUR 10.99");
-    expect(formatMoney(2500n, "USD")).toBe("USD 25.00");
-    expect(formatMoney(2500n, "JPY")).toBe("JPY 2500");
-    expect(formatMoney("-9007199254740993", "EUR", "de-DE")).toBe("−EUR 90.071.992.547.409,93");
+    expect(formatMoney("-1099", "EUR")).toBe("−€10.99");
+    expect(formatMoney(2500n, "USD")).toBe("$25.00");
+    expect(formatMoney(2500n, "JPY")).toBe("¥2500");
+    expect(formatMoney("-9007199254740993", "EUR", "de-DE")).toBe("−90.071.992.547.409,93 €");
   });
 
   it("maps detector confidence to assumption percent", () => {

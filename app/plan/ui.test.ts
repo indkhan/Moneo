@@ -28,7 +28,7 @@ it("names a history row and says what its undo would restore", () => {
   const base = { category_id: "food", currency_code: "EUR", limit_minor: "10000", enabled: true, rollover: false, rollover_from: "2026-11-01" };
   expect(planningTitle(base, new Map([["food", "Food"]]))).toBe("Food (EUR)");
   expect(planningTitle({ name: "Rent" })).toBe("Rent");
-  expect(planningChange(base, { ...base, limit_minor: "20000" })).toBe("EUR 100.00 → EUR 200.00");
+  expect(planningChange(base, { ...base, limit_minor: "20000" })).toBe("€100.00 → €200.00");
   expect(planningChange(base, { ...base, enabled: false, rollover: true })).toBe("Disabled, Rollover on");
-  expect(planningChange(null, base)).toBe("EUR 100.00");
+  expect(planningChange(null, base)).toBe("€100.00");
 });
