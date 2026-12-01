@@ -1,0 +1,200 @@
+Continue where you left off.
+
+---
+
+<task-notification>
+<task-id>a014deeee4674ed47</task-id>
+<tool-use-id>toolu_012vHHemWhaNpNn7ENjZwPz3</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\57be70b2481e57a4\8ac27def-0ffa-4117-b144-45f24e6dedd3\tasks\a014deeee4674ed47.output</output-file>
+<status>completed</status>
+<summary>Agent "Phase 2c: AI cards suggested size" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>PR 2c is done and committed on `t3/home-grid-ai-widgets`. All required checks pass, with one exception: `e2e/home-dashboard.gated.spec.ts` fails on a production build (details under Checks). Nothing is pushed.
+
+**Commits**
+- e3528e1f Render AI cards once, without a size letter, and keep old modules on theirs
+- 977ef15a Teach the card designer to build whole widgets from ranked parts and suggest a size
+- 954b0409 Let the artifact chat suggest and change a card's Home size
+- 42bef430 Build preset cards from ranked parts with a suggested size
+- 4a11a778 Look at AI cards from their smallest to their largest size and say what each shows
+- 2a48e9c1 Resize a card in its artifact preview on the Home grid instead of picking a letter
+- 477b9377 Show the card preview at Home's column width with the grid's gaps drawn, and tell the app guide how card sizes work now
+- 9120f652 List resize_card in the feature map
+- 478a1268 Check in the browser that a card lands on Home at its suggested size and takes a size the AI or the owner picks
+
+**What is done**
+- **Rendering:** new card modules are `Card({ data, params })`. Old modules go through one adapter that passes `legacy_size` as `size` on the server and in the browser rerun. Drafts, the card API, `renderCard` and the draft preview no longer take a size letter. `lib/cards/sizes.ts` is deleted.
+- **Writing versions:** every new version sets `suggested_w/h`.
+  - `write_card` and `card_preset` take an optional `suggested`. A content-only edit keeps the size of the version it came from.
+  - The new `resize_card`, and resizing by hand in the preview, both save a version that copies the code with the label "Resized to 8×4".
+- **Designer prompt:** rewritten around `Kit.Part`, `Kit.List` modes and `export const suggested = { w, h, why }`. It is about 800 characters longer than before; there is no budget test for it, and the system-prompt budget test still passes.
+- **Presets:** built from parts with a suggested size and no size branching. `limit` is now the full-view cap, and the chat reports the source row count and that cap.
+- **Screenshot review:** smallest, suggested and 12×8 in dark, suggested in light, and phone width. The chat gets a `fits` line per size from the `data-shown`/`data-total`/`data-folded` attributes and the hidden-part markers.
+- **Artifact Home card tab:** resizable preview with a size bar, Reset to suggested, and a "Home shows it at …" note. Add to Home and Update on Home use the atomic publish.
+
+**Decisions**
+- The designer declares its suggestion as a module export, which the check reads and validates.
+- "Reset to suggested" goes back to the newest version on this branch that wasn't a resize.
+- The preview uses an 88 px column (Home's width at about 1360 px) and scrolls sideways when the pane is narrower.
+- Hand-resized versions have no `request_id`, so every chat branch sees them.
+- The AI resize in the e2e test is simulated by inserting the version from the mocked `/api/chat` route.
+- I removed `setCardWidth`/`setWidgetCellsSafely`, which nothing uses now. `CardRow` in `lib/cards/render.ts` was already unused; I left it.
+- Port 3100 had a dev QA server from this worktree that kept failing with "Jest worker" errors; I stopped it and restarted my own.
+
+**Checks**
+- Lint, typecheck, build, `check:bundle` and `test:db` (21 tests) all pass.
+- `npm test`: one failure in `calendar.property.test` during the full run; that file passes on its own.
+- `artifact-home` and `artifact-card-sliders` specs pass in dev and production. `home-dashboard` passes in dev (the default) but fails on a production build: Next prefetches `/ai/agents` during the resize step, and the phone scroll check fails. I did not compare against the commit before this PR to confirm it fails there too.
+
+**Not done:** dropping the old columns (that is 2d).
+
+Screenshots are in `C:/Users/mgsuk/.t3/worktrees/Moneo/t3-9bce1349-5de9b1e18056f9cc/.qa/shots/phase-2c/`. They cover Home and the artifact Home card tab in light, dark and mobile, plus a phone view of the card preview. The card looks like a built-in widget, and folds hidden rows into "Other" on Home, on phone and in the preview.</result>
+<usage><subagent_tokens>388845</subagent_tokens><tool_uses>46</tool_uses><duration_ms>905553</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>a982592db835b55fe</task-id>
+<tool-use-id>toolu_01NeL31fKr9gMkwdbmDjwMit</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\57be70b2481e57a4\8ac27def-0ffa-4117-b144-45f24e6dedd3\tasks\a982592db835b55fe.output</output-file>
+<status>completed</status>
+<summary>Agent "Read-only review of branch diff" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I found 12 issues, most severe first. None is critical. The migrations are sound on the desktop upgrade path (0003 backfill, then 0001 drop, then 0002). That covers grants, RLS, invoker functions and lock order. Each finding below was checked against the code at HEAD.
+
+1. **Pins and hides are deleted by the current render, not by the published version.** `components/cards/card-view.tsx:269` reports the part ids of the tree that is on screen now, which depends on sliders, toggles and data. `app/home-grid.tsx` `persist` then prunes with `homeCustom(..., known.current)`. Scenario: a card shows `chart` only when a toggle is on. The owner pins `chart`, turns the toggle off, then moves any widget, and the pin is deleted. The plan says to drop an override only when a newly published version lacks the part. Fix: prune when publishing, using the published tree's ids, or prune only for ids the published version never declares.
+
+2. **Undo of a move, reset or customize brings back the whole old layout.** In `app/home-grid.tsx`, `undoable` calls `change(before)`. `add()` sets no notice, so the old Undo stays on screen. Scenario: move A, add B, click Undo, and B is silently hidden again. Fix: have `add()` replace the notice, or make Undo apply only its own change, the way `hide`'s Undo already does using `currentLayout`.
+
+3. **Hiding a card loses its size and customizations for good.** `hide()` deletes cells and custom, and `writeLayout` (`app/dashboard-actions.ts`, `kept`) drops custom for any key not in `items`. Once another notice replaces the Undo, adding the card back brings back neither. Fix: keep custom and cells for published cards that are hidden, or accept this and say so in the plan.
+
+4. **The backfill now has no test.** Commit `3e18179a` removed the live test of `legacy_home_cells`, which the plan requires (no row, cards missing from `items`, hidden built-ins, malformed entries). The desktop upgrade still runs that backfill. Fix: seed old-shape rows partway through a replay in `supabase/tests/migrations.mjs`, using `migration-replay.mjs`, and check the cells after 0003.
+
+5. **Keyboard resize in the artifact preview saves a version on every key press.** In `app/ai/artifacts/[id]/card-resizer.tsx`, `resizeKey` calls `save` on each arrow key. Each press inserts an append-only "Resized to…" version, and `disabled={pending}` takes keyboard focus off the handle. Fix: hold the size while keys are pressed and save once on keyup, blur or Enter; use `aria-disabled` so focus stays.
+
+6. **Reset goes beyond the plan.** `reset()` in `app/home-grid.tsx` sets `custom: {}`, which clears every card's pins, chart type and colour. It also keeps only cards already in `items`, so published cards that were hidden stay hidden. The plan says reset "keeps published cards at their suggested sizes". Fix: decide both points with the owner.
+
+7. **The "Other" row is missing one guard from the plan.** `canFold` in `lib/cards/fit.ts` checks one currency, typed minor units and that all or no rows have a share. It does not check the plan's "share bars have no shared total". `foldRows` hides a bad total behind `Math.min(1, …)`. Separately, the Other row in `card-view.tsx` drops `signed`, so it loses the +/− colour its neighbours have. The BigInt sum itself is correct.
+
+8. **The first edit of an old card breaks if the model keeps the old code.** `write_card` sends the old source, which reads `size`, but `saveCard` saves `legacy_size: null` (`lib/ai/artifact-agent.ts:239`). If the model keeps any `size ===` branches, they quietly get `undefined`, and `checkCard` does not catch it. Fix: reject compiled modules that read the `size` prop, or keep `legacy_size` until the code no longer uses it.
+
+9. **Home loads every version of every published card.** In `app/page.tsx`, the `pinnedPromise` query embeds `artifact_card_versions(version, suggested_w, suggested_h)` with no filter, and the number of rows grows with each AI edit. Fix: fetch only the published version.
+
+10. **Leftover dead code.** `lib/cards/render.ts:17` still exports `CardRow` with `size: string`, which nothing uses and which refers to the dropped column. Delete it.
+
+11. **The public docs are out of date.** `docs/artifacts-deep-dive.html:244` and `:409` still say "S · M · L · XL" and "renders at S M L XL".
+
+12. **Two tests check wording.** `lib/cards/cards.test.ts` (the `rowCoverage` sentences) and `lib/ai/artifact-agent.test.ts` (the `fits` lines) assert whole sentences, which AGENTS.md's test guidance rules out. Fix: assert the structured counts (shown, total, folded).
+
+**Checked and fine:**
+- The migrations are plain SQL and need no missing extension.
+- Column-level UPDATE privilege is enough for `select … for update` on `artifact_cards`. Dropping `size` takes its grant with it.
+- `card_suggested_cells` is replaced before the column drop, and its body no longer reads `size`.
+- Publish and unpublish lock the card, then the layout, so they can't deadlock with layout saves.
+- The checks on the expected published version and layout version are correct.
+- Zod and postcss stay out of client bundles. `tree.ts` is loaded only lazily, from `local.ts`.
+- The old-size adapter passes `legacy_size` on both the server and the browser rerun, and resized versions copy it.</result>
+<usage><subagent_tokens>199570</subagent_tokens><tool_uses>33</tool_uses><duration_ms>382329</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>a76c9ec8b113a3cc5</task-id>
+<tool-use-id>toolu_01KK5fsePT36BRGNieXzrbFp</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\57be70b2481e57a4\8ac27def-0ffa-4117-b144-45f24e6dedd3\tasks\a76c9ec8b113a3cc5.output</output-file>
+<status>completed</status>
+<summary>Agent "Fix UI and test problems" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>I've committed fixes for items 1–7 on `t3/home-grid-ai-widgets`. Item 8 didn't fail in five full `npm test` runs, so I left it alone. The three Playwright specs pass on both dev and a production build (8/8 each), and every other check passes.
+
+**Commits** (no trailers, as the brief says):
+- `59b36b68` Give the artifact Home spec the AI access to accounts it reads
+- `4d8278fe` Never draw a built-in Home widget taller than its content
+- `466bd2df` Show every Home widget across the full width on a phone
+- `c4ec1dbe` Let an account's status line wrap instead of cutting it mid-word
+- `43ee3cbc` Cut rows only from feeds, and put "N of M" right under the last row
+- `80b96b3b` Keep the Customize panel clear of the Undo notice
+- `263d1a33` Let a swipe scroll Home straight after a drag, and check resizing for card fetches only
+
+**What was wrong and what changed:**
+1. **Tall built-ins:** each built-in now reports how many rows its whole content needs, and Home never draws it taller. The resize handle stops there and the packing closes the gap, so empty states shrink to fit. New defaults that fill both columns evenly with data: Weekly briefing 8×6, Budgets 4×6, Agent team and History 12×4. Agent tiles now fill the width.
+2. **Phone:** every widget is full width, in desktop order, at desktop height. Half a phone is about 172 px, but the smallest any widget can be on desktop is 3 columns, about 288 px, so half width always broke something. The unit test checks that rule rather than a fixed number.
+3. **Accounts row:** the status line now wraps instead of cutting mid-word, and "Balance unknown" is a quiet note rather than a monospaced amount.
+4. **"3 of 7" on Agent team:** rows are now cut only from lists marked as feeds (Coming up, Accounts, Budgets, Goals, Recent transactions). Weekly briefing used to hide findings with nowhere to see them; it now grows to show them all. The "N of M →" link sits right under the last row shown.
+5. **Not a code regression; both were QA data:**
+   - The "Latest transactions" card was seeded with a module that read `data` without taking it as a parameter. The real build path already runs the module and would report that error.
+   - "Accounts: undefined" came from the QA workspace having AI access turned off for every data type since 26 Nov, so the query returned an error object. The spec now turns on access to accounts for its run and restores the setting afterwards.
+6. **Playwright on a production build:**
+   - The no-fetch check now watches only card data requests and Home reloads, so Next prefetching `/ai/agents` no longer fails it.
+   - Phone scroll: for its 200 ms drop animation, the drag overlay was a fixed box that swallowed touches, so a swipe started straight after a drop didn't scroll. The overlay now ignores pointer and touch input. The phone test passed nine runs in a row after the fix.
+7. **Customize vs Undo:** on desktop the panel stops above the Undo notice; on a phone it floats above the notice and the bottom bar. Undo is clickable on both.
+8. **`calendar.property.test`:** its property check uses a fixed seed, and neither the test nor `calendar.ts` changed on this branch. The one failure was most likely a timeout under load.
+
+**Decisions:**
+- I edited the not-yet-merged migration `202611280003` so the backfill uses the new built-in defaults.
+- A built-in can't be resized taller than its content. Height left over is now under one 68 px grid step.
+
+**Not addressed:**
+- The cash-flow and Monthly spending charts look flat. That comes from the QA data (5,000 transactions from a controlled-cash import, all dated 1 Sep), not this branch.
+- With the seeded AI cards there is one small gap at the bottom right, from the order I seeded. Built-ins alone pack evenly.
+- The QA server was stopped by its time limit twice. Both were my own processes and I restarted it. Nothing is running now.
+
+**QA workspace:** three accounts with balances, six months of categorised spending, six upcoming bills and four budgets. It also has four published AI cards built from real queries: Spending this month, Monthly spending, Latest transactions and Emergency fund.
+
+**Checks:** `npm test`, `npm run lint`, `npm run typecheck`, `npm run build` and `npm run check:bundle` (`/` at 213 of 223 KB) all pass. The layout-shift spec (`home-performance`) also passes on a production build.
+
+Screenshots are in `C:\Users\mgsuk\.t3\worktrees\Moneo\t3-9bce1349-5de9b1e18056f9cc\.qa\shots\final\`: Home in light, dark and mobile, plus the artifact Home card tab.</result>
+<usage><subagent_tokens>323053</subagent_tokens><tool_uses>168</tool_uses><duration_ms>2657833</duration_ms></usage>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>a76c9ec8b113a3cc5</task-id>
+<tool-use-id>toolu_016i6YD4vCBaUFMnWXhXXJ83</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\57be70b2481e57a4\8ac27def-0ffa-4117-b144-45f24e6dedd3\tasks\a76c9ec8b113a3cc5.output</output-file>
+<status>completed</status>
+<summary>Agent "Fix UI and test problems" finished</summary>
+<note>A task-notification fires each time this agent stops with no live background children of its own. The user can send it another message and resume it, so the same task-id may notify more than once.</note>
+<result>All 11 review findings are fixed on `t3/home-grid-ai-widgets`, one commit each, plus one extra commit to fix a flaky spec. Every check passes, and the three specs pass on both dev and a production build.
+
+**Commits** (no trailers):
+- `94a48e33` Keep a pin or hide on a card part that a switch is hiding right now (1)
+- `5b744383` Undo only the last change on Home, and let adding a widget be undone (2)
+- `dd374225` Keep a hidden AI card's size and choices so adding it back restores them (3)
+- `93de0088` Bring every published AI card back on Reset Home layout (6)
+- `1197cfa1` Check the Home cells backfill on old-shape layouts in the migration replay (4)
+- `a0c7913c` Save one resized version per key press in the card preview, and keep focus while saving (5)
+- `a6266171` Wait for Home to hydrate before opening a card's menu in the artifact Home spec
+- `931e52a7` Fold rows into Other only when their bars are shares of one total, and keep Other's sign colour (7)
+- `4d304edb` Refuse a written card that still reads the old size prop (8)
+- `e66c98f3` Load only the published version of each Home card for its suggested size (9)
+- `08b7c99a` Describe card sizing on the Home grid in the artifacts deep dive, and drop an unused type (10)
+- `b80e235c` Test card coverage and per-size fits by their counts, not their sentences (11)
+
+**Decisions:**
+- **1:** Overrides are pruned against the part ids the published version declares as plain strings in its compiled code, plus the parts it has drawn. A part whose id is built at run time (like `"row" + index`) still counts only once drawn. The Customize panel now edits the stored choices rather than a filtered copy.
+- **2:** Adding a widget now gets its own Undo notice, which replaces the previous one. Undo for move, hide, add and customize reverts only that change against the current layout. Reset's Undo restores the old layout whole, since any later change replaces its notice first. I updated the home-dashboard spec to check that adding B then pressing Undo removes B and leaves Goals hidden.
+- **3:** Cells and choices are kept for every published card, shown or hidden, and dropped once the card is no longer published.
+- **4:** The replay seeds old-shape rows, applies migration 0003 inside a savepoint, checks the cells, then rolls back and replays normally. Workspaces had to come from the auth-user trigger. I confirmed the check fails when an expected value is wrong.
+- **5:** Arrow keys hold the size; it saves once on key up, Enter or blur, and the handle uses `aria-disabled` so focus stays.
+- **7:** Rows fold into Other only when their shares add up to 1 or less (0.1% tolerance). The card designer prompt now says a breakdown's share is the row's part of the total. The `bar_list` preset never folded (it has no typed minor units), so I left it unchanged.
+- **8:** I chose to reject. The card check runs the module with a hidden `size` property that throws when read, with a clear message to the model; spreading props still works. The check applies only when a card is written, so existing cards on Home are unaffected.
+- **9:** Two queries now: the published cards, then only their published versions.
+- **Extra commit:** the artifact Home spec failed about half the time because it clicked the card menu before the page hydrated. It now waits for the page to load and the card content to show. It then passed 3 runs in a row, plus the full runs.
+
+**Check results:**
+- `npm test`, `npm run lint` and `npm run typecheck` pass.
+- `npm run test:db` passes: replay of 156 migrations including the new backfill check, plus 14 live test files.
+- `npm run build` and `npm run check:bundle` pass (`/` at 213 of 223 KB).
+- The three specs (home-dashboard, artifact-home, artifact-card-sliders) pass 8/8 in dev and 8/8 on a production build.
+
+**Visual:**
+- Home screenshots are in `C:\Users\mgsuk\.t3\worktrees\Moneo\t3-9bce1349-5de9b1e18056f9cc\.qa\shots\final2\`.
+- The Customize and Undo check, with Undo clickable on desktop and phone, is in `C:\Users\mgsuk\AppData\Local\Temp\claude\57be70b2481e57a4\8ac27def-0ffa-4117-b144-45f24e6dedd3\scratchpad\cust2-desktop.png` and `C:\Users\mgsuk\AppData\Local\Temp\claude\57be70b2481e57a4\8ac27def-0ffa-4117-b144-45f24e6dedd3\scratchpad\cust2-phone.png`.
+
+The QA workspace is re-seeded with built-ins and four AI cards. Agent team now shows "Review 5 spending limits" because an agent-team run (not started by me) finished in the QA workspace during the spec runs. No QA server is left running.</result>
+<usage><subagent_tokens>431743</subagent_tokens><tool_uses>254</tool_uses><duration_ms>4427800</duration_ms></usage>
+</task-notification>
