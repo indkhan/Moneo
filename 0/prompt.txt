@@ -1,0 +1,7 @@
+<task-notification>
+<task-id>b29udomk7</task-id>
+<tool-use-id>toolu_01Vyp1LEcnNne2fVNHLh5rT9</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\871d766748708385\65924e85-6abd-4cb7-a131-6f3e268aed68\tasks\b29udomk7.output</output-file>
+<status>failed</status>
+<summary>Background command "Run QA dev server" failed with exit code 1</summary>
+</task-notification>
