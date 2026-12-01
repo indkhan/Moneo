@@ -17,33 +17,33 @@
   --animate-orb-breathe: orb-breathe 4.5s ease-in-out infinite;
   @keyframes orb-spin { to { transform: rotate(360deg); } }
   @keyframes orb-breathe { 50% { transform: scale(1.05); } }
-  --color-background: light-dark(#f4f3ee, #0f1011);
-  --color-card: light-dark(#ffffff, #16171a);
+  --color-background: light-dark(#f4f3ee, #08090a);
+  --color-card: light-dark(#ffffff, #111214);
   --color-foreground: light-dark(#141413, #eeece6);
-  --color-muted: light-dark(#ecebe5, #1d1e22);
+  --color-muted: light-dark(#ecebe5, #1a1b1f);
   --color-muted-foreground: light-dark(#5c5d58, #a3a39e);
   --color-subtle: light-dark(#6b6c66, #85867f);
-  --color-border: light-dark(#e2e0d8, #24262a);
+  --color-border: light-dark(#e2e0d8, #212328);
   --color-input: light-dark(#d6d4cc, #2a2c30);
-  --color-primary: light-dark(#141413, #cbf26b);
-  --color-primary-foreground: light-dark(#ffffff, #0f1011);
-  --color-accent: light-dark(#ecebe5, #1d1e22);
+  --color-primary: light-dark(#141413, #c8f542);
+  --color-primary-foreground: light-dark(#ffffff, #08090a);
+  --color-accent: light-dark(#ecebe5, #1a1b1f);
   --color-accent-foreground: light-dark(#141413, #eeece6);
-  --color-brand: light-dark(#4a6400, #cbf26b);
-  --color-lime: #cbf26b;
-  --color-ai: light-dark(#5b45c9, #b8a6ff);
-  --color-ai-soft: light-dark(#f1eeff, #1a1922);
-  --color-ai-border: light-dark(#d6cffb, #3d3760);
+  --color-brand: light-dark(#4a6400, #c8f542);
+  --color-lime: #c8f542;
+  --color-ai: light-dark(#5b45c9, #a993ff);
+  --color-ai-soft: light-dark(#f1eeff, #17142a);
+  --color-ai-border: light-dark(#d6cffb, #3f3573);
   --color-chart-out: light-dark(#a9aaa3, #5b5d62);
-  --color-chart-input: light-dark(#2a78d6, #3987e5);
-  --color-chart-output: light-dark(#eb6834, #d95926);
-  --color-sidebar: light-dark(#f4f3ee, #0f1011);
-  --color-success: light-dark(#3f6b00, #cbf26b);
-  --color-success-soft: light-dark(#f0f7dc, #1c2410);
-  --color-warning: light-dark(#a8441c, #ff9a76);
-  --color-warning-soft: light-dark(#fff1ea, #2a1b14);
-  --color-danger: light-dark(#b42318, #ff7a6b);
-  --color-danger-soft: light-dark(#fef3f2, #2e1614);
+  --color-chart-input: light-dark(#2a78d6, #3d8bff);
+  --color-chart-output: light-dark(#eb6834, #ff6a2e);
+  --color-sidebar: light-dark(#f4f3ee, #08090a);
+  --color-success: light-dark(#3f6b00, #c8f542);
+  --color-success-soft: light-dark(#f0f7dc, #192509);
+  --color-warning: light-dark(#a8441c, #ff8f5c);
+  --color-warning-soft: light-dark(#fff1ea, #2c170c);
+  --color-danger: light-dark(#b42318, #ff5f4c);
+  --color-danger-soft: light-dark(#fef3f2, #2f120e);
 
   /* Status shades pages already use follow the theme instead of a fixed palette. */
   --color-red-700: var(--color-danger);
@@ -68,6 +68,27 @@ body {
   font-feature-settings: "ss01";
   /* Landscape phones: keep content out from under the notch (viewport-fit=cover). */
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(55% 45% at 90% -5%, light-dark(transparent, rgb(169 147 255 / 0.14)), transparent 70%),
+    radial-gradient(50% 45% at 5% 105%, light-dark(transparent, rgb(200 245 66 / 0.1)), transparent 70%),
+    radial-gradient(130% 100% at 50% 35%, transparent 50%, light-dark(transparent, rgb(0 0 0 / 0.7)) 100%);
+}
+
+@layer components {
+  .bg-card { background-image: linear-gradient(to bottom, light-dark(transparent, rgb(255 255 255 / 0.045)), transparent 50%); }
+  .border.bg-card { box-shadow: inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / 0.08)), 0 30px 70px -30px light-dark(transparent, rgb(0 0 0 / 0.8)); }
+  :is(a, button).bg-primary { box-shadow: 0 0 28px -8px light-dark(transparent, rgb(200 245 66 / 0.55)); }
+  .glow { filter: drop-shadow(0 0 6px light-dark(transparent, color-mix(in srgb, currentColor 70%, transparent))); }
+  .glow-bar { box-shadow: 0 0 12px light-dark(transparent, color-mix(in srgb, currentColor 60%, transparent)); }
+  nav [aria-current="page"] svg { color: var(--color-brand); filter: drop-shadow(0 0 6px light-dark(transparent, rgb(200 245 66 / 0.5))); }
 }
 
 /* Shared type from the design: display page titles, mono eyebrows and big display figures. */
@@ -148,7 +169,7 @@ main select { min-width: 0; max-width: 100%; }
 .ai-code { border: 1px solid var(--color-border); border-radius: 12px; overflow: hidden; margin-block: 16px; }
 .ai-code-header { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--color-muted); color: var(--color-muted-foreground); font: 10px/1.6 var(--font-mono); }
 .ai-code-header button { color: var(--color-brand); cursor: pointer; }
-.ai-code pre { background: #0f1011; color: #d6d4ce; padding: 16px; overflow-x: auto; font: 12px/1.75 var(--font-mono); }
+.ai-code pre { background: #08090a; color: #d6d4ce; padding: 16px; overflow-x: auto; font: 12px/1.75 var(--font-mono); }
 .ai-table { overflow-x: auto; margin-block: 16px; }
 .ai-table table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .ai-table td,.ai-table th { padding: 9px; border-bottom: 1px solid var(--color-border); text-align: left; }
