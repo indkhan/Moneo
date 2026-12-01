@@ -29,7 +29,7 @@ export function NetWorthChart({ points, label, markers = [], byDate = false, fil
       onPointerMove={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())} onPointerDown={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())}>
       <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity={0.3} /><stop offset="100%" stopColor="currentColor" stopOpacity={0} /></linearGradient></defs>
       <polygon points={`0,${HEIGHT} ${line} ${WIDTH},${HEIGHT}`} fill={`url(#${gradient})`} />
-      <polyline points={line} className="glow" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <polyline points={line} pathLength={1} className="glow draw-in" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       {points.map((point, index) => point.uncertain ? <line key={point.date} data-uncertain="true" x1={x(index)} x2={x(index)} y1={0} y2={HEIGHT} stroke="var(--color-warning)" strokeOpacity={0.45} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" /> : null)}
       {active !== null && <line x1={x(active)} x2={x(active)} y1={0} y2={HEIGHT} stroke="var(--color-muted-foreground)" strokeOpacity={0.5} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
     </svg>
