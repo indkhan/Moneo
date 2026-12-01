@@ -8,7 +8,7 @@ export type HoldingRow = ReturnType<typeof holdingRows>[number];
 
 const holdingDetail = () => import("@/components/scalable-holding-detail").then(({ ScalableHoldingDetail }) => function renderHolding(view: HoldingView) { return <ScalableHoldingDetail view={view} />; });
 const portfolioHistory = () => import("@/components/scalable-value-history").then(({ ValueHistory }) => function renderPortfolio(view: ValueHistoryView) { return <ValueHistory view={view} label="Scalable portfolio value by day" />; });
-const GAIN = { up: "text-success", down: "text-danger", flat: "text-muted-foreground" };
+const GAIN = { up: "text-success bg-success-soft", down: "text-danger bg-danger-soft", flat: "text-muted-foreground bg-muted" };
 
 type State = { status: "loading" } | { status: "ready"; content: ReactNode } | { status: "error"; message: string };
 
@@ -50,7 +50,7 @@ export function ScalableHoldings({ holdings, version }: { holdings: HoldingRow[]
       {holdings.map(holding => <Disclosure key={holding.id} label={`${holding.name}: history and details`} summary={<>
         <span className="min-w-0 flex-1"><span className="block truncate font-medium">{holding.name}</span><span className="block text-xs text-muted-foreground">{holding.position}</span></span>
         <span className="shrink-0 text-right"><span className="block font-mono tabular-nums">{holding.value}</span>
-          {holding.gain && <span className={`block font-mono text-xs tabular-nums ${GAIN[holding.gain.direction]}`}>{holding.gain.text}</span>}</span>
+          {holding.gain && <span className={`mt-0.5 ml-auto block w-fit rounded px-1.5 py-px font-mono text-xs tabular-nums ${GAIN[holding.gain.direction]}`}>{holding.gain.text}</span>}</span>
       </>}>
         <Loaded key={version} url={`/api/scalable/holdings/${holding.id}`} view={holdingDetail} />
       </Disclosure>)}
