@@ -1,0 +1,11 @@
+<task-notification>
+<task-id>bawgjimpb</task-id>
+<tool-use-id>toolu_01X3C1hWHRqJuBxbL9FAofhA</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\871d766748708385\65924e85-6abd-4cb7-a131-6f3e268aed68\tasks\bawgjimpb.output</output-file>
+<status>failed</status>
+<summary>Background command "Run QA dev server" failed with exit code 1</summary>
+</task-notification>
+
+---
+
+sure go ahead and open all the prs
