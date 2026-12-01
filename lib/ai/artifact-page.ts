@@ -7,9 +7,9 @@ export const artifactFrameCsp = (origin: string) => `${pageCsp(origin)}; frame-s
 
 export type ArtifactTheme = "light" | "dark";
 
-const PALETTE: Record<string, [light: string, dark: string]> = { bg: ["#f4f3ee", "#0f1011"], card: ["#fff", "#16171a"], fg: ["#141413", "#eeece6"], muted: ["#5c5d58", "#a3a39e"],
-  border: ["#e2e0d8", "#24262a"], accent: ["#4a6400", "#cbf26b"], positive: ["#3f6b00", "#cbf26b"], negative: ["#b42318", "#ff7a6b"],
-  "chart-1": ["#4a6400", "#cbf26b"], "chart-2": ["#6d5bd0", "#a99bff"], "chart-3": ["#0e7490", "#67d4e8"], "chart-4": ["#b45309", "#fbbf6b"], "chart-5": ["#9d174d", "#f9a8c9"] };
+const PALETTE: Record<string, [light: string, dark: string]> = { bg: ["#f4f3ee", "#08090a"], card: ["#fff", "#111214"], fg: ["#141413", "#eeece6"], muted: ["#5c5d58", "#a3a39e"],
+  border: ["#e2e0d8", "#212328"], accent: ["#4a6400", "#c8f542"], positive: ["#3f6b00", "#c8f542"], negative: ["#b42318", "#ff5f4c"],
+  "chart-1": ["#4a6400", "#c8f542"], "chart-2": ["#6d5bd0", "#a993ff"], "chart-3": ["#0e7490", "#67d4e8"], "chart-4": ["#b45309", "#fbbf6b"], "chart-5": ["#9d174d", "#f9a8c9"] };
 const palette = (side: 0 | 1) => Object.entries(PALETTE).map(([name, colours]) => `--moneo-${name}:${colours[side]}`).join(";");
 const tokens = (theme?: ArtifactTheme) => `:root{--moneo-font:ui-sans-serif,system-ui,sans-serif;--moneo-mono:ui-monospace,Consolas,monospace;${palette(theme === "dark" ? 1 : 0)}}`
   + (theme ? "" : `@media (prefers-color-scheme:dark){:root{${palette(1)}}}`);

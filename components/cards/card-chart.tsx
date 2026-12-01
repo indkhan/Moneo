@@ -93,7 +93,7 @@ export function CardChart({ type, labels, series, stacked, axis, currency, minor
               <defs><linearGradient id={`${gradient}-${seriesIndex}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={colors[seriesIndex]} stopOpacity={0.22} /><stop offset="100%" stopColor={colors[seriesIndex]} stopOpacity={0} /></linearGradient></defs>
               <polygon points={`${x(0)},${h} ${points} ${x(item.values.length - 1)},${h}`} fill={`url(#${gradient}-${seriesIndex})`} />
             </>}
-            <polyline points={points} fill="none" stroke={colors[seriesIndex]} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            <polyline points={points} className="glow" style={{ color: colors[seriesIndex] }} fill="none" stroke={colors[seriesIndex]} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </g>;
         })}
         {active !== null && type !== "bar" && <line x1={x(active)} x2={x(active)} y1={0} y2={h} stroke="var(--color-muted-foreground)" strokeOpacity={0.5} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
