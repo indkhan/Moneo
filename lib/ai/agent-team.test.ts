@@ -57,7 +57,7 @@ describe("anomaly hunter", () => {
       row(22, "2026-10-05", "Monthly account fee", -500n), row(23, "2026-10-06", "LAPTOP STORE", -150000n)];
     const findings = anomalyFindings(rows, "2026-10-16");
     expect(findings.map(item => item.conflictKey)).toEqual(expect.arrayContaining([`duplicate:${id(20)}:${id(21)}`, "fees:EUR", `large:${id(23)}`]));
-    expect(findings.find(item => item.conflictKey === "fees:EUR")!.evidence.facts[0].value).toBe("EUR 5.00");
+    expect(findings.find(item => item.conflictKey === "fees:EUR")!.evidence.facts[0].value).toBe("€5.00");
   });
 });
 
@@ -96,10 +96,10 @@ describe("lead merge", () => {
 });
 
 describe("insight writer", () => {
-  const facts = { headline: ["Analysed 120 transactions."], findings: ["fees cost EUR 5.00"], actions: ["3 categorizations"] };
+  const facts = { headline: ["Analysed 120 transactions."], findings: ["fees cost €5.00"], actions: ["3 categorizations"] };
   it("falls back to a deterministic briefing and rejects unverified numbers", () => {
     expect(deterministicBriefing(facts)).toContain("Analysed 120 transactions.");
-    expect(verifiedBriefing("You paid EUR 5.00 in fees across 120 transactions.", facts)).not.toBeNull();
-    expect(verifiedBriefing("You could save EUR 40.00 a month.", facts)).toBeNull();
+    expect(verifiedBriefing("You paid €5.00 in fees across 120 transactions.", facts)).not.toBeNull();
+    expect(verifiedBriefing("You could save €40.00 a month.", facts)).toBeNull();
   });
 });

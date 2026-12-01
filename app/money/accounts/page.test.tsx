@@ -41,7 +41,7 @@ async function render(options?: Parameters<typeof AccountsPage>[0]) {
 
 it("lists balances with as-of date, trend, rename suggestion, balance update and undo", async () => {
   const html = await render();
-  expect(html).toContain("EUR 115.00");
+  expect(html).toContain("€115.00");
   expect(html).toContain("2026-10-10");
   expect(html).toContain("<polyline");
   expect(html).toContain('name="name" value="Revolut Current"');

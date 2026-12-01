@@ -30,7 +30,7 @@ describe("deterministic evidence-backed insights", () => {
       missingInputs: ["Current bank balance missing"], available: { amountMinor: "-500", limitingDate: "2026-10-04" },
     }, { ...DEFAULT_INSIGHT_PREFERENCES, important_only: false, max_items: 20 });
     expect(new Set(insights.map(item => item.type))).toEqual(new Set(["spending_changes", "budget_pressure", "unusual_activity", "recurring_changes", "upcoming_obligations", "cash_shortfall", "goal_progress", "asset_debt", "data_quality"]));
-    expect(insights.find(item => item.type === "unusual_activity")?.detail).toContain("EUR 300.00");
+    expect(insights.find(item => item.type === "unusual_activity")?.detail).toContain("€300.00");
     expect(insights.slice(0, 3).map(item => item.type)).toEqual(["cash_shortfall", "upcoming_obligations", "budget_pressure"]);
   });
   it("requires comparable samples and excludes ambiguous, pending and transfer evidence", () => {
@@ -82,7 +82,7 @@ it("flags an account that runs short and suggests a move from the account with t
   const insight = defined(buildInsights({ ...base, locale: "en-GB", accountShortfalls: shortfalls }, DEFAULT_INSIGHT_PREFERENCES)[0]);
   expect(insight).toMatchObject({ type: "cash_shortfall", title: "N26 Main runs short", href: "/plan?account=main",
     move: { fromAccountId: "holiday", toAccountId: "main", amountMinor: "30000", date: "2026-11-03" } });
-  expect(insight.detail).toContain("Moving EUR 300.00 from Holiday reserve, which has EUR 1,000.00 to spare, would cover it.");
+  expect(insight.detail).toContain("Moving €300.00 from Holiday reserve, which has €1,000.00 to spare, would cover it.");
   expect(defined(accountShortfalls([{ accountId: "main", amountMinor: -30000n, shortfallMinor: 30000n, firstShortfallDate: "2026-11-03" },
     { accountId: "savings", amountMinor: 20000n, shortfallMinor: 0n, firstShortfallDate: null }], names)[0]).donor).toBeNull();
 });

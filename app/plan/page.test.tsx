@@ -41,11 +41,11 @@ async function render(params: Record<string, string> = {}) {
   const { prelude } = await prerenderToNodeStream(await PlanPage({ searchParams: Promise.resolve(params) }));
   return (await text(prelude)).replaceAll("<!-- -->", "");
 }
-it("renders checking's dated EUR 400 shortfall and bill even while aggregate cash is EUR 600", async () => {
+it("renders checking's dated €400 shortfall and bill even while aggregate cash is €600", async () => {
   const html = await render({ account: "checking", horizon: "3" });
-  expect(html).toContain("Checking funding shortfall: EUR 400.00");
-  expect(html).toContain("EUR 600.00");
-  expect(html).toContain("Chosen-account headroom"); expect(html).toContain("-EUR 400.00");
+  expect(html).toContain("Checking funding shortfall: €400.00");
+  expect(html).toContain("€600.00");
+  expect(html).toContain("Chosen-account headroom"); expect(html).toContain("-€400.00");
   expect(html).toContain("2026-10-08"); expect(html).toContain("Tomorrow bill");
   expect(await evaluateForecast({ accountId: "checking", horizonDays: 3 }, await requireWorkspace())).toMatchObject({
     availableToSpendMinor: "-40000", aggregateAvailableMinor: "60000", limitingDate: "2026-10-08",
@@ -53,8 +53,8 @@ it("renders checking's dated EUR 400 shortfall and bill even while aggregate cas
 });
 it.each([["2026-10-08", false], ["2026-10-09", true]])("renders only timely explicit paired funding as resolved: %s", async (date, shortfall) => {
   const html = await render({ account: "checking", horizon: "3", fundingFrom: "savings", fundingDate: date, funding: "400.00" });
-  expect(html.includes("Checking funding shortfall: EUR 400.00")).toBe(shortfall);
-  expect(html).toContain("EUR 600.00"); expect(html).toContain(`value="${date}"`);
+  expect(html.includes("Checking funding shortfall: €400.00")).toBe(shortfall);
+  expect(html).toContain("€600.00"); expect(html).toContain(`value="${date}"`);
   expect(html).toContain('value="400.00"');
   const scenarioLink = [...html.matchAll(/href="([^"]*)"/g)].map(match => match[1].replaceAll("&amp;", "&")).find(href => href.includes("scenario=00000000"))!;
   const query = new URL(scenarioLink, "https://synthetic.test").searchParams;
@@ -80,8 +80,8 @@ it("renders account-specific protections and keeps horizon/scenario/account/fund
   const protectedInput = { ...input, accounts: [{ ...input.accounts[0], minimumMinor: 2000n }, { ...input.accounts[1], reservedMinor: 30000n }] };
   vi.mocked(evaluatePlanForWorkspace).mockResolvedValue({ sourceCoverage: buildSourceCoverage({ from: "2026-10-01", to: "2026-10-07" }, []), input: protectedInput, forecast: forecastDaily(protectedInput), available: availableToSpend(protectedInput), liquidity: accountLiquidity(protectedInput), preferences: {}, preferencesVersion: 0 } as Awaited<ReturnType<typeof evaluatePlanForWorkspace>>);
   const html = await render({ account: "checking", horizon: "3", scenario: "00000000-0000-4000-8000-000000000001" });
-  expect(html).toContain("Checking funding shortfall: EUR 420.00");
-  expect(html).toContain("Minimum balance: EUR 20.00"); expect(html).toContain("Goal reservations: EUR 300.00");
+  expect(html).toContain("Checking funding shortfall: €420.00");
+  expect(html).toContain("Minimum balance: €20.00"); expect(html).toContain("Goal reservations: €300.00");
   expect(html).toContain('name="scenario"'); expect(html).toContain('name="account"'); expect(html).toContain('value="3"');
 });
 
@@ -90,9 +90,9 @@ it("chosen-account spending respects a separately owned workspace buffer", async
   try {
     vi.mocked(evaluatePlanForWorkspace).mockResolvedValue({ sourceCoverage: buildSourceCoverage({ from: "2026-10-01", to: "2026-10-07" }, []), input, forecast: forecastDaily(input), available: availableToSpend(input), liquidity: accountLiquidity(input), preferences: { spending_account_id: null }, preferencesVersion: 0 } as Awaited<ReturnType<typeof evaluatePlanForWorkspace>>);
     const html = await render({ account: "savings", horizon: "3" });
-    expect(html).toContain("Workspace buffer: EUR 100.00");
-    expect(html).toContain("EUR 500.00");
-    expect(html).toContain("Checking funding shortfall: EUR 400.00");
+    expect(html).toContain("Workspace buffer: €100.00");
+    expect(html).toContain("€500.00");
+    expect(html).toContain("Checking funding shortfall: €400.00");
   } finally { input.workspaceBufferMinor = 0n; }
 });
 
@@ -107,6 +107,6 @@ it("lists upcoming obligations under the forecast chart and compares a scenario 
   const html = await render({ horizon: "3" });
   expect(html).toContain("Tomorrow bill"); expect(html).not.toContain("change in spare cash");
   const withScenario = await render({ horizon: "3", scenario: "00000000-0000-4000-8000-000000000001" });
-  expect(withScenario).toContain("Compared with the real plan: EUR 0.00 change in spare cash over 3 days.");
+  expect(withScenario).toContain("Compared with the real plan: €0.00 change in spare cash over 3 days.");
 });
 

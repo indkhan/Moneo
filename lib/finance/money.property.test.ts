@@ -71,7 +71,7 @@ describe("currency decimals", () => {
     checkProperty("decimals follow the currency", fc.property(amount, currencies, (value, { code, digits }) => {
       expect(readBack(formatInputAmount(value, code), digits)).toBe(value);
       const shown = formatMoney(value, code);
-      const [, sign, text] = defined(/^(-?)[A-Z]{3} (.+)$/.exec(shown));
+      const [, sign, text] = defined(/^(-?)[^\d-]*?([\d.]+)[^\d]*$/.exec(shown));
       expect(sign === "-").toBe(value < 0n);
       expect(readBack(`${sign}${text}`, digits)).toBe(value);
     }));

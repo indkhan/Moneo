@@ -40,8 +40,8 @@ it("renders a grouped dense ledger with exact subtotals, chips and a sticky head
   const html = renderToStaticMarkup(await TransactionsPage({ searchParams: Promise.resolve({ group: "category", status: "posted", minAmount: "-1000" }) }));
   expect(html).toContain("Groceries");
   expect(html).toContain("2 transactions");
-  expect(html).toContain("−EUR 90,071,992,547,410.00");
-  expect(html).toContain("-EUR 10.00");
+  expect(html).toContain("−€90,071,992,547,410.00");
+  expect(html).toContain("-€10.00");
   expect(html).toContain("3 transactions");
   expect(html).toContain("Row 1");
   expect(calls).toContainEqual(["transactions", "eq", "status", "posted"]);
@@ -50,7 +50,7 @@ it("renders a grouped dense ledger with exact subtotals, chips and a sticky head
 
 it("drawer shows exact money, readable correction history, its undo and the saved category", async () => {
   const html = renderToStaticMarkup(await TransactionDrawer({ id: id(1), query: "", linkSearch: "", accountNames: { [id(50)]: "Checking" }, categories: tables.categories as never, merchants: [] }));
-  expect(html).toContain("-EUR 90,071,992,547,409.93");
+  expect(html).toContain("-€90,071,992,547,409.93");
   expect(html).toContain("Category: Groceries → Dining");
   expect(html).toContain(`name="eventId" value="${id(70)}"`);
   expect(html).toContain('name="originalCategory" value="Groceries"');
