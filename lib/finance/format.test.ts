@@ -3,49 +3,49 @@ import { describeMissingInputs, describeOutdated, formatCompactMoney, formatMone
 
 describe("formatMoney", () => {
   it("uses locale grouping and decimals without rounding exact accounting units or changing form serialization", () => {
-    expect(formatMoney("9007199254740993", "EUR", "de-DE")).toBe("EUR 90.071.992.547.409,93");
-    expect(formatMoney(-1n, "IQD", "de-DE")).toBe("-IQD 0,001");
-    expect(formatMoney(123n, "JPY", "de-DE")).toBe("JPY 123");
+    expect(formatMoney("9007199254740993", "EUR", "de-DE")).toBe("90.071.992.547.409,93 €");
+    expect(formatMoney(-1n, "IQD", "de-DE")).toBe("-0,001 IQD");
+    expect(formatMoney(123n, "JPY", "de-DE")).toBe("123 ¥");
     expect(formatInputAmount(-1n, "IQD")).toBe("-0.001");
   });
   it("formats EUR with 2 decimals", () => {
-    expect(formatMoney(12345n, "EUR")).toBe("EUR 123.45");
-    expect(formatMoney(-12345n, "EUR")).toBe("-EUR 123.45");
-    expect(formatMoney(0n, "EUR")).toBe("EUR 0.00");
-    expect(formatMoney(100n, "EUR")).toBe("EUR 1.00");
-    expect(formatMoney(1n, "EUR")).toBe("EUR 0.01");
+    expect(formatMoney(12345n, "EUR")).toBe("€123.45");
+    expect(formatMoney(-12345n, "EUR")).toBe("-€123.45");
+    expect(formatMoney(0n, "EUR")).toBe("€0.00");
+    expect(formatMoney(100n, "EUR")).toBe("€1.00");
+    expect(formatMoney(1n, "EUR")).toBe("€0.01");
   });
 
   it("formats JPY with 0 decimals", () => {
-    expect(formatMoney(12345n, "JPY")).toBe("JPY 12345");
-    expect(formatMoney(-12345n, "JPY")).toBe("-JPY 12345");
-    expect(formatMoney(0n, "JPY")).toBe("JPY 0");
+    expect(formatMoney(12345n, "JPY")).toBe("¥12345");
+    expect(formatMoney(-12345n, "JPY")).toBe("-¥12345");
+    expect(formatMoney(0n, "JPY")).toBe("¥0");
   });
 
   it("formats USD with 2 decimals", () => {
-    expect(formatMoney(10000n, "USD")).toBe("USD 100.00");
-    expect(formatMoney(-10000n, "USD")).toBe("-USD 100.00");
+    expect(formatMoney(10000n, "USD")).toBe("$100.00");
+    expect(formatMoney(-10000n, "USD")).toBe("-$100.00");
   });
 
   it("formats KRW with 0 decimals", () => {
-    expect(formatMoney(12345n, "KRW")).toBe("KRW 12345");
-    expect(formatMoney(-12345n, "KRW")).toBe("-KRW 12345");
-    expect(formatMoney(0n, "KRW")).toBe("KRW 0");
+    expect(formatMoney(12345n, "KRW")).toBe("₩12345");
+    expect(formatMoney(-12345n, "KRW")).toBe("-₩12345");
+    expect(formatMoney(0n, "KRW")).toBe("₩0");
   });
 
   it("formats KWD with 3 decimals", () => {
-    expect(formatMoney(123456n, "KWD")).toBe("KWD 123.456");
-    expect(formatMoney(-123456n, "KWD")).toBe("-KWD 123.456");
-    expect(formatMoney(0n, "KWD")).toBe("KWD 0.000");
-    expect(formatMoney(1000n, "KWD")).toBe("KWD 1.000");
+    expect(formatMoney(123456n, "KWD")).toBe("KWD 123.456");
+    expect(formatMoney(-123456n, "KWD")).toBe("-KWD 123.456");
+    expect(formatMoney(0n, "KWD")).toBe("KWD 0.000");
+    expect(formatMoney(1000n, "KWD")).toBe("KWD 1.000");
   });
 
   it("accepts string input", () => {
-    expect(formatMoney("12345", "EUR")).toBe("EUR 123.45");
+    expect(formatMoney("12345", "EUR")).toBe("€123.45");
   });
 
   it("formats safe numeric amounts returned by PostgREST", () => {
-    expect(formatMoney(350000, "EUR")).toBe("EUR 3500.00");
+    expect(formatMoney(350000, "EUR")).toBe("€3500.00");
     expect(() => formatMoney(Number.MAX_SAFE_INTEGER + 1, "EUR")).toThrow("Unsafe minor amount");
   });
 });
@@ -94,11 +94,11 @@ describe("formatInputAmount", () => {
 
 describe("formatCompactMoney", () => {
   it("abbreviates from the exact decimal, so amounts beyond float precision and negatives stay right", () => {
-    expect(formatCompactMoney(123456789n, "EUR", "en-US")).toBe("EUR 1.2M");
-    expect(formatCompactMoney(-123456789n, "EUR", "en-US")).toBe("-EUR 1.2M");
-    expect(formatCompactMoney(9007199254740993n, "EUR", "en-US")).toBe("EUR 90.1T");
+    expect(formatCompactMoney(123456789n, "EUR", "en-US")).toBe("€1.2M");
+    expect(formatCompactMoney(-123456789n, "EUR", "en-US")).toBe("-€1.2M");
+    expect(formatCompactMoney(9007199254740993n, "EUR", "en-US")).toBe("€90.1T");
     expect(formatCompactMoney(123456n, "KWD", "en-US")).toBe("KWD 123.5");
-    expect(formatCompactMoney(1234567n, "JPY", "en-US")).toBe("JPY 1.2M");
+    expect(formatCompactMoney(1234567n, "JPY", "en-US")).toBe("¥1.2M");
   });
 });
 

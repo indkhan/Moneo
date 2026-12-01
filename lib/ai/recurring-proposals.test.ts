@@ -23,7 +23,7 @@ const gym = { id: "00000000-0000-4000-8000-0000000000cc", version: 3, name: "Gym
 it("supplies exact recurring amounts and currencies for artifact-defined calculations", async () => {
   const { context } = fakeDb({ financial_assumptions: [gym] });
   const result = await listRecurring(context);
-  expect(result.schedules[0]).toMatchObject({ amount_minor: "-2990", currency_code: "EUR", amount: "-EUR 29.90", cadence: "monthly" });
+  expect(result.schedules[0]).toMatchObject({ amount_minor: "-2990", currency_code: "EUR", amount: "-€29.90", cadence: "monthly" });
 });
 
 it("proposes incoming salary with a category in exact minor units and changes nothing yet", async () => {

@@ -9,9 +9,9 @@ it("never adds a second h1 to the page around the answer", () => {
 });
 
 it("renders structured answers, code and existing source links", () => {
-  const html = renderToStaticMarkup(<AiMessage content={'## Spending\n\n**EUR 420**\n\n| Category | Amount |\n| --- | --- |\n| Dining | EUR 420 |\n\n```sql\nSELECT amount_minor FROM transactions;\n```\n\n/money/transactions?transaction=00000000-0000-4000-8000-000000000002'} />);
+  const html = renderToStaticMarkup(<AiMessage content={'## Spending\n\n**€420**\n\n| Category | Amount |\n| --- | --- |\n| Dining | €420 |\n\n```sql\nSELECT amount_minor FROM transactions;\n```\n\n/money/transactions?transaction=00000000-0000-4000-8000-000000000002'} />);
   expect(html).toContain("<h2>Spending</h2>");
-  expect(html).toContain("<strong>EUR 420</strong>");
+  expect(html).toContain("<strong>€420</strong>");
   expect(html).toContain("<table>");
   expect(html).toContain('class="language-sql"');
   expect(html).toContain('href="/money/transactions?transaction=00000000-0000-4000-8000-000000000002"');
@@ -21,7 +21,7 @@ it("renders a bar chart with exact values in a table, and links only to app tran
   const chart = { type: "bar", title: "Spending · Oct 19–25", unit: { kind: "money", currency: "EUR" }, labels: ["Mon 19", "Tue 20"], series: [{ name: "Spending", values: ["1250", "0"] }] };
   const html = renderToStaticMarkup(<AiMessage content={`\`\`\`moneo-chart\n${JSON.stringify(chart)}\n\`\`\``} />);
   expect(html).toContain("ai-chart");
-  expect(html).toContain("EUR 12.50");
+  expect(html).toContain("€12.50");
 });
 
 it("renders pie and bubble charts with their shares and links, and keeps untrusted labels inert", () => {
@@ -33,7 +33,7 @@ it("renders pie and bubble charts with their shares and links, and keeps untrust
   const bubble = { type: "bubble", title: "Balances", unit: { kind: "money", currency: "EUR" }, items: [{ label: "Cash", value: "11500" }, { label: "Revolut", value: "125000" }, { label: "Savings", value: "4000" }] };
   const bubbleHtml = renderToStaticMarkup(<AiMessage content={`\`\`\`moneo-chart\n${JSON.stringify(bubble)}\n\`\`\``} />);
   expect(bubbleHtml.match(/<circle/g)).toHaveLength(3);
-  expect(bubbleHtml).toContain("EUR 1250.00");
+  expect(bubbleHtml).toContain("€1250.00");
 });
 
 it("shows a notice instead of a chart for invalid specs, and never links off the app", () => {

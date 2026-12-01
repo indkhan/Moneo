@@ -25,14 +25,14 @@ it("summarizes accounts, assets and debts and charts recorded net worth", async 
   vi.useFakeTimers({ now: new Date("2026-10-16T12:00:00Z"), toFake: ["Date"] });
   const html = renderToStaticMarkup(await WealthPage());
   vi.useRealTimers();
-  expect(html).toContain("EUR 45.00");
-  expect(html).toMatch(/Accounts<\/dt><dd[^>]*>EUR 40.00/);
+  expect(html).toContain("€45.00");
+  expect(html).toMatch(/Accounts<\/dt><dd[^>]*>€40.00/);
   expect(html).toContain("<polyline");
   expect(html).toContain("2025-10-31");
   expect(html).toContain('name="eventId" value="e1"');
   expect(html.match(/aria-label="Remove /g)).toHaveLength(2);
   expect(html).toContain('value="15.00"');
-  expect(html).toContain("Car loan (2026-05-"); expect(html).toContain("-EUR 15.00");
+  expect(html).toContain("Car loan (2026-05-"); expect(html).toContain("-€15.00");
 });
 
 it("shows the Scalable portfolio in its own panel, with today's move and each position's gain", async () => {
@@ -45,10 +45,10 @@ it("shows the Scalable portfolio in its own panel, with today's move and each po
     activity: [{ id: "t", date: "2026-10-14", status: "SETTLED", type: "buy", description: "Tech ETF", shares: "3", amountMinor: "-2463", currencyCode: "EUR" }] } }];
   const html = renderToStaticMarkup(await WealthPage());
   vi.useRealTimers();
-  expect(html).toContain("+EUR 1.36");
-  expect(html).toContain("-EUR 35.11");
-  expect(html).toContain("-EUR 35.40"); expect(html).toContain("-49.9%");
-  expect(html).toContain("-EUR 24.63"); expect(html).toContain("EUR 23.13");
+  expect(html).toContain("+€1.36");
+  expect(html).toContain("-€35.11");
+  expect(html).toContain("-€35.40"); expect(html).toContain("-49.9%");
+  expect(html).toContain("-€24.63"); expect(html).toContain("€23.13");
   expect(html.match(/aria-label="Remove /g)).toHaveLength(2);
   expect(html).not.toContain('aria-label="Remove Tech ETF');
 });

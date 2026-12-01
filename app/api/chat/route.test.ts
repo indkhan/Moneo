@@ -57,12 +57,12 @@ it("publishes the model's own Markdown answer with usage and tool calls", async 
   vi.mocked(generateText).mockImplementationOnce(async options => {
     const tools = options.tools as unknown as Record<string, { execute: (input: unknown, options: unknown) => Promise<unknown> }>;
     await tools.accounts_list.execute({}, { toolCallId: "call" });
-    return { text: "You spent **EUR 12.00**.", usage: { inputTokens: 5, outputTokens: 7, totalTokens: 12 } };
+    return { text: "You spent **€12.00**.", usage: { inputTokens: 5, outputTokens: 7, totalTokens: 12 } };
   });
   const response = await POST(request("Explain my spending"));
   const body = await response.json();
   expect(response.status).toBe(200);
-  expect(body.answer).toBe("You spent **EUR 12.00**.");
+  expect(body.answer).toBe("You spent **€12.00**.");
   const context = await requireWorkspace();
   expect(vi.mocked(context.supabase.rpc).mock.calls.find(call => call[0] === "finish_chat_request")?.[1]).toMatchObject({ p_status: "completed", p_content: body.answer,
     p_usage: { model_id: "free", input_tokens: 5, output_tokens: 7, total_tokens: 12 }, p_tool_calls: [{ name: "accounts_list", input: {}, output: expect.stringContaining("listAccounts") }] });
@@ -71,7 +71,7 @@ it("gives the model readable tool output without internal evidence", async () =>
   vi.mocked(cashflow).mockResolvedValueOnce({ currencyCode: "EUR", spendingMinor: "2500", calculationEvidence: { rows: [] } } as never);
   await POST(request("Show September spending"));
   const tools = vi.mocked(generateText).mock.calls[0][0].tools as unknown as Record<string, { execute: (input: unknown, options: unknown) => Promise<unknown> }>;
-  expect(await tools.analytics_cashflow.execute({ from: "2026-09-01", to: "2026-09-30", currencyCode: "EUR" }, {})).toEqual({ currencyCode: "EUR", spendingMinor: "2500", spendingFormatted: "EUR 25.00" });
+  expect(await tools.analytics_cashflow.execute({ from: "2026-09-01", to: "2026-09-30", currencyCode: "EUR" }, {})).toEqual({ currencyCode: "EUR", spendingMinor: "2500", spendingFormatted: "€25.00" });
 });
 it("saves a chart with the exact numbers of the chart_data it references", async () => {
   vi.mocked(generateText).mockImplementationOnce(async options => {

@@ -49,5 +49,5 @@ it("lists recent ledger entries with account names, status and the total count",
   const rows = [{ id: "t1", posted_on: "2026-10-15", description: "Coffee", amount_minor: "-350", currency_code: "EUR", status: "pending", account_id: "a", review_reasons: [] }];
   const query = { select: () => query, eq: () => query, order: () => query, limit: async () => ({ data: rows, count: 42, error: null }) };
   const html = renderToStaticMarkup(await RecentTransactions({ db: { from: () => query } as unknown as SupabaseClient, workspaceId: "w", locale: "en", names: Promise.resolve(new Map([["a", "Checking"]])) }));
-  for (const text of ["All 42", "Coffee", "Checking · pending", "-EUR 3.50", "/money/transactions?transaction=t1"]) expect(html).toContain(text);
+  for (const text of ["All 42", "Coffee", "Checking · pending", "-€3.50", "/money/transactions?transaction=t1"]) expect(html).toContain(text);
 });
