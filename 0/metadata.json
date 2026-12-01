@@ -1,0 +1,71 @@
+{
+  "cli_version": "0.12.1",
+  "checkpoint_id": "01M8SPZZTZPBHQ6N8G58Q99QGP",
+  "session_id": "65924e85-6abd-4cb7-a131-6f3e268aed68",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-01T21:08:32.3294538Z",
+  "branch": "t3/gentle-motion",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "app/ai/evidence/[id]/page.test.tsx",
+    "app/api/chat/route.test.ts",
+    "app/globals.css",
+    "app/home-budgets.test.tsx",
+    "app/home-sections.test.tsx",
+    "app/money/accounts/page.test.tsx",
+    "app/money/recurring/page.test.tsx",
+    "app/money/transactions/ledger.test.tsx",
+    "app/money/transactions/nl-filter.test.ts",
+    "app/money/wealth/page.test.tsx",
+    "app/page.test.tsx",
+    "app/page.tsx",
+    "app/plan/currency/rate-fields.test.ts",
+    "app/plan/page.test.tsx",
+    "app/plan/ui.test.ts",
+    "components/ai-message.test.tsx",
+    "components/scalable-holdings.tsx",
+    "e2e/net-worth.gated.spec.ts",
+    "lib/ai/agent-team.test.ts",
+    "lib/ai/balance-proposals.test.ts",
+    "lib/ai/recurring-proposals.test.ts",
+    "lib/ai/tool-output.test.ts",
+    "lib/cards/cards.test.ts",
+    "lib/display-format.test.ts",
+    "lib/finance/format.test.ts",
+    "lib/finance/format.ts",
+    "lib/finance/insights.test.ts",
+    "lib/finance/money.property.test.ts",
+    "lib/finance/wealth.test.ts",
+    "lib/recurring/series.test.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "976fc3065a72",
+  "checkpoint_transcript_start": 1512,
+  "transcript_lines_at_start": 1512,
+  "compact_transcript_start": 165,
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 6104,
+    "cache_read_tokens": 2290142,
+    "output_tokens": 2951,
+    "api_call_count": 10
+  },
+  "redaction": {
+    "replacements": 39,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 29,
+      "key_context": 8,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 9
+  }
+}
