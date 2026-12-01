@@ -1,0 +1,31 @@
+i think moneo will look much better if the colors were more saturated like in the video made edited that is more saturated and darker black and other colors what do you think and if you think that is there some other suggestions that u think will make moneo look better [Image: image.png; ref=image_36e20e1e-0353-424c-935f-5fcd81e135c7] 
+
+the first screenshot is of the video animation and the second is of the aplciaiton now [Image: image.png; ref=image_43901f50-404d-4f0d-8c18-94a32f2b60a8] 
+so what all do yuou think we should change
+
+<t3_context version="1">
+<context kind="image" id="image_36e20e1e-0353-424c-935f-5fcd81e135c7">
+name: image.png
+mimeType: image/png
+sizeBytes: 204559
+attachmentId: 79eadf2d-337b-4670-9237-5b7e4e9a367e-9b70fe92-0cd2-4351-9bf2-8827576f4f50
+</context>
+<context kind="image" id="image_43901f50-404d-4f0d-8c18-94a32f2b60a8">
+name: image.png
+mimeType: image/png
+sizeBytes: 192030
+attachmentId: 79eadf2d-337b-4670-9237-5b7e4e9a367e-75cdcf68-287e-4f38-b1d4-ee8989b9e097
+</context>
+</t3_context>
+
+[Attached image "image.png" is saved at: C:\Users\mgsuk\.t3\userdata\attachments\79eadf2d-337b-4670-9237-5b7e4e9a367e-9b70fe92-0cd2-4351-9bf2-8827576f4f50.png]
+
+[Attached image "image.png" is saved at: C:\Users\mgsuk\.t3\userdata\attachments\79eadf2d-337b-4670-9237-5b7e4e9a367e-75cdcf68-287e-4f38-b1d4-ee8989b9e097.png]
+
+---
+
+yes and lets think more for each page what all to add that u think will make it glow more if u want the exact the pr is open with the things how it made it might be helpful so give me list u gave me a few find more and then tell me how will it be pr by pr and then i tell u
+
+---
+
+sure and this is just the fine css of it so it will not make the applciaiton slower right just to be sure
