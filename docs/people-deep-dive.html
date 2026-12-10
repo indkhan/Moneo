@@ -221,9 +221,6 @@ tbody tr[data-s] td:first-child { width: 28%; }
 .steps li::before { content: counter(s, decimal-leading-zero); font: 500 13px var(--mono); color: var(--brand); }
 .qr { width: 92px; height: 92px; border-radius: 10px; background:
   conic-gradient(from 90deg at 25% 25%, var(--fg) 25%, transparent 0) 0 0/18px 18px, var(--card); border: 6px solid var(--card); outline: 1px solid var(--border); }
-.receipt { font: 14px/1.7 var(--mono); background: var(--card); border: 1px dashed var(--border); border-radius: 14px; padding: 14px 16px; }
-.receipt div { display: grid; grid-template-columns: 1fr auto 34px; gap: 10px; align-items: center; }
-.receipt .av { width: 24px; height: 24px; font-size: 11px; }
 .size { font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted-fg); margin-bottom: 8px; }
 </style>
 </head>
@@ -249,7 +246,7 @@ tbody tr[data-s] td:first-child { width: 28%; }
       <h1>People and shared money</h1>
       <p class="lede" style="margin-top:22px;font-size:24px">Say who a purchase was for. Moneo works out who owes what, notices when they pay you back, and only bothers you when it isn't sure.</p>
       <div class="stack-tags">
-        <span>Split with people</span><span>Many payments ↔ many purchases</span><span>Bank matching</span><span>Cash</span><span>Recurring bills</span><span>Calm AI</span>
+        <span>One balance per person</span><span>Split with people</span><span>Paybacks that link themselves</span><span>One inbox</span><span>Cash count</span><span>Calm AI</span>
       </div>
     </div>
     <div class="mock" aria-hidden="true">
@@ -259,7 +256,7 @@ tbody tr[data-s] td:first-child { width: 28%; }
         <div style="margin-top:14px">
           <div class="line"><span class="av a0" style="font-size:11px">🛒</span><div>Baraka · Nov 20<small>€29 of €87 · <span class="src">↗ transaction</span></small></div><span class="amt">€29</span></div>
           <div class="line"><span class="av a0" style="font-size:11px">€</span><div>Cash · Nov 22<small>you said in chat “gave Ali 50 cash” · <span class="src">↗ chat</span></small></div><span class="amt">€50</span></div>
-          <div class="line"><span class="av a0" style="font-size:11px">✓</span><div>Lidl · Nov 12<small>paid back Nov 24 · <span class="chip ai" style="padding:1px 8px;font-size:11px">✓ AI</span> · Undo</small></div><span class="amt good">€0</span></div>
+          <div class="line"><span class="av a0" style="font-size:11px">✓</span><div>Lidl · Nov 12<small>paid back Nov 24 · <span class="chip ai" style="padding:1px 8px;font-size:11px">✓ Auto</span> · Undo</small></div><span class="amt good">€0</span></div>
         </div>
         <div class="row" style="margin-top:14px"><span class="btn solid">Settle</span><span class="btn">Copy reminder</span><span class="btn">Lend more</span></div>
       </div>
@@ -273,23 +270,23 @@ tbody tr[data-s] td:first-child { width: 28%; }
 
 <!-- 2 · The idea -->
 <section class="scene" data-title="The idea" data-short="Idea">
-  <div class="head"><p class="eyebrow">Two building blocks</p><h2>Who it was for, and what paid it back</h2>
-    <p class="lede">Everything else (people, Home, net worth, chat) only reads these two.</p></div>
+  <div class="head"><p class="eyebrow">One balance, many lines</p><h2>Every line moves one balance</h2>
+    <p class="lede">Each person has one running balance per currency. Everything else (People, Home, net worth, chat) only reads that.</p></div>
   <div class="flow" style="margin-top:10px">
     <div class="node" data-s="1"><span class="pill">Purchase</span><h4>Baraka · €87</h4><p>Your bank or cash, unchanged</p></div>
     <div class="arrow" data-s="2">→</div>
     <div class="node hl" data-s="2"><span class="pill p-brand">1 · Split</span><h4>Who was it for?</h4><p>Me €29 · Ali €29 · Sara €29</p></div>
     <div class="arrow" data-s="3">→</div>
-    <div class="node" data-s="3"><span class="pill p-warn">Owes you</span><h4>Ali €29 · Sara €29</h4><p>One line each, with its source</p></div>
+    <div class="node" data-s="3"><span class="pill p-warn">Owes you</span><h4>Ali €29 · Sara €29</h4><p>Added to each balance, with its source</p></div>
     <div class="arrow" data-s="4">→</div>
-    <div class="node hl" data-s="4"><span class="pill p-brand">2 · Payback</span><h4>What closed it?</h4><p>Bank · cash · offset · forgive · elsewhere</p></div>
+    <div class="node hl" data-s="4"><span class="pill p-brand">2 · Payback</span><h4>Payments move it back</h4><p>Bank · cash · offset · forgive · elsewhere</p></div>
     <div class="arrow" data-s="5">→</div>
     <div class="node" data-s="5"><span class="pill p-blue">Person</span><h4>Ali owes €0</h4><p>History kept, every step undoable</p></div>
   </div>
   <div class="three" style="margin-top:40px">
     <div class="card" data-s="6"><h3>Works both ways</h3><p>“Ali owes me” and “I owe Ali” are the same kind of line. Netting and overpaying fall out for free.</p></div>
     <div class="card" data-s="7"><h3>Any source</h3><p>A bank purchase, a cash gift, something you said in chat or voice, a monthly bill.</p></div>
-    <div class="card" data-s="8"><h3>Replaces “Lent to X”</h3><p>The manual wealth entries go away. One system, no duplicates.</p></div>
+    <div class="card" data-s="8"><h3>Old IOUs move in</h3><p>Existing “Lent to X” entries become people with the same balances. Nothing deleted, nothing counted twice.</p></div>
   </div>
   <p class="tag-line" data-s="9">Your share is your spending. Their share is money owed to you. <span>Never both.</span></p>
 </section>
@@ -301,31 +298,24 @@ tbody tr[data-s] td:first-child { width: 28%; }
   <div class="two" style="flex:1">
     <div class="card" data-s="1">
       <div class="row" style="justify-content:space-between"><h3>Baraka · Nov 20</h3><span class="big2">€87.00</span></div>
-      <div class="row" style="margin:14px 0 6px;flex-wrap:wrap"><span class="chip on">Flatmates</span><span class="chip on">Ali</span><span class="chip on">Sara</span><span class="chip">Jonas</span><span class="chip">+ Add person</span></div>
+      <div class="row" style="margin:14px 0 6px;flex-wrap:wrap"><span class="chip on">Ali</span><span class="chip on">Sara</span><span class="chip">Jonas</span><span class="chip">+ Add person</span></div>
       <div class="line"><span class="av a0">Me</span><div>Me (the rest)<small>Groceries</small></div><span class="amt">€29.00</span></div>
       <div class="line"><span class="av a1">A</span><div>Ali</div><span class="amt">€29.00</span></div>
       <div class="line"><span class="av a2">S</span><div>Sara</div><span class="amt">€29.00</span></div>
-      <div class="row" style="margin-top:12px"><span class="chip on">Evenly</span><span class="chip">By %</span><span class="chip">By receipt</span><span style="flex:1"></span><span class="btn brand">Save</span></div>
+      <div class="row" style="margin-top:12px"><span class="chip on">Evenly</span><span class="chip">By amount</span><span class="chip">By %</span><span style="flex:1"></span><span class="btn brand">Save</span></div>
       <p style="margin-top:14px;color:var(--fg)">You €29 · Ali owes €29 · Sara owes €29</p>
     </div>
     <div class="grid" style="align-content:start">
-      <div class="card" data-s="2"><span class="pill">By receipt</span><h3>Tap an item, pick a person</h3>
-        <div class="receipt" style="margin-top:10px">
-          <div><span>Rice 5 kg</span><span>12.40</span><span class="av a1">A</span></div>
-          <div><span>Chicken</span><span>18.90</span><span class="av a0">Me</span></div>
-          <div><span>Snacks</span><span>6.20</span><span class="av a2">S</span></div>
-          <div style="color:var(--muted-fg)"><span>Discount −2.00</span><span>pro rata</span><span></span></div>
-        </div>
-        <p style="margin-top:8px">The AI reads the receipt. The maths is exact code, and any rounding cent goes to Me.</p></div>
-      <div class="card" data-s="3"><span class="pill p-ai">Gets smarter</span><h3>“Always split Baraka with Flatmates?”</h3><p>Offered after the second time. Can fix earlier Baraka purchases too. A rent split asks “Every month?”.</p></div>
+      <div class="card" data-s="2"><span class="pill p-brand">Same as last time</span><h3>Opens filled in at this shop</h3><p style="margin-top:8px">The people you split with last time at Baraka are one tap away. Me is always the rest, and any rounding cent goes to Me.</p></div>
+      <div class="card" data-s="3"><span class="pill p-ai">Gets smarter</span><h3>“Always split Baraka with Ali and Sara?”</h3><p>Saved as your rule for this shop. A Baraka bill that doesn't fit waits in your inbox instead of splitting wrong.</p></div>
     </div>
   </div>
 </section>
 
 <!-- 4 · Many to many -->
 <section class="scene" data-title="Many payments, many purchases" data-short="Flexible">
-  <div class="head"><p class="eyebrow">No fixed shapes</p><h2>Any payment can close any lines</h2>
-    <p class="lede">Several purchases, one payment. Someone paying for a friend. All fine.</p></div>
+  <div class="head"><p class="eyebrow">One balance, plain arithmetic</p><h2>Payments just move the balance</h2>
+    <p class="lede">A payment never has to match a purchase. It adds or subtracts, and every hard case below is just that.</p></div>
   <div class="diagram" style="flex:none;height:430px">
     <svg class="wires" viewBox="0 0 1400 430">
       <path class="draw" data-s="2" d="M280 50 C410 50 410 26 540 26"/>
@@ -347,15 +337,15 @@ tbody tr[data-s] td:first-child { width: 28%; }
     <div class="node" style="left:540px;top:170px;width:300px;padding:8px 16px" data-s="2"><div class="row"><span class="av a1">A</span><b>Ali owes €20</b><span style="color:var(--muted-fg);font-size:13px">Lidl</span></div></div>
     <div class="node" style="left:540px;top:255px;width:300px;padding:8px 16px" data-s="2"><div class="row"><span class="av a1">A</span><b>Ali owes €12</b><span style="color:var(--muted-fg);font-size:13px">Cinema</span></div></div>
     <div class="node" style="left:540px;top:340px;width:300px;padding:8px 16px" data-s="2"><div class="row"><span class="av a2">S</span><b>Sara owes €12</b><span style="color:var(--muted-fg);font-size:13px">Cinema</span></div></div>
-    <div class="node hl" style="left:1100px;top:0;width:300px" data-s="3"><h4>Ali → you · €49</h4><p>One bank payment, two purchases</p></div>
-    <div class="node ai" style="left:1100px;top:155px;width:300px" data-s="4"><h4>Ali → you · €41</h4><p>His cinema + <b style="color:var(--ai)">Sara's Baraka</b>: paid by Ali, closes Sara's line</p></div>
+    <div class="node hl" style="left:1100px;top:0;width:300px" data-s="3"><h4>Ali → you · €49</h4><p>One bank payment: Ali's balance drops €49</p></div>
+    <div class="node ai" style="left:1100px;top:155px;width:300px" data-s="4"><h4>Ali → you · €41</h4><p>Paid by Ali for Sara too: <b style="color:var(--ai)">both balances move</b></p></div>
     <div class="node hl" style="left:1100px;top:335px;width:300px" data-s="5"><h4>Sara · €12 cash</h4><p>Cash counts too</p></div>
   </div>
   <div class="four" style="margin-top:auto">
-    <div class="card" data-s="6"><h3>Part now, rest later</h3><p>The line stays partly open.</p></div>
-    <div class="card" data-s="7"><h3>Overpaid</h3><p>“You owe Ali €5 (he overpaid)”.</p></div>
-    <div class="card" data-s="8"><h3>Netting</h3><p>Owes €30, you owe €10: €20 closes both.</p></div>
-    <div class="card" data-s="9"><h3>Forgive</h3><p>Becomes your spending, that month.</p></div>
+    <div class="card" data-s="6"><h3>Part now, rest later</h3><p>The balance drops by what arrived.</p></div>
+    <div class="card" data-s="7"><h3>Overpaid</h3><p>The balance flips: “You owe Ali €5”.</p></div>
+    <div class="card" data-s="8"><h3>Netting</h3><p>Owes €30, you owe €10: one €20 payment settles both.</p></div>
+    <div class="card" data-s="9"><h3>Forgive</h3><p>Becomes your spending, dated the day you forgive.</p></div>
   </div>
 </section>
 
@@ -365,18 +355,18 @@ tbody tr[data-s] td:first-child { width: 28%; }
   <div class="flow">
     <div class="node" data-s="1"><span class="pill">Bank</span><h4>+€49 · “A. KHAN”</h4><p>Arrives with a bank sync</p></div>
     <div class="arrow" data-s="2">→</div>
-    <div class="node" data-s="2"><span class="pill p-blue">Who is it?</span><h4>Certain only via</h4><p>reference <code>MON-7K2</code> · IBAN · a name you confirmed before</p></div>
+    <div class="node" data-s="2"><span class="pill p-blue">Who is it?</span><h4>Certain only via</h4><p>a payment reference code, or Ali's IBAN from an account you switched on for him</p></div>
     <div class="arrow" data-s="3">→</div>
-    <div class="node" data-s="3"><span class="pill p-blue">What fits?</span><h4>Exactly one set</h4><p>of Ali's open lines adds up to €49, same currency</p></div>
+    <div class="node" data-s="3"><span class="pill p-blue">Does it fit?</span><h4>Same currency</h4><p>no more than he owes right now, and the row is posted</p></div>
   </div>
   <div class="three" style="margin-top:34px">
     <div class="card" style="border-color:var(--brand)" data-s="4"><span class="pill p-brand">Yes to both</span><h3>Settled by itself</h3><p>Shows “✓ AI” on the payment and on Ali, with one-tap Undo. Listed in the activity log.</p></div>
-    <div class="card" style="border-color:var(--ai-border)" data-s="5"><span class="pill p-ai">Close, not certain</span><h3>One line on the payment</h3><p>“Ali paying back Baraka €29? ✓”. Ali's lines pre-ticked oldest first. Also waits in To check.</p></div>
+    <div class="card" style="border-color:var(--ai-border)" data-s="5"><span class="pill p-ai">Close, not certain</span><h3>Waits in your inbox</h3><p>“Ali paying back €49? ✓” — one tap in <b>Inbox · Classify</b>. A matching name and amount alone never link by themselves.</p></div>
     <div class="card" data-s="6"><span class="pill">No match</span><h3>Stays income</h3><p>Nobody asks. A gift is just money in. You can still link it any time.</p></div>
   </div>
   <div class="card" style="margin-top:22px;display:flex;gap:22px;align-items:center" data-s="7">
     <div class="qr" aria-hidden="true"></div>
-    <div><h3>The reminder makes the next match certain</h3><p>“Hi Ali, €79 for Baraka (Nov 20) and cash (Nov 22)” + your IBAN + a SEPA QR code + reference <code>MON-7K2</code>. When the money comes back with that reference, there's no guessing, even with two friends called Ali.</p></div>
+    <div><h3>The reminder makes the next match certain</h3><p>“Hi Ali, €79 for Baraka (Nov 20) and cash (Nov 22)” + your IBAN + a SEPA QR code + Ali's payment reference. When the money comes back with that code, there's no guessing, even with two friends called Ali.</p></div>
   </div>
 </section>
 
@@ -393,7 +383,7 @@ tbody tr[data-s] td:first-child { width: 28%; }
         <p style="margin:0;color:var(--muted-fg)">Ali sends €29, Sara sends €29</p>
         <div class="bar"><i style="width:100%;background:var(--muted)"></i></div>
         <div class="legend"><span>Income €0 · budgets unchanged · owed to you goes to €0</span></div></div>
-      <div class="callout" data-s="3"><b>Past months only change for a reason you can see:</b> a split saved later, a forgive, or a refund. The budget shows it: “November groceries −€29 · split with Ali”.</div>
+      <div class="callout" data-s="3"><b>Past months only change when you split, forgive or link a refund</b> — and then the numbers move once, everywhere. A payback never touches a past budget.</div>
     </div>
     <table data-s="4">
       <thead><tr><th>Where</th><th></th><th>Rule</th></tr></thead>
@@ -401,7 +391,7 @@ tbody tr[data-s] td:first-child { width: 28%; }
         <tr><td>Spending, budgets</td><td>only yours</td><td>Your share, purchase month</td></tr>
         <tr><td>Income</td><td>never</td><td>A payback is not income</td></tr>
         <tr><td>Net worth</td><td>once</td><td>+ owed to you, − you owe. “Includes €137 owed to you”</td></tr>
-        <tr><td>Forecast</td><td>when dated</td><td>Expected paybacks from monthly shares</td></tr>
+        <tr><td>Forecast</td><td>separate</td><td>“€58 owed to you” shown apart — never cash you can spend today</td></tr>
         <tr><td>Someone paid for you</td><td>yours</td><td>Your spending that month; paying them back isn't spending again</td></tr>
         <tr><td>Chat, voice, artifacts</td><td>same numbers</td><td>They read the same lines</td></tr>
       </tbody>
@@ -417,15 +407,15 @@ tbody tr[data-s] td:first-child { width: 28%; }
       <div class="line"><span class="av a1">A</span><div><b>Ali owes you</b><small>oldest 3 weeks</small></div><div class="row"><span class="amt">€79</span><span class="btn">Settle</span><span class="btn">Remind</span></div></div>
       <div class="line"><span class="av a2">S</span><div><b>Sara owes you</b><small>reminded Nov 26</small></div><div class="row"><span class="amt">€58</span><span class="btn">Settle</span><span class="btn">Remind</span></div></div>
       <div class="line"><span class="av a3">J</span><div><b>You owe Jonas</b><small>dinner he paid · Nov 18</small></div><div class="row"><span class="amt warn">€12</span><span class="btn">Pay</span></div></div>
-      <div class="line"><span class="av a0">F</span><div><b>Flatmates</b><small>group · rent half each</small></div><div class="row"><span class="chip">group</span></div></div>
+      <div class="line"><span class="av a0">E</span><div><b>Employer</b><small>work expenses paid back</small></div><span class="amt">€120</span></div>
     </div>
     <div class="card" data-s="2"><span class="pill">Ali · statement</span>
       <div class="line"><span class="av a0" style="font-size:11px">🛒</span><div>Baraka · Nov 20<small>€29 of €87 · <span class="src">↗ transaction</span></small></div><span class="amt">€29</span></div>
       <div class="line"><span class="av a0" style="font-size:11px">€</span><div>Cash · Nov 22<small>you said in chat “gave Ali 50 cash” · <span class="src">↗ chat</span></small></div><span class="amt">€50</span></div>
       <div class="line"><span class="av a0" style="font-size:11px">↻</span><div>Rent · Dec 1<small>half of €900 · <span class="src">↗ recurring</span></small></div><span class="amt">€450</span></div>
-      <div class="line"><span class="av a0" style="font-size:11px">✓</span><div>Paid back · Dec 2<small>bank · <span class="src">↗ transaction</span> · ✓ AI · Undo</small></div><span class="amt good">−€450</span></div>
-      <div class="line"><span class="av a0" style="font-size:11px">⋯</span><div style="color:var(--muted-fg)">as “A. KHAN” · merged · Undo merge</div><span></span></div>
-      <div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="btn solid">Settle all</span><span class="btn">Copy reminder</span><span class="btn">Lend / I owe</span><span class="btn">Merge</span></div>
+      <div class="line"><span class="av a0" style="font-size:11px">✓</span><div>Paid back · Dec 2<small>bank · <span class="src">↗ transaction</span> · ✓ Auto · Undo</small></div><span class="amt good">−€450</span></div>
+      <div class="line"><span class="av a0" style="font-size:11px">=</span><div><b>Balance €79</b><small>one balance per currency · every line undoable</small></div><span></span></div>
+      <div class="row" style="margin-top:12px;flex-wrap:wrap"><span class="btn solid">Settle</span><span class="btn">Copy reminder</span><span class="btn">Lend / I owe</span><span class="btn">Forgive</span></div>
     </div>
   </div>
 </section>
@@ -435,39 +425,33 @@ tbody tr[data-s] td:first-child { width: 28%; }
   <div class="head"><p class="eyebrow">Home card · snapped grid sizes</p><h2>A glance, then one tap to the person</h2></div>
   <div class="grid" style="grid-template-columns:300px 520px 1fr;align-items:start">
     <div data-s="1"><p class="size">Small</p><div class="card"><span class="pill">People</span><p style="color:var(--fg);font-size:17px">Owed to you <b>€137</b><br>You owe <b>€12</b></p></div></div>
-    <div data-s="2"><p class="size">Medium</p><div class="card"><div class="row" style="justify-content:space-between"><span class="pill">People</span><span class="chip ai">2 to check</span></div>
+    <div data-s="2"><p class="size">Medium</p><div class="card"><div class="row" style="justify-content:space-between"><span class="pill">People</span><span class="chip ai">2 in inbox</span></div>
       <p style="color:var(--fg)">Owed to you <b>€137</b> · You owe <b>€12</b></p>
       <div class="line"><span class="av a1">A</span><div>Ali</div><div class="row"><span class="amt">€79</span><span class="chip warn">3 wk</span></div></div>
       <div class="line"><span class="av a2">S</span><div>Sara</div><div class="row"><span class="amt">€58</span><span class="chip">1 wk</span></div></div>
       <div class="line"><span class="av a3">J</span><div>Jonas</div><span class="amt warn">−€12</span></div></div></div>
-    <div data-s="3"><p class="size">Large</p><div class="card"><div class="row" style="justify-content:space-between"><span class="pill">People</span><span class="chip ai">2 to check</span></div>
-      <div class="two"><div>
-        <div class="line"><span class="av a1">A</span><div>Ali</div><div class="row"><span class="amt">€79</span><span class="btn">Remind</span></div></div>
-        <div class="line"><span class="av a2">S</span><div>Sara</div><div class="row"><span class="amt">€58</span><span class="btn">Remind</span></div></div>
-        <div class="line"><span class="av a3">J</span><div>Jonas</div><span class="amt warn">−€12</span></div></div>
-        <div><p class="col-title">Recent</p>
-        <div class="line"><span class="av a1">A</span><div>Paid back €29<small>Baraka · ✓ AI · Undo</small></div><span></span></div>
-        <div class="line"><span class="av a2">S</span><div>Paid €12 cash<small>Cinema</small></div><span></span></div></div></div></div></div>
+    <div data-s="3"><p class="size">Needs you</p><div class="card"><div class="row" style="justify-content:space-between"><span class="pill">Inbox</span><span class="chip ai">3 things</span></div>
+        <p style="color:var(--fg);margin-top:10px"><b>Fix</b> · a cash gap<br><b>Classify</b> · “Sara paying back €29?”<br><b>Decide</b> · one AI card</p>
+        <p style="color:var(--muted-fg)">One bar on Home. One page for every question the app asks.</p></div></div>
   </div>
   <p class="tag-line" data-s="4">Empty: “Split a purchase to track who owes you.” <span>Net worth and Spending cards use the same numbers.</span></p>
 </section>
 
-<!-- 9 · Recurring and trips -->
-<section class="scene" data-title="Bills and trips" data-short="Recurring">
-  <div class="head"><p class="eyebrow">Set it once</p><h2>Monthly bills and trips split themselves</h2></div>
+<!-- 9 · Monthly bills -->
+<section class="scene" data-title="Monthly bills" data-short="Recurring">
+  <div class="head"><p class="eyebrow">Set it once</p><h2>Monthly bills, split the same way every month</h2></div>
   <div class="two" style="flex:1">
     <div class="card" data-s="1"><span class="pill p-brand">Recurring</span><h3>Rent €900 · Ali pays half</h3>
       <div class="timeline" style="margin-top:14px">
-        <div class="day"><div><small>Dec 1</small><strong>Rent −€900</strong></div><span>Ali owes €450 opens by itself</span></div>
-        <div class="day"><div><small>Dec 2</small><strong>Ali +€450</strong></div><span class="arrowtxt">✓ AI settled · expected, exact</span></div>
+        <div class="day"><div><small>Dec 1</small><strong>Rent −€900</strong></div><span>Your “always split here” rule: Ali owes €450</span></div>
+        <div class="day"><div><small>Dec 2</small><strong>Ali +€450</strong></div><span class="arrowtxt">✓ Auto · from the IBAN you switched on</span></div>
         <div class="day"><div><small>Forecast</small><strong>Your rent €450</strong></div><span>Only your half counts</span></div>
       </div></div>
-    <div class="card" data-s="2"><span class="pill p-blue">Trip or household</span><h3>Barcelona · with Flatmates</h3>
-      <p style="margin-top:8px">Everything tagged with the trip is split with the group by default. Change any one purchase in the drawer.</p>
-      <div class="line"><span class="av a0" style="font-size:11px">✈</span><div>Flights €360<small>÷ 3</small></div><span class="amt">€120 you</span></div>
-      <div class="line"><span class="av a0" style="font-size:11px">🍽</span><div>Dinner €96<small>÷ 3</small></div><span class="amt">€32 you</span></div>
-      <div class="line"><span class="av a0" style="font-size:11px">🏨</span><div>Hotel €420<small>Sara paid · you owe her</small></div><span class="amt warn">€140</span></div>
-      <p style="margin-top:12px;color:var(--fg)">End of trip: <b>Settle everything</b> with each person in one tap.</p></div>
+    <div class="card" data-s="2"><span class="pill p-blue">No groups needed</span><h3>Same as last time</h3>
+      <p style="margin-top:8px">Split rent once and save “Always split here”. Next month it opens filled in — and a bill that doesn't fit waits in your inbox instead of splitting wrong. Trips and groups come later, as their own feature.</p>
+      <div class="line"><span class="av a0" style="font-size:11px">🏠</span><div>Rent €900<small>÷ 2 · your rule</small></div><span class="amt">€450 you</span></div>
+      <div class="line"><span class="av a0" style="font-size:11px">🏨</span><div>Hotel €420<small>Sara paid · you owe her €140</small></div><span class="amt warn">−€140</span></div>
+    </div>
   </div>
 </section>
 
@@ -481,16 +465,14 @@ tbody tr[data-s] td:first-child { width: 28%; }
     <div class="node hl" data-s="3"><h4>€80 went somewhere</h4></div>
   </div>
   <div class="row" style="margin-top:28px;flex-wrap:wrap;gap:14px" data-s="4">
-    <span class="btn brand" style="font-size:17px;padding:14px 20px">Spent · Eating out</span>
-    <span class="btn" style="font-size:17px;padding:14px 20px">Gave or lent to…</span>
-    <span class="btn" style="font-size:17px;padding:14px 20px">Paid back by…</span>
-    <span class="btn" style="font-size:17px;padding:14px 20px">Deposited</span>
-    <span class="btn" style="font-size:17px;padding:14px 20px">Don't know</span>
+    <span class="btn brand" style="font-size:17px;padding:14px 20px">Spent on…</span>
+    <span class="btn" style="font-size:17px;padding:14px 20px">Someone has it</span>
+    <span class="btn" style="font-size:17px;padding:14px 20px">Just correct the balance</span>
   </div>
   <div class="three" style="margin-top:34px">
     <div class="card" data-s="5"><h3>Lent → People</h3><p>Becomes “Ali owes €50”, source “cash, Nov 22”.</p></div>
     <div class="card" data-s="6"><h3>ATM → Cash</h3><p>Withdrawals already move into cash, so the gap is only real spending.</p></div>
-    <div class="card" data-s="7"><h3>Don't know</h3><p>Counted as “Unexplained cash”, visible in insights, never hidden.</p></div>
+    <div class="card" data-s="7"><h3>Just correct</h3><p>Writes a balance snapshot only. Nothing is counted as spending or income that you didn't choose.</p></div>
   </div>
 </section>
 
@@ -500,14 +482,14 @@ tbody tr[data-s] td:first-child { width: 28%; }
   <div class="three" style="flex:1">
     <div class="card" data-s="1"><p class="col-title">Just happens · ✓ AI · Undo</p>
       <ul class="ticks silent">
-        <li>Exact, certain paybacks</li><li>Splits you name in chat or voice</li><li>Pending purchase books → split moves</li>
-        <li>Currency difference under 2% / €1</li><li>Refund on a shared purchase, by share</li><li>Merchant refund with one clear match</li><li>Links re-pointed after a bank re-send</li>
+        <li>Paybacks with a reference code, or from an IBAN you switched on</li><li>Splits you name in chat or voice (exact purchase, exact people)</li><li>Payback arrived before you split → links once you do</li>
+        <li>Refund on a shared purchase, divided by share</li><li>“Always split here” templates at a shop</li><li>Links re-pointed after a bank re-send</li>
       </ul></div>
-    <div class="card" data-s="2"><p class="col-title">Waits in “To check”</p>
+    <div class="card" data-s="2"><p class="col-title">Waits in your inbox</p>
       <ul class="ticks">
-        <li>A payback that's close but not certain</li><li>A link that looks wrong</li><li>A pattern to always split</li><li>A bigger currency difference</li>
+        <li>A payback from a remembered sender — one tap to link</li><li>A link that looks wrong</li><li>A bill that doesn't fit your always-split rule</li><li>A payment over what someone owes</li>
       </ul>
-      <div class="callout" style="margin-top:16px">Grouped per person: <b>“Ali: 2 things”</b>. Swipe through on mobile. Mentioned once a day in the briefing, never as a pop-up.</div></div>
+      <div class="callout" style="margin-top:16px">Grouped by sender in <b>Classify</b>. Swipe means “later”, nothing else. Mentioned at most once a day in the briefing, never as a pop-up.</div></div>
     <div class="card" data-s="3"><p class="col-title">Never asked</p>
       <ul class="ticks x">
         <li>“Is this a repayment?” Unmatched money stays income</li><li>“Is A. KHAN Ali?” Confirming a payback teaches it</li><li>The same briefing line twice</li>
@@ -518,15 +500,15 @@ tbody tr[data-s] td:first-child { width: 28%; }
 
 <!-- 12 · Link checker -->
 <section class="scene" data-title="Link checker" data-short="Checks">
-  <div class="head"><p class="eyebrow">New agent · after every import and sync</p><h2>Someone re-checks the links</h2></div>
+  <div class="head"><p class="eyebrow">Deterministic checks · after every import and sync</p><h2>Someone re-checks the links</h2></div>
   <div class="flow">
     <div class="node" data-s="1"><span class="pill">Trigger</span><h4>Import · bank sync · Scalable sync</h4></div>
     <div class="arrow" data-s="2">→</div>
-    <div class="node ai" data-s="2"><span class="pill p-ai">Link checker</span><h4>Does every link still add up?</h4></div>
+    <div class="node ai" data-s="2"><span class="pill p-ai">Checks</span><h4>Does every link still add up?</h4></div>
   </div>
   <div class="two" style="margin-top:28px">
-    <div class="card" data-s="3"><p class="col-title">Fixes quietly</p><ul class="ticks silent"><li>Bank re-sent a row, same amount: link moves to it</li><li>Pending row booked: split moves to it</li></ul></div>
-    <div class="card" data-s="4"><p class="col-title">Asks: Unlink or Keep (Keep is remembered)</p><ul class="ticks"><li>Linked row changed amount or vanished</li><li>Transfer pair drifted, or a better match appeared</li><li>Payback in another currency with no rate</li><li>“Own account” IBAN later paid by an outsider</li><li>Same purchase split twice, or a linked duplicate</li><li>Monthly bill matched the wrong payment (once per series)</li></ul></div>
+    <div class="card" data-s="3"><p class="col-title">Fixes quietly</p><ul class="ticks silent"><li>Bank re-sent a row, same amount: link moves to it</li><li>Payback arrived before the split: links once you split</li></ul></div>
+    <div class="card" data-s="4"><p class="col-title">Asks in inbox Fix: Unlink or Keep</p><ul class="ticks"><li>Linked row changed amount or vanished</li><li>Transfer pair drifted, or a better match appeared</li><li>Payback in another currency with no rate</li><li>“Own account” IBAN later paid by an outsider</li><li>Same purchase split twice, or a linked duplicate</li><li>A linking step failed (shown here, not just in logs)</li></ul></div>
   </div>
 </section>
 
@@ -535,27 +517,24 @@ tbody tr[data-s] td:first-child { width: 28%; }
   <div class="head"><p class="eyebrow">Rules the database enforces</p><h2>Money can't go missing</h2></div>
   <div class="three" style="flex:1">
     <div class="card" data-s="1"><h3>Always adds up</h3><p>Split lines equal the purchase. “Me” is the rest. Exact cents.</p></div>
-    <div class="card" data-s="2"><h3>Never over-paid</h3><p>A payment can't close more than it is; a line can't be closed past its amount, even with two tabs open.</p></div>
-    <div class="card" data-s="3"><h3>Nothing silently deleted</h3><p>Undo a split that was paid back → the money becomes “you owe Ali”. Bank changes are flagged, never dropped.</p></div>
-    <div class="card" data-s="4"><h3>Everything undoable</h3><p>Splits, paybacks, forgives, merges, AI actions. One tap each.</p></div>
+    <div class="card" data-s="2"><h3>Auto-links can't overshoot</h3><p>An automatic link never exceeds what someone owes, even with two tabs open. A manual overpayment just flips who owes whom.</p></div>
+    <div class="card" data-s="3"><h3>Nothing silently deleted</h3><p>Undo a split after a payback → the balance flips to “you owe Ali”. Old IOUs move over with their history; any changed total is listed once.</p></div>
+    <div class="card" data-s="4"><h3>Everything undoable</h3><p>Splits, paybacks, forgives, auto-links, AI actions. One tap each.</p></div>
     <div class="card" data-s="5"><h3>Source untouched</h3><p>The bank row and import stay exactly as they came.</p></div>
-    <div class="card" data-s="6"><h3>Same numbers everywhere</h3><p>Ledger, budgets, net worth, Home, chat, voice, artifacts read one source.</p></div>
+    <div class="card" data-s="6"><h3>Same numbers everywhere</h3><p>Ledger, budgets, net worth, Home, chat, voice, artifacts read one source — and even a screen we forget reads a friend's share as a transfer, never as spending.</p></div>
   </div>
 </section>
 
 <!-- 14 · What goes and build -->
 <section class="scene" data-title="Build plan" data-short="Build">
-  <div class="head"><p class="eyebrow">One pull request, built in steps</p><h2>What goes away, what gets built</h2></div>
+  <div class="head"><p class="eyebrow">Three stacked pull requests, one commit per slice</p><h2>What goes away, what gets built</h2></div>
   <div class="grid" style="grid-template-columns:420px 1fr;gap:30px">
-    <div class="card" data-s="1"><p class="col-title">Removed</p><ul class="ticks x">
-      <li>“Lent to / Owed to” wealth items</li><li>Old IOU repayment matching and its chat tools</li><li>Friend paybacks as “refunds”</li><li>The bank-style cash balance form</li></ul></div>
+    <div class="card" data-s="1"><p class="col-title">Goes away</p><ul class="ticks x">
+      <li>“Lent to / Owed to” as separate wealth items (they become people)</li><li>Old IOU repayment matching and its chat tools</li><li>Friend paybacks as “refunds”</li><li>The separate asking screens — one inbox replaces them</li><li>The bank-style cash balance form</li></ul></div>
     <ol class="steps" data-s="2">
-      <li>Data, locked rules, undo</li><li>Every report understands shares</li>
-      <li>The new Split (people, groups, receipt, pending)</li><li>“Pays back…” and “Pays what I owe”</li>
-      <li>People on Wealth, reminders, merge</li><li>Cash gap</li>
-      <li>Monthly bills and trips</li><li>AI: auto-settle, suggestions, chat and voice</li>
-      <li>Link checker</li><li>Home card, palette, briefing</li>
-      <li>Rules, docs, screenshots, speed</li>
+      <li><b>PR A · Model</b> — running balances, split editor, People page, IOU migration with parity tests</li>
+      <li><b>PR B · Inbox</b> — one inbox, fixed categorization order, redirects</li>
+      <li><b>PR C · Automation + AI</b> — auto paybacks, always-split templates, reminder QR, chat and voice</li>
     </ol>
   </div>
 </section>
