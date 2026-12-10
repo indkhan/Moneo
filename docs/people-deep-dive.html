@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moneo · Shared expenses and paybacks</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: var(--card, #fff);
+  --ink: var(--foreground, #171814);
+  --quiet: var(--muted-foreground, #55584e);
+  --edge: var(--border, #dbddd1);
+  --soft: var(--secondary, #f1f2eb);
+  --green: var(--success-foreground, #3d5900);
+  --green-soft: var(--accent-surface, #ebf4d5);
+  --warn: var(--warning-foreground, #994117);
+  --radius-card: var(--radius, 16px);
+  --display: 'Bricolage Grotesque', var(--font-sans, system-ui), sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #1a1b19;
+  --ink: #eeefe7;
+  --quiet: #b7b9ac;
+  --edge: #3a3d34;
+  --soft: #22241d;
+  --green: #cbf26b;
+  --green-soft: #252e18;
+  --warn: #ffb389;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 16px/1.5 var(--font-sans, system-ui), sans-serif; }
+[hidden] { display: none !important; }
+button { font: inherit; }
+a { color: inherit; text-underline-offset: .2em; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.deck { max-width: 1032px; margin-inline: auto; }
+.deck-header, .deck-footer { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; }
+.deck-header { border-bottom: 1px solid var(--edge); padding-block: .7rem; }
+.deck-header strong { font-family: var(--display); font-size: 1.05rem; }
+nav { display: flex; flex-wrap: wrap; gap: .3rem; }
+nav a, .deck-button { min-height: 2.25rem; display: inline-flex; align-items: center; border: 1px solid transparent; border-radius: .6rem; padding: .25rem .55rem; background: transparent; color: var(--quiet); text-decoration: none; font-size: .83rem; }
+nav a[aria-current="page"], nav a:hover, .deck-button:hover { background: var(--soft); border-color: var(--edge); color: var(--ink); }
+.deck-button { cursor: pointer; border-color: var(--edge); }
+.deck-button:disabled { opacity: .48; cursor: default; }
+#theme { margin-left: auto; }
+.scene { padding-block: 1.6rem 1rem; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.025em; line-height: 1.15; }
+h1, h2 { margin: 0 0 .65rem; font-size: clamp(1.7rem, 5vw, 2.55rem); }
+h3 { margin: 0 0 .4rem; font-size: 1.12rem; }
+p { margin: 0; }
+.lede { color: var(--quiet); max-width: 62ch; margin-bottom: 1.2rem; }
+.grid, .flow, .figures { display: grid; gap: .65rem; }
+.grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.flow { grid-template-columns: 1fr auto 1fr auto 1fr; align-items: stretch; }
+.card, .figure, .note { border: 1px solid var(--edge); border-radius: var(--radius-card); background: var(--paper); padding: 1rem; }
+.card p, .card li, .note, .caption { color: var(--quiet); font-size: .94rem; }
+.card p + p { margin-top: .55rem; }
+.card ul, .card ol { margin: .5rem 0 0; padding-left: 1.1rem; }
+.card li + li { margin-top: .35rem; }
+.linked { background: var(--green-soft); }
+.arrow { color: var(--green); align-self: center; font-size: 1.35rem; text-align: center; }
+.vertical { display: none; }
+.eyebrow { color: var(--quiet); margin-bottom: .35rem; font-size: .83rem; }
+.figures { grid-template-columns: repeat(3, 1fr); margin: .85rem 0; }
+.figure { margin: 0; }
+.figure dt { font-size: .8rem; color: var(--quiet); }
+.figure dd { margin: .2rem 0 0; font: 650 clamp(1.35rem, 4vw, 2rem)/1.1 var(--display); }
+.figure dd.positive, .positive { color: var(--green); }
+.caption, .note { margin-top: .85rem; }
+.note { background: var(--soft); }
+.excerpt { display: grid; gap: .4rem; margin-top: .6rem; }
+.line { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: .5rem; border-top: 1px solid var(--edge); padding-top: .4rem; font-size: .94rem; }
+.line small { display: block; color: var(--quiet); }
+.line strong, .figure dd, td { font-variant-numeric: tabular-nums; }
+.wait { color: var(--warn); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: right; font-size: .85rem; }
+th, td { border-bottom: 1px solid var(--edge); padding: .55rem .4rem; }
+th:first-child, td:first-child { text-align: left; }
+td { white-space: nowrap; }
+.deck-footer { border-top: 1px solid var(--edge); padding-block: .75rem; justify-content: space-between; }
+.deck-footer div { display: flex; gap: .4rem; }
+.deck-footer span { font-size: .82rem; color: var(--quiet); }
+.sources { margin-top: 1rem; color: var(--quiet); display: flex; flex-wrap: wrap; gap: .35rem 1rem; font-size: .87rem; }
+@media (max-width: 620px) {
+  .deck-header { column-gap: .4rem; }
+  .deck-header nav { order: 3; width: 100%; }
+  .flow { grid-template-columns: 1fr; gap: .35rem; }
+  .horizontal { display: none; }
+  .vertical { display: block; }
+  .scene { padding-top: 1.15rem; }
+  .card, .figure, .note { padding: .75rem; }
+  .figures { gap: .4rem; }
+}
+</style>
+</head>
+<body>
+<main class="deck">
+  <header class="deck-header">
+    <strong>Moneo</strong>
+    <nav aria-label="Explainer sections">
+      <a href="#slide-1">Connections</a>
+      <a href="#slide-2">Dinner</a>
+      <a href="#slide-3">Paybacks</a>
+      <a href="#slide-4">Categorization</a>
+      <a href="#slide-5">Reports</a>
+      <a href="#slide-6">Corrections</a>
+      <a href="#slide-7">Build</a>
+    </nav>
+    <button class="deck-button" id="theme" type="button" hidden>Dark mode</button>
+  </header>
+
+  <section class="scene" id="slide-1" aria-labelledby="connections-title">
+    <h1 id="connections-title">Shared expenses and paybacks</h1>
+    <p class="lede">You pay €90 for dinner with Ali and Sara. Your share is €30, and each of them owes you €30. Moneo keeps the dinner and each payback connected.</p>
+    <div class="flow">
+      <article class="card">
+        <p class="eyebrow">Transactions</p>
+        <h3>Dinner · €90 out</h3>
+        <p>Split the booked purchase. Dining gets your €30. Ali and Sara each get a €30 share.</p>
+      </article>
+      <div class="arrow" aria-hidden="true"><span class="horizontal">→</span><span class="vertical">↓</span></div>
+      <article class="card linked">
+        <p class="eyebrow">Wealth → Lent to people</p>
+        <h3>€60 open</h3>
+        <p>Ali owes €30. Sara owes €30. Both lines open the original dinner.</p>
+      </article>
+      <div class="arrow" aria-hidden="true"><span class="horizontal">→</span><span class="vertical">↓</span></div>
+      <article class="card">
+        <p class="eyebrow">Transactions → Payback</p>
+        <h3>Ali · €30 in</h3>
+        <p>Link the transfer to Ali’s dinner share. His history shows both transactions and the share is settled.</p>
+      </article>
+    </div>
+    <dl class="figures" aria-label="After Ali pays back">
+      <div class="figure"><dt>Your spending</dt><dd>€30</dd></div>
+      <div class="figure"><dt>Income from payback</dt><dd>€0</dd></div>
+      <div class="figure"><dt>Still owed to you</dt><dd class="positive">€30</dd></div>
+    </dl>
+    <p class="caption">A payment that needs a decision appears behind the existing bell. The same link drives the transaction drawer, each person’s history, and the reports.</p>
+  </section>
+
+  <section class="scene" id="slide-2" aria-labelledby="dinner-title">
+    <h2 id="dinner-title">Split the purchase you already have</h2>
+    <p class="lede">Open the booked dinner transaction, choose Split with people, and select Ali and Sara. The account keeps the full €90 movement.</p>
+    <div class="grid">
+      <article class="card">
+        <p class="eyebrow">Transaction drawer</p>
+        <h3>Dinner · €90.00</h3>
+        <div class="excerpt">
+          <div class="line"><span>Me <small>Dining</small></span><strong>€30.00</strong></div>
+          <div class="line"><span>Ali <small>Lent for dinner</small></span><strong>€30.00</strong></div>
+          <div class="line"><span>Sara <small>Lent for dinner</small></span><strong>€30.00</strong></div>
+        </div>
+        <p class="caption">Start evenly or enter exact amounts. Me takes the remainder and any rounding cents.</p>
+      </article>
+      <article class="card linked">
+        <p class="eyebrow">Wealth → Ali · After payback</p>
+        <h3>€0 open</h3>
+        <div class="excerpt">
+          <div class="line"><span>Dinner <small>Opens the original €90 purchase</small></span><strong>€30 lent</strong></div>
+          <div class="line"><span>Bank transfer <small>Opens Ali’s repayment</small></span><strong class="positive">€30 paid</strong></div>
+        </div>
+        <p class="caption">Sara’s €30 stays open on both her statement and the dinner.</p>
+      </article>
+    </div>
+    <p class="note">The existing private note can describe the outing. To change balances, save the split or link a payback.</p>
+  </section>
+
+  <section class="scene" id="slide-3" aria-labelledby="payback-title">
+    <h2 id="payback-title">A payment clears the shares it covers</h2>
+    <p class="lede">Open a bank payment or a person’s share in Wealth. The same link appears at both ends.</p>
+    <div class="grid">
+      <article class="card">
+        <h3>Confirm or choose</h3>
+        <p>A €20 payment against a €30 share leaves €10 owed. A €42 transfer can clear a €30 dinner and a €12 lunch. The preview shows what closes and any amount left to classify.</p>
+        <p>If Ali pays for Sara, Sara’s share clears and the bank transfer still shows Ali as the payer.</p>
+      </article>
+      <article class="card linked">
+        <h3>Auto-link with your permission</h3>
+        <p>A valid reference can link the exact share it identifies. You can also explicitly trust the sending bank account for paybacks. With a trusted account, Moneo requires one open share and an exact amount in the same currency.</p>
+        <p>Automatic links show <strong>Auto</strong> and offer Undo. A familiar name or several plausible purchases earns a suggestion.</p>
+      </article>
+    </div>
+    <p class="note">Trust uses the sending account recorded by the bank. You can turn it off from the person’s history.</p>
+  </section>
+
+  <section class="scene" id="slide-4" aria-labelledby="classify-title">
+    <h2 id="classify-title">Identify the money before choosing a category</h2>
+    <p class="lede">A bank transfer can be a payback, income, or money moving between your own accounts. Check the evidence first, then categorize your part.</p>
+    <div class="flow">
+      <article class="card">
+        <h3>When rows arrive</h3>
+        <p>Resolve bank identity and own-account transfers. Check for eligible paybacks before handing the remainder to the organizer.</p>
+      </article>
+      <div class="arrow" aria-hidden="true"><span class="horizontal">→</span><span class="vertical">↓</span></div>
+      <article class="card linked">
+        <h3>In Transactions</h3>
+        <p>Keep categories and routine suggestions in the drawer and bulk review. Dining receives €30. The linked repayment contributes €0 to income.</p>
+      </article>
+      <div class="arrow" aria-hidden="true"><span class="horizontal">→</span><span class="vertical">↓</span></div>
+      <article class="card">
+        <h3>Behind the bell</h3>
+        <p>“€30 from Ali · two possible purchases” shows why Moneo is asking and opens the choice. Activity records the final link and Undo.</p>
+      </article>
+    </div>
+    <p class="caption">A saved cash count updates cash immediately. An explanation is optional.</p>
+  </section>
+
+  <section class="scene" id="slide-5" aria-labelledby="reports-title">
+    <h2 id="reports-title">The same dinner across every report</h2>
+    <p class="lede">The account starts at €200. The bank shows what moved. Spending and income use the owner’s amounts. Wealth also includes open shares.</p>
+    <div class="table-wrap" role="region" aria-label="Dinner totals" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">Event</th><th scope="col">Bank</th><th scope="col">Spent</th><th scope="col">Income</th><th scope="col">Ali owes</th><th scope="col">Sara owes</th><th scope="col">Net worth</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Dinner split</th><td>€110</td><td>€30</td><td>€0</td><td>€30</td><td>€30</td><td>€170</td></tr>
+          <tr><th scope="row">Ali pays</th><td>€140</td><td>€30</td><td>€0</td><td>€0</td><td>€30</td><td>€170</td></tr>
+          <tr><th scope="row">Sara pays</th><td>€170</td><td>€30</td><td>€0</td><td>€0</td><td>€0</td><td>€170</td></tr>
+          <tr><th scope="row">Undo Sara’s link</th><td>€170</td><td>€30</td><td>€0</td><td>€0</td><td>€30</td><td>€200</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption">After Undo, Sara’s bank payment is still booked and awaits classification. A bank reversal also changes the account balance.</p>
+    <p class="note">Budgets, Home, Wealth, Forecast, chat, voice, and artifacts share the effective amounts. Money owed appears alongside usable cash.</p>
+  </section>
+
+  <section class="scene" id="slide-6" aria-labelledby="corrections-title">
+    <h2 id="corrections-title">Refunds and corrections keep their history</h2>
+    <div class="grid">
+      <article class="card linked">
+        <h3>The merchant refunds €30</h3>
+        <p>Sara still owed €30, so she now owes €20. If Ali had paid the full €30, you owe him €10 back. Your own €10 refund reduces Dining spending in the month it posts.</p>
+      </article>
+      <article class="card">
+        <h3>Undo or a bank change</h3>
+        <p>Undo a repayment to reopen the shares it cleared. A verified bank reversal also updates cash. The drawer previews which links an edit would affect, and old links stay visible in history.</p>
+      </article>
+      <article class="card">
+        <h3>Existing lent and owed entries</h3>
+        <p>Balances, old repayment links, and dated history remain readable in Wealth. The new flow starts from purchases you split.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="scene" id="slide-7" aria-labelledby="build-title">
+    <h2 id="build-title">Build and verify the outing first</h2>
+    <div class="grid">
+      <article class="card"><h3>Split and report</h3><p>Extend the transaction editor and show each person’s open share in Wealth. Verify the €90 example and existing IOU history.</p></article>
+      <article class="card"><h3>Link and correct</h3><p>Connect payment, purchase, Wealth, and the bell. Check partial payments, merchant refunds, duplicate imports, and Undo.</p></article>
+      <article class="card"><h3>Automate and expose</h3><p>Validate automatic matching in suggestion mode first. Chat can split an exact pinned purchase with Undo. Voice reads back the split and waits for your yes.</p></article>
+    </div>
+    <p class="note">The first release focuses on an outing recorded in the owner’s account. Receipt itemization, groups, trips, recurring templates, and pending split carryover can follow.</p>
+    <div class="sources">
+      <a href="people-shared-money-plan.md">Design document</a>
+      <a href="https://github.com/indkhan/Moneo/issues/354">Issue #354</a>
+      <a href="https://github.com/indkhan/Moneo/pull/359">PR #359 and discussion</a>
+    </div>
+  </section>
+
+  <footer class="deck-footer" hidden>
+    <span id="position" aria-live="polite"></span>
+    <div>
+      <button class="deck-button" type="button" id="previous">← Previous</button>
+      <button class="deck-button" type="button" id="next">Next →</button>
+    </div>
+  </footer>
+</main>
+<script>
+const scenes = [...document.querySelectorAll('.scene')];
+const links = [...document.querySelectorAll('nav a')];
+const previous = document.getElementById('previous');
+const next = document.getElementById('next');
+const theme = document.getElementById('theme');
+const position = document.getElementById('position');
+const root = document.documentElement;
+let index = 0;
+
+function show(selected, updateUrl = true) {
+  index = Math.max(0, Math.min(scenes.length - 1, selected));
+  scenes.forEach((scene, i) => { scene.hidden = i !== index; });
+  links.forEach((link, i) => { link.setAttribute('aria-current', i === index ? 'page' : 'false'); });
+  previous.disabled = index === 0;
+  next.disabled = index === scenes.length - 1;
+  position.textContent = `Section ${index + 1} of ${scenes.length}`;
+  if (updateUrl && location.protocol !== 'about:' && !location.href.startsWith('data:')) {
+    history.replaceState(null, '', `#slide-${index + 1}`);
+  }
+}
+
+function showFromHash() {
+  const match = /^#(?:slide-)?(\d+)$/.exec(location.hash);
+  show(match ? Number(match[1]) - 1 : 0, false);
+}
+
+function setTheme(dark) {
+  root.dataset.theme = dark ? 'dark' : 'light';
+  theme.textContent = dark ? 'Light mode' : 'Dark mode';
+}
+
+links.forEach((link, i) => link.addEventListener('click', event => {
+  event.preventDefault();
+  show(i);
+}));
+previous.addEventListener('click', () => show(index - 1));
+next.addEventListener('click', () => show(index + 1));
+theme.addEventListener('click', () => setTheme(root.dataset.theme !== 'dark'));
+addEventListener('hashchange', showFromHash);
+addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest?.('.table-wrap')) return;
+  if (event.key.toLowerCase() === 'd') {
+    setTheme(root.dataset.theme !== 'dark');
+    return;
+  }
+  const destinations = { ArrowRight: index + 1, PageDown: index + 1, ArrowLeft: index - 1, PageUp: index - 1, Home: 0, End: scenes.length - 1 };
+  if (Object.hasOwn(destinations, event.key)) {
+    event.preventDefault();
+    show(destinations[event.key]);
+  }
+});
+
+document.querySelector('footer').hidden = false;
+theme.hidden = false;
+setTheme(matchMedia('(prefers-color-scheme: dark)').matches);
+showFromHash();
+</script>
+</body>
+</html>
