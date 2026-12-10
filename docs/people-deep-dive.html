@@ -129,17 +129,17 @@ td { white-space: nowrap; }
       </article>
       <div class="arrow" aria-hidden="true"><span class="horizontal">→</span><span class="vertical">↓</span></div>
       <article class="card">
-        <p class="eyebrow">Transactions → Payback</p>
-        <h3>Ali · €30 in</h3>
-        <p>Link the transfer to Ali’s dinner share. His history shows both transactions and the share is settled.</p>
+        <p class="eyebrow">Needs attention</p>
+        <h3>Ali sent €30. Is this for dinner?</h3>
+        <p>Confirm to clear his share. Ali’s history then shows both the dinner and the bank transfer.</p>
       </article>
     </div>
-    <dl class="figures" aria-label="After Ali pays back">
+    <dl class="figures" aria-label="After you confirm Ali’s payback">
       <div class="figure"><dt>Your spending</dt><dd>€30</dd></div>
       <div class="figure"><dt>Income from payback</dt><dd>€0</dd></div>
       <div class="figure"><dt>Still owed to you</dt><dd class="positive">€30</dd></div>
     </dl>
-    <p class="caption">A payment that needs a decision appears behind the existing bell. The same link drives the transaction drawer, each person’s history, and the reports.</p>
+    <p class="caption">Every payment from someone who still owes you gets a question behind the bell. Their share stays open until you confirm the payback.</p>
   </section>
 
   <section class="scene" id="slide-2" aria-labelledby="dinner-title">
@@ -170,21 +170,21 @@ td { white-space: nowrap; }
   </section>
 
   <section class="scene" id="slide-3" aria-labelledby="payback-title">
-    <h2 id="payback-title">A payment clears the shares it covers</h2>
-    <p class="lede">Open a bank payment or a person’s share in Wealth. The same link appears at both ends.</p>
+    <h2 id="payback-title">You decide what the payment covers</h2>
+    <p class="lede">The bell shows each incoming payment from someone who owes you. The same question is available from the payment drawer and the person’s open share in Wealth.</p>
     <div class="grid">
       <article class="card">
-        <h3>Confirm or choose</h3>
+        <h3>Confirm, choose, or mark unrelated</h3>
         <p>A €20 payment against a €30 share leaves €10 owed. A €42 transfer can clear a €30 dinner and a €12 lunch. The preview shows what closes and any amount left to classify.</p>
         <p>If Ali pays for Sara, Sara’s share clears and the bank transfer still shows Ali as the payer.</p>
       </article>
       <article class="card linked">
-        <h3>Auto-link with your permission</h3>
-        <p>A valid reference can link the exact share it identifies. You can also explicitly trust the sending bank account for paybacks. With a trusted account, Moneo requires one open share and an exact amount in the same currency.</p>
-        <p>Automatic links show <strong>Auto</strong> and offer Undo. A familiar name or several plausible purchases earns a suggestion.</p>
+        <h3>Even when the amount matches</h3>
+        <p>A remembered bank account identifies the sender. A payment reference can preselect the purchase. Both still lead to a question you confirm.</p>
+        <p>If it’s a gift or another payment, choose <strong>Something else</strong>. The share stays open, and the next payment gets its own question.</p>
       </article>
     </div>
-    <p class="note">Trust uses the sending account recorded by the bank. You can turn it off from the person’s history.</p>
+    <p class="note">The bank balance updates as soon as the payment is booked. Confirming the payback is what changes the open share.</p>
   </section>
 
   <section class="scene" id="slide-4" aria-labelledby="classify-title">
@@ -193,7 +193,7 @@ td { white-space: nowrap; }
     <div class="flow">
       <article class="card">
         <h3>When rows arrive</h3>
-        <p>Resolve bank identity and own-account transfers. Check for eligible paybacks before handing the remainder to the organizer.</p>
+        <p>Resolve bank identity and own-account transfers. Queue payments from people who still owe you before the organizer categorizes other amounts.</p>
       </article>
       <div class="arrow" aria-hidden="true"><span class="horizontal">→</span><span class="vertical">↓</span></div>
       <article class="card linked">
@@ -203,7 +203,7 @@ td { white-space: nowrap; }
       <div class="arrow" aria-hidden="true"><span class="horizontal">→</span><span class="vertical">↓</span></div>
       <article class="card">
         <h3>Behind the bell</h3>
-        <p>“€30 from Ali · two possible purchases” shows why Moneo is asking and opens the choice. Activity records the final link and Undo.</p>
+        <p>“Ali sent €30. Is this a payback?” appears for exact and partial amounts alike. Confirm, choose what it covers, or say it’s unrelated.</p>
       </article>
     </div>
     <p class="caption">A saved cash count updates cash immediately. An explanation is optional.</p>
@@ -217,13 +217,14 @@ td { white-space: nowrap; }
         <thead><tr><th scope="col">Event</th><th scope="col">Bank</th><th scope="col">Spent</th><th scope="col">Income</th><th scope="col">Ali owes</th><th scope="col">Sara owes</th><th scope="col">Net worth</th></tr></thead>
         <tbody>
           <tr><th scope="row">Dinner split</th><td>€110</td><td>€30</td><td>€0</td><td>€30</td><td>€30</td><td>€170</td></tr>
-          <tr><th scope="row">Ali pays</th><td>€140</td><td>€30</td><td>€0</td><td>€0</td><td>€30</td><td>€170</td></tr>
-          <tr><th scope="row">Sara pays</th><td>€170</td><td>€30</td><td>€0</td><td>€0</td><td>€0</td><td>€170</td></tr>
+          <tr><th scope="row">Ali pays · awaiting review</th><td>€140</td><td>€30</td><td>€0</td><td>€30</td><td>€30</td><td>€200</td></tr>
+          <tr><th scope="row">Confirm Ali’s payback</th><td>€140</td><td>€30</td><td>€0</td><td>€0</td><td>€30</td><td>€170</td></tr>
+          <tr><th scope="row">Receive and confirm Sara’s payback</th><td>€170</td><td>€30</td><td>€0</td><td>€0</td><td>€0</td><td>€170</td></tr>
           <tr><th scope="row">Undo Sara’s link</th><td>€170</td><td>€30</td><td>€0</td><td>€0</td><td>€30</td><td>€200</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="caption">After Undo, Sara’s bank payment is still booked and awaits classification. A bank reversal also changes the account balance.</p>
+    <p class="caption">A booked payment awaiting review appears beside the open share in Wealth. Undo returns the payment to review. A bank reversal also changes the account balance.</p>
     <p class="note">Budgets, Home, Wealth, Forecast, chat, voice, and artifacts share the effective amounts. Money owed appears alongside usable cash.</p>
   </section>
 
@@ -250,7 +251,7 @@ td { white-space: nowrap; }
     <div class="grid">
       <article class="card"><h3>Split and report</h3><p>Extend the transaction editor and show each person’s open share in Wealth. Verify the €90 example and existing IOU history.</p></article>
       <article class="card"><h3>Link and correct</h3><p>Connect payment, purchase, Wealth, and the bell. Check partial payments, merchant refunds, duplicate imports, and Undo.</p></article>
-      <article class="card"><h3>Automate and expose</h3><p>Validate automatic matching in suggestion mode first. Chat can split an exact pinned purchase with Undo. Voice reads back the split and waits for your yes.</p></article>
+      <article class="card"><h3>Prefill and confirm</h3><p>Check that an exact payment from a remembered account still reaches the bell and stays open until confirmation. Chat can split an exact pinned purchase with Undo. Voice waits for your yes.</p></article>
     </div>
     <p class="note">The first release focuses on an outing recorded in the owner’s account. Receipt itemization, groups, trips, recurring templates, and pending split carryover can follow.</p>
     <div class="sources">
