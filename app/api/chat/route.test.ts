@@ -572,7 +572,7 @@ it("uses a proposal card instead of applying directly when the transaction is no
   expect(shared.tables.agent_proposals?.[0]).toMatchObject({ kind: "shared_split", status: "proposed" });
 });
 
-it("in a voice call prepares the exact draft and refuses to confirm on a general yes", async () => {
+it("in a voice call prepares the exact draft and refuses to confirm in the drafting turn", async () => {
   const shared = await useSharedDb();
   let draft: { proposalId: string } | undefined, confirmError: unknown, hasConfirm = false;
   vi.mocked(generateText).mockImplementationOnce(async options => {
@@ -590,7 +590,7 @@ it("in a voice call prepares the exact draft and refuses to confirm on a general
   expect(hasConfirm).toBe(true);
   expect(draft?.proposalId).toBeTruthy();
   expect(confirmError).toBeInstanceOf(Error);
-  expect((confirmError as Error).message).toMatch(/exact split/);
+  expect((confirmError as Error).message).toMatch(/later turn/);
   expect(shared.calls.filter(call => call.name === "split_transaction")).toEqual([]);
   expect(shared.tables.agent_proposals?.[0]).toMatchObject({ kind: "shared_split", status: "proposed" });
 });

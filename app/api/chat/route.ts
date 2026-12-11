@@ -21,7 +21,7 @@ import { branchHistory, chatSkeleton } from "@/lib/ai/branch-history";
 import { ancestors } from "@/lib/ai/chat-tree";
 import { chatFollowUps, planInput } from "@/lib/ai/follow-ups";
 import { iouInputSchema, proposeIou, proposeRepayments } from "@/lib/ai/iou-proposals";
-import { createSharedSplitProposal, readSharedExpenses, resolveSharedSplitDraft, sharedExpensesReadInput, sharedSplitInputSchema, sharedSplitReadback } from "@/lib/ai/shared-split";
+import { createSharedSplitProposal, explicitSharedSplitConfirmation, readSharedExpenses, resolveSharedSplitDraft, sharedExpensesReadInput, sharedSplitInputSchema, sharedSplitReadback } from "@/lib/ai/shared-split";
 import { confirmSharedSplit, decideSharedSplitProposal, sharedSplitConfirmInputSchema } from "@/lib/ai/shared-split-confirm";
 import { proposeTransaction, transactionInputSchema } from "@/lib/ai/transaction-proposals";
 import { balanceInputSchema, proposeBalance } from "@/lib/ai/balance-proposals";
@@ -356,7 +356,8 @@ ${artifact.briefing}` : ""}`,
                 proposalCards.push(created.proposalId);
                 return { draft: true, proposalId: created.proposalId, draftRequestId: requestId, readback, note: "Read back the booked purchase and every amount exactly as returned, then wait. Do not split anything yet; the split happens only if the owner confirms those exact names and amounts in a later message." };
               }
-              if (pinnedTransactionId !== input.transactionId || !draft.allPeopleExisting) {
+                const exactRequest = explicitSharedSplitConfirmation(message, { currencyCode: draft.payload.currencyCode, people: draft.people.map(person => ({ name: person.personName, amountMinor: person.amountMinor })) });
+                if (pinnedTransactionId !== input.transactionId || !draft.allPeopleExisting || !exactRequest || input.ownCategory) {
                 const created = await createSharedSplitProposal(splitContext, draft);
                 proposalCards.push(created.proposalId);
                 return { proposed: created.title, proposalId: created.proposalId, readback, note: "A card is shown below your answer with Split and Dismiss. Say it is waiting for their approval; do not repeat the details." };
@@ -367,7 +368,7 @@ ${artifact.briefing}` : ""}`,
             }) }),
           ...(call.success ? { shared_split_confirm: tool({ description: "Confirm or cancel the shared split draft that was just read back on this call. Pass its proposalId, transaction, version, your amount and each person's amount exactly as they were read back. It applies only when the owner's current message explicitly confirms those exact names and amounts; a general yes never applies it. Cancel dismisses the draft.",
             inputSchema: sharedSplitConfirmInputSchema, execute: input => scopedTool(["transactions"], latest => confirmSharedSplit(latest, input, {
-              message,
+                message, conversationId, requestId,
               answeredRequestIds: (call.data.answered ?? []).flatMap(answer => answer.requestId ? [answer.requestId] : []),
             })) }) } : {}),
         } : {}),

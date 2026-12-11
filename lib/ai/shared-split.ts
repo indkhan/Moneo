@@ -308,19 +308,30 @@ export async function applySharedSplitProposal(context: { supabase: Db; workspac
 export function explicitSharedSplitConfirmation(message: string, expected: { currencyCode: string; people: { name: string; amountMinor: string }[] }): boolean {
   const spoken = spokenText(message);
   if (/\b(cancel|stop|dont|do not|never|not|no)\b/.test(spoken)) return false;
-  if (!/\b(split|confirm|confirmed|yes|yeah|yep|correct)\b/.test(spoken)) return false;
+  if (!/^(?:(?:yes|yeah|yep|correct) )?(?:(?:please|go ahead and) )?(?:split|confirm|confirmed)\b/.test(spoken)) return false;
   const tokens = message.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9.,]+/g, " ").trim().split(/\s+/).filter(Boolean);
   const amountOf = (token: string): bigint | null => {
     const cleaned = token.replace(/[.,]$/, "");
     if (!/^\d+(?:[.,]\d+)?$/.test(cleaned)) return null;
     try { return parseManualAmount(cleaned.replace(",", "."), expected.currencyCode); } catch { return null; }
   };
-  return expected.people.every(person => {
-    const amount = BigInt(person.amountMinor);
-    const magnitude = amount < 0n ? -amount : amount;
+  const people = expected.people.map(person => {
     const nameTokens = spokenText(person.name).split(/\s+/).filter(Boolean);
-    return tokens.some((_, index) => nameTokens.every((word, offset) => tokens[index + offset] === word)
-      && tokens.slice(index + nameTokens.length, index + nameTokens.length + 6).some(token => amountOf(token) === magnitude));
+    const positions = tokens.flatMap((_, index) => nameTokens.length && nameTokens.every((word, offset) => tokens[index + offset]?.replace(/[.,]$/, "") === word) ? [index] : []);
+    const amount = BigInt(person.amountMinor);
+    return { position: positions.length === 1 ? positions[0] ?? -1 : -1, length: nameTokens.length, amount: amount < 0n ? -amount : amount };
+  });
+  if (!people.length || people.some(person => person.position < 0)) return false;
+  people.sort((a, b) => a.position - b.position);
+  const amounts = tokens.flatMap((token, index) => { const amount = amountOf(token); return amount === null ? [] : [{ amount, index }]; });
+  const [distributive] = amounts;
+  if (distributive && amounts.length === 1 && tokens[distributive.index + 1]?.replace(/[.,]$/, "") === "each")
+    return people.every(person => person.amount === distributive.amount);
+  return people.every((person, index) => {
+    const start = person.position + person.length;
+    const end = Math.min(people[index + 1]?.position ?? tokens.length, start + 6);
+    const mentioned = amounts.filter(item => item.index >= start && item.index < end);
+    return mentioned.length === 1 && mentioned[0]?.amount === person.amount;
   });
 }
 

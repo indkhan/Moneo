@@ -51,7 +51,7 @@ export async function decideSharedSplitProposal(context: Context, proposalId: st
   throw new Error(outcome?.error ?? "This split draft could not be applied");
 }
 
-export async function confirmSharedSplit(context: Context, inputValue: SharedSplitConfirmInput, meta: { message: string; answeredRequestIds: string[] }) {
+export async function confirmSharedSplit(context: Context, inputValue: SharedSplitConfirmInput, meta: { message: string; conversationId: string; requestId: string; answeredRequestIds: string[] }) {
   const input = sharedSplitConfirmInputSchema.parse(inputValue);
   const { supabase, workspace } = context;
   const row = await loadSharedSplitProposal(supabase, workspace.id, input.proposalId);
@@ -59,7 +59,9 @@ export async function confirmSharedSplit(context: Context, inputValue: SharedSpl
   const payload = sharedSplitPayloadSchema.parse(row.payload);
   if (!row.chat_request_id || !meta.answeredRequestIds.includes(row.chat_request_id))
     throw new Error("This split was not read back in this call, so it cannot be confirmed here");
-  const draftRequest = await supabase.from("chat_requests").select("status").eq("workspace_id", workspace.id).eq("id", row.chat_request_id).maybeSingle();
+  if (row.chat_request_id === meta.requestId) throw new Error("Read the draft back and wait for confirmation in a later turn");
+  const draftRequest = await supabase.from("chat_requests").select("status").eq("workspace_id", workspace.id)
+    .eq("conversation_id", meta.conversationId).eq("context->>via", "call").eq("id", row.chat_request_id).maybeSingle();
   if (draftRequest.error) throw new Error(draftRequest.error.message);
   if (draftRequest.data?.status !== "completed")
     throw new Error("This split draft is no longer current; ask for the current amounts again");

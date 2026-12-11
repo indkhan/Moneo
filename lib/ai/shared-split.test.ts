@@ -16,6 +16,8 @@ const FOOD = "00000000-0000-4000-8000-000000000006";
 const DRAFT_REQUEST = "00000000-0000-4000-8000-000000000007";
 const PROPOSAL = "00000000-0000-4000-8000-000000000008";
 const SET_ID = "00000000-0000-4000-8000-000000000009";
+const VOICE_CONVERSATION = "00000000-0000-4000-8000-000000000010";
+const CONFIRM_REQUEST = "00000000-0000-4000-8000-000000000011";
 
 type Row = Record<string, unknown>;
 type Filter = [string, "eq" | "in" | "is" | "ilike", unknown];
@@ -244,6 +246,9 @@ it("requires an explicit confirmation naming each person and amount, never a gen
   expect(explicitSharedSplitConfirmation("yeah, go ahead", expected)).toBe(false);
   expect(explicitSharedSplitConfirmation("Yes, split it: Ali 30 and Sara 30", expected)).toBe(true);
   expect(explicitSharedSplitConfirmation("Confirm: Ali €30.00, Sara €30.00", expected)).toBe(true);
+  expect(explicitSharedSplitConfirmation("Split with Ali and Sara, 30 each", expected)).toBe(true);
+  expect(explicitSharedSplitConfirmation("What if I split with Ali and Sara, 30 each?", expected)).toBe(false);
+  expect(explicitSharedSplitConfirmation("Confirm: Ali 20 and Sara 30", expected)).toBe(false);
   expect(explicitSharedSplitConfirmation("Yes, split it: Ali 30 and Sara 25", expected)).toBe(false);
   expect(explicitSharedSplitConfirmation("Cancel that, Ali 30 and Sara 30", expected)).toBe(false);
 });
@@ -261,14 +266,14 @@ function confirmDb(payloadOverrides: Row = {}) {
     transactions: [dinner()],
     expense_people: peopleRows,
     transaction_split_sets: [],
-    chat_requests: [{ id: DRAFT_REQUEST, workspace_id: WS, status: "completed" }],
+    chat_requests: [{ id: DRAFT_REQUEST, workspace_id: WS, conversation_id: VOICE_CONVERSATION, "context->>via": "call", status: "completed" }],
     agent_proposals: [{ id: PROPOSAL, workspace_id: WS, kind: "shared_split", status: "proposed", conflict_key: "shared_split:draft", chat_request_id: DRAFT_REQUEST, payload: { ...payload, ...payloadOverrides }, title: "Split", detail: "", result: null }],
   });
   const input = {
     proposalId: PROPOSAL, decision: "confirm" as const, transactionId: DINNER, transactionVersion: 3,
     ownAmountMinor: "-3000", shares: [{ personId: ALI, amountMinor: "-3000" }, { personId: SARA, amountMinor: "-3000" }],
   };
-  return { db, input, meta: { message: "Yes, split it: Ali 30 and Sara 30", answeredRequestIds: [DRAFT_REQUEST] } };
+  return { db, input, meta: { message: "Yes, split it: Ali 30 and Sara 30", conversationId: VOICE_CONVERSATION, requestId: CONFIRM_REQUEST, answeredRequestIds: [DRAFT_REQUEST] } };
 }
 
 it("voice confirmation applies the exact read-back draft once and a replay writes nothing more", async () => {
@@ -294,6 +299,8 @@ it("voice confirmation refuses a general yes, a stale version, a draft never rea
 
   const unread = confirmDb();
   await expect(confirmSharedSplit(unread.db.context, unread.input, { ...unread.meta, answeredRequestIds: [] })).rejects.toThrow("not read back");
+  await expect(confirmSharedSplit(unread.db.context, unread.input, { ...unread.meta, requestId: DRAFT_REQUEST })).rejects.toThrow("later turn");
+  await expect(confirmSharedSplit(unread.db.context, unread.input, { ...unread.meta, conversationId: OTHER_WS })).rejects.toThrow("no longer current");
 
   const canceled = confirmDb();
   canceled.db.tables.chat_requests = [{ id: DRAFT_REQUEST, workspace_id: WS, status: "canceled" }];

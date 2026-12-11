@@ -3219,6 +3219,9 @@ isOneToOne: false
 "recount_import_progress":
 { Args: { "p_import_id": string }; Returns: undefined
                            },
+"recount_shared_payback_imports":
+{ Args: { "p_payment_id": string }; Returns: undefined
+                           },
 "recurring_evidence_snapshot":
 { Args: { "p": Omit<Database["public"]['Tables']["transactions"]['Row'], Database["public"]['Tables']["transactions"]['ComputedFields']> }; Returns: Json
                            },
