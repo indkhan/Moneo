@@ -178,6 +178,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/plan/preference-actions.ts` | `undoForecastPreferences`, `undoForecastPreferencesSafely` |
 | `app/plan/scenario-actions.ts` | `undoScenarioRecord`, `undoScenarioRecordSafely` |
 | `lib/ai/agent-actions.ts` | `undoAutoOrganization` |
+| `lib/finance/shared-expenses.ts` | `undoSharedPayback` |
 | `lib/organize/owner.ts` | `undoAnswer` |
 
 | Route | Methods |
