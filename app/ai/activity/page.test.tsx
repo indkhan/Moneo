@@ -10,6 +10,17 @@ const rows: Record<string, unknown[]> = {
   ],
   chat_requests: [{ id: "c1", conversation_id: "x", status: "completed", error: null, usage: null, answer: "Done", updated_at: "2026-10-03T10:00:00Z" }],
 };
+const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
+vi.mock("@/lib/finance/shared-expenses", () => ({
+  listSharedExpensePeople: async () => shared.people,
+  listSharedExpenseShares: async () => shared.shares,
+  listSharedPaybackReviews: async () => shared.reviews,
+  listSharedPaybackAllocations: async () => shared.allocations,
+  createSharedExpensePerson: async () => { throw new Error("not in this test"); },
+  decideSharedPayback: async () => {},
+  undoSharedPayback: async () => {},
+}));
+vi.mock("../../money/shared-expenses/actions", () => ({ decidePaybackSafely: async () => ({}), undoPaybackAllocationSafely: async () => ({}) }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id: "w", locale: "en-US", timezone: "UTC" }, supabase: { from: (table: string) => {
   tables.push(table);
   const query: Record<string, unknown> = { then: (resolve: (value: unknown) => void) => resolve({ data: rows[table] ?? [], error: null }) };
@@ -59,6 +70,31 @@ it("flags a chat reply whose cards are still open, even after the user left befo
     expect(attention).toContain("/ai?conversation=y");
     expect(attention).not.toContain("Chat reply completed");
   } finally { rows.chat_requests.pop(); delete rows.agent_proposals; }
+});
+
+it("asks exactly one payback question per booked payment, with sender, amount and bank reference, and writes nothing to open it", async () => {
+  const person = "00000000-0000-4000-8000-000000000081", shareId = "00000000-0000-4000-8000-000000000082", payment = "00000000-0000-4000-8000-000000000083";
+  const question = {
+    paymentId: payment, paymentVersion: 2, personId: person, candidatePersonIds: [person], suggestedShareIds: [shareId],
+    description: "Transfer from Ali · DINNER REF 123", postedOn: "2026-10-04", currencyCode: "EUR", amountMinor: "3000", remainingMinor: "3000", status: "pending",
+  };
+  shared.people = [{ id: person, name: "Ali" }];
+  shared.shares = [{ id: shareId, personId: person, personName: "Ali", transactionId: "00000000-0000-4000-8000-000000000084", transactionVersion: 1, description: "Dinner", postedOn: "2026-10-01", currencyCode: "EUR", originalMinor: "3000", openMinor: "3000" }];
+  shared.reviews = [question, question];
+  try {
+    const html = await render("attention");
+    expect(html.match(/Is this a payback\?/g)).toHaveLength(1);
+    expect(html).toContain("Ali sent €30.00. Is this a payback?");
+    expect(html).toContain("DINNER REF 123");
+    expect(html).toContain("Identified sender: Ali");
+    expect(html).toContain("Ali owes €30.00 → €0.00 after this link");
+    expect(html).toContain("Unused remainder: €0.00");
+    expect(html).toContain(">Confirm<");
+    expect(html).toContain("Choose shares");
+    expect(html).toContain("Something else");
+  } finally {
+    shared.people = []; shared.shares = []; shared.reviews = [];
+  }
 });
 
 it("asks for unresolved imports directly under Needs attention, so old ones cannot fall out of a sample", async () => {

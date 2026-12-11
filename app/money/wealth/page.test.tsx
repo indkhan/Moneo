@@ -2,6 +2,17 @@ import { expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("@/components/safe-form", () => ({ SafeForm: ({ children }: { children: React.ReactNode }) => children }));
+const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
+vi.mock("@/lib/finance/shared-expenses", () => ({
+  listSharedExpensePeople: async () => shared.people,
+  listSharedExpenseShares: async () => shared.shares,
+  listSharedPaybackReviews: async () => shared.reviews,
+  listSharedPaybackAllocations: async () => shared.allocations,
+  createSharedExpensePerson: async () => { throw new Error("not in this test"); },
+  decideSharedPayback: async () => {},
+  undoSharedPayback: async () => {},
+}));
+vi.mock("../shared-expenses/actions", () => ({ decidePaybackSafely: async () => ({}), undoPaybackAllocationSafely: async () => ({}) }));
 vi.mock("./actions", () => ({ saveWealthItem: async () => {}, saveWealthItemSafely: async () => ({}), removeWealthItemSafely: async () => ({}), undoWealthEventSafely: async () => ({}) }));
 vi.mock("next/link", () => ({ default: "a" }));
 const item = (id: string, kind: string, name: string, amount_minor: string, as_of: string) => ({ id, kind, name, amount_minor, as_of, currency_code: "EUR", quantity_text: kind === "holding" ? "1" : null, unit_price_text: kind === "holding" ? "20.00" : null,
@@ -51,4 +62,29 @@ it("shows the Scalable portfolio in its own panel, with today's move and each po
   expect(html).toContain("-€24.63"); expect(html).toContain("€23.13");
   expect(html.match(/aria-label="Remove /g)).toHaveLength(2);
   expect(html).not.toContain('aria-label="Remove Tech ETF');
+});
+
+it("lists money lent to people with open amounts and the linked payback, keeping legacy items", async () => {
+  vi.useFakeTimers({ now: new Date("2026-10-16T12:00:00Z"), toFake: ["Date"] });
+  const person = "00000000-0000-4000-8000-000000000081", dinner = "00000000-0000-4000-8000-000000000082", payment = "00000000-0000-4000-8000-000000000083";
+  shared.people = [{ id: person, name: "Ali" }];
+  shared.shares = [
+    { id: "s1", personId: person, personName: "Ali", transactionId: dinner, transactionVersion: 2, description: "Dinner", postedOn: "2026-10-01", currencyCode: "EUR", originalMinor: "3000", openMinor: "1000" },
+    { id: "s2", personId: person, personName: "Ali", transactionId: dinner, transactionVersion: 2, description: "Tickets", postedOn: "2026-09-20", currencyCode: "EUR", originalMinor: "1200", openMinor: "1200" },
+  ];
+  shared.allocations = [{ id: "a1", paymentId: payment, paymentVersion: 1, shareId: "s1", amountMinor: "2000", currencyCode: "EUR", description: "Bank transfer from Ali", postedOn: "2026-10-05" }];
+  try {
+    const html = renderToStaticMarkup(await WealthPage());
+    vi.useRealTimers();
+    expect(html).toContain("Lent to people");
+    expect(html).toContain("Ali owes you €22.00");
+    expect(html).toContain("€20.00 back");
+    expect(html).toContain("€10.00 still owed");
+    expect(html).toContain(`transaction=${payment}`);
+    expect(html).toContain(`transaction=${dinner}`);
+    expect(html).toContain("Index fund");
+  } finally {
+    vi.useRealTimers();
+    shared.people = []; shared.shares = []; shared.allocations = [];
+  }
 });

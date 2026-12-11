@@ -4,6 +4,10 @@ import { requireWorkspace } from "@/lib/auth";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { usageLabel, type ReportedUsage } from "@/lib/ai/usage";
 import { answerCardIds } from "@/lib/ai/open-proposals";
+import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
+import { PaybackReview } from "../../money/shared-expenses/payback-review";
+import { dedupePaybackReviews } from "../../money/shared-expenses/share-view";
 
 export const metadata = { title: "Activity log" };
 
@@ -53,6 +57,26 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const errors = [held, imports, jobs, saved, conversations, requests, open].map(result => result.error).filter(Boolean);
   const titles = new Map((saved.data ?? []).map(row => [row.job_id, row.title]));
 
+  let paybackReviews: SharedPaybackReview[] = [];
+  let paybackPeople: ExpensePerson[] = [];
+  let paybackShares: SharedExpenseShare[] = [];
+  let paybackAllocations: SharedPaybackAllocation[] = [];
+  let paybackLoadFailed = false;
+  if (filter === "attention" || filter === "all") {
+    try {
+      paybackReviews = dedupePaybackReviews(await listSharedPaybackReviews(supabase, workspace.id, { openOnly: attention }));
+      if (paybackReviews.length) {
+        [paybackPeople, paybackShares] = await Promise.all([
+          listSharedExpensePeople(supabase, workspace.id),
+          listSharedExpenseShares(supabase, workspace.id),
+        ]);
+        paybackAllocations = (await Promise.all(paybackReviews.map(review => listSharedPaybackAllocations(supabase, workspace.id, { paymentId: review.paymentId })))).flat();
+      }
+    } catch { paybackLoadFailed = true; }
+  }
+  const pendingPaybacks = paybackReviews.filter(review => review.status === "pending" || review.status === "needs_fix");
+  const completedPaybacks = paybackReviews.filter(review => review.status === "confirmed" || review.status === "unrelated");
+
   const items: Item[] = [
     ...(imports.data ?? []).map(row => {
       const review = row.review_rows + (row.classification_review_rows ?? 0);
@@ -87,10 +111,23 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       <Link key={key} href={key === "all" ? "/ai/activity" : `/ai/activity?filter=${key}`} aria-current={filter === key ? "page" : undefined}
         className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm max-lg:min-h-9 ${filter === key ? "border-brand bg-brand text-white" : "border-border bg-card hover:bg-muted"}`}>{label}</Link>)}</nav>
     {errors.length > 0 && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load part of this activity, so it may be incomplete. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
+    {paybackLoadFailed && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load payback questions, so they may be missing here. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
     {jobs.data?.some(row => row.status === "queued" || row.status === "running") && <AutoRefresh />}
     {attention && (imports.data?.length === 100 || jobs.data?.length === 100 || requests.data?.length === 100) && <p className="text-xs text-muted-foreground">Showing the latest 100 of each kind. Resolve these to see older ones.</p>}
     {!attention && (matching.length > 50 || (imports.data?.length === 20 || jobs.data?.length === 20 || conversations.data?.length === 20)) && <p className="text-xs text-muted-foreground">Showing recent activity only. Everything unresolved is under <Link className="underline" href="/ai/activity?filter=attention">Needs attention</Link>.</p>}
-    {!errors.length && !visible.length && <p className="text-muted-foreground">{filter === "attention" ? "Nothing needs your attention." : filter !== "all" ? <>{EMPTY[filter]} <Link className="underline" href="/ai/activity">See all activity</Link></> : <>No activity yet. <Link className="underline" href="/import">Import a statement</Link> or run a review from <Link className="underline" href="/ai">AI</Link>.</>}</p>}
+    {!errors.length && !visible.length && !pendingPaybacks.length && <p className="text-muted-foreground">{filter === "attention" ? "Nothing needs your attention." : filter !== "all" ? <>{EMPTY[filter]} <Link className="underline" href="/ai/activity">See all activity</Link></> : <>No activity yet. <Link className="underline" href="/import">Import a statement</Link> or run a review from <Link className="underline" href="/ai">AI</Link>.</>}</p>}
+    {pendingPaybacks.length > 0 && <section aria-label="Payback questions" className="space-y-2">
+      <h2 className="eyebrow">Payback questions</h2>
+      {pendingPaybacks.map(review => <div key={review.paymentId} className="rounded-xl border border-border bg-card px-5 py-4">
+        <PaybackReview review={review} people={paybackPeople} shares={paybackShares} allocations={paybackAllocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
+      </div>)}
+    </section>}
+    {completedPaybacks.length > 0 && <section aria-label="Payback history" className="space-y-2">
+      <h2 className="eyebrow">Payback history</h2>
+      {completedPaybacks.map(review => <div key={review.paymentId} className="rounded-xl border border-border bg-card px-5 py-4">
+        <PaybackReview review={review} people={paybackPeople} shares={paybackShares} allocations={paybackAllocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
+      </div>)}
+    </section>}
     {[...groups].map(([label, entries]) => <section key={label} aria-label={label} className="space-y-2">
       <h2 className="eyebrow">{label}</h2>
       <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{entries.map(item =>

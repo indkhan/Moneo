@@ -20,6 +20,9 @@ import { describeMonthSplit, loadNetWorthEvidence, netWorthModel } from "@/lib/f
 import { chartedIsins } from "@/lib/scalable/charts";
 import { scalableItemId } from "@/lib/scalable/portfolio";
 import { scalablePortfolioHistory } from "@/lib/scalable/portfolio-history";
+import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { PaybackReview } from "../shared-expenses/payback-review";
+import { dedupePaybackReviews, groupSharesByPerson, shareState, shareStatusText } from "../shared-expenses/share-view";
 import { PositionDrawer } from "./position-drawer";
 
 export const metadata = { title: "Wealth" };
@@ -79,6 +82,17 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
   const findings = netWorthFindings({ accounts: resolved, snapshots: evidence.snapshots, ledger: evidence.ledger, timeZone: workspace.timezone, locale: workspace.locale, portfolio, imports, repayments,
     lastCalculated: calculated.rows.at(-1) ?? null, firstReal: firstRealValue(allValuations, calculatedHistory.knownIds, calculated.before, portfolio?.currency ?? "EUR"), movedOnBoundaryMinor: worth.movedOnBoundaryMinor });
   const scalableHistory = portfolio ? scalablePortfolioHistory({ evidence: netWorthEvidence, model: worth, portfolio, today, timeZone: workspace.timezone }) : { points: [], calculatedBefore: null };
+  const [sharedPeople, sharedShares, openPaybacks] = await Promise.all([
+    listSharedExpensePeople(supabase, workspace.id),
+    listSharedExpenseShares(supabase, workspace.id),
+    listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }),
+  ]);
+  const sharedAllocations = sharedShares.length ? await listSharedPaybackAllocations(supabase, workspace.id, { shareIds: sharedShares.map(share => share.id) }) : [];
+  const lentGroups = groupSharesByPerson(sharedShares);
+  const lentPersonIds = new Set(lentGroups.map(group => group.personId));
+  const paybackQuestions = dedupePaybackReviews(openPaybacks).filter(review =>
+    (review.personId !== null && lentPersonIds.has(review.personId)) || review.candidatePersonIds.some(id => lentPersonIds.has(id)));
+  const transactionHref = (transactionId: string) => `/money/transactions?transaction=${transactionId}`;
 
   return <main className="mx-auto w-full max-w-[1400px] space-y-8 px-4 py-6 sm:px-8 lg:py-8">
     <header className="flex flex-col gap-1"><p className="eyebrow">Investments · assets · debts</p><h1 className="page-title">Wealth</h1></header>
@@ -112,6 +126,27 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
     {portfolio && <ScalableInvestments portfolio={portfolio} positions={active.filter(item => scalableIds.has(item.id) && item.kind === "holding").sort((a, b) => Number(BigInt(b.amount_minor) - BigInt(a.amount_minor)))}
       history={scalableHistory.points} calculatedBefore={scalableHistory.calculatedBefore}
       historyFailed={scalable.data?.history_status === "failed"} syncedAt={scalable.data?.last_synced_at ?? null} active={scalable.data?.status === "active"} locale={workspace.locale} timeZone={workspace.timezone} positionLinks={positionLinks} />}
+
+    {lentGroups.length > 0 && <section id="lent-to-people" aria-label="Lent to people" className="scroll-mt-24 space-y-3">
+      <div><h2 className="text-sm font-medium">Lent to people</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">Purchases you split with people, per person and currency. Open amounts are still owed to you; paid shares stay here as history.</p></div>
+      {lentGroups.map(group => <article key={`${group.personId}|${group.currencyCode}`} className="space-y-2 rounded-xl border border-border bg-card px-5 py-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="font-medium">{group.personName}</h3>
+          <p className="font-mono text-sm tabular-nums">{group.openMinor > 0n ? `${group.personName} owes you ${formatMoney(group.openMinor, group.currencyCode)}` : group.openMinor < 0n ? `You owe ${group.personName} ${formatMoney(-group.openMinor, group.currencyCode)}` : "All settled"}</p></div>
+        <ul className="divide-y divide-border text-sm">{[...group.shares].sort((a, b) => b.postedOn.localeCompare(a.postedOn) || b.id.localeCompare(a.id)).map(share => {
+          const state = shareState(share);
+          const payments = sharedAllocations.filter(allocation => allocation.shareId === share.id);
+          return <li key={share.id} className="py-2">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><Link href={transactionHref(share.transactionId)} className="underline">{share.postedOn} · {share.description}</Link><span className="font-mono tabular-nums">{formatMoney(state.originalMinor, share.currencyCode)}</span></p>
+            <p className="text-xs text-muted-foreground">{shareStatusText(share, workspace.locale)}</p>
+            {payments.length > 0 && <ul className="mt-0.5 space-y-0.5 text-xs text-muted-foreground">{payments.map(allocation => <li key={allocation.id}>Paid back by <Link href={transactionHref(allocation.paymentId)} className="underline">{allocation.description} · {allocation.postedOn} · {formatMoney(allocation.amountMinor, allocation.currencyCode)}</Link></li>)}</ul>}
+          </li>;
+        })}</ul>
+      </article>)}
+      {paybackQuestions.map(review => <div key={review.paymentId} className="rounded-xl border border-border bg-card px-5 py-4">
+        <PaybackReview review={review} people={sharedPeople} shares={sharedShares} allocations={sharedAllocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
+      </div>)}
+    </section>}
 
     <section aria-label="Add wealth" className="flex flex-wrap gap-2">{sections.map(([kind, title]) => <details key={kind} className="group rounded-lg border border-border bg-card open:basis-full open:p-5"><summary className="cursor-pointer px-3 py-1.5 text-sm font-medium group-open:p-0">Add {kind === "holding" ? "investment" : kind}<span className="sr-only"> ({title})</span></summary><WealthForm kind={kind} {...choices} /></details>)}</section>
 

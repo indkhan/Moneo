@@ -171,6 +171,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/money/organization/actions.ts` | `undoReview` |
 | `app/money/organization/review-form.tsx` | `UndoReviewForm` |
 | `app/money/recurring/actions.ts` | `undoOccurrence` |
+| `app/money/shared-expenses/actions.ts` | `undoPaybackAllocation`, `undoPaybackAllocationSafely` |
 | `app/money/transactions/actions.ts` | `undoCorrection`, `undoCorrectionSafely`, `undoManualTransaction`, `undoManualTransactionSafely`, `undoTransactionBatch`, `undoTransactionBatchSafely`, `undoTransactionSplits`, `undoTransactionSplitsSafely`, `undoVerifiedLink`, `undoVerifiedLinkSafely` |
 | `app/money/wealth/actions.ts` | `undoWealthEvent`, `undoWealthEventSafely` |
 | `app/plan/actions.ts` | `undoGoalPlan`, `undoGoalPlanSafely`, `undoPlanningEvent`, `undoPlanningEventSafely`, `undoReservation`, `undoReservationSafely` |

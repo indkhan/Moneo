@@ -11,6 +11,7 @@ import { cookies } from "next/headers";
 import { ThemePreference } from "@/components/theme-preference";
 import { hasSupabase } from "@/lib/env";
 import { requireWorkspace } from "@/lib/auth";
+import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
@@ -51,15 +52,16 @@ async function CallRecordSync() {
 async function loadShellData(): Promise<ShellData> {
   try {
     const { supabase, workspace } = await requireWorkspace();
-    const [accounts, recurring, reviews, jobs] = await Promise.all([
+    const [accounts, recurring, reviews, jobs, paybacks] = await Promise.all([
       supabase.from("accounts").select("id, name").eq("workspace_id", workspace.id).is("archived_at", null).order("name").limit(200),
       supabase.from("recurring_series").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("status", "pending"),
       supabase.from("organization_reviews").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("status", "pending"),
       supabase.from("background_jobs").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).in("status", ["queued", "running"]),
+      listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }).catch((): Awaited<ReturnType<typeof listSharedPaybackReviews>> => []),
     ]);
     return {
       accounts: accounts.data ?? [],
-      counts: { "/money/recurring": recurring.count ?? 0, "/money/organization": reviews.count ?? 0, "/ai/activity": jobs.count ?? 0 },
+      counts: { "/money/recurring": recurring.count ?? 0, "/money/organization": reviews.count ?? 0, "/ai/activity": jobs.count ?? 0, "/ai/activity?filter=attention": paybacks.length },
     };
   } catch { return null; }
 }
