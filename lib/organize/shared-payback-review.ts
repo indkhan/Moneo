@@ -105,13 +105,12 @@ async function* importPaymentChunks(db: Db, workspaceId: string, importId: strin
       .select(`original_row, transaction_sources!inner(transactions!inner(${PAYMENT_COLUMNS}))`)
       .eq("workspace_id", workspaceId)
       .eq("import_id", importId)
-      .eq("transactions.status", "posted")
-      .eq("transactions.kind", "ordinary")
-      .gt("transactions.amount_minor", 0)
-      .is("transactions.refund_of_id", null)
-      .is("transactions.transfer_id", null)
-      .order("transactions.posted_on")
-      .order("transactions.id")
+      .eq("transaction_sources.transactions.status", "posted")
+      .eq("transaction_sources.transactions.kind", "ordinary")
+      .gt("transaction_sources.transactions.amount_minor", 0)
+      .is("transaction_sources.transactions.refund_of_id", null)
+      .is("transaction_sources.transactions.transfer_id", null)
+      .order("id")
       .range(offset, offset + PAGE - 1))
       .map(row => row as unknown as Record<string, unknown>);
     const seen = new Set<string>();
@@ -246,7 +245,9 @@ function suggestShares(payment: Payment, shares: SharedExpenseShare[], raw: RawC
   }
   const sameCurrency = open.filter(share => share.currencyCode === payment.currencyCode);
   const exact = sameCurrency.filter(share => minor(share.openMinor) === payment.amountMinor);
-  if (exact.length) return [exact[0].id];
+  if (exact.length > 1) return [];
+  const [exactMatch] = exact;
+  if (exactMatch) return [exactMatch.id];
   const chosen: string[] = [];
   let remaining = payment.amountMinor;
   for (const share of sameCurrency) {
@@ -308,15 +309,14 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
       const normalized = name ? normalizeName(name) : "";
       if (normalized) explicitNames.add(normalized);
     }
-    let trustedPersonId: string | null = null;
+    const trustedPersonIds = new Set<string>();
     for (const iban of senderIbans) {
-      const linked = [...(await identitiesForIban(iban)).values()].filter(row => row.personId).sort((a, b) => a.id.localeCompare(b.id));
-      const [first] = linked;
-      if (first?.personId) { trustedPersonId = first.personId; break; }
+      for (const linked of (await identitiesForIban(iban)).values()) {
+        if (linked.personId) trustedPersonIds.add(linked.personId);
+      }
     }
-    const candidateIds = new Set<string>();
-    if (trustedPersonId) candidateIds.add(trustedPersonId);
-    else {
+    const candidateIds = new Set(trustedPersonIds);
+    if (!candidateIds.size) {
       if (identity?.personId) candidateIds.add(identity.personId);
       let explicitMatch = false;
       for (const person of people) {
@@ -344,7 +344,7 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
     suggestions.push({
       paymentId: payment.id,
       paymentVersion: payment.version,
-      personId: trustedPersonId === only ? only : null,
+      personId: trustedPersonIds.size === 1 && trustedPersonIds.has(only) ? only : null,
       candidatePersonIds: [only],
       suggestedShareIds: suggestShares(payment, await openShares(only), context),
     });

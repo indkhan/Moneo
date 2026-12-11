@@ -116,12 +116,12 @@ function makeDb() {
     });
     const run = () => {
       if (table === "source_transactions") {
-        const own = filters.filter(filter => !filter.column.startsWith("transactions."));
+        const transactionPath = "transaction_sources.transactions.";
+        const own = filters.filter(filter => !filter.column.startsWith(transactionPath));
         const nested = filters
-          .filter(filter => filter.column.startsWith("transactions."))
-          .map(filter => ({ ...filter, column: filter.column.slice("transactions.".length) }));
-        const rows = state.sources
-          .filter(source => matches(source, own))
+          .filter(filter => filter.column.startsWith(transactionPath))
+          .map(filter => ({ ...filter, column: filter.column.slice(transactionPath.length) }));
+        const rows = sortRows(state.sources.filter(source => matches(source, own)), orders)
           .flatMap(source => {
             const linked = state.links.filter(link => link.source_transaction_id === source.id);
             return linked.flatMap(link => {
@@ -129,10 +129,8 @@ function makeDb() {
               return tx && matches(tx, nested) ? [{ source, tx }] : [];
             });
           });
-        const sorted = [...rows].sort((a, b) =>
-          String(a.tx.posted_on).localeCompare(String(b.tx.posted_on)) || String(a.tx.id).localeCompare(String(b.tx.id)));
         return {
-          data: sliceRows(sorted, range, limit).map(({ source, tx }) => ({
+          data: sliceRows(rows, range, limit).map(({ source, tx }) => ({
             original_row: source.original_row,
             transaction_sources: [{ transactions: tx }],
           })),
@@ -322,6 +320,25 @@ it("asks who sent it when two people share the name", async () => {
     paymentId: "pay-1", paymentVersion: 1, personId: null,
     candidatePersonIds: ["ali", "ali-other"], suggestedShareIds: [],
   }]);
+});
+
+it("keeps conflicting remembered bank identities and equally sized shares as choices", async () => {
+  trustedAli();
+  const secondIban = "GB82WEST12345698765432";
+  state.people.push({ id: "sara", name: "Sara" });
+  state.identities.push({ id: "ident-sara", workspace_id: WS, kind: "person", display_name: "Sara", person_id: "sara" });
+  state.aliases.push({ workspace_id: WS, identity_id: "ident-sara", alias_type: "iban", value: secondIban });
+  state.shares.set("sara", [share("sara")]);
+  state.shares.set("ali", [share("ali"), share("ali", { id: "share-ali-2", transactionId: "lunch-1" })]);
+  addPayment(payment({ id: "pay-conflicting" }), { counterparty_iban: secondIban });
+  addPayment(payment({ id: "pay-same-amount" }));
+  state.rawByPayment.set("pay-conflicting", raw());
+  state.rawByPayment.set("pay-same-amount", raw());
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  expect(queuedFlat()).toMatchObject([
+    { paymentId: "pay-conflicting", personId: null, candidatePersonIds: ["ali", "sara"], suggestedShareIds: [] },
+    { paymentId: "pay-same-amount", personId: "ali", candidatePersonIds: ["ali"], suggestedShareIds: [] },
+  ]);
 });
 
 it("preserves an unrelated answer for that payment and queues the sender's next distinct payment", async () => {
