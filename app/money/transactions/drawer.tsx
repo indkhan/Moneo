@@ -12,7 +12,7 @@ import { similarRows } from "./similar";
 import { describeChanges, kindLabel, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
 import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { PaybackReview } from "../shared-expenses/payback-review";
-import { dedupePaybackReviews, shareState, shareStatusText } from "../shared-expenses/share-view";
+import { absMinor, dedupePaybackReviews, shareState, shareStatusText } from "../shared-expenses/share-view";
 
 type Named = { id: string; name: string };
 const LINK_COLUMNS = "id, version, description, posted_on, amount_minor::text, currency_code";
@@ -69,13 +69,17 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
     listSharedPaybackReviews(supabase, ws, { paymentId: id }),
   ]);
   const paybackReview = dedupePaybackReviews(paybackReviews)[0] ?? null;
+  const canChoosePayback = !paybackReview && canLinkTransfer && !splitSet.data && !selected.transfer_id && !selected.refund_of_id
+    && !inboundRefunds.data?.length && !inboundTransfer.data?.length && sharedPeople.length > 0 && amount !== 0n;
   const candidateIds = paybackReview ? [...new Set([paybackReview.personId, ...paybackReview.candidatePersonIds].filter((value): value is string => Boolean(value)))] : [];
-  const [paybackShareGroups, allocationsForPayment, allocationsForShares] = await Promise.all([
+  const [paybackShareGroups, allocationsForPayment, allocationsForShares, manualShares] = await Promise.all([
     candidateIds.length ? Promise.all(candidateIds.map(personId => listSharedExpenseShares(supabase, ws, { personId }))) : Promise.resolve([]),
     paybackReview ? listSharedPaybackAllocations(supabase, ws, { paymentId: id }) : Promise.resolve([]),
     sharesForTransaction.length ? listSharedPaybackAllocations(supabase, ws, { shareIds: sharesForTransaction.map(share => share.id) }) : Promise.resolve([]),
+    canChoosePayback ? listSharedExpenseShares(supabase, ws) : Promise.resolve([]),
   ]);
   const paybackShares = [...new Map([...paybackShareGroups.flat(), ...sharesForTransaction].map(share => [share.id, share])).values()];
+  const manualChoices = manualShares.filter(share => (amount < 0n ? BigInt(share.openMinor) < 0n : BigInt(share.openMinor) > 0n));
 
   const categoryNames = Object.fromEntries(categories.map(row => [row.id, row.name]));
   const merchantNames = Object.fromEntries(merchants.map(row => [row.id, row.name]));
@@ -119,6 +123,15 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
       {paybackReview && <section aria-label="Payback question" className="rounded-lg border border-border p-3">
         <PaybackReview review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} locale={workspace.locale} />
       </section>}
+      {canChoosePayback && manualChoices.length > 0 && <details className="space-y-2 rounded-lg border border-border p-3">
+        <summary className="cursor-pointer text-sm font-medium">{amount < 0n ? "Link money returned" : "Link a payback"}</summary>
+        <PaybackReview manual people={sharedPeople} shares={manualChoices} allocations={[]} locale={workspace.locale} review={{
+          paymentId: id, paymentVersion: selected.version, personId: null,
+          candidatePersonIds: [...new Set(manualChoices.map(share => share.personId))], suggestedShareIds: [],
+          description: selected.description, postedOn: selected.posted_on, currencyCode: selected.currency_code,
+          amountMinor: selected.amount_minor, remainingMinor: absMinor(amount).toString(), status: "pending",
+        }} />
+      </details>}
 
       <section aria-label="Quick edit"><SafeForm action={quickEditTransactionSafely} className="space-y-3">
         {hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}{hidden("requestId", crypto.randomUUID())}

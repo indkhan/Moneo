@@ -46,11 +46,13 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
     await expect(drawer.getByText("Shared with people")).toBeVisible({ timeout: 30_000 });
 
     await page.goto("/ai/activity?filter=attention");
-    const questions = page.getByText(/Is this a payback\?/);
+    const paybackCard = page.getByRole("region", { name: "Payback questions" }).locator(":scope > div").filter({ hasText: new RegExp(`${ali} sent.*Is this a payback`) });
+    const questions = paybackCard.getByText(new RegExp(`${ali} sent.*Is this a payback`));
     await expect(questions).toHaveCount(1, { timeout: 30_000 });
-    await expect(page.getByText(new RegExp(`${ali} sent`))).toContainText(eur(30));
+    await expect(questions).toContainText(eur(30));
     await expect(page.getByText(new RegExp(`dinner payback ${tag}`))).toBeVisible();
-    await page.getByRole("button", { name: "Confirm", exact: true }).click();
+    expect(await db`select id from public.shared_payback_allocations where payment_id=${payment.id}`).toHaveLength(0);
+    await paybackCard.getByRole("button", { name: "Confirm", exact: true }).click();
     await expect(questions).toHaveCount(0, { timeout: 30_000 });
 
     await page.goto(`/money/transactions?transaction=${dinner.id}`);
@@ -60,19 +62,32 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
     await expect(drawer).toContainText("Paid back");
     await page.goto("/money/wealth");
     await expect(page.getByText(new RegExp(`^${ali} owes you`))).toHaveCount(0, { timeout: 30_000 });
-    await expect(page.getByText(new RegExp(`Team dinner ${tag}`))).toBeVisible();
+    const aliHistory = page.getByRole("article").filter({ has: page.getByRole("heading", { name: ali, exact: true }) });
+    await expect(aliHistory.getByRole("link", { name: new RegExp(`Team dinner ${tag}`) })).toHaveAttribute("href", `/money/transactions?transaction=${dinner.id}`);
+    await expect(aliHistory.getByRole("link", { name: new RegExp(`dinner payback ${tag}`) })).toHaveAttribute("href", `/money/transactions?transaction=${payment.id}`);
 
     await page.goto("/ai/activity");
-    const history = page.locator("section[aria-label='Payback history']");
+    const history = page.locator("section[aria-label='Payback history'] > div").filter({ hasText: `dinner payback ${tag}` });
     await expect(history).toBeVisible({ timeout: 30_000 });
     await expect(history.getByRole("link", { name: new RegExp(`Team dinner ${tag}`) })).toBeVisible();
     await history.getByRole("button", { name: "Undo", exact: true }).click();
     await page.goto(`/money/transactions?transaction=${dinner.id}`);
-    await expect(drawer.getByText(new RegExp(`${ali}`))).toContainText(eur(30));
+    await expect(drawer.getByText(new RegExp(`${ali}.*still owed`))).toContainText(eur(30));
     await page.goto("/ai/activity?filter=attention");
-    await expect(page.getByText(/Is this a payback\?/)).toHaveCount(1, { timeout: 30_000 });
-    expect(payment.id).toBeTruthy();
+    await expect(questions).toHaveCount(1, { timeout: 30_000 });
   } finally {
-    await db.end();
+    try {
+      await db.begin(async tx => {
+        await tx`delete from public.shared_payback_allocations where workspace_id=${workspace} and payment_id=${payment.id}`;
+        await tx`delete from public.shared_payback_reviews where workspace_id=${workspace} and payment_id=${payment.id}`;
+        await tx`delete from public.correction_events where workspace_id=${workspace} and transaction_id in (${dinner.id},${payment.id})`;
+        await tx`delete from public.transaction_splits where workspace_id=${workspace} and parent_transaction_id=${dinner.id}`;
+        await tx`delete from public.transaction_split_sets where workspace_id=${workspace} and transaction_id=${dinner.id}`;
+        await tx`delete from public.transactions where workspace_id=${workspace} and id in (${dinner.id},${payment.id})`;
+        await tx`delete from public.money_metadata_events where workspace_id=${workspace} and entity_id=${account.id}`;
+        await tx`delete from public.accounts where workspace_id=${workspace} and id=${account.id}`;
+        await tx`delete from public.expense_people where workspace_id=${workspace} and name in (${ali},${sara})`;
+      });
+    } finally { await db.end(); }
   }
 });
