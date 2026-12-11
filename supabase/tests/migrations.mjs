@@ -36,7 +36,7 @@ function normalize(rows, functions = false) {
   return rows.filter(row => row.table_name !== "auth_users" && row.tablename !== "auth_users")
     .map(row => Object.fromEntries(Object.entries(row).map(([key, value]) => [key,
       typeof value === "string" ? (functions && key === "definition" ? canonicalFunctionDefinition(value) : value).replaceAll(`${schema}.auth_users`, "auth.users")
-        .replaceAll(`${schema}.`, "").replaceAll("public.", "") : value])));
+        .replaceAll(`${schema}_query`, "moneo_query").replaceAll(`${schema}.`, "").replaceAll("public.", "") : value])));
 }
 
 async function rolledBackTo(tx, work) {
@@ -56,7 +56,7 @@ try {
   await rolledBack(async tx => {
     await tx.unsafe(`create schema ${schema}; create table ${schema}.auth_users (id uuid primary key, email text)`);
     await tx.unsafe(`grant usage on schema ${schema} to authenticated, service_role`);
-    const isolated = sql => sql.replace(/\bpublic\./g, `${schema}.`).replace(/\bauth\.users\b/g, `${schema}.auth_users`);
+    const isolated = sql => sql.replace(/\bpublic\./g, `${schema}.`).replace(/\bauth\.users\b/g, `${schema}.auth_users`).replace(/\bmoneo_query\b/g, `${schema}_query`);
     const isolatedMigrations = migrations.map(migration => {
       const text = applicationMigrationSql(migration.file, migration.sql, schema);
       return { ...migration, sql: isolated(text) };

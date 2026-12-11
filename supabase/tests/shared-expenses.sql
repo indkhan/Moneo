@@ -259,7 +259,12 @@ begin
   result := public.create_manual_transaction(account,'2026-10-09','Gift','777','posted',null,'',gen_random_uuid());
   pay_u := (result->>'id')::uuid;
   perform set_config('request.jwt.claim.role','service_role',true);
-  perform public.queue_shared_payback_reviews(workspace,jsonb_build_array(jsonb_build_object('paymentId',pay_u,'paymentVersion',0,'personId',ali,'candidatePersonIds',jsonb_build_array(ali),'suggestedShareIds',jsonb_build_array(ali_p6))));
+  perform public.queue_shared_payback_reviews(workspace,jsonb_build_array(jsonb_build_object('paymentId',pay_u,'paymentVersion',0,'personId',null,'candidatePersonIds',jsonb_build_array(ali),'suggestedShareIds',jsonb_build_array(ali_p6))));
+  if not exists(select 1 from public.shared_payback_reviews where payment_id=pay_u and status='pending' and person_id is null and candidate_person_ids=array[ali])
+    then raise exception 'An unconfirmed sender must still enter payback review'; end if;
+  result := public.apply_ai_organization(workspace,null,jsonb_build_array(jsonb_build_object('transaction_id',pay_u,'expected_version',0,
+    'category_id',dining,'confidence','high','identity_key','pending-payment')));
+  if (result->'skipped'->>'payback_review')::integer is distinct from 1 then raise exception 'An organizer result ignored payback review'; end if;
   perform set_config('request.jwt.claim.role','authenticated',true);
   perform public.decide_shared_payback(pay_u,0,gen_random_uuid(),jsonb_build_object('kind','unrelated'));
   if not exists(select 1 from public.shared_payback_reviews where payment_id=pay_u and status='unrelated')
@@ -282,6 +287,9 @@ begin
     then raise exception 'Stale suggestion must need a fix'; end if;
   perform public.decide_shared_payback(pay_n,1,gen_random_uuid(),jsonb_build_object('kind','confirm','shares',jsonb_build_array(jsonb_build_object('shareId',ali_p10,'transactionVersion',1,'amountMinor','100'))));
   if public.shared_share_open_minor(ali_p10) <> 123 then raise exception 'Confirm after needs_fix wrong'; end if;
+  update public.transactions set amount_minor=50,version=version+1 where id=pay_n;
+  if not exists(select 1 from public.shared_payback_reviews where payment_id=pay_n and status='needs_fix') then
+    raise exception 'A changed booked payment must reopen for review'; end if;
 
   result := public.create_manual_transaction(account,'2026-10-05','Outing five','-6000','posted',dining,'',gen_random_uuid());
   p7 := (result->>'id')::uuid;
@@ -307,6 +315,12 @@ begin
   if public.shared_share_open_minor(ali_p7) <> 1500
     or (select remaining_minor from public.shared_payback_review_rows where payment_id=pay_i) <> 0
     then raise exception 'IOU capacity remainder wrong'; end if;
+  begin
+    perform public.apply_iou_repayment(md5('shared-wealth'||workspace)::uuid,pay_i,1,gen_random_uuid());
+    raise exception 'A legacy loan reused an allocated shared-expense cent' using errcode='ZX001';
+  exception when sqlstate '22023' then
+    if sqlerrm not like 'This payment is already linked to a loan or shared expense%' then raise; end if;
+  end;
 
   result := public.create_manual_transaction(account,'2026-10-05','Refund outing','-9000','posted',dining,'',gen_random_uuid());
   p8 := (result->>'id')::uuid;
