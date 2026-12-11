@@ -1,14 +1,7 @@
 import { z } from "zod";
-import { minorDigits } from "@/lib/finance/fx";
+import { parseManualAmount } from "@/lib/finance/format";
 
-export function parseManualAmount(value: string, currency: string): bigint {
-  const digits = minorDigits(currency);
-  const [, sign, whole, fraction] = /^(-?)(\d+)(?:\.(\d+))?$/.exec(z.string().trim().max(30).parse(value)) ?? [];
-  if (whole === undefined || (fraction?.length ?? 0) > digits) throw new Error(`Enter a decimal amount with up to ${digits} decimal places, without grouping separators`);
-  const minor = (BigInt(whole) * 10n ** BigInt(digits) + BigInt((fraction ?? "").padEnd(digits, "0") || "0")) * (sign ? -1n : 1n);
-  if (minor < -9223372036854775808n || minor > 9223372036854775807n) throw new Error("Amount exceeds supported integer range");
-  return minor;
-}
+export { parseManualAmount };
 
 const magnitude = (value: string, currency: string) => { const minor = parseManualAmount(value, currency); return minor < 0n ? -minor : minor; };
 

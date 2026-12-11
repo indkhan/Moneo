@@ -46,6 +46,7 @@ export type SharedPaybackDecision = {
   | {
       kind: "confirm";
       shares: { shareId: string; transactionVersion: number; amountMinor: string }[];
+      payerPersonId?: string;
       rememberSenderAs?: string;
     }
   | { kind: "unrelated" }

@@ -21,7 +21,7 @@ declare
   p7 uuid; ali_p7 uuid; sara_p7 uuid;
   p10 uuid; ali_p10 uuid;
   p8 uuid; ali_p8 uuid; sara_p8 uuid;
-  p9 uuid; p9_set uuid; ali_p9 uuid;
+  p9 uuid; p9_set uuid; ali_p9 uuid; sara_p9 uuid;
   refund8 uuid; return8 uuid; return8b uuid; link8 uuid; alloc_return8 uuid;
   rr uuid;
   fx_pay uuid; sign_pay uuid; pending_pay uuid; transfer_pay uuid;
@@ -433,8 +433,9 @@ begin
   pay_m2 := (result->>'id')::uuid;
   update public.transactions set identity_id=ident_sara where id=pay_m2;
   perform public.decide_shared_payback(pay_m2,0,gen_random_uuid(),jsonb_build_object('kind','confirm','shares',jsonb_build_array(jsonb_build_object('shareId',sara_p7,'transactionVersion',1,'amountMinor','1500')),'rememberSenderAs',sara));
-  if not exists(select 1 from public.organize_identities where id=ident_sara and person_id=sara)
-    then raise exception 'Remembered sender identity not associated'; end if;
+  if exists(select 1 from public.organize_identities where id=ident_sara and person_id is not null)
+    or not exists(select 1 from public.shared_payback_allocations where payment_id=pay_m2 and payer_person_id=sara)
+    then raise exception 'A name-only identity was remembered or payer attribution was lost'; end if;
 
   result := public.create_manual_transaction(account,'2026-10-05','Bank outing','-3000','posted',dining,'',gen_random_uuid());
   p9 := (result->>'id')::uuid;
@@ -444,6 +445,7 @@ begin
     jsonb_build_object('amount_minor','-1000','category_id',null,'note','','person_id',sara)),gen_random_uuid());
   p9_set := (result->>'setId')::uuid;
   select id into ali_p9 from public.transaction_splits where person_id=ali and parent_transaction_id=p9;
+  select id into sara_p9 from public.transaction_splits where person_id=sara and parent_transaction_id=p9;
   result := public.create_manual_transaction(account,'2026-10-21','Ali bank pay','1000','posted',null,'',gen_random_uuid());
   pay_b := (result->>'id')::uuid;
   insert into public.imports(id,workspace_id,filename,storage_path,file_hash,status) values(md5('shared-import'||workspace)::uuid,workspace,'synthetic.csv','synthetic',gen_random_uuid()::text,'completed');
@@ -452,7 +454,29 @@ begin
   src := md5('shared-source'||workspace)::uuid;
   insert into public.transaction_sources(transaction_id,source_transaction_id) values(pay_b,src);
   insert into public.bank_transaction_raw(import_id,row_number,workspace_id,counterparty_iban,counterparty_name) values(imp,2,workspace,'DE89370400440532013000','Ali Account');
-  perform public.decide_shared_payback(pay_b,0,gen_random_uuid(),jsonb_build_object('kind','confirm','shares',jsonb_build_array(jsonb_build_object('shareId',ali_p9,'transactionVersion',1,'amountMinor','1000')),'rememberSenderAs',ali));
+  update public.source_transactions set review_reasons=array['source_transfer'] where id=src;
+  update public.transactions set review_reasons=array['source_transfer'] where id=pay_b;
+  perform public.recount_import_progress(imp);
+  if (select classification_review_rows from public.imports where id=imp) <> 1 then raise exception 'Expected one source transfer decision'; end if;
+  perform set_config('request.jwt.claim.role','service_role',true);
+  perform public.queue_shared_payback_reviews(workspace,jsonb_build_array(jsonb_build_object('paymentId',pay_b,'paymentVersion',0,'personId',ali,'candidatePersonIds',jsonb_build_array(ali),'suggestedShareIds',jsonb_build_array(ali_p9))));
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  if (select classification_review_rows from public.imports where id=imp) <> 0
+    or not exists(select 1 from public.source_transactions where id=src and 'source_transfer'=any(review_reasons))
+    or not exists(select 1 from public.effective_transactions where parent_transaction_id=pay_b and review_reasons=array['shared_payback'])
+    or exists(select 1 from public.shared_payback_allocations where payment_id=pay_b)
+    then raise exception 'Pending payback must own the source transfer review and retain imported evidence'; end if;
+  req := gen_random_uuid();
+  dummy := jsonb_build_object('kind','confirm','shares',jsonb_build_array(jsonb_build_object('shareId',sara_p9,'transactionVersion',1,'amountMinor','600')),'payerPersonId',ali,'rememberSenderAs',ali);
+  perform public.decide_shared_payback(pay_b,0,req,dummy);
+  if public.shared_share_open_minor(sara_p9) <> 400 or public.shared_share_open_minor(ali_p9) <> 1000
+    or not exists(select 1 from public.shared_payback_allocations where payment_id=pay_b and person_id=sara and payer_person_id=ali and amount_minor=600)
+    then raise exception 'Third-party payment was applied to the payer instead of the selected person'; end if;
+  perform public.decide_shared_payback(pay_b,1,gen_random_uuid(),jsonb_build_object('kind','confirm','shares',jsonb_build_array(jsonb_build_object('shareId',ali_p9,'transactionVersion',1,'amountMinor','400'))));
+  perform public.decide_shared_payback(pay_b,0,req,dummy);
+  if (select count(*) from public.shared_payback_allocations where payment_id=pay_b) <> 2
+    or not exists(select 1 from public.shared_payback_allocations where payment_id=pay_b and person_id=ali and payer_person_id=ali and amount_minor=400)
+    then raise exception 'Remainder link or first decision replay was incorrect'; end if;
   select identity_id into ident_ali from public.organize_identity_aliases where workspace_id=workspace and alias_type='iban' and value='DE89370400440532013000';
   if ident_ali is null
     or not exists(select 1 from public.organize_identities where id=ident_ali and person_id=ali)
@@ -473,8 +497,12 @@ begin
   execute 'reset role';
   perform set_config('request.jwt.claim.sub',actor::text,true);
 
-  select id into rr from public.shared_payback_allocations where payment_id=pay_b and undone_at is null;
-  perform public.undo_shared_payback(rr,1,gen_random_uuid());
+  select id into rr from public.shared_payback_allocations where payment_id=pay_b and share_id=sara_p9 and undone_at is null;
+  perform public.undo_shared_payback(rr,2,gen_random_uuid());
+  if public.shared_share_open_minor(sara_p9) <> 1000 or public.shared_share_open_minor(ali_p9) <> 600
+    then raise exception 'Undo disturbed a different allocation from the same payment'; end if;
+  select id into rr from public.shared_payback_allocations where payment_id=pay_b and share_id=ali_p9 and undone_at is null;
+  perform public.undo_shared_payback(rr,3,gen_random_uuid());
   perform public.undo_transaction_splits(p9_set,1);
   if not exists(select 1 from public.effective_transactions where id=p9 and amount_minor=-3000)
     or exists(select 1 from public.shared_expense_shares where transaction_id=p9)

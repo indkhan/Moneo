@@ -15,6 +15,7 @@ const decisionInput = z.object({
     kind: z.literal("confirm"),
     shares: z.array(z.object({ shareId: z.uuid(), transactionVersion: z.number().int().min(0).max(2147483647), amountMinor: positiveMinor }).strict()).min(1).max(50)
       .refine(rows => new Set(rows.map(row => row.shareId)).size === rows.length, "Add each share once"),
+    payerPersonId: z.uuid().optional(),
     rememberSenderAs: z.uuid().optional(),
   }).strict(),
   z.object({ kind: z.literal("unrelated") }).strict(),
@@ -114,6 +115,7 @@ export async function decideSharedPayback(db: Db, input: SharedPaybackDecision):
     ? {
         kind: "confirm" as const,
         shares: parsed.shares,
+        ...(parsed.payerPersonId ? { payerPersonId: parsed.payerPersonId } : {}),
         ...(parsed.rememberSenderAs ? { rememberSenderAs: parsed.rememberSenderAs } : {}),
       }
     : { kind: "unrelated" as const };

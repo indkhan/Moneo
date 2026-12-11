@@ -15,7 +15,7 @@ function form(fields: Record<string, string>) {
 const decideForm = (overrides: Record<string, string> = {}) => form({
   paymentId: id(1), paymentVersion: "3", requestId: id(2), kind: "confirm",
   shares: JSON.stringify([{ shareId: id(3), transactionVersion: 5, amountMinor: "2000" }]),
-  rememberSenderAs: id(6), ...overrides,
+  payerPersonId: id(6), rememberSenderAs: id(6), ...overrides,
 });
 
 beforeEach(() => { fixture.decide.mockReset(); fixture.decide.mockResolvedValue(undefined); fixture.undo.mockReset(); fixture.undo.mockResolvedValue(undefined); });
@@ -24,7 +24,7 @@ it("confirms a payback with the exact shares, versions and remembered sender the
   await decidePayback(decideForm());
   expect(fixture.decide).toHaveBeenCalledWith(expect.anything(), {
     paymentId: id(1), paymentVersion: 3, requestId: id(2), kind: "confirm",
-    shares: [{ shareId: id(3), transactionVersion: 5, amountMinor: "2000" }], rememberSenderAs: id(6),
+    shares: [{ shareId: id(3), transactionVersion: 5, amountMinor: "2000" }], payerPersonId: id(6), rememberSenderAs: id(6),
   });
 });
 

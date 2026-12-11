@@ -118,13 +118,13 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     {!errors.length && !paybackLoadFailed && !visible.length && !paybackReviews.length && <p className="text-muted-foreground">{filter === "attention" ? "Nothing needs your attention." : filter !== "all" ? <>{EMPTY[filter]} <Link className="underline" href="/ai/activity">See all activity</Link></> : <>No activity yet. <Link className="underline" href="/import">Import a statement</Link> or run a review from <Link className="underline" href="/ai">AI</Link>.</>}</p>}
     {pendingPaybacks.length > 0 && <section aria-label="Payback questions" className="space-y-2">
       <h2 className="eyebrow">Payback questions</h2>
-      {pendingPaybacks.map(review => <div key={review.paymentId} className="rounded-xl border border-border bg-card px-5 py-4">
+      {pendingPaybacks.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="rounded-xl border border-border bg-card px-5 py-4">
         <PaybackReview review={review} people={paybackPeople} shares={paybackShares} allocations={paybackAllocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
       </div>)}
     </section>}
     {completedPaybacks.length > 0 && <section aria-label="Payback history" className="space-y-2">
       <h2 className="eyebrow">Payback history</h2>
-      {completedPaybacks.map(review => <div key={review.paymentId} className="rounded-xl border border-border bg-card px-5 py-4">
+      {completedPaybacks.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="rounded-xl border border-border bg-card px-5 py-4">
         <PaybackReview review={review} people={paybackPeople} shares={paybackShares} allocations={paybackAllocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
       </div>)}
     </section>}

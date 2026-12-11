@@ -5,8 +5,7 @@ import { useState } from "react";
 import { SafeForm } from "@/components/safe-form";
 import { decidePaybackSafely, undoPaybackAllocationSafely } from "./actions";
 import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
-import { formatInputAmount, formatMoney } from "@/lib/finance/format";
-import { parseManualAmount } from "@/lib/finance/transaction-input";
+import { formatInputAmount, formatMoney, parseManualAmount } from "@/lib/finance/format";
 import { absMinor, defaultAllocations } from "./share-view";
 
 const transactionHref = (id: string) => `/money/transactions?transaction=${id}`;
@@ -28,6 +27,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
   const candidateIds = [...new Set([review.personId, ...review.candidatePersonIds].filter((id): id is string => Boolean(id)))];
   const suggested = defaultAllocations(review, shares);
   const [chosenPersonId, setChosenPersonId] = useState(review.personId ?? (candidateIds.length === 1 ? candidateIds[0] ?? "" : ""));
+  const [sharePersonId, setSharePersonId] = useState(chosenPersonId);
   const [pickerOpen, setPickerOpen] = useState(manual);
   const [selectedIds, setSelectedIds] = useState<string[]>(() => suggested.map(({ share }) => share.id));
   const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(suggested.map(({ share, amountMinor }) => [share.id, formatInputAmount(amountMinor, share.currencyCode)])));
@@ -37,14 +37,15 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
   const [undoRequestIds] = useState(() => new Map(allocations.map(allocation => [allocation.id, crypto.randomUUID()])));
   const senderName = review.personId ? personName(review.personId) : null;
   const shownSenderName = senderName ?? (chosenPersonId ? personName(chosenPersonId) : null);
-  const personShares = shares
-    .filter(share => share.personId === chosenPersonId)
-    .sort((a, b) => a.postedOn.localeCompare(b.postedOn) || a.id.localeCompare(b.id));
+  const sortedShares = [...shares].sort((a, b) => a.postedOn.localeCompare(b.postedOn) || a.id.localeCompare(b.id));
+  const personShares = sortedShares.filter(share => share.personId === sharePersonId && openForPayment(share) > 0n);
+  const beneficiaries = [...new Set(sortedShares.filter(share => openForPayment(share) > 0n).map(share => share.personId))];
+  const manualPicker = manual || review.status === "confirmed" || review.status === "unrelated";
 
   let pickerInvalid = false;
   const pickerProposal: { share: SharedExpenseShare; amountMinor: bigint }[] = [];
   if (pickerOpen) {
-    for (const share of personShares) {
+    for (const share of sortedShares) {
       if (!selectedIds.includes(share.id)) continue;
       const openMinor = openForPayment(share);
       if (openMinor <= 0n || share.currencyCode !== review.currencyCode) { pickerInvalid = true; continue; }
@@ -77,30 +78,35 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
     })}
   </ul>;
 
-  if (review.status === "unrelated") {
+  if (review.status === "unrelated" && !pickerOpen) {
     return <div className="space-y-1 text-sm">
       <p className="font-medium">Not a payback</p>
       <p className="text-muted-foreground">{money(amountAbs)} received {review.postedOn} ({review.description}) is back to ordinary classification. <Link className="underline" href={transactionHref(review.paymentId)}>Open the payment</Link></p>
+      {beneficiaries.length > 0 && <button type="button" className="underline" onClick={() => setPickerOpen(true)}>Link as a payback</button>}
     </div>;
   }
 
-  if (review.status === "confirmed" || (review.status === "needs_fix" && allocations.length > 0)) {
+  if ((review.status === "confirmed" && !pickerOpen) || review.status === "needs_fix") {
     return <div className="space-y-1 text-sm">
       <p className="font-medium">{review.status === "needs_fix" ? "This payback link needs fixing" : "Paid back"}</p>
-      <p className="text-muted-foreground">{money(amountAbs)} received {review.postedOn} ({review.description}).{review.status === "needs_fix" ? " Undo the link, then link it again with the current amounts." : ""}</p>
+      <p className="text-muted-foreground">{money(amountAbs)} {isReturn ? "sent" : "received"} {review.postedOn} ({review.description}).{review.status === "needs_fix" && (allocations.length ? " Undo the link, then link it again with the current amounts." : " The bank posting changed. Open the payment to see its current status.")}</p>
       {allocationList}
+      {review.status === "confirmed" && remainingAbs > 0n && beneficiaries.length > 0 && <button type="button" className="underline" onClick={() => setPickerOpen(true)}>Link remaining {money(remainingAbs)}</button>}
     </div>;
   }
 
   const chooseSender = (personId: string) => {
     setChosenPersonId(personId);
+    setSharePersonId(personId);
     setSelectedIds([]);
     setAmounts({});
+    setRemember(false);
     setPickerOpen(Boolean(personId));
   };
 
   return <div className="space-y-3 text-sm">
-    <p className="font-medium">{manual ? `Choose the shares this ${money(amountAbs)} payment covers.` : shownSenderName ? `${shownSenderName} sent ${money(amountAbs)}. Is this a payback?` : `A payment of ${money(amountAbs)} arrived. Is this a payback?`}</p>
+    <p className="font-medium">{manualPicker ? `Choose the shares this ${money(remainingAbs)} payment can still cover.` : shownSenderName ? `${shownSenderName} sent ${money(amountAbs)}. Is this a payback?` : `A payment of ${money(amountAbs)} arrived. Is this a payback?`}</p>
+    {allocationList}
     <ul className="space-y-0.5 text-muted-foreground">
       <li>Bank, {review.postedOn}: {review.description} · <Link className="underline" href={transactionHref(review.paymentId)}>Open the payment</Link></li>
       {senderName && <li>Identified sender: {senderName}</li>}
@@ -108,7 +114,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
       <li>{money(remainingAbs)} of this payment is not linked yet</li>
     </ul>
 
-    {!senderName && candidateIds.length > 0 && <label className="block">{manual ? "Whose share does this cover?" : "Who sent this?"}
+    {!manual && !senderName && candidateIds.length > 0 && <label className="block">Who sent this?
       <select value={chosenPersonId} onChange={event => chooseSender(event.target.value)} className="mt-1 block w-full rounded-lg border border-border bg-card px-3 py-2">
         <option value="">Choose a person</option>
         {candidateIds.map(id => <option key={id} value={id}>{personName(id)}</option>)}
@@ -122,6 +128,12 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
     </ul>}
 
     {pickerOpen && <div className="space-y-2">
+      <label className="block">Whose share does this cover?
+        <select value={sharePersonId} onChange={event => setSharePersonId(event.target.value)} className="mt-1 block w-full rounded-lg border border-border bg-card px-3 py-2">
+          <option value="">Choose a person</option>
+          {beneficiaries.map(id => <option key={id} value={id}>{personName(id)}</option>)}
+        </select>
+      </label>
       {personShares.map(share => {
         const openMinor = openForPayment(share);
         const sameCurrency = share.currencyCode === review.currencyCode;
@@ -138,8 +150,8 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
           {!sameCurrency && <span className="text-muted-foreground">Different currency ({share.currencyCode}) — linking needs exchange evidence</span>}
         </div>;
       })}
-      {!personShares.length && chosenPersonId && <p className="text-muted-foreground">{personName(chosenPersonId)} has no purchases to link here.</p>}
-      {!chosenPersonId && <p className="text-muted-foreground">Choose a person to see their open purchases.</p>}
+      {!personShares.length && sharePersonId && <p className="text-muted-foreground">{personName(sharePersonId)} has no purchases to link here.</p>}
+      {!sharePersonId && <p className="text-muted-foreground">Choose a person to see their open purchases.</p>}
     </div>}
 
     <p className={remainderMinor < 0n ? "text-danger" : "text-muted-foreground"}>
@@ -154,15 +166,16 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
       <input type="hidden" name="requestId" value={confirmRequestId} />
       <input type="hidden" name="kind" value="confirm" />
       <input type="hidden" name="shares" value={JSON.stringify(activeProposal.map(({ share, amountMinor }) => ({ shareId: share.id, transactionVersion: share.transactionVersion, amountMinor: amountMinor.toString() })))} />
-      {remember && chosenPersonId && <input type="hidden" name="rememberSenderAs" value={chosenPersonId} />}
+      {!manual && chosenPersonId && <input type="hidden" name="payerPersonId" value={chosenPersonId} />}
+      {!manual && remember && chosenPersonId && <input type="hidden" name="rememberSenderAs" value={chosenPersonId} />}
       {(pickerOpen ? pickerProposal.length > 0 : suggestedUsable) && <button disabled={confirmBlocked} className="rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">Confirm</button>}
-      <button type="button" onClick={() => setPickerOpen(open => !open)} className="rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-muted">{pickerOpen ? "Hide shares" : "Choose shares"}</button>
+      {!manual && <button type="button" onClick={() => setPickerOpen(open => !open)} className="rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-muted">{pickerOpen ? "Hide shares" : "Choose shares"}</button>}
       {!manual && !isReturn && chosenPersonId && <label className="flex items-center gap-1.5 text-muted-foreground">
-        <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} /> Remember this sender for next time
+        <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} /> Remember the sender if the bank supplied their account
       </label>}
     </SafeForm>
 
-    {!manual && <SafeForm action={decidePaybackSafely} className="flex flex-wrap items-center gap-2">
+    {!manualPicker && <SafeForm action={decidePaybackSafely} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="paymentId" value={review.paymentId} />
       <input type="hidden" name="paymentVersion" value={review.paymentVersion} />
       <input type="hidden" name="requestId" value={unrelatedRequestId} />

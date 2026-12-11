@@ -8,6 +8,7 @@ import { decideSharedPayback, undoSharedPayback } from "@/lib/finance/shared-exp
 import type { SharedPaybackDecision } from "@/lib/finance/shared-expense-types";
 
 const version = z.coerce.number().int().min(0).max(2147483647);
+const optionalPerson = (value: FormDataEntryValue | null) => value ? z.uuid().parse(value) : undefined;
 const shares = z.array(z.object({
   shareId: z.uuid(),
   transactionVersion: version,
@@ -22,9 +23,9 @@ export async function decidePayback(form: FormData) {
     requestId: z.uuid().parse(form.get("requestId")),
   };
   const kind = z.enum(["confirm", "unrelated"]).parse(form.get("kind"));
-  const rememberSenderAs = kind === "confirm" && form.get("rememberSenderAs") ? z.uuid().parse(form.get("rememberSenderAs")) : undefined;
   const decision: SharedPaybackDecision = kind === "confirm"
-    ? { ...base, kind, shares: shares.parse(JSON.parse(z.string().max(20000).parse(form.get("shares")))), ...(rememberSenderAs ? { rememberSenderAs } : {}) }
+    ? { ...base, kind, shares: shares.parse(JSON.parse(z.string().max(20000).parse(form.get("shares")))),
+        payerPersonId: optionalPerson(form.get("payerPersonId")), rememberSenderAs: optionalPerson(form.get("rememberSenderAs")) }
     : { ...base, kind };
   await decideSharedPayback(supabase, decision);
   revalidatePath("/", "layout");

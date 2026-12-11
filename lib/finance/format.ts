@@ -1,5 +1,15 @@
 import { minorDigits } from "./fx";
 
+export function parseManualAmount(value: string, currency: string): bigint {
+  const digits = minorDigits(currency);
+  const trimmed = value.trim();
+  const [, sign, whole, fraction] = (trimmed.length <= 30 ? /^(-?)(\d+)(?:\.(\d+))?$/.exec(trimmed) : null) ?? [];
+  if (whole === undefined || (fraction?.length ?? 0) > digits) throw new Error(`Enter a decimal amount with up to ${digits} decimal places, without grouping separators`);
+  const minor = (BigInt(whole) * 10n ** BigInt(digits) + BigInt((fraction ?? "").padEnd(digits, "0") || "0")) * (sign ? -1n : 1n);
+  if (minor < -9223372036854775808n || minor > 9223372036854775807n) throw new Error("Amount exceeds supported integer range");
+  return minor;
+}
+
 function exactMinor(value: bigint | string | number): bigint {
   if (typeof value === "number" && !Number.isSafeInteger(value)) throw new Error("Unsafe minor amount");
   return BigInt(value);

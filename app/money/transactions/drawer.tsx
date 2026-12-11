@@ -71,15 +71,12 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
   const paybackReview = dedupePaybackReviews(paybackReviews)[0] ?? null;
   const canChoosePayback = !paybackReview && canLinkTransfer && !splitSet.data && !selected.transfer_id && !selected.refund_of_id
     && !inboundRefunds.data?.length && !inboundTransfer.data?.length && sharedPeople.length > 0 && amount !== 0n;
-  const candidateIds = paybackReview ? [...new Set([paybackReview.personId, ...paybackReview.candidatePersonIds].filter((value): value is string => Boolean(value)))] : [];
-  const [paybackShareGroups, allocationsForPayment, allocationsForShares, manualShares] = await Promise.all([
-    candidateIds.length ? Promise.all(candidateIds.map(personId => listSharedExpenseShares(supabase, ws, { personId }))) : Promise.resolve([]),
+  const [paybackShares, allocationsForPayment, allocationsForShares] = await Promise.all([
+    paybackReview || canChoosePayback ? listSharedExpenseShares(supabase, ws) : Promise.resolve([]),
     paybackReview ? listSharedPaybackAllocations(supabase, ws, { paymentId: id }) : Promise.resolve([]),
     sharesForTransaction.length ? listSharedPaybackAllocations(supabase, ws, { shareIds: sharesForTransaction.map(share => share.id) }) : Promise.resolve([]),
-    canChoosePayback ? listSharedExpenseShares(supabase, ws) : Promise.resolve([]),
   ]);
-  const paybackShares = [...new Map([...paybackShareGroups.flat(), ...sharesForTransaction].map(share => [share.id, share])).values()];
-  const manualChoices = manualShares.filter(share => (amount < 0n ? BigInt(share.openMinor) < 0n : BigInt(share.openMinor) > 0n));
+  const manualChoices = canChoosePayback ? paybackShares.filter(share => (amount < 0n ? BigInt(share.openMinor) < 0n : BigInt(share.openMinor) > 0n)) : [];
 
   const categoryNames = Object.fromEntries(categories.map(row => [row.id, row.name]));
   const merchantNames = Object.fromEntries(merchants.map(row => [row.id, row.name]));
@@ -121,7 +118,7 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
       {paybackRefreshFailed && <p role="status" className="rounded-lg border border-border bg-muted p-3 text-sm">Saved. Payback suggestions couldn’t refresh.</p>}
 
       {paybackReview && <section aria-label="Payback question" className="rounded-lg border border-border p-3">
-        <PaybackReview review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} locale={workspace.locale} />
+        <PaybackReview key={`${selected.id}:${selected.version}`} review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} locale={workspace.locale} />
       </section>}
       {canChoosePayback && manualChoices.length > 0 && <details className="space-y-2 rounded-lg border border-border p-3">
         <summary className="cursor-pointer text-sm font-medium">{amount < 0n ? "Link money returned" : "Link a payback"}</summary>

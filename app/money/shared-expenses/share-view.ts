@@ -1,6 +1,5 @@
 import type { ExpensePerson, SharedExpenseShare, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
-import { parseManualAmount } from "@/lib/finance/transaction-input";
-import { formatInputAmount, formatMoney } from "@/lib/finance/format";
+import { formatInputAmount, formatMoney, parseManualAmount } from "@/lib/finance/format";
 
 export const absMinor = (value: string | bigint): bigint => {
   const minor = typeof value === "bigint" ? value : BigInt(value);

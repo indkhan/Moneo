@@ -143,7 +143,7 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
           </li>;
         })}</ul>
       </article>)}
-      {paybackQuestions.map(review => <div key={review.paymentId} className="rounded-xl border border-border bg-card px-5 py-4">
+      {paybackQuestions.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="rounded-xl border border-border bg-card px-5 py-4">
         <PaybackReview review={review} people={sharedPeople} shares={sharedShares} allocations={sharedAllocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
       </div>)}
     </section>}
