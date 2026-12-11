@@ -22,7 +22,7 @@ export async function decidePayback(form: FormData) {
     requestId: z.uuid().parse(form.get("requestId")),
   };
   const kind = z.enum(["confirm", "unrelated"]).parse(form.get("kind"));
-  const rememberSenderAs = z.string().trim().max(120).parse(form.get("rememberSenderAs") ?? "");
+  const rememberSenderAs = kind === "confirm" && form.get("rememberSenderAs") ? z.uuid().parse(form.get("rememberSenderAs")) : undefined;
   const decision: SharedPaybackDecision = kind === "confirm"
     ? { ...base, kind, shares: shares.parse(JSON.parse(z.string().max(20000).parse(form.get("shares")))), ...(rememberSenderAs ? { rememberSenderAs } : {}) }
     : { ...base, kind };

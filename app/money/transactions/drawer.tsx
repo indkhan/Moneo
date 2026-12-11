@@ -114,7 +114,7 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
 
       {selected.status === "pending" && selected.kind === "ordinary" && amount < 0n && <PendingHoldPanel transaction={selected} />}
 
-      {paybackRefreshFailed && <p role="status" className="rounded-lg border border-border bg-muted p-3 text-sm">Saved. Checking for matching paybacks didn’t finish — it will run again on the next import.</p>}
+      {paybackRefreshFailed && <p role="status" className="rounded-lg border border-border bg-muted p-3 text-sm">Saved. Payback suggestions couldn’t refresh.</p>}
 
       {paybackReview && <section aria-label="Payback question" className="rounded-lg border border-border p-3">
         <PaybackReview review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} locale={workspace.locale} />

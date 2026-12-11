@@ -9,7 +9,7 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: fixture.redirect, unstable_rethrow: (error: unknown) => { throw error; } }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/finance/shared-expenses", () => ({ listSharedExpensePeople: fixture.people, createSharedExpensePerson: fixture.create }));
-vi.mock("@/lib/organize/shared-payback-review", () => ({ refreshSharedPaybackReviews: fixture.refresh }));
+vi.mock("@/lib/organize/shared-payback-review", () => ({ refreshSharedPaybacksAfterOwnerChange: fixture.refresh }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const sara = id(81), ali = id(82), dining = id(60);
@@ -56,7 +56,7 @@ it("saves a people split through the existing split, creating the new contact in
     ],
   }));
   expect(fixture.refresh).toHaveBeenCalledTimes(1);
-  expect(fixture.refresh).toHaveBeenCalledWith(expect.anything(), id(10), { personIds: [ali, sara] });
+  expect(fixture.refresh).toHaveBeenCalledWith(id(10), { personIds: [ali, sara] });
 });
 
 it("keeps a saved split saved when the payback recheck fails, and says so on the redirect", async () => {

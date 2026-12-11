@@ -28,7 +28,7 @@ export function PaybackReview({ review, people, shares, allocations, locale }: {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>(() => suggested.map(({ share }) => share.id));
   const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(suggested.map(({ share, amountMinor }) => [share.id, formatInputAmount(amountMinor, share.currencyCode)])));
-  const [remember, setRemember] = useState(Boolean(review.personId));
+  const [remember, setRemember] = useState(false);
   const [confirmRequestId] = useState(() => crypto.randomUUID());
   const [unrelatedRequestId] = useState(() => crypto.randomUUID());
   const [undoRequestIds] = useState(() => new Map(allocations.map(allocation => [allocation.id, crypto.randomUUID()])));
@@ -151,7 +151,7 @@ export function PaybackReview({ review, people, shares, allocations, locale }: {
       <input type="hidden" name="requestId" value={confirmRequestId} />
       <input type="hidden" name="kind" value="confirm" />
       <input type="hidden" name="shares" value={JSON.stringify(activeProposal.map(({ share, amountMinor }) => ({ shareId: share.id, transactionVersion: share.transactionVersion, amountMinor: amountMinor.toString() })))} />
-      {remember && shownSenderName && <input type="hidden" name="rememberSenderAs" value={shownSenderName} />}
+      {remember && chosenPersonId && <input type="hidden" name="rememberSenderAs" value={chosenPersonId} />}
       {(pickerOpen ? pickerProposal.length > 0 : suggestedUsable) && <button disabled={confirmBlocked} className="rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">Confirm</button>}
       <button type="button" onClick={() => setPickerOpen(open => !open)} className="rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-muted">{pickerOpen ? "Hide shares" : "Choose shares"}</button>
       {chosenPersonId && <label className="flex items-center gap-1.5 text-muted-foreground">

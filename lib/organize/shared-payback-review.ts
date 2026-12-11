@@ -10,6 +10,7 @@ import { loadRawContext, type RawContext } from "@/lib/bank/raw-context";
 import { loadOwnAccounts, sourceIbans } from "@/lib/finance/own-transfers";
 import { normalizeIban } from "@/lib/iban";
 import { wealthAmount } from "@/lib/finance/wealth";
+import { serviceDb } from "@/lib/service-db";
 import { normalizeName, normalizeText } from "./identity";
 
 type Payment = {
@@ -125,7 +126,7 @@ async function* importPaymentChunks(db: Db, workspaceId: string, importId: strin
   }
 }
 
-async function personPaymentQuery(db: Db, workspaceId: string, column: "identity_id" | "merchant_id", ids: string[]): Promise<Payment[]> {
+async function loadBookedPayments(db: Db, workspaceId: string, column: "id" | "identity_id" | "merchant_id", ids: string[]): Promise<Payment[]> {
   if (!ids.length) return [];
   const rows = checked(await db.from("transactions")
     .select(`${PAYMENT_COLUMNS}, transaction_sources(source_transactions(original_row))`)
@@ -187,8 +188,8 @@ async function loadPersonPayments(db: Db, workspaceId: string, personIds: string
     }
   }
   const [byIdentity, byMerchant] = await Promise.all([
-    personPaymentQuery(db, workspaceId, "identity_id", identityIds),
-    personPaymentQuery(db, workspaceId, "merchant_id", merchantIds),
+    loadBookedPayments(db, workspaceId, "identity_id", identityIds),
+    loadBookedPayments(db, workspaceId, "merchant_id", merchantIds),
   ]);
   const merged = new Map<string, Payment>();
   for (const payment of [...byIdentity, ...byMerchant, ...byDescription]) {
@@ -368,7 +369,7 @@ async function queueNewSuggestions(db: Db, workspaceId: string, suggestions: Sha
 export async function refreshSharedPaybackReviews(
   db: Db,
   workspaceId: string,
-  target: { importId: string } | { personIds: string[] },
+  target: { importId: string } | { personIds: string[] } | { paymentId: string },
 ): Promise<void> {
   const seen = new Set<string>();
   const process = async (payments: Payment[]) => {
@@ -381,5 +382,12 @@ export async function refreshSharedPaybackReviews(
     for await (const payments of importPaymentChunks(db, workspaceId, target.importId)) await process(payments);
     return;
   }
+  if ("paymentId" in target) {
+    await process(await loadBookedPayments(db, workspaceId, "id", [target.paymentId]));
+    return;
+  }
   await process(await loadPersonPayments(db, workspaceId, target.personIds));
 }
+
+export const refreshSharedPaybacksAfterOwnerChange = (workspaceId: string, target: { personIds: string[] } | { paymentId: string }) =>
+  refreshSharedPaybackReviews(serviceDb(), workspaceId, target);

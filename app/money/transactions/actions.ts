@@ -7,7 +7,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { bulkInput, directedAmount, splitInput, versionedRows } from "@/lib/finance/transaction-input";
 import { createSharedExpensePerson, listSharedExpensePeople } from "@/lib/finance/shared-expenses";
-import { refreshSharedPaybackReviews } from "@/lib/organize/shared-payback-review";
+import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
+import { logError } from "@/lib/log";
 import { similarRows } from "./similar";
 
 const uuidPattern = /^[0-9a-f-]{36}$/i;
@@ -121,11 +122,13 @@ export async function createManualTransaction(form: FormData) {
   });
   if (error) throw new Error(error.message);
   let refreshFailed = false;
-  if (amount > 0n) {
+  if (amount > 0n && data.id) {
     try {
-      const people = await listSharedExpensePeople(supabase, workspace.id);
-      if (people.length) await refreshSharedPaybackReviews(supabase, workspace.id, { personIds: people.map(person => person.id) });
-    } catch { refreshFailed = true; }
+      await refreshSharedPaybacksAfterOwnerChange(workspace.id, { paymentId: data.id });
+    } catch (error) {
+      refreshFailed = true;
+      logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a transaction", error, { workspaceId: workspace.id });
+    }
   }
   revalidatePath("/", "layout");
   redirect(data.id ? `/money/transactions?transaction=${z.uuid().parse(data.id)}${refreshFailed ? "&paybackRefresh=failed" : ""}` : "/money/transactions");
@@ -285,8 +288,11 @@ export async function splitTransaction(form: FormData) {
   if (error) throw new Error(error.message);
   let refreshFailed = false;
   if (personIds.length) {
-    try { await refreshSharedPaybackReviews(supabase, workspace.id, { personIds }); }
-    catch { refreshFailed = true; }
+    try { await refreshSharedPaybacksAfterOwnerChange(workspace.id, { personIds }); }
+    catch (error) {
+      refreshFailed = true;
+      logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a split", error, { workspaceId: workspace.id });
+    }
   }
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${id}${refreshFailed ? "&paybackRefresh=failed" : ""}`);
