@@ -251,40 +251,45 @@ export async function clearLink(form: FormData) {
 
 const splitRow = z.object({
   amount: z.string().trim().max(30), categoryId: z.uuid().nullable(), note: z.string().trim().max(500),
-  personId: z.uuid().nullable().optional(), personName: z.string().trim().min(1).max(120).optional(),
+  personId: z.uuid().nullable().optional(), personName: z.string().trim().min(1).max(100).optional(),
 }).strict();
 
 export async function splitTransaction(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const id = z.uuid().parse(form.get("id"));
   if (form.get("confirmed") !== "true") throw new Error("Preview the allocations before confirming");
+  const expectedVersion = version.parse(form.get("version"));
+  const requestId = z.uuid().parse(form.get("requestId"));
   const { data: parent, error: lookupError } = await supabase.from("transactions").select("amount_minor::text, currency_code")
     .eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (lookupError || !parent) throw new Error("Transaction not found");
   const rawRows = z.array(splitRow).min(2).max(20).parse(JSON.parse(z.string().max(30000).parse(form.get("children"))));
+  const parentMinor = BigInt(parent.amount_minor);
+  const children = splitInput(rawRows.map(({ amount, categoryId, note }) => ({ amount, categoryId, note })), parent.currency_code, parentMinor);
   const people = rawRows.some(row => row.personId || row.personName) ? await listSharedExpensePeople(supabase, workspace.id) : [];
-  const personIds: string[] = [];
-  const resolved: { amount: string; categoryId: string | null; note: string; personId?: string }[] = [];
-  for (const row of rawRows) {
-    if (!row.personId && !row.personName) { resolved.push({ amount: row.amount, categoryId: row.categoryId, note: row.note }); continue; }
+  const seen = new Set<string>();
+  const contacts = rawRows.map(row => {
+    if (!row.personId && !row.personName) return null;
+    if (parentMinor >= 0n) throw new Error("People splits are for money out, like a shared purchase");
     if (row.categoryId) throw new Error("A person's share has no category. Your share carries the category");
-    let personId = row.personId ?? null;
-    if (personId && !people.some(person => person.id === personId)) throw new Error("That person isn't in your contacts. Pick a saved contact or enter a new name");
-    if (!personId) {
-      const name = row.personName ?? "";
-      if (!name) throw new Error("Name each person or pick a saved contact");
-      const existing = people.find(person => person.name.trim().toLowerCase() === name.toLowerCase());
-      personId = existing?.id ?? (await createSharedExpensePerson(supabase, name)).id;
-      if (!existing) people.push({ id: personId, name });
-    }
-    if (personIds.includes(personId)) throw new Error("Name each person once");
-    personIds.push(personId);
-    resolved.push({ amount: row.amount, categoryId: null, note: row.note, personId });
-  }
-  if (personIds.length && BigInt(parent.amount_minor) >= 0n) throw new Error("People splits are for money out, like a shared purchase");
-  const children = splitInput(resolved, parent.currency_code, BigInt(parent.amount_minor));
-  const { error } = await supabase.rpc("split_transaction", { p_transaction_id: id, p_expected_version: version.parse(form.get("version")),
-    p_children: children, p_request_id: z.uuid().parse(form.get("requestId")) });
+    const saved = row.personId ? people.find(person => person.id === row.personId)
+      : people.find(person => person.name.toLowerCase() === row.personName?.toLowerCase());
+    if (row.personId && !saved) throw new Error("That person isn't in your contacts. Pick a saved contact or enter a new name");
+    const name = saved?.name ?? row.personName ?? "";
+    const key = name.toLowerCase();
+    if (seen.has(key)) throw new Error("Name each person once");
+    seen.add(key);
+    return { id: saved?.id, name };
+  });
+  const allocations = await Promise.all(children.map(async (child, index) => {
+    const contact = contacts[index];
+    if (!contact) return child;
+    const personId = contact.id ?? (await createSharedExpensePerson(supabase, contact.name)).id;
+    return { ...child, person_id: personId };
+  }));
+  const personIds = allocations.flatMap(child => child.person_id ? [child.person_id] : []);
+  const { error } = await supabase.rpc("split_transaction", { p_transaction_id: id, p_expected_version: expectedVersion,
+    p_children: allocations, p_request_id: requestId });
   if (error) throw new Error(error.message);
   let refreshFailed = false;
   if (personIds.length) {

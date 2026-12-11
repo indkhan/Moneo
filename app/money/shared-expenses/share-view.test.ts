@@ -45,6 +45,16 @@ describe("even people split", () => {
       { amount: "-30.00", categoryId: null, note: "", personId: "p2" },
     ]);
   });
+  it("puts the rounding cent in my first category and leaves each person's share unchanged", () => {
+    const built = buildPeopleSplit({
+      totalAbsMinor: 9001n, currency: "EUR", meCategoryId: "dining", mode: "even",
+      extraCategories: [{ amount: "7.25", categoryId: "transport" }],
+      participants: [{ name: "Ali", personId: null }, { name: "Sara", personId: null }], people: [],
+    });
+    expect(built.children.map(child => [child.amount, child.categoryId])).toEqual([
+      ["-22.76", "dining"], ["-7.25", "transport"], ["-30.00", null], ["-30.00", null],
+    ]);
+  });
   it("keeps Me as the remainder for exact amounts and refuses a zero or negative Me share", () => {
     const built = buildPeopleSplit({
       totalAbsMinor: 9000n, currency: "EUR", meCategoryId: null, mode: "exact",

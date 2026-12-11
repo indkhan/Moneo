@@ -42,6 +42,7 @@ export function buildPeopleSplit(input: {
   totalAbsMinor: bigint;
   currency: string;
   meCategoryId: string | null;
+  extraCategories?: { amount: string; categoryId: string | null }[];
   mode: "even" | "exact";
   participants: PeopleParticipant[];
   people: ExpensePerson[];
@@ -80,8 +81,17 @@ export function buildPeopleSplit(input: {
   }
   if (meMinor === 0n) throw new Error("Your share would be zero — reduce a share so some of the purchase stays yours");
   const signed = (minor: bigint) => formatInputAmount(-minor, input.currency);
+  const extraCategories = (input.extraCategories ?? []).map(({ amount, categoryId }) => {
+    const minor = parseManualAmount(amount, input.currency);
+    if (minor <= 0n) throw new Error("Enter a positive amount for each additional category");
+    return { minor, categoryId };
+  });
+  const primaryMinor = meMinor - extraCategories.reduce((total, row) => total + row.minor, 0n);
+  if (primaryMinor <= 0n) throw new Error("Leave part of your share for the first category");
+  if (extraCategories.length + shares.length >= 20) throw new Error("Use up to 20 allocations for this split");
   const children: PeopleSplitChild[] = [
-    { amount: signed(meMinor), categoryId: input.meCategoryId, note: "" },
+    { amount: signed(primaryMinor), categoryId: input.meCategoryId, note: "" },
+    ...extraCategories.map(({ minor, categoryId }) => ({ amount: signed(minor), categoryId, note: "" })),
     ...shares.map(share => ({
       amount: signed(share.amountMinor), categoryId: null, note: "",
       ...(share.personId ? { personId: share.personId } : { personName: share.name }),

@@ -72,8 +72,15 @@ it("refuses the same person twice before anything is written", async () => {
     { amount: "-30.00", categoryId: null, note: "", personName: "ali" },
   ];
   await expect(splitTransaction(form(duplicated))).rejects.toThrow(/once/);
+  expect(fixture.create).not.toHaveBeenCalled();
   expect(fixture.rpc).not.toHaveBeenCalled();
   expect(fixture.refresh).not.toHaveBeenCalled();
+});
+
+it("rejects split amounts that don't add up before creating a contact", async () => {
+  await expect(splitTransaction(form([...peopleChildren, { amount: "-0.01", categoryId: null, note: "" }]))).rejects.toThrow(/exactly equal/);
+  expect(fixture.create).not.toHaveBeenCalled();
+  expect(fixture.rpc).not.toHaveBeenCalled();
 });
 
 it("leaves an ordinary category split untouched, with no person lookups or recheck", async () => {

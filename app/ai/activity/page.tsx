@@ -66,11 +66,11 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     try {
       paybackReviews = dedupePaybackReviews(await listSharedPaybackReviews(supabase, workspace.id, { openOnly: attention }));
       if (paybackReviews.length) {
-        [paybackPeople, paybackShares] = await Promise.all([
+        [paybackPeople, paybackShares, paybackAllocations] = await Promise.all([
           listSharedExpensePeople(supabase, workspace.id),
           listSharedExpenseShares(supabase, workspace.id),
+          listSharedPaybackAllocations(supabase, workspace.id),
         ]);
-        paybackAllocations = (await Promise.all(paybackReviews.map(review => listSharedPaybackAllocations(supabase, workspace.id, { paymentId: review.paymentId })))).flat();
       }
     } catch { paybackLoadFailed = true; }
   }

@@ -18,6 +18,7 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
   const [participants, setParticipants] = useState<PeopleParticipant[]>([{ name: "", personId: null }, { name: "", personId: null }]);
   const [shareMode, setShareMode] = useState<"even" | "exact">("even");
   const [meCategoryId, setMeCategoryId] = useState(currentCategoryId ?? "");
+  const [extraCategories, setExtraCategories] = useState<{ amount: string; categoryId: string | null }[]>([]);
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const parent = BigInt(amountMinor), total = parent < 0n ? -parent : parent;
@@ -31,7 +32,7 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
   let built: ReturnType<typeof buildPeopleSplit> | null = null;
   let buildError: string | null = null;
   if (moneyOut) {
-    try { built = buildPeopleSplit({ totalAbsMinor: absMinor(amountMinor), currency, meCategoryId: meCategoryId || null, mode: shareMode, participants, people }); }
+    try { built = buildPeopleSplit({ totalAbsMinor: absMinor(amountMinor), currency, meCategoryId: meCategoryId || null, extraCategories, mode: shareMode, participants, people }); }
     catch (cause) { buildError = cause instanceof Error ? cause.message : "Check the people shares"; }
   }
   const peopleStarted = participants.some(participant => participant.name.trim() || participant.amount?.trim());
@@ -46,6 +47,11 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
     const saved = people.find(person => person.name.trim().toLowerCase() === value.trim().toLowerCase());
     changeParticipant(index, { name: value, personId: saved?.id ?? null });
   }
+  function changeExtraCategory(index: number, patch: Partial<(typeof extraCategories)[number]>) {
+    setExtraCategories(extraCategories.map((row, i) => i === index ? { ...row, ...patch } : row));
+    invalidate();
+  }
+  const canAddLine = participants.length + extraCategories.length < 19;
   const childrenValue = mode === "people" ? JSON.stringify(built?.children ?? []) : JSON.stringify(input);
   const confirmPreview = () => {
     if (mode === "people") {
@@ -84,6 +90,12 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
         <fieldset className="flex flex-wrap items-end gap-2 rounded border p-3"><legend className="text-xs">Me — remainder</legend>
           <p className="text-sm">{built ? formatMoney(built.meMinor, currency) : "—"}</p>
           <label className="text-xs">My category<select value={meCategoryId} onChange={event => { setMeCategoryId(event.target.value); invalidate(); }} className="block rounded border p-2"><option value="">Uncategorized</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+          {extraCategories.map((row, index) => <div key={index} className="flex w-full flex-wrap items-end gap-2">
+            <label className="text-xs">Amount ({currency})<input value={row.amount} onChange={event => changeExtraCategory(index, { amount: event.target.value })} inputMode="decimal" className="block rounded border p-2" /></label>
+            <label className="text-xs">Additional category<select value={row.categoryId ?? ""} onChange={event => changeExtraCategory(index, { categoryId: event.target.value || null })} className="block rounded border p-2"><option value="">Uncategorized</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+            <button type="button" className="text-xs underline" onClick={() => { setExtraCategories(extraCategories.filter((_, i) => i !== index)); invalidate(); }}>Remove category</button>
+          </div>)}
+          {canAddLine && <button type="button" className="text-xs underline" onClick={() => { setExtraCategories([...extraCategories, { amount: "", categoryId: null }]); invalidate(); }}>Add another category</button>}
         </fieldset>
         <div className="flex gap-4 text-sm" role="radiogroup" aria-label="How to share">
           <label className="flex items-center gap-1.5"><input type="radio" name={`share-mode-${id}`} checked={shareMode === "even"} onChange={() => { setShareMode("even"); invalidate(); }} /> Evenly</label>
@@ -91,7 +103,7 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
         </div>
         <datalist id={`people-${id}`}>{people.map(person => <option key={person.id} value={person.name} />)}</datalist>
         {participants.map((participant, index) => <fieldset key={index} className="flex flex-wrap items-end gap-2 rounded border p-3"><legend className="text-xs">Person {index + 1}</legend>
-          <label className="text-xs">Name<input value={participant.name} list={`people-${id}`} maxLength={120} onChange={event => nameParticipant(index, event.target.value)} placeholder="Pick a contact or type a new name" className="block rounded border p-2" /></label>
+          <label className="text-xs">Name<input value={participant.name} list={`people-${id}`} maxLength={100} onChange={event => nameParticipant(index, event.target.value)} placeholder="Pick a contact or type a new name" className="block rounded border p-2" /></label>
           {participant.personId ? <span className="text-xs text-muted-foreground">Saved contact</span> : participant.name.trim() ? <span className="text-xs text-muted-foreground">New person — added when you save</span> : null}
           {shareMode === "exact"
             ? <label className="text-xs">Amount ({currency})<input value={participant.amount ?? ""} onChange={event => changeParticipant(index, { amount: event.target.value })} inputMode="decimal" className="block rounded border p-2" /></label>
@@ -99,11 +111,12 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
           {participants.length > 1 && <button type="button" onClick={() => { setParticipants(participants.filter((_, i) => i !== index)); invalidate(); }} className="text-xs underline">Remove person</button>}
         </fieldset>)}
         <p role="status" className={`text-sm ${buildError && peopleStarted && !error ? "text-danger" : "text-muted-foreground"}`}>{built ? `Me ${formatMoney(built.meMinor, currency)} · ${built.shares.map(share => `${share.name} ${formatMoney(share.amountMinor, currency)}`).join(" · ")}` : peopleStarted && buildError ? buildError : `Add people to split ${formatMoney(total, currency)}.`}</p>
-        {participants.length < 19 && <button type="button" onClick={() => { setParticipants([...participants, { name: "", personId: null }]); invalidate(); }} className="mr-3 text-sm underline">Add person</button>}
+        {canAddLine && <button type="button" onClick={() => { setParticipants([...participants, { name: "", personId: null }]); invalidate(); }} className="mr-3 text-sm underline">Add person</button>}
         <button type="button" onClick={confirmPreview} className="rounded border px-3 py-2 text-sm">Preview splits</button>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {preview && built && <div className="rounded bg-muted p-3 text-sm">
-          <p>Bank amount stays {formatMoney(amountMinor, currency)}. Your spending becomes {formatMoney(built.meMinor, currency)} ({categories.find(category => category.id === meCategoryId)?.name ?? "Uncategorized"}).</p>
+          <p>Bank amount stays {formatMoney(amountMinor, currency)}. Your spending becomes {formatMoney(built.meMinor, currency)}.</p>
+          <ul className="my-2">{built.children.slice(0, extraCategories.length + 1).map((child, index) => <li key={index}>{categories.find(category => category.id === child.categoryId)?.name ?? "Uncategorized"} · {formatMoney(absMinor(parseManualAmount(child.amount, currency)), currency)}</li>)}</ul>
           <ul className="my-2">{built.shares.map((share, index) => <li key={index}>{share.name}: {formatMoney(share.amountMinor, currency)} — will owe you that under Lent to people</li>)}</ul>
           <p className="text-muted-foreground">You can undo this split from the transaction afterwards.</p>
           <input type="hidden" name="confirmed" value="true" /><button className="rounded bg-primary px-3 py-2 text-primary-foreground">Confirm splits</button>
