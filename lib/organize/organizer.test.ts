@@ -55,6 +55,16 @@ it("never turns a row into a question: skipped answers are asked again once, the
   expect(prompts.join("\n")).not.toMatch(/DE89370400440532013000|0532013000/);
 });
 
+it("defers rows awaiting a payback decision instead of labelling them as income", async () => {
+  const deferred = input();
+  deferred.paybackDeferred = new Set([id(6), id(1)]);
+  const result = await organize(deferred, null);
+  const seen = [...result.decided.flatMap(item => item.rows.map(row => row.id)), ...result.left.map(row => row.id), ...result.unsure.map(row => row.id)];
+  expect(seen).not.toContain(id(6));
+  expect(seen).not.toContain(id(1));
+  expect(result.decided.flatMap(item => item.rows.map(row => row.id)).sort()).toEqual([id(7), id(8)]);
+});
+
 it("without a model, rows nobody else could decide wait for the next run", async () => {
   const result = await organize(input(), null);
   expect(result.decided.flatMap(item => item.rows.map(row => row.id)).sort()).toEqual([id(6), id(7), id(8)]);

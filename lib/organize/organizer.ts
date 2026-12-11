@@ -18,6 +18,7 @@ export type OrganizeInput = {
   rows: OrganizeRow[]; history: HistoryRow[]; rules: OrganizationRule[]; identities: Map<string, Identity>; memory: Map<string, Memory>;
   categories: Map<string, string>; merchants: Map<string, string>; accounts: Map<string, string>;
   suppressed: Map<string, Set<string>>;
+  paybackDeferred?: ReadonlySet<string>;
 };
 export type Source = "ai" | "rule" | "memory" | "system";
 export type Label = { kind: "label"; source: Source; categoryId: string | null; newCategory: string | null; merchantId: string | null; merchantName: string | null; confidence: number; reason: string };
@@ -154,9 +155,12 @@ export function readAnswers(output: unknown, groups: Map<string, Group>, input: 
 
 export async function organize(input: OrganizeInput, ask: Ask | null, options: OrganizeOptions = {}): Promise<OrganizeResult> {
   const { byIdentity = true } = options;
-  const decide = deterministic(input, historyMatches(input));
+  const active: OrganizeInput = input.paybackDeferred?.size
+    ? { ...input, rows: input.rows.filter(row => !input.paybackDeferred?.has(row.id)) }
+    : input;
+  const decide = deterministic(active, historyMatches(active));
   const decided = new Map<string, Decided>(), groups = new Map<string, Group>();
-  for (const row of input.rows) {
+  for (const row of active.rows) {
     const key = identityKey(row, byIdentity), identity = row.identityId ? input.identities.get(row.identityId) ?? null : null;
     const known = decide(row);
     if (known) {
