@@ -106,7 +106,7 @@ export function defaultAllocations(review: SharedPaybackReview, shares: SharedEx
   for (const shareId of review.suggestedShareIds) {
     const share = byId.get(shareId);
     if (!share || left <= 0n) continue;
-    const openMinor = BigInt(share.openMinor);
+    const openMinor = BigInt(share.openMinor) * (BigInt(review.amountMinor) < 0n ? -1n : 1n);
     if (openMinor <= 0n || share.currencyCode !== review.currencyCode) continue;
     const amountMinor = openMinor < left ? openMinor : left;
     left -= amountMinor;

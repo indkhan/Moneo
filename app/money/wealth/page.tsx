@@ -46,7 +46,7 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
   const formatMoney = (amount: Parameters<typeof formatCurrency>[0], currency: string) => formatCurrency(amount, currency, workspace.locale);
   const today = calendarDate(new Date(), workspace.timezone);
   const itemsPromise = loadWealthItems(supabase, workspace.id, true), eventsPromise = loadWealthEvents(db, workspace.id), balancesPromise = loadBalanceEvidence(db, workspace.id, new Date().toISOString());
-  const [items, accounts, assumptions, pending, events, scalable, netWorthEvidence, imports, repayments, charted] = await Promise.all([
+  const [items, accounts, assumptions, pending, events, scalable, netWorthEvidence, imports, repayments, charted, sharedPeople, sharedShares, openPaybacks, sharedAllocations] = await Promise.all([
     itemsPromise,
     supabase.from("accounts").select("id, name, type, currency_code, archived_at").eq("workspace_id", workspace.id).order("name"),
     supabase.from("financial_assumptions").select("id, name, amount_minor::text, currency_code, starts_on").eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).eq("cadence", "monthly").is("removed_at", null).order("name"),
@@ -58,6 +58,10 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
     loadImportStates(db, workspace.id),
     loadRepaymentLinks(db, workspace.id),
     chartedIsins(db, workspace.id),
+    listSharedExpensePeople(supabase, workspace.id),
+    listSharedExpenseShares(supabase, workspace.id),
+    listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }),
+    listSharedPaybackAllocations(supabase, workspace.id),
   ]);
   for (const result of [accounts, assumptions, pending]) if (result.error) throw result.error;
   const active = items.filter(item => !item.removed_at);
@@ -82,12 +86,6 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
   const findings = netWorthFindings({ accounts: resolved, snapshots: evidence.snapshots, ledger: evidence.ledger, timeZone: workspace.timezone, locale: workspace.locale, portfolio, imports, repayments,
     lastCalculated: calculated.rows.at(-1) ?? null, firstReal: firstRealValue(allValuations, calculatedHistory.knownIds, calculated.before, portfolio?.currency ?? "EUR"), movedOnBoundaryMinor: worth.movedOnBoundaryMinor });
   const scalableHistory = portfolio ? scalablePortfolioHistory({ evidence: netWorthEvidence, model: worth, portfolio, today, timeZone: workspace.timezone }) : { points: [], calculatedBefore: null };
-  const [sharedPeople, sharedShares, openPaybacks] = await Promise.all([
-    listSharedExpensePeople(supabase, workspace.id),
-    listSharedExpenseShares(supabase, workspace.id),
-    listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }),
-  ]);
-  const sharedAllocations = sharedShares.length ? await listSharedPaybackAllocations(supabase, workspace.id, { shareIds: sharedShares.map(share => share.id) }) : [];
   const lentGroups = groupSharesByPerson(sharedShares);
   const lentPersonIds = new Set(lentGroups.map(group => group.personId));
   const paybackQuestions = dedupePaybackReviews(openPaybacks).filter(review =>
@@ -104,7 +102,7 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
         {currency === workspace.display_currency && monthWords && <p className="mt-1 font-mono text-xs text-muted-foreground">This month: {monthWords}</p>}
         <div className="mt-1"><CoverageNote counted={resolved.length - unbalanced} total={resolved.length} /></div>
         <dl className="mt-5 grid gap-4 sm:grid-cols-3 border-t border-border pt-4 text-sm">
-          {([["Accounts", now.accounts], ["Investments & assets", now.assets], ["Debts", now.debts], ...(now.people.size ? [["Lent to people", now.people]] as const : [])] as const).map(([label, map]) => <div key={label}>
+          {([["Accounts", now.accounts], ["Investments & assets", now.assets], ["Debts", now.debts]] as const).map(([label, map]) => <div key={label}>
             <dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words font-mono tabular-nums">{formatMoney(map.get(currency) ?? 0n, currency)}</dd></div>)}
         </dl>
         <div className="mt-5"><NetWorthChart label={`Recorded net worth in ${currency} at each month end`}
@@ -120,6 +118,7 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
       {unbalanced > 0 && <p className="text-sm">{unbalanced} account{unbalanced === 1 ? " has" : "s have"} no usable balance and {unbalanced === 1 ? "is" : "are"} left out. <Link href="/money/accounts" className="font-medium text-brand underline">Review account balances</Link></p>}
       {!currencies.length && !active.length && <div className="rounded-xl border border-border bg-card p-6 text-sm"><p className="font-medium">Add your first item</p><p className="mt-1 text-muted-foreground">Net worth is your accounts plus investments and assets, minus debts. Start with one below.</p></div>}
       {!currencies.length && active.length > 0 && <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">No recorded balances or valuations count today yet.</p>}
+      {openPaybacks.some(review => BigInt(review.amountMinor) > 0n) && <p className="text-sm text-muted-foreground">Net worth includes the booked payments and the amounts people still owe. <Link href="/ai/activity?filter=attention" className="underline">Review the possible paybacks</Link> to link the two.</p>}
       <NetWorthProblems findings={findings} unresolved={worth.unresolved} locale={workspace.locale} />
     </section>
 
@@ -139,6 +138,7 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
           return <li key={share.id} className="py-2">
             <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><Link href={transactionHref(share.transactionId)} className="underline">{share.postedOn} · {share.description}</Link><span className="font-mono tabular-nums">{formatMoney(state.originalMinor, share.currencyCode)}</span></p>
             <p className="text-xs text-muted-foreground">{shareStatusText(share, workspace.locale)}</p>
+            {state.openMinor !== 0n && <Link className="text-xs text-brand underline" href={`/money/transactions?status=posted&kind=ordinary&direction=${state.openMinor > 0n ? "income" : "outflow"}&paybackShare=${share.id}`}>{state.openMinor > 0n ? "Find a payback" : "Find money you returned"}</Link>}
             {payments.length > 0 && <ul className="mt-0.5 space-y-0.5 text-xs text-muted-foreground">{payments.map(allocation => <li key={allocation.id}>Paid back by <Link href={transactionHref(allocation.paymentId)} className="underline">{allocation.description} · {allocation.postedOn} · {formatMoney(allocation.amountMinor, allocation.currencyCode)}</Link></li>)}</ul>}
           </li>;
         })}</ul>

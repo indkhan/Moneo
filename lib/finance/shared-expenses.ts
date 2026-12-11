@@ -174,7 +174,7 @@ export async function loadSharedPeopleMovements(db: ReadonlyDb, workspaceId: str
   const [rows, allocations] = await Promise.all([
     allPages<SharedEffectivePersonRow>((start, end, count) => db.from("effective_transactions")
       .select("id, parent_transaction_id, person_id, amount_minor::text, currency_code, posted_on, refund_of_id", count ? { count } : undefined)
-      .eq("workspace_id", workspace).eq("status", "posted").eq("kind", "transfer").order("id").range(start, end)),
+      .eq("workspace_id", workspace).eq("status", "posted").eq("kind", "transfer").not("person_id", "is", null).order("id").range(start, end)),
     allPages<Pick<SharedPaybackAllocation, "id" | "shareId"> & { share_id: string }>((start, end, count) => db.from("shared_payback_allocation_rows")
       .select("id, share_id", count ? { count } : undefined)
       .eq("workspace_id", workspace).order("id").range(start, end)),

@@ -120,7 +120,7 @@ describe("shared expense adapter", () => {
     const ranged = (table: string) => {
       const data = tables[table] ?? [];
       const query: Record<string, unknown> = {
-        select: () => query, eq: () => query, order: () => query,
+        select: () => query, eq: () => query, not: () => query, order: () => query,
         range: async (start: number, end: number) => ({ data: data.slice(start, end + 1), error: null, count: data.length }),
       };
       return query;

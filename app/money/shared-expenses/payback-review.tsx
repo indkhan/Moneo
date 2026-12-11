@@ -10,13 +10,14 @@ import { absMinor, defaultAllocations } from "./share-view";
 
 const transactionHref = (id: string) => `/money/transactions?transaction=${id}`;
 
-export function PaybackReview({ review, people, shares, allocations, locale, manual = false }: {
+export function PaybackReview({ review, people, shares, allocations, locale, manual = false, targetShare }: {
   review: SharedPaybackReview;
   people: ExpensePerson[];
   shares: SharedExpenseShare[];
   allocations: SharedPaybackAllocation[];
   locale?: string;
   manual?: boolean;
+  targetShare?: SharedExpenseShare;
 }) {
   const money = (minor: bigint | string, currency = review.currencyCode) => formatMoney(minor, currency, locale);
   const amountAbs = absMinor(review.amountMinor);
@@ -26,11 +27,12 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
   const personName = (personId: string) => people.find(person => person.id === personId)?.name ?? shares.find(share => share.personId === personId)?.personName ?? "Someone";
   const candidateIds = [...new Set([review.personId, ...review.candidatePersonIds].filter((id): id is string => Boolean(id)))];
   const suggested = defaultAllocations(review, shares);
+  const initialSelection = targetShare ? defaultAllocations({ ...review, suggestedShareIds: [targetShare.id] }, shares) : suggested;
   const [chosenPersonId, setChosenPersonId] = useState(review.personId ?? (candidateIds.length === 1 ? candidateIds[0] ?? "" : ""));
-  const [sharePersonId, setSharePersonId] = useState(chosenPersonId);
-  const [pickerOpen, setPickerOpen] = useState(manual);
-  const [selectedIds, setSelectedIds] = useState<string[]>(() => suggested.map(({ share }) => share.id));
-  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(suggested.map(({ share, amountMinor }) => [share.id, formatInputAmount(amountMinor, share.currencyCode)])));
+  const [sharePersonId, setSharePersonId] = useState(targetShare?.personId ?? chosenPersonId);
+  const [pickerOpen, setPickerOpen] = useState(manual || (targetShare !== undefined && remainingAbs > 0n));
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => initialSelection.map(({ share }) => share.id));
+  const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(initialSelection.map(({ share, amountMinor }) => [share.id, formatInputAmount(amountMinor, share.currencyCode)])));
   const [remember, setRemember] = useState(false);
   const [confirmRequestId] = useState(() => crypto.randomUUID());
   const [unrelatedRequestId] = useState(() => crypto.randomUUID());

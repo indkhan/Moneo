@@ -42,6 +42,14 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
     await expect(page.getByText("Lent to people")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(new RegExp(`${ali} owes you`))).toContainText(eur(30));
     await expect(page.getByText(new RegExp(`${sara} owes you`))).toContainText(eur(30));
+    const aliStatement = page.getByRole("article").filter({ has: page.getByRole("heading", { name: ali, exact: true }) });
+    await aliStatement.getByRole("link", { name: "Find a payback" }).click();
+    await page.getByRole("link", { name: `${ali} dinner payback ${tag}`, exact: true }).click();
+    const prepared = drawer.getByRole("region", { name: "Payback question" });
+    const [aliContact] = await db`select id from public.expense_people where workspace_id=${workspace} and name=${ali}`;
+    await expect(prepared.getByRole("combobox", { name: "Whose share does this cover?" })).toHaveValue(aliContact.id, { timeout: 30_000 });
+    await expect(prepared.getByRole("textbox", { name: `Amount to link for Team dinner ${tag}` })).toHaveValue("30.00");
+    await page.goto("/money/wealth");
     await page.getByRole("link", { name: new RegExp(`Team dinner ${tag}`) }).first().click();
     await expect(drawer.getByText("Shared with people")).toBeVisible({ timeout: 30_000 });
 

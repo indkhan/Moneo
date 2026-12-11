@@ -20,8 +20,8 @@ const field = "mt-1 block w-full rounded-lg border border-border bg-card px-3 py
 
 function escapeLike(value: string) { return value.replace(/[%_]/g, "\\$&"); }
 
-export async function TransactionDrawer({ id, query, linkSearch, accountNames, categories, merchants, paybackRefreshFailed = false }: {
-  id: string; query: string; linkSearch: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; paybackRefreshFailed?: boolean;
+export async function TransactionDrawer({ id, query, linkSearch, accountNames, categories, merchants, paybackRefreshFailed = false, paybackShareId }: {
+  id: string; query: string; linkSearch: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; paybackRefreshFailed?: boolean; paybackShareId?: string;
 }) {
   const { supabase, workspace } = await requireWorkspace();
   const money = (amount: string | bigint, currency: string) => formatMoney(amount, currency, workspace.locale);
@@ -77,6 +77,8 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
     sharesForTransaction.length ? listSharedPaybackAllocations(supabase, ws, { shareIds: sharesForTransaction.map(share => share.id) }) : Promise.resolve([]),
   ]);
   const manualChoices = canChoosePayback ? paybackShares.filter(share => (amount < 0n ? BigInt(share.openMinor) < 0n : BigInt(share.openMinor) > 0n)) : [];
+  const targetShare = paybackShares.find(share => share.id === paybackShareId && share.currencyCode === selected.currency_code
+    && (amount > 0n ? BigInt(share.openMinor) > 0n : BigInt(share.openMinor) < 0n));
 
   const categoryNames = Object.fromEntries(categories.map(row => [row.id, row.name]));
   const merchantNames = Object.fromEntries(merchants.map(row => [row.id, row.name]));
@@ -118,11 +120,11 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
       {paybackRefreshFailed && <p role="status" className="rounded-lg border border-border bg-muted p-3 text-sm">Saved. Payback suggestions couldn’t refresh.</p>}
 
       {paybackReview && <section aria-label="Payback question" className="rounded-lg border border-border p-3">
-        <PaybackReview key={`${selected.id}:${selected.version}`} review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} locale={workspace.locale} />
+        <PaybackReview key={`${selected.id}:${selected.version}:${targetShare?.id ?? ""}`} review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} locale={workspace.locale} targetShare={targetShare} />
       </section>}
-      {canChoosePayback && manualChoices.length > 0 && <details className="space-y-2 rounded-lg border border-border p-3">
+      {canChoosePayback && manualChoices.length > 0 && <details open={targetShare ? true : undefined} className="space-y-2 rounded-lg border border-border p-3">
         <summary className="cursor-pointer text-sm font-medium">{amount < 0n ? "Link money returned" : "Link a payback"}</summary>
-        <PaybackReview manual people={sharedPeople} shares={manualChoices} allocations={[]} locale={workspace.locale} review={{
+        <PaybackReview manual people={sharedPeople} shares={manualChoices} allocations={[]} locale={workspace.locale} targetShare={targetShare} review={{
           paymentId: id, paymentVersion: selected.version, personId: null,
           candidatePersonIds: [...new Set(manualChoices.map(share => share.personId))], suggestedShareIds: [],
           description: selected.description, postedOn: selected.posted_on, currencyCode: selected.currency_code,

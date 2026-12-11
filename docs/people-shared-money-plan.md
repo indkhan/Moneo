@@ -73,7 +73,7 @@ Before confirmation and after Undo, the incoming €30 is unresolved, so no inco
 
 ## Build and verify
 
-Ship one owner-facing feature in three reviewable slices. The documents cover the planned behavior. This branch changes documentation only.
+The implementation brings the three slices together in one owner-facing flow.
 
 1. **Split and report.** Extend the current editor and projections. Add People to Wealth, prove the exact dinner totals across readers, and run upgrade fixtures with open and settled legacy IOUs.
 2. **Link and correct.** Connect the payment drawer and Wealth to the same links, support partial and combined paybacks and merchant refunds, and connect genuine decisions to the bell. Prove that a person stays linked to the source records after paying, including after Undo and a repeated import.

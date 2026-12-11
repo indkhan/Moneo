@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { formatMoney } from "@/lib/finance/format";
 import { calendarDate } from "@/lib/finance/calendar";
@@ -29,6 +30,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
   const { supabase, workspace } = context;
   const params = await searchParams;
+  const paybackShareId = z.uuid().safeParse(params.paybackShare).data;
   const viewId = parseViewId(params.view);
   const urlFilters = parseTransactionParams(params);
   const loadLedger = (filters: ParsedTransactionParams) => {
@@ -104,6 +106,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     return `/money/transactions${out.size ? `?${out}` : ""}`;
   };
   const viewBase = new URLSearchParams(activeView ? { view: activeView.id, ...(filters.group ? { group: filters.group } : {}) } : shareable);
+  if (paybackShareId) viewBase.set("paybackShare", paybackShareId);
   const current = new URLSearchParams(viewBase);
   if (filters.page) current.set("page", String(filters.page));
   const sortHref = (columnName: "date" | "amount") => { const sort = toggleSort(filters.sort, columnName); return withParams(shareable, { sort: sort === DEFAULT_SORT ? null : sort }); };
@@ -126,6 +129,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
 
   return <main className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-4 text-foreground max-md:flex max-md:flex-col sm:px-8 md:py-6 lg:py-8">
     {header(count)}
+    {paybackShareId && <p className="text-sm text-muted-foreground">Open the booked payment to link it to the share you chose in Wealth. <Link className="underline" href="/money/wealth#lent-to-people">Back to Lent to people</Link></p>}
     {/^[0-9a-f-]{36}$/i.test(params.undone ?? "") ? <Suspense fallback={null}><RestoreManualEntry entryId={params.undone!} /></Suspense> : null}
     {viewId && !activeView ? <p role="alert" className="text-sm">Saved view not found. Showing normal filters.</p> : null}
     {/^\d+$/.test(params.applied ?? "") ? <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm">Updated {params.applied} {params.applied === "1" ? "transaction" : "transactions"}. Showing that category. Undo the batch under <a className="underline" href="#editing-history">Editing history</a>, or <Link className="underline" href="/ai">return to the conversation</Link>.</p> : null}
@@ -170,7 +174,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       </div>
     </div>
     {filters.transactionId ? <Suspense key={filters.transactionId} fallback={<aside aria-label="Loading transaction" className="fixed inset-y-0 right-0 z-50 w-full max-w-lg border-l border-border bg-card p-6 shadow-2xl"><p className="text-sm text-muted-foreground">Loading…</p></aside>}>
-      <TransactionDrawer id={filters.transactionId} query={current.toString()} linkSearch={params.linkSearch?.trim().slice(0, 200) ?? ""} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []} paybackRefreshFailed={params.paybackRefresh === "failed"} />
+      <TransactionDrawer id={filters.transactionId} query={current.toString()} linkSearch={params.linkSearch?.trim().slice(0, 200) ?? ""} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []} paybackRefreshFailed={params.paybackRefresh === "failed"} paybackShareId={paybackShareId} />
     </Suspense> : null}
   </main>;
 }
