@@ -8,6 +8,10 @@ vi.mock("@/lib/finance/shared-expenses", () => ({
   listSharedExpenseShares: async () => shared.shares,
   listSharedPaybackReviews: async () => shared.reviews,
   listSharedPaybackAllocations: async () => shared.allocations,
+  loadSharedPeopleMovements: async () => [
+    ...shared.shares.map(share => ({ personId: share.personId as string, currencyCode: share.currencyCode as string, postedOn: share.postedOn as string, deltaMinor: share.originalMinor as string, source: "purchase" as const, sourceTransactionId: share.transactionId as string, shareId: share.id as string })),
+    ...shared.allocations.map(allocation => ({ personId: "", currencyCode: allocation.currencyCode as string, postedOn: allocation.postedOn as string, deltaMinor: (-BigInt(allocation.amountMinor as string)).toString(), source: "payback" as const, sourceTransactionId: allocation.paymentId as string, shareId: allocation.shareId as string })),
+  ],
   createSharedExpensePerson: async () => { throw new Error("not in this test"); },
   decideSharedPayback: async () => {},
   undoSharedPayback: async () => {},

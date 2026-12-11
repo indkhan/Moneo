@@ -52,6 +52,16 @@ export type SharedPaybackDecision = {
   | { kind: "unrelated" }
 );
 
+export type SharedPeopleMovement = {
+  personId: string;
+  currencyCode: string;
+  postedOn: string;
+  deltaMinor: string;
+  source: "purchase" | "refund" | "payback";
+  sourceTransactionId: string;
+  shareId: string | null;
+};
+
 export type SharedPaybackSuggestion = {
   paymentId: string;
   paymentVersion: number;

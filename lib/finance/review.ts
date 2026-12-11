@@ -6,7 +6,7 @@ import { buildSourceCoverage, type SourceCoverage, type loadSourceCoverageMetada
 
 type Account = { id: string; name: string; currency_code: string };
 type Transaction = { amount_minor: string; currency_code: string; status: string; kind: string; review_reasons?: string[] };
-export type ReviewTransaction = Transaction & { id: string; account_id?: string; parent_transaction_id?: string; posted_on: string; category_id: string | null; merchant_id: string | null; refund_of_id?: string | null; refund_category_id?: string | null };
+export type ReviewTransaction = Transaction & { id: string; account_id?: string; parent_transaction_id?: string; posted_on: string; category_id: string | null; merchant_id: string | null; refund_of_id?: string | null; refund_category_id?: string | null; person_id?: string | null };
 
 export function buildPlanningReview(input: {
   today: string;

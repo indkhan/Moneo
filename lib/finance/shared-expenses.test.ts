@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Db, ReadonlyDb } from "@/lib/database";
-import { createSharedExpensePerson, decideSharedPayback, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews, queueSharedPaybackReviews, undoSharedPayback } from "./shared-expenses";
+import { createSharedExpensePerson, decideSharedPayback, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews, loadSharedPeopleMovements, queueSharedPaybackReviews, sharedPeopleMovementsFromRows, sharedPeopleTotals, undoSharedPayback, type SharedEffectivePersonRow } from "./shared-expenses";
 
 const workspace = "00000000-0000-4000-8000-000000000001";
 const ali = "00000000-0000-4000-8000-000000000002";
@@ -65,6 +65,70 @@ describe("shared expense adapter", () => {
     rpc.mockClear();
     await queueSharedPaybackReviews(db, workspace, []);
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("derives dated people movements for the dinner, a proportional refund and a return", () => {
+    const dinner = "00000000-0000-4000-8000-000000000010";
+    const sara = "00000000-0000-4000-8000-000000000011";
+    const aliShare = "00000000-0000-4000-8000-000000000012";
+    const saraShare = "00000000-0000-4000-8000-000000000013";
+    const row = (id: string, parent: string, person: string | null, amount: string, posted: string, refundOf: string | null = null): SharedEffectivePersonRow =>
+      ({ id, parent_transaction_id: parent, person_id: person, amount_minor: amount, currency_code: "EUR", posted_on: posted, refund_of_id: refundOf });
+    const purchaseRows = [
+      row(aliShare, dinner, ali, "-3000", "2026-10-01"),
+      row(saraShare, dinner, sara, "-3000", "2026-10-01"),
+    ];
+    const aliPayback = row("00000000-0000-4000-8000-000000000014", "00000000-0000-4000-8000-000000000015", ali, "3000", "2026-10-03");
+    const refundRows = [
+      row("00000000-0000-4000-8000-000000000016", "00000000-0000-4000-8000-000000000017", ali, "1000", "2026-10-13", dinner),
+      row("00000000-0000-4000-8000-000000000018", "00000000-0000-4000-8000-000000000017", sara, "1000", "2026-10-13", dinner),
+    ];
+    const returnRow = row("00000000-0000-4000-8000-000000000019", "00000000-0000-4000-8000-000000000020", ali, "-1000", "2026-10-14");
+    const allocations = [
+      { id: aliPayback.id, shareId: aliShare },
+      { id: returnRow.id, shareId: aliShare },
+    ];
+    const movements = sharedPeopleMovementsFromRows([...purchaseRows, aliPayback, ...refundRows, returnRow], allocations);
+    expect(movements.map(movement => [movement.source, movement.personId === ali ? "ali" : "sara", movement.deltaMinor, movement.postedOn])).toEqual([
+      ["purchase", "ali", "3000", "2026-10-01"],
+      ["purchase", "sara", "3000", "2026-10-01"],
+      ["payback", "ali", "-3000", "2026-10-03"],
+      ["refund", "ali", "-1000", "2026-10-13"],
+      ["refund", "sara", "-1000", "2026-10-13"],
+      ["payback", "ali", "1000", "2026-10-14"],
+    ]);
+    const totalsOn = (date: string) => Object.fromEntries(sharedPeopleTotals(movements, date).map(total => [total.personId === ali ? "ali" : "sara", total.netMinor]));
+    expect(totalsOn("2026-10-02")).toEqual({ ali: "3000", sara: "3000" });
+    expect(totalsOn("2026-10-12")).toEqual({ sara: "3000" });
+    expect(totalsOn("2026-10-13")).toEqual({ ali: "-1000", sara: "2000" });
+    expect(totalsOn("2026-10-14")).toEqual({ sara: "2000" });
+    const undone = sharedPeopleMovementsFromRows(purchaseRows, [{ id: aliPayback.id, shareId: aliShare }].slice(1));
+    expect(sharedPeopleTotals(undone, "2026-10-03")).toEqual([
+      { personId: ali, currencyCode: "EUR", netMinor: "3000" },
+      { personId: sara, currencyCode: "EUR", netMinor: "3000" },
+    ]);
+  });
+
+  it("loads only posted person rows and allocation ids from the effective projection", async () => {
+    const tables: Record<string, unknown[]> = {
+      effective_transactions: [
+        { id: share, parent_transaction_id: purchase, person_id: ali, amount_minor: "-3000", currency_code: "EUR", posted_on: "2026-10-01", refund_of_id: null, status: "posted", kind: "transfer" },
+        { id: "mine", parent_transaction_id: purchase, person_id: null, amount_minor: "-3000", currency_code: "EUR", posted_on: "2026-10-01", refund_of_id: null, status: "posted", kind: "ordinary" },
+      ],
+      shared_payback_allocation_rows: [{ id: allocation, share_id: share }],
+    };
+    const ranged = (table: string) => {
+      const data = tables[table] ?? [];
+      const query: Record<string, unknown> = {
+        select: () => query, eq: () => query, order: () => query,
+        range: async (start: number, end: number) => ({ data: data.slice(start, end + 1), error: null, count: data.length }),
+      };
+      return query;
+    };
+    const db = { from: ranged } as unknown as ReadonlyDb;
+    await expect(loadSharedPeopleMovements(db, workspace)).resolves.toEqual([
+      { personId: ali, currencyCode: "EUR", postedOn: "2026-10-01", deltaMinor: "3000", source: "purchase", sourceTransactionId: purchase, shareId: share },
+    ]);
   });
 
   it("refuses duplicate shares and non-positive amounts before any RPC", async () => {

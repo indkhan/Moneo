@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { CalendarDays } from "lucide-react";
 import { requireWorkspace } from "@/lib/auth";
 import { accountLiquidity, availableToSpend, forecastDaily, usableForecastInput } from "@/lib/finance/calculations";
+import { formatMoney } from "@/lib/finance/format";
 import { evaluatePlanForWorkspace } from "@/lib/finance/model";
 import { CoverageNote } from "@/components/coverage-note";
 import { SkeletonCard } from "@/components/skeleton";
@@ -100,6 +101,16 @@ async function PlanSections({ context: { supabase, workspace }, params, horizon,
       <div className="border-t border-border pt-4"><AccountHeadroom input={input} params={liquidityParams} names={accountNames} locale={workspace.locale} result={result} /></div>
       <SourceCoverageDetails coverage={baseline.sourceCoverage} />
     </section>
+    {realProjection.peopleOwed?.byCurrency.length ? <section className={card} aria-labelledby="people-owed-heading">
+      <p className={eyebrow}>Shared expenses</p>
+      <h2 id="people-owed-heading" className="mt-1 text-sm font-medium">Owed by people</h2>
+      <p className="mt-1 text-sm text-muted-foreground">Money people still owe you from split purchases, and any credit you owe them. This is separate from usable cash above: it is not counted in the forecast or available funds until it arrives in an account.</p>
+      <ul className="mt-3 divide-y divide-border text-sm">{realProjection.peopleOwed.byCurrency.map(row => <li key={row.currencyCode} className="flex flex-wrap items-baseline justify-between gap-2 py-2">
+        <span>{BigInt(row.owedToYouMinor) > 0n ? `${formatMoney(row.owedToYouMinor, row.currencyCode, workspace.locale)} owed to you` : "Nothing owed to you"}{BigInt(row.youOweMinor) > 0n ? ` · ${formatMoney(row.youOweMinor, row.currencyCode, workspace.locale)} you owe` : ""} ({row.currencyCode})</span>
+        <span className="font-mono tabular-nums">{row.convertedNetMinor !== null ? `${formatMoney(row.convertedNetMinor, currency, workspace.locale)} net in ${currency}` : "No stored exchange rate for the total"}</span>
+      </li>)}</ul>
+      <p className="mt-2 text-sm"><Link href="/money/wealth#lent-to-people" className="font-medium text-brand underline">See each person in Wealth</Link></p>
+    </section> : null}
     <Suspense><ForecastPreferenceEditor preferences={projection.preferences} version={projection.preferencesVersion} accounts={activeAccounts} today={today} /></Suspense>
     <WhatIfSection scenarios={scenarios ?? []} selected={selectedScenario} href={scenarioHref} real={baseline} scenario={projection} accounts={activeAccounts} currency={currency} locale={workspace.locale} today={today} horizon={horizon} />
     <GoalsSection goals={goals ?? []} allocations={allocations ?? []} accounts={accounts ?? []} currency={currency} locale={workspace.locale} today={today} />

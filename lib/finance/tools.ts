@@ -9,6 +9,8 @@ import { expenditurePosting, reportExpenditure } from "./expenditure";
 import { loadExpenditureRates } from "./expenditure-rates";
 import {forecastInput} from "./forecast-schema";
 import { loadWealthItems, wealthOverview } from "./wealth";
+import { calendarDate } from "./calendar";
+import { listSharedExpensePeople, loadSharedPeopleMovements, sharedPeopleTotals } from "./shared-expenses";
 export {forecastInput} from "./forecast-schema";
 
 const periodInput = z.object({ from: z.iso.date(), to: z.iso.date(), currencyCode: z.string().regex(/^[A-Z]{3}$/), view: z.enum(["original", "base"]).optional(), accountIds: z.array(z.uuid()).max(100).optional() });
@@ -39,9 +41,9 @@ export async function cashflow(input: unknown, context: FinanceContext, canReadI
   if (from > to) throw new Error("From date is after to date");
   const { supabase, workspace } = context;
   function loadRows() {
-    return allPages<{ id: string; parent_transaction_id: string; account_id: string; posted_on: string; version: number; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons: string[] }>((start, end, count) => {
+    return allPages<{ id: string; parent_transaction_id: string; account_id: string; posted_on: string; version: number; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons: string[]; person_id: string | null }>((start, end, count) => {
       const query = supabase.from("effective_transactions")
-        .select("id, parent_transaction_id, account_id, posted_on, version, amount_minor::text, currency_code, status, kind, review_reasons", count ? { count } : undefined)
+        .select("id, parent_transaction_id, account_id, posted_on, version, amount_minor::text, currency_code, status, kind, review_reasons, person_id", count ? { count } : undefined)
         .eq("workspace_id", workspace.id).gte("posted_on", from).lte("posted_on", to);
       return (accountIds ? query.in("account_id", accountIds) : query).order("id").range(start, end);
     });
@@ -100,11 +102,11 @@ export async function searchTransactions(input: unknown, context: FinanceContext
   if (close?.error) throw close.error;
   const data = [...(exact.data ?? []).map(row => ({ ...row, match: "text" as const })), ...(close?.data ?? []).map(row => ({ ...row, match: "similar_name" as const }))];
   const parents = data;
-  type EffectiveSearchRow = { id: string; parent_transaction_id: string; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons: string[] };
+  type EffectiveSearchRow = { id: string; parent_transaction_id: string; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons: string[]; person_id: string | null; refund_of_id: string | null };
   const effective: EffectiveSearchRow[] = [];
   if (parents.length) for (let offset = 0; ; offset += 500) {
     const page = await supabase.from("effective_transactions")
-      .select("id, parent_transaction_id, account_id, posted_on, amount_minor::text, currency_code, status, kind, review_reasons, category_id, merchant_id, version")
+      .select("id, parent_transaction_id, account_id, posted_on, amount_minor::text, currency_code, status, kind, review_reasons, category_id, merchant_id, version, person_id, refund_of_id")
       .eq("workspace_id", workspace.id).in("parent_transaction_id", parents.map(row => row.id)).order("id").range(offset, offset + 499);
     if (page.error) throw page.error;
     if (effective.length + (page.data?.length ?? 0) > 100_000) throw new Error("Search allocation evidence exceeds the current limit");
@@ -113,9 +115,14 @@ export async function searchTransactions(input: unknown, context: FinanceContext
   }
   return parents.map(row => {
     const components = effective.filter(component => component.parent_transaction_id === row.id);
+    const personal = components.filter(component => !component.person_id);
     const unresolved = Boolean(row.review_reasons?.length || components.some(component => component.review_reasons?.length));
+    const confirmedSpending = !unresolved && (personal.length
+      ? personal.some(component => component.status === "posted" && component.kind === "ordinary" && BigInt(component.amount_minor) < 0n)
+      : row.status === "posted" && row.kind === "ordinary" && BigInt(row.amount_minor) < 0n);
+    const financialKind = unresolved ? null : components.length && components.every(component => component.kind === "transfer") ? "transfer" : row.kind;
     return { ...row, review_reasons: row.review_reasons ?? [], classificationStatus: unresolved ? "unresolved" : "resolved",
-      financialKind: unresolved ? null : row.kind, confirmedSpending: !unresolved && row.status === "posted" && row.kind === "ordinary" && BigInt(row.amount_minor) < 0n,
+      financialKind, confirmedSpending,
       amountBasis: "canonical_parent", effectiveRows: components,
       allocationSemantics: "Parent amount; effectiveRows are its split components (do not add both).",
       link: `/money/transactions?transaction=${row.id}` };
@@ -124,7 +131,15 @@ export async function searchTransactions(input: unknown, context: FinanceContext
 
 export async function listWealth(context: FinanceContext) {
   const { supabase, workspace } = context;
-  return wealthOverview(await loadWealthItems(supabase, workspace.id));
+  const [items, movements, people] = await Promise.all([
+    loadWealthItems(supabase, workspace.id),
+    loadSharedPeopleMovements(supabase, workspace.id),
+    listSharedExpensePeople(supabase, workspace.id),
+  ]);
+  const names = new Map(people.map(person => [person.id, person.name]));
+  const totals = sharedPeopleTotals(movements, calendarDate(new Date(), workspace.timezone))
+    .map(total => ({ ...total, personName: names.get(total.personId) ?? "Unknown person" }));
+  return wealthOverview(items, totals);
 }
 
 export async function listGoals(context: FinanceContext) {
@@ -143,7 +158,7 @@ export async function evaluateForecast(input: unknown, context: FinanceContext) 
   const forecast = forecastDaily(assumptions), available = availableToSpend(assumptions);
   const calculationEvidence = JSON.parse(JSON.stringify({ source: plan.calculationEvidence, input: assumptions, forecast, available }, (_key, value) => typeof value === "bigint" ? value.toString() : value));
   if (forecast.status === "unavailable" || available.status === "unavailable")
-    return { status: "unavailable", sourceCoverage: plan.sourceCoverage, sourceVersion: plan.sourceVersion, calculationEvidence, missingInputs: [...new Set([
+    return { status: "unavailable", sourceCoverage: plan.sourceCoverage, sourceVersion: plan.sourceVersion, calculationEvidence, peopleOwed: plan.peopleOwed, missingInputs: [...new Set([
       ...(forecast.status === "unavailable" ? forecast.missingInputs : []),
       ...(available.status === "unavailable" ? available.missingInputs : []),
     ])] };
@@ -153,7 +168,7 @@ export async function evaluateForecast(input: unknown, context: FinanceContext) 
   if (liquidity.status === "unavailable") return { ...liquidity, sourceCoverage: plan.sourceCoverage, sourceVersion: plan.sourceVersion, calculationEvidence };
   const account = args.accountId ? liquidity.accounts.find(account => account.accountId === args.accountId) : undefined;
   if (args.accountId && !account) throw new Error("Unknown account");
-  return { status: "available", sourceCoverage: plan.sourceCoverage, resultBasis: plan.resultBasis, currencyCode: assumptions.currencyCode, horizonDays: args.horizonDays,
+  return { status: "available", sourceCoverage: plan.sourceCoverage, resultBasis: plan.resultBasis, currencyCode: assumptions.currencyCode, horizonDays: args.horizonDays, peopleOwed: plan.peopleOwed,
     period: { from: assumptions.startDate, to: last.date },
     sourceVersion: plan.sourceVersion, calculationEvidence: { ...calculationEvidence, liquidity: serializeAccountLiquidity(liquidity) },
     expectedMinor: last.expectedMinor.toString(), conservativeMinor: last.conservativeMinor.toString(),

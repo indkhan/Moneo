@@ -75,6 +75,20 @@ describe("deterministic investigations", () => {
     expect(missing.records.total).toBe(2);
     expect(missing.coverage.missingConversionRows).toBe(2);
   });
+  it("allocates only your slice of a split purchase in base currency", () => {
+    const rows = [
+      { ...row("me", "-3000"), currency: "USD", parentId: "dinner" },
+      { ...row("ali", "-3000"), currency: "USD", parentId: "dinner", kind: "transfer" as const, categoryId: null, personId: "ali" },
+      { ...row("sara", "-3000"), currency: "USD", parentId: "dinner", kind: "transfer" as const, categoryId: null, personId: "sara" },
+    ];
+    const args = { ...query, categories: undefined, currencyPolicy: { mode: "base", currency: "EUR" }, groupBy: ["category"] };
+    const rates = [{ id: "rate", fromCurrency: "USD", toCurrency: "EUR", rateText: "0.5", rateDate: "2026-09-01", source: "synthetic" }];
+    const result = investigate(args, rows, { ...context, rates });
+    expect(result.groups.map(group => group.currentMinor)).toEqual(["1500"]);
+    expect(result.records.total).toBe(1);
+    expect(result.records.items[0]).toMatchObject({ id: "me", link: "/money/transactions?transaction=dinner" });
+  });
+
   it("keeps selected transfer principals neutral for accounting metrics and explicit for gross-flow metrics", () => {
     const rows = [{ ...row("transfer", "-500"), kind: "transfer" as const }, row("fee", "-5")];
     const args = { ...query, kinds: ["ordinary", "transfer", "refund"] };

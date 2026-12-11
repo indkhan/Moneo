@@ -104,7 +104,7 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
         {currency === workspace.display_currency && monthWords && <p className="mt-1 font-mono text-xs text-muted-foreground">This month: {monthWords}</p>}
         <div className="mt-1"><CoverageNote counted={resolved.length - unbalanced} total={resolved.length} /></div>
         <dl className="mt-5 grid gap-4 sm:grid-cols-3 border-t border-border pt-4 text-sm">
-          {([["Accounts", now.accounts], ["Investments & assets", now.assets], ["Debts", now.debts]] as const).map(([label, map]) => <div key={label}>
+          {([["Accounts", now.accounts], ["Investments & assets", now.assets], ["Debts", now.debts], ...(now.people.size ? [["Lent to people", now.people]] as const : [])] as const).map(([label, map]) => <div key={label}>
             <dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words font-mono tabular-nums">{formatMoney(map.get(currency) ?? 0n, currency)}</dd></div>)}
         </dl>
         <div className="mt-5"><NetWorthChart label={`Recorded net worth in ${currency} at each month end`}

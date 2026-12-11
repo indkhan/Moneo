@@ -46,6 +46,36 @@ describe("shared expense parents", () => {
     ], [], options)).toThrow(/Inconsistent canonical parent/);
   });
 
+  it("keeps the full dinner month at €30 spending and €0 income once both paybacks confirm", () => {
+    const dinner = [
+      posting("me", -3000n, { parentTransactionId: "dinner" }),
+      posting("ali-share", -3000n, { parentTransactionId: "dinner", kind: "transfer", personId: "ali" }),
+      posting("sara-share", -3000n, { parentTransactionId: "dinner", kind: "transfer", personId: "sara" }),
+    ];
+    const aliPaid = posting("ali-payback", 3000n, { parentTransactionId: "ali-pay", kind: "transfer", personId: "ali" });
+    const saraPending = posting("sara-pay", 3000n, { parentTransactionId: "sara-pay", reviewReasons: ["shared_payback"] });
+    const provisional = reportExpenditure([...dinner, aliPaid, saraPending], [], options);
+    expect(provisional.status).toBe("incomplete");
+    expect(provisional.totals).toBeNull();
+    expect(provisional.availableTotals).toEqual({ incomeMinor: "0", spendingMinor: "3000", netMinor: "-3000" });
+    const saraPaid = posting("sara-payback", 3000n, { parentTransactionId: "sara-pay", kind: "transfer", personId: "sara" });
+    const settled = reportExpenditure([...dinner, aliPaid, saraPaid], [], options);
+    expect(settled.totals).toEqual({ incomeMinor: "0", spendingMinor: "3000", netMinor: "-3000" });
+  });
+
+  it("reduces personal spending by only the owner's slice of the proportional refund", () => {
+    const result = reportExpenditure([
+      posting("me", -3000n, { parentTransactionId: "dinner" }),
+      posting("ali-share", -3000n, { parentTransactionId: "dinner", kind: "transfer", personId: "ali" }),
+      posting("sara-share", -3000n, { parentTransactionId: "dinner", kind: "transfer", personId: "sara" }),
+      posting("ali-partial", 2000n, { parentTransactionId: "ali-pay", kind: "transfer", personId: "ali" }),
+      posting("me-refund", 1000n, { parentTransactionId: "refund", kind: "refund" }),
+      posting("ali-refund", 1000n, { parentTransactionId: "refund", kind: "transfer", personId: "ali" }),
+      posting("sara-refund", 1000n, { parentTransactionId: "refund", kind: "transfer", personId: "sara" }),
+    ], [], options);
+    expect(result.totals).toEqual({ incomeMinor: "0", spendingMinor: "2000", netMinor: "-2000" });
+  });
+
   it("maps the person column from an effective row", () => {
     const row = expenditurePosting({ id: "ali", parent_transaction_id: "dinner", account_id: "a", posted_on: "2026-10-05", amount_minor: "-3000", currency_code: "EUR", status: "posted", kind: "transfer", person_id: "ali" });
     expect(defined(row.personId)).toBe("ali");

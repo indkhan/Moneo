@@ -8,10 +8,21 @@ import { transitOn, type TransitWindow } from "@/lib/finance/transit";
 type Valuation = { item_id: string; created_at: string; kind: string; amount_minor: string; currency_code: string; as_of: string; linked_account_id: string | null; removed?: boolean };
 type Snapshot = Omit<BalanceSnapshot, "provenance">;
 type Posting = Omit<BalanceTransaction, "id"> & { id?: string };
-export type NetWorthPoint = { date: string; accounts: Map<string, bigint>; assets: Map<string, bigint>; debts: Map<string, bigint>; transit: Map<string, bigint>; known: boolean; uncertain: string[]; accountValues?: Map<string, bigint> };
+export type NetWorthPoint = { date: string; accounts: Map<string, bigint>; assets: Map<string, bigint>; debts: Map<string, bigint>; transit: Map<string, bigint>; people: Map<string, bigint>; known: boolean; uncertain: string[]; accountValues?: Map<string, bigint> };
+export type PeopleMovement = { currencyCode: string; postedOn: string; deltaMinor: bigint };
 export type CalculatedValue = { on_date: string; currency_code: string; total_minor: string };
 
 const add = (map: Map<string, bigint>, currency: string, amount: bigint) => map.set(currency, (map.get(currency) ?? 0n) + amount);
+
+function foldPeople(point: NetWorthPoint, people: PeopleMovement[]) {
+  const net = new Map<string, bigint>();
+  for (const movement of people) if (movement.postedOn <= point.date) add(net, movement.currencyCode, movement.deltaMinor);
+  for (const [currency, amount] of net) {
+    if (amount === 0n) continue;
+    point.people.set(currency, amount);
+    add(amount > 0n ? point.assets : point.debts, currency, amount);
+  }
+}
 
 export function monthEndBefore(today: string, monthsBack: number): string {
   const [year = NaN, month = NaN] = today.split("-").map(Number);
@@ -29,9 +40,9 @@ export function dayRange(from: string, to: string): string[] {
   return dates;
 }
 
-export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapshots, valuations, ledger = [], calculated, transit = [] }: {
+export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapshots, valuations, ledger = [], calculated, transit = [], people = [] }: {
   dates: string[]; timeZone: string; accountIds: Set<string>; archivedOn?: Map<string, string>; snapshots: Snapshot[]; valuations: Valuation[]; ledger?: Posting[];
-  calculated?: { rows: CalculatedValue[]; before: string | null }; transit?: TransitWindow[];
+  calculated?: { rows: CalculatedValue[]; before: string | null }; transit?: TransitWindow[]; people?: PeopleMovement[];
 }): NetWorthPoint[] {
   const calculatedOn = new Map((calculated?.rows ?? []).map(row => [row.on_date, row]));
   const values = valuations.map(row => ({ key: row.item_id, date: row.as_of, at: row.created_at, amount: BigInt(row.amount_minor), currency: row.currency_code, debt: row.kind === "debt", counts: !row.linked_account_id && !row.removed }));
@@ -68,7 +79,7 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
   const hasAccountData = accounts.some(account => account.anchors.length > 0);
   const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
   return dates.map(date => {
-    const point: NetWorthPoint = { date, accounts: new Map(), assets: new Map(), debts: new Map(), transit: new Map(), known: false, uncertain: [] };
+    const point: NetWorthPoint = { date, accounts: new Map(), assets: new Map(), debts: new Map(), transit: new Map(), people: new Map(), known: false, uncertain: [] };
     const counted = new Map<string, bigint>();
     for (const account of accounts) {
       const archived = archivedOn?.get(account.id);
@@ -95,6 +106,7 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
       counted.set(account.id, amount);
     }
     for (const row of latestValues(date)) if (row.counts) add(row.debt ? point.debts : point.assets, row.currency, row.amount);
+    foldPeople(point, people);
     point.known = hasAccountData ? point.accounts.size > 0 : point.assets.size + point.debts.size > 0;
     const before = calculated?.before ?? null;
     const portfolio = point.known && before && date < before ? calculatedOn.get(date) : undefined;
@@ -108,10 +120,11 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
 }
 
 export function currentNetWorth(date: string, accounts: { currency_code: string; balance: { amount_minor: string | null } }[],
-  valuations: { amountMinor: bigint; currencyCode: string; debt: boolean }[], transit: Map<string, bigint> = new Map()): NetWorthPoint {
-  const point: NetWorthPoint = { date, accounts: new Map(), assets: new Map(), debts: new Map(), transit, known: false, uncertain: [] };
+  valuations: { amountMinor: bigint; currencyCode: string; debt: boolean }[], transit: Map<string, bigint> = new Map(), people: PeopleMovement[] = []): NetWorthPoint {
+  const point: NetWorthPoint = { date, accounts: new Map(), assets: new Map(), debts: new Map(), transit, people: new Map(), known: false, uncertain: [] };
   for (const account of accounts) if (account.balance.amount_minor !== null) add(point.accounts, account.currency_code, BigInt(account.balance.amount_minor));
   for (const valuation of valuations) add(valuation.debt ? point.debts : point.assets, valuation.currencyCode, valuation.amountMinor);
+  foldPeople(point, people);
   point.known = point.accounts.size + point.assets.size + point.debts.size > 0;
   return point;
 }

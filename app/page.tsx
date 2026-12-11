@@ -35,6 +35,7 @@ import { HomeHistory } from "./home-history";
 import { RecurringDetection, WaitingForYou, loadReview, loadWaitingForYou } from "./waiting-for-you";
 import { loadPriceChanges } from "@/lib/finance/price-changes";
 import { loadHomeSpending } from "@/lib/finance/dashboard-spending";
+import { loadSharedPeopleMovements } from "@/lib/finance/shared-expenses";
 import { loadSourceCoverageMetadata } from "@/lib/finance/source-coverage";
 import { loadWealthItems } from "@/lib/finance/wealth";
 import { checksNotice, loadImportStates, loadRepaymentLinks, netWorthFindings } from "@/lib/finance/net-worth-checks";
@@ -104,7 +105,8 @@ async function HomeDashboard({ context, asOf, today, accountId, resetLayout }: {
   const accountsPromise = awaitedLater(Promise.all([balanceEvidencePromise, sourceMetadataPromise]).then(([evidence, metadata]) =>
     resolveBalances(evidence.accounts, evidence.snapshots, evidence.ledger, evidence.asOf, workspace.timezone, metadata).filter(account => !account.archived_at)));
   const accountNamesPromise = awaitedLater(accountsPromise.then(accounts => new Map(accounts.map(account => [account.id, account.name]))));
-  const worthPromise = awaitedLater(loadNetWorthEvidence(supabase, workspace, { balances: balanceEvidencePromise, items: allWealthPromise, events: wealthEventsPromise })
+  const peoplePromise = loadSharedPeopleMovements(supabase, workspace.id);
+  const worthPromise = awaitedLater(loadNetWorthEvidence(supabase, workspace, { balances: balanceEvidencePromise, items: allWealthPromise, events: wealthEventsPromise, people: peoplePromise })
     .then(evidence => ({ evidence, worth: netWorthModel(evidence) })));
   const convertedPromise = awaitedLater(Promise.all([worthPromise, loadFxRates(supabase, workspace.id, displayCurrency)])
     .then(([{ worth }, rates]) => convertedNetWorth(worth, rates, displayCurrency)));
@@ -127,7 +129,7 @@ async function HomeDashboard({ context, asOf, today, accountId, resetLayout }: {
   const sectionProps = { db: supabase, workspaceId: workspace.id, currency: displayCurrency, today, locale };
 
   const needsProjection = ordered.some(key => key === "upcoming" || key === "planning" || key === "insights");
-  const projection = needsProjection ? awaitedLater(evaluatePlanForWorkspace(supabase, workspace, 30, undefined, { balanceEvidence: balanceEvidencePromise, wealth: wealthPromise, sourceMetadata: sourceMetadataPromise })) : null;
+  const projection = needsProjection ? awaitedLater(evaluatePlanForWorkspace(supabase, workspace, 30, undefined, { balanceEvidence: balanceEvidencePromise, wealth: wealthPromise, sourceMetadata: sourceMetadataPromise, people: peoplePromise })) : null;
   const insightEvidence = ordered.some(key => key === "insights" || key === "budgets") ? awaitedLater(loadInsightEvidence(supabase, workspace.id, displayCurrency, today)) : null;
   const spending = ordered.includes("spending") ? awaitedLater(loadHomeSpending(supabase, workspace.id, displayCurrency, today)) : null;
 
@@ -170,6 +172,7 @@ async function HomeDashboard({ context, asOf, today, accountId, resetLayout }: {
         {historyNote && <p className="text-xs text-muted-foreground">{historyNote}</p>}
         {landing.length > 0 && <p className="text-xs text-muted-foreground">{landing.length === 1 ? "A transfer has" : `${landing.length} transfers have`} one side showing so far, so the total can run off by {money(landing.reduce((sum, item) => sum + (item.amountMinor < 0n ? -item.amountMinor : item.amountMinor), 0n), displayCurrency)} until the other lands. <Link href="/money/wealth" className="underline">See Wealth</Link></p>}
         {parts.transit !== 0n && <p className="text-xs text-muted-foreground">Includes {money(parts.transit, displayCurrency)} on its way between your accounts.</p>}
+        {parts.people !== 0n && <p className="text-xs text-muted-foreground">Includes {money(parts.people, displayCurrency)} shared with people. <Link href="/money/wealth#lent-to-people" className="underline">See who owes what</Link></p>}
         {conflicted.length > 0 && <p className="text-xs text-warning">Two balances disagree for {conflicted.map(account => account.name).join(", ")}; using the most recently recorded one. <Link href="/money/accounts" className="underline">See both</Link></p>}
         {missingInputs.length > 0 && <details className={`text-xs ${convertedCount ? "text-warning" : "text-muted-foreground"}`}><summary className="cursor-pointer text-brand">{convertedCount ? `Not counted: ${missing.length === 1 ? "1 item" : `${missing.length} items`}` : "See what is missing"}</summary><ul className="mt-2 list-disc space-y-1 pl-4">{missing.map(item => <li key={item}>{item}</li>)}</ul><Link href="/money/accounts" className="mt-2 mr-3 inline-block underline">Review balances</Link><Link href="/money/wealth" className="mt-2 inline-block underline">Review dated valuations</Link></details>}
         {convertedCount > 0 && trend.length > 1 && <div data-fit-drop data-fit-grow className="flex flex-col"><div className="min-h-0 flex-1"><NetWorthChart fill label={`Net worth in ${displayCurrency} by day`}

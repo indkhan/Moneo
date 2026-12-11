@@ -96,6 +96,92 @@ describe("one source", () => {
   });
 });
 
+describe("money shared with people", () => {
+  const movement = (personId: string, deltaMinor: string, postedOn: string, source: "purchase" | "refund" | "payback" = "payback") =>
+    ({ personId, currencyCode: "EUR", postedOn, deltaMinor, source, sourceTransactionId: "synthetic", shareId: null });
+  const loadWithPeople = async (movements: ReturnType<typeof movement>[]) =>
+    netWorthModel(await loadNetWorthEvidence(db, workspace, { people: Promise.resolve(movements) }));
+
+  it("counts the dinner at €170, keeps gross cash intact, and clears each share once", async () => {
+    tables.balance_snapshots = [snapshot("bank", "20000", "2026-10-01T00:00:00Z")];
+    tables.transactions = [
+      posting("dinner", "bank", "-9000", "2026-10-02"),
+      posting("ali-pay", "bank", "3000", "2026-10-03"),
+      posting("sara-pay", "bank", "3000", "2026-10-04"),
+    ];
+    const model = await loadWithPeople([
+      movement("ali", "3000", "2026-10-02", "purchase"), movement("sara", "3000", "2026-10-02", "purchase"),
+      movement("ali", "-3000", "2026-10-03"), movement("sara", "-3000", "2026-10-04"),
+    ]);
+    const points = model.points(["2026-10-02", "2026-10-03", TODAY]);
+    expect(points.map(point => netWorth(point).get("EUR"))).toEqual([17000n, 17000n, 17000n]);
+    expect(model.now.accounts.get("EUR")).toBe(17000n);
+    expect(model.now.people.size).toBe(0);
+    expect(convertedNetWorth(model, [], "EUR")).toMatchObject({ totalMinor: 17000n, parts: { cash: 17000n, people: 0n } });
+  });
+
+  it("shows the provisional €200 while Ali's payment awaits its decision, with €0 recognised income", async () => {
+    tables.balance_snapshots = [snapshot("bank", "20000", "2026-10-01T00:00:00Z")];
+    tables.transactions = [
+      posting("dinner", "bank", "-9000", "2026-10-02"),
+      posting("ali-pay", "bank", "3000", "2026-10-03"),
+    ];
+    const model = await loadWithPeople([
+      movement("ali", "3000", "2026-10-02", "purchase"), movement("sara", "3000", "2026-10-02", "purchase"),
+    ]);
+    expect(model.now.accounts.get("EUR")).toBe(14000n);
+    expect(model.now.people.get("EUR")).toBe(6000n);
+    expect(netWorth(model.now).get("EUR")).toBe(20000n);
+    const converted = convertedNetWorth(model, [], "EUR");
+    expect(converted).toMatchObject({ totalMinor: 20000n, parts: { cash: 14000n, assets: 6000n, people: 6000n } });
+    tables.effective_transactions = [
+      { id: "ali-share", parent_transaction_id: "dinner", person_id: "00000000-0000-4000-8000-0000000000aa", amount_minor: "-3000", currency_code: "EUR", posted_on: "2026-10-02", refund_of_id: null, status: "posted", kind: "transfer" },
+      { id: "sara-share", parent_transaction_id: "dinner", person_id: "00000000-0000-4000-8000-0000000000bb", amount_minor: "-3000", currency_code: "EUR", posted_on: "2026-10-02", refund_of_id: null, status: "posted", kind: "transfer" },
+    ];
+    const answer = await readNetWorth({ supabase: db, workspace }, {});
+    expect(answer).toMatchObject({ amountMinor: "20000", parts: { peopleNetFormatted: "€60.00" } });
+  });
+
+  it("reopens Sara's share when her payment is reversed, and keeps a legacy loan counting once beside it", async () => {
+    tables.balance_snapshots = [snapshot("bank", "20000", "2026-09-30T00:00:00Z")];
+    tables.transactions = [
+      posting("dinner", "bank", "-9000", "2026-10-02"),
+      posting("ali-pay", "bank", "3000", "2026-10-03"),
+      posting("sara-pay", "bank", "3000", "2026-10-04", { status: "voided" }),
+      posting("lend", "bank", "-5000", "2026-10-01"),
+    ];
+    const loan = item("sam", "Lent to Sam", "asset", "5000", "2026-10-01");
+    tables.wealth_items = [loan]; tables.wealth_events = [event(loan, "2026-10-01T00:00:00Z")];
+    const model = await loadWithPeople([
+      movement("ali", "3000", "2026-10-02", "purchase"), movement("sara", "3000", "2026-10-02", "purchase"),
+      movement("ali", "-3000", "2026-10-03"),
+    ]);
+    expect(model.now.accounts.get("EUR")).toBe(9000n);
+    expect(model.now.people.get("EUR")).toBe(3000n);
+    expect(model.now.assets.get("EUR")).toBe(8000n);
+    expect(netWorth(model.now).get("EUR")).toBe(17000n);
+    expect(convertedNetWorth(model, [], "EUR").totalMinor).toBe(17000n);
+  });
+
+  it("applies the proportional refund: Sara still owes €20 and Ali's remainder clears", async () => {
+    tables.balance_snapshots = [snapshot("bank", "20000", "2026-10-01T00:00:00Z")];
+    tables.transactions = [
+      posting("dinner", "bank", "-9000", "2026-10-02"),
+      posting("ali-pay", "bank", "2000", "2026-10-03"),
+      posting("refund", "bank", "3000", "2026-10-05"),
+    ];
+    const model = await loadWithPeople([
+      movement("ali", "3000", "2026-10-02", "purchase"), movement("sara", "3000", "2026-10-02", "purchase"),
+      movement("ali", "-2000", "2026-10-03"),
+      movement("ali", "-1000", "2026-10-05", "refund"), movement("sara", "-1000", "2026-10-05", "refund"),
+    ]);
+    expect(model.now.accounts.get("EUR")).toBe(16000n);
+    expect(model.now.people.get("EUR")).toBe(2000n);
+    expect(netWorth(model.now).get("EUR")).toBe(18000n);
+    expect(netWorth(defined(model.points(["2026-10-04"])[0])).get("EUR")).toBe(17000n);
+  });
+});
+
 describe("own money between accounts, on every screen", () => {
   const leg = (id: string, account: string, amount: string, on: string, other: string | null, over: Row = {}) => posting(id, account, amount, on, { kind: "transfer", transfer_id: other, ...over });
   it("corrects past days without touching today's total, and the Scalable seam counts it once", async () => {

@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { allPages } from "@/lib/all-pages";
 import type { Db, ReadonlyDb } from "@/lib/database";
-import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackDecision, SharedPaybackReview, SharedPaybackSuggestion } from "./shared-expense-types";
+import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackDecision, SharedPaybackReview, SharedPaybackSuggestion, SharedPeopleMovement } from "./shared-expense-types";
 
 const personResult = z.object({ id: z.uuid(), name: z.string() }).strict();
 const minorText = z.string().regex(/^-?(0|[1-9][0-9]*)$/);
@@ -135,6 +136,65 @@ export async function undoSharedPayback(db: Db, allocationId: string, paymentVer
     p_request_id: z.uuid().parse(requestId),
   });
   if (error) throw new Error(error.message);
+}
+
+export type SharedEffectivePersonRow = {
+  id: string;
+  parent_transaction_id: string;
+  person_id: string | null;
+  amount_minor: string;
+  currency_code: string;
+  posted_on: string;
+  refund_of_id: string | null;
+};
+
+export function sharedPeopleMovementsFromRows(rows: SharedEffectivePersonRow[], allocations: Pick<SharedPaybackAllocation, "id" | "shareId">[]): SharedPeopleMovement[] {
+  const byId = new Map(allocations.map(allocation => [allocation.id, allocation]));
+  const movements: SharedPeopleMovement[] = [];
+  for (const row of rows) {
+    if (!row.person_id) continue;
+    const personId = z.uuid().parse(row.person_id);
+    minorText.parse(row.amount_minor);
+    z.iso.date().parse(row.posted_on);
+    const amount = BigInt(row.amount_minor);
+    const allocation = byId.get(row.id);
+    if (allocation) {
+      movements.push({ personId, currencyCode: row.currency_code, postedOn: row.posted_on, deltaMinor: (-amount).toString(), source: "payback", sourceTransactionId: row.parent_transaction_id, shareId: allocation.shareId });
+    } else if (row.refund_of_id) {
+      movements.push({ personId, currencyCode: row.currency_code, postedOn: row.posted_on, deltaMinor: (-(amount < 0n ? -amount : amount)).toString(), source: "refund", sourceTransactionId: row.parent_transaction_id, shareId: null });
+    } else {
+      movements.push({ personId, currencyCode: row.currency_code, postedOn: row.posted_on, deltaMinor: (-amount).toString(), source: "purchase", sourceTransactionId: row.parent_transaction_id, shareId: row.id });
+    }
+  }
+  return movements.sort((a, b) => a.postedOn.localeCompare(b.postedOn) || a.sourceTransactionId.localeCompare(b.sourceTransactionId) || a.personId.localeCompare(b.personId));
+}
+
+export async function loadSharedPeopleMovements(db: ReadonlyDb, workspaceId: string): Promise<SharedPeopleMovement[]> {
+  const workspace = workspaceId;
+  const [rows, allocations] = await Promise.all([
+    allPages<SharedEffectivePersonRow>((start, end, count) => db.from("effective_transactions")
+      .select("id, parent_transaction_id, person_id, amount_minor::text, currency_code, posted_on, refund_of_id", count ? { count } : undefined)
+      .eq("workspace_id", workspace).eq("status", "posted").eq("kind", "transfer").order("id").range(start, end)),
+    allPages<Pick<SharedPaybackAllocation, "id" | "shareId"> & { share_id: string }>((start, end, count) => db.from("shared_payback_allocation_rows")
+      .select("id, share_id", count ? { count } : undefined)
+      .eq("workspace_id", workspace).order("id").range(start, end)),
+  ]);
+  return sharedPeopleMovementsFromRows(rows, allocations.map(row => ({ id: row.id, shareId: row.share_id })));
+}
+
+export function sharedPeopleTotals(movements: SharedPeopleMovement[], asOf: string) {
+  z.iso.date().parse(asOf);
+  const totals = new Map<string, { personId: string; currencyCode: string; netMinor: bigint }>();
+  for (const movement of movements) {
+    if (movement.postedOn > asOf) continue;
+    const key = `${movement.personId}:${movement.currencyCode}`;
+    const total = totals.get(key) ?? { personId: movement.personId, currencyCode: movement.currencyCode, netMinor: 0n };
+    total.netMinor += BigInt(movement.deltaMinor);
+    totals.set(key, total);
+  }
+  return [...totals.values()].filter(total => total.netMinor !== 0n)
+    .sort((a, b) => a.personId.localeCompare(b.personId) || a.currencyCode.localeCompare(b.currencyCode))
+    .map(total => ({ personId: total.personId, currencyCode: total.currencyCode, netMinor: total.netMinor.toString() }));
 }
 
 export async function queueSharedPaybackReviews(db: Db, workspaceId: string, suggestions: SharedPaybackSuggestion[]): Promise<void> {

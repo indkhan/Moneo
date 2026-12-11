@@ -90,7 +90,7 @@ export type WealthItem = WealthValue & { kind: "holding" | "asset" | "debt"; qua
   payment_account_id: string | null; annual_rate_text: string | null; monthly_payment_minor: string | null; next_payment_on: string | null;
   payment_assumption_id: string | null; payment_transaction_id: string | null; version: number; removed_at: string | null; sourceCoverage?: SourceCoverage };
 
-export function wealthOverview(items: Pick<WealthItem, "id" | "name" | "kind" | "amount_minor" | "currency_code" | "as_of" | "removed_at">[]) {
+export function wealthOverview(items: Pick<WealthItem, "id" | "name" | "kind" | "amount_minor" | "currency_code" | "as_of" | "removed_at">[], people: { personId: string; personName: string; currencyCode: string; netMinor: string }[] = []) {
   const totals = new Map<string, { group: string; currencyCode: string; minor: bigint }>();
   const listed = items.filter(item => !item.removed_at).map(item => {
     const iou = parseIouName(item.name);
@@ -105,7 +105,12 @@ export function wealthOverview(items: Pick<WealthItem, "id" | "name" | "kind" | 
   return {
     items: listed,
     totals: [...totals.values()].map(({ group, currencyCode, minor }) => ({ group, currencyCode, amountMinor: minor.toString(), amountFormatted: formatMoney(minor, currencyCode) })),
-    groups: "lent: money the user lent to a person (an asset); borrowed: money the user owes a person (a debt); asset, holding, debt: other Wealth items.",
+    lentToPeople: people.filter(person => BigInt(person.netMinor) !== 0n).map(person => ({
+      personId: person.personId, personName: person.personName, currencyCode: person.currencyCode,
+      netMinor: person.netMinor, amountFormatted: formatMoney(person.netMinor, person.currencyCode),
+      direction: BigInt(person.netMinor) > 0n ? "they_owe_you" as const : "you_owe_them" as const,
+    })),
+    groups: "lent: money the user lent to a person (an asset); borrowed: money the user owes a person (a debt); asset, holding, debt: other Wealth items. lentToPeople: shared-expense shares still open (positive means they owe you), derived from the shared ledger, separate from the legacy lent items above.",
     link: "/money/wealth",
   };
 }
