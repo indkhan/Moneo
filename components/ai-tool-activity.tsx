@@ -7,6 +7,7 @@ const labels: Record<string, string> = {
   reviews_investigate: "Investigate financial evidence", reviews_start: "Start deep review",
   transactions_previewCategory: "Preview category change",
   transactions_setCategory: "Apply selected category change",
+  shared_expenses: "Read shared expenses", shared_split: "Split with people", shared_split_confirm: "Confirm shared split",
   finance_investigate: "Investigate transactions", finance_entities: "Resolve accounts, categories and merchants",
   finance_detail: "Read transaction detail", finance_scenario: "Compare a what-if scenario", plan_investigation: "Plan the investigation",
   investments_portfolio: "Read Scalable portfolio", investments_transactions: "Read Scalable trades", investments_security: "Look up a security",

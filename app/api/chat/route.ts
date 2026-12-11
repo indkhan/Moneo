@@ -21,6 +21,8 @@ import { branchHistory, chatSkeleton } from "@/lib/ai/branch-history";
 import { ancestors } from "@/lib/ai/chat-tree";
 import { chatFollowUps, planInput } from "@/lib/ai/follow-ups";
 import { iouInputSchema, proposeIou, proposeRepayments } from "@/lib/ai/iou-proposals";
+import { createSharedSplitProposal, readSharedExpenses, resolveSharedSplitDraft, sharedExpensesReadInput, sharedSplitInputSchema, sharedSplitReadback } from "@/lib/ai/shared-split";
+import { confirmSharedSplit, decideSharedSplitProposal, sharedSplitConfirmInputSchema } from "@/lib/ai/shared-split-confirm";
 import { proposeTransaction, transactionInputSchema } from "@/lib/ai/transaction-proposals";
 import { balanceInputSchema, proposeBalance } from "@/lib/ai/balance-proposals";
 import { listRecurring, proposeRecurring, recurringInputSchema } from "@/lib/ai/recurring-proposals";
@@ -154,6 +156,12 @@ export async function POST(request: Request) {
   const last = textMessages.pop()!;
   const modelMessages = [...textMessages, files.length ? { role: "user" as const, content: [{ type: "text" as const, text: last.content }, ...files] } : last];
   const categoryCommand = parseCategoryCommand(message);
+  const pinnedTransactionId = (() => {
+    const about = capturedContext?.about;
+    if (!about || typeof about !== "object" || Array.isArray(about)) return null;
+    const { kind, id } = about as { kind?: unknown; id?: unknown };
+    return kind === "transaction" && typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id.toLowerCase() : null;
+  })();
   const canChangeCategory = categoryCommand !== null && settings.ai_data_scopes.includes("transactions");
   const canInvestigate = settings.ai_data_scopes.includes("accounts") && settings.ai_data_scopes.includes("transactions");
   const readScopes = new Set<AiDataScope>();
@@ -335,6 +343,34 @@ ${artifact.briefing}` : ""}`,
             return { imports: data ?? [] };
           }),
         }) } : {}),
+        ...(settings.ai_data_scopes.includes("transactions") && settings.ai_data_scopes.includes("planning") ? { shared_expenses: tool({ description: "Read shared-expense people and what each person owes by currency from the underlying purchases, exact native amounts with links, plus pending payback questions. Currencies stay separate and are never combined. A pending payback allocates nothing: the share stays open and its question stays in Needs attention at the returned link, which is where the owner confirms it. Read-only.",
+          inputSchema: sharedExpensesReadInput, execute: input => aiEvidence(["transactions", "planning"], latest => readSharedExpenses(latest.supabase, workspace.id, input, latest.workspace.locale)) }) } : {}),
+        ...(settings.ai_data_scopes.includes("transactions") ? {
+          shared_split: tool({ description: "Split one booked ordinary payment out with people, giving each person their exact amount in the transaction currency; your share is the exact remainder. When this chat was opened on that exact transaction and every person already exists, the split applies with Undo from the transaction. Otherwise it shows a card to accept. In a voice call it only prepares the draft to read back; nothing splits until the owner confirms the exact names and amounts.",
+            inputSchema: sharedSplitInputSchema, execute: input => scopedTool(["transactions"], async latest => {
+              const splitContext = { ...latest, chatRequestId: requestId };
+              const draft = await resolveSharedSplitDraft(splitContext, input);
+              const readback = sharedSplitReadback(draft, latest.workspace.locale);
+              if (call.success) {
+                const created = await createSharedSplitProposal(splitContext, draft);
+                proposalCards.push(created.proposalId);
+                return { draft: true, proposalId: created.proposalId, draftRequestId: requestId, readback, note: "Read back the booked purchase and every amount exactly as returned, then wait. Do not split anything yet; the split happens only if the owner confirms those exact names and amounts in a later message." };
+              }
+              if (pinnedTransactionId !== input.transactionId || !draft.allPeopleExisting) {
+                const created = await createSharedSplitProposal(splitContext, draft);
+                proposalCards.push(created.proposalId);
+                return { proposed: created.title, proposalId: created.proposalId, readback, note: "A card is shown below your answer with Split and Dismiss. Say it is waiting for their approval; do not repeat the details." };
+              }
+              const created = await createSharedSplitProposal(splitContext, draft, `shared_split:${requestId}`);
+              const applied = await decideSharedSplitProposal(latest, created.proposalId);
+              return { applied: true, readback, ...applied };
+            }) }),
+          ...(call.success ? { shared_split_confirm: tool({ description: "Confirm or cancel the shared split draft that was just read back on this call. Pass its proposalId, transaction, version, your amount and each person's amount exactly as they were read back. It applies only when the owner's current message explicitly confirms those exact names and amounts; a general yes never applies it. Cancel dismisses the draft.",
+            inputSchema: sharedSplitConfirmInputSchema, execute: input => scopedTool(["transactions"], latest => confirmSharedSplit(latest, input, {
+              message,
+              answeredRequestIds: (call.data.answered ?? []).flatMap(answer => answer.requestId ? [answer.requestId] : []),
+            })) }) } : {}),
+        } : {}),
         ...(settings.ai_data_scopes.includes("transactions") ? { transactions_previewCategory: tool({ description: "Read-only impact preview for exact selected transaction UUIDs and an existing category UUID. Returns a link where the user reviews current entries and explicitly confirms an audited bulk change. Never changes any transaction.", inputSchema: categoryPreviewSchema, execute: ({ transactionIds, categoryId }) => aiEvidence(["transactions"], latest =>
           loadCategoryPreview(latest.supabase, workspace.id, transactionIds, categoryId)) }) } : {}),
         ...(canInvestigate ? { reviews_investigate: tool({ description: "Investigate the selected query or an explicitly dated default review, with exact spending changes, account evidence, classification limitations and permitted planning evidence. Read-only.", inputSchema: z.object({ query: investigationSchema.optional() }).strict(), execute: ({ query } = {}) => aiEvidence(["accounts", "transactions"], async latest => {
