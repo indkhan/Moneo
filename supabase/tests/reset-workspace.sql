@@ -27,7 +27,7 @@ begin
   foreach target_table in array array['workspace_settings','accounts','balance_snapshots','data_sources','imports','source_transactions','categories','merchants',
     'transactions','pending_hold_resolutions','transaction_sources','correction_events','goals','goal_allocations','financial_assumptions','scenarios','scenario_overrides',
     'forecast_runs','background_jobs','saved_analyses','conversations','messages',
-    'recurring_series','recurring_series_transactions','recurring_occurrence_settlements','fx_rates','spending_plans','transaction_views','planning_events','chat_requests','chat_steers','manual_transaction_entries','transaction_batches','dashboard_layouts','transaction_split_sets','transaction_splits','summary_runs','goal_events','wealth_items','wealth_events','goal_reservation_events','forecast_preferences','forecast_preference_events','money_metadata_events','spending_plan_limits','scenario_events','transaction_links','transaction_link_fees','insight_preferences','insight_dismissals','import_control_events','import_staging','organization_rules','organization_reviews','bank_transaction_raw','ai_usage','app_logs'] loop
+    'recurring_series','recurring_series_transactions','recurring_occurrence_settlements','fx_rates','spending_plans','transaction_views','planning_events','chat_requests','chat_steers','manual_transaction_entries','transaction_batches','dashboard_layouts','expense_people','transaction_split_sets','transaction_splits','summary_runs','goal_events','wealth_items','wealth_events','goal_reservation_events','forecast_preferences','forecast_preference_events','money_metadata_events','spending_plan_limits','scenario_events','transaction_links','transaction_link_fees','insight_preferences','insight_dismissals','import_control_events','import_staging','organization_rules','organization_reviews','bank_transaction_raw','ai_usage','app_logs'] loop
     -- The same fixture also verifies older private upgrade baselines.
     if target_table in ('organization_rules','organization_reviews') and to_regclass(format('%I.%I',app_schema,target_table)) is null then continue; end if;
     data := jsonb_build_object('id',md5(target_table||seed_ws)::uuid,'workspace_id',seed_ws,'name','Synthetic foreign',
@@ -57,7 +57,7 @@ begin
     if target_table='chat_steers' then data := data || jsonb_build_object('chat_request_id',md5('chat_requests'||seed_ws)::uuid); end if;
     if target_table='balance_snapshots' then data := data - 'source_transaction_id'; end if;
     if target_table='dashboard_layouts' then data := data || '{"items":["accounts"],"cells":{"accounts":{"w":4,"h":3}}}'::jsonb; end if;
-    if target_table='transaction_splits' then data := data || jsonb_build_object('parent_transaction_id',md5('transactions'||seed_ws)::uuid,'split_set_id',md5('transaction_split_sets'||seed_ws)::uuid,'ordinal',1); end if;
+    if target_table='transaction_splits' then data := (data || jsonb_build_object('parent_transaction_id',md5('transactions'||seed_ws)::uuid,'split_set_id',md5('transaction_split_sets'||seed_ws)::uuid,'person_id',md5('expense_people'||seed_ws)::uuid,'ordinal',1)) - 'category_id'; end if;
     if target_table='ai_usage' then data := data || '{"task":"chat","model_id":"gpt-test","source":"openai","status":"succeeded"}'::jsonb; end if;
     if target_table='app_logs' then data := data || '{"level":"info","area":"ai","event":"ai.chat","message":"synthetic"}'::jsonb; end if;
     if target_table='summary_runs' then data := data || '{"period_start":"2026-10-01"}'::jsonb; end if;
@@ -129,6 +129,11 @@ begin
   if to_regclass(format('%I.iou_repayments',app_schema)) is not null then
     insert into public.iou_repayments(workspace_id,item_id,transaction_id,wealth_event_id,applied_minor,currency_code,transaction_amount_minor,transaction_posted_on,request_id)
       values(seed_ws,md5('wealth_items'||seed_ws)::uuid,md5('transactions'||seed_ws)::uuid,md5('wealth_events'||seed_ws)::uuid,1,'EUR',100,'2026-10-01',gen_random_uuid());
+  end if;
+  if to_regclass(format('%I.shared_payback_reviews',app_schema)) is not null then
+    insert into public.shared_payback_reviews(workspace_id,payment_id) values(seed_ws,md5('transactions'||seed_ws)::uuid);
+    insert into public.shared_payback_allocations(workspace_id,payment_id,share_id,person_id,amount_minor,currency_code,request_id,actor_id)
+      values(seed_ws,md5('transactions'||seed_ws)::uuid,md5('transaction_splits'||seed_ws)::uuid,md5('expense_people'||seed_ws)::uuid,1,'EUR',gen_random_uuid(),seed_user);
   end if;
   if to_regclass(format('%I.scalable_trade_details',app_schema)) is not null then
     insert into public.scalable_trade_details(workspace_id,provider_id,isin,price_text) values(seed_ws,'reset-trade','XS0000000001','1.5');

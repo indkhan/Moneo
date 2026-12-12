@@ -11,7 +11,7 @@ import { FindingsSheet, RecurringSheet, SummaryCard, UncategorizedSheet } from "
 
 const FILTERS = [["loans", "Loans"], ["transactions", "Transactions"], ["balances", "Balances"], ["organize", "Labels"]] as const;
 type Filter = (typeof FILTERS)[number][0];
-const filterOf = (kind: string): Filter => kind.startsWith("iou_") ? "loans" : kind === "transaction_create" ? "transactions" : kind === "organize_answer" ? "organize" : "balances";
+const filterOf = (kind: string): Filter => kind.startsWith("iou_") ? "loans" : kind === "transaction_create" || kind === "shared_split" ? "transactions" : kind === "organize_answer" ? "organize" : "balances";
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 const VISIBLE = 3;
 

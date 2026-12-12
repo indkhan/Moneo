@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { convertFx, minorDigits } from "./fx";
 
-export type ExpenditurePosting = { id: string; parentTransactionId?: string; amountMinor: bigint; currencyCode: string; postedOn: string; status: string; kind: string; reviewReasons?: string[]; version?: number; accountId?: string };
+export type ExpenditurePosting = { id: string; parentTransactionId?: string; amountMinor: bigint; currencyCode: string; postedOn: string; status: string; kind: string; reviewReasons?: string[]; version?: number; accountId?: string; personId?: string | null };
 export type ExpenditureRate = { id: string; fromCurrency: string; toCurrency: string; rateText: string; rateDate: string; source: string };
-export function expenditurePosting(row: { id: string; parent_transaction_id?: string; account_id: string; posted_on: string; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons?: string[]; version?: number }): ExpenditurePosting {
-  return { id: row.id, parentTransactionId: row.parent_transaction_id, accountId: row.account_id, postedOn: row.posted_on, amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, version: row.version };
+export function expenditurePosting(row: { id: string; parent_transaction_id?: string; account_id: string; posted_on: string; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons?: string[]; version?: number; person_id?: string | null }): ExpenditurePosting {
+  return { id: row.id, parentTransactionId: row.parent_transaction_id, accountId: row.account_id, postedOn: row.posted_on, amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, version: row.version, personId: row.person_id ?? null };
 }
 export const expenditureInput = z.object({ view: z.enum(["original", "base"]), currencyCode: z.string().regex(/^[A-Z]{3}$/).refine(code => { try { minorDigits(code); return true; } catch { return false; } }), from: z.iso.date(), to: z.iso.date(), accountIds: z.array(z.uuid()).max(100).optional() }).refine(value => value.from <= value.to, "From date is after to date");
 export type ExpenditureOptions = z.infer<typeof expenditureInput>;
@@ -26,7 +26,7 @@ export function reportExpenditure(rows: ExpenditurePosting[], rates: Expenditure
   let incomplete = false;
   let scopedTransactionCount = 0;
   const groups = new Map<string, ExpenditurePosting & { sourcePostings: { id: string; originalAmountMinor: string }[] }>();
-  const parents = new Map<string, { metadata: string; amount: bigint | null; kind: string | null; effectiveAmount: bigint; kinds: Set<string> }>();
+  const parents = new Map<string, { metadata: string; amount: bigint | null; kind: string | null; effectiveAmount: bigint; kinds: Set<string>; personTransfers: number; plainTransfers: number }>();
   const ids = new Set<string>();
   for (const row of rows) {
     z.iso.date().parse(row.postedOn);
@@ -34,13 +34,16 @@ export function reportExpenditure(rows: ExpenditurePosting[], rates: Expenditure
     minorDigits(row.currencyCode);
     if (ids.has(row.id)) throw new Error("Duplicate effective posting evidence");
     ids.add(row.id);
+    if (row.personId && row.kind !== "transfer") throw new Error("Person postings must be transfer-like");
     const parentId = row.parentTransactionId ?? row.id;
     const metadata = JSON.stringify([row.accountId, row.currencyCode, row.postedOn, row.status, row.version, row.reviewReasons ?? []]);
-    const parent = parents.get(parentId) ?? { metadata, amount: null, kind: null, effectiveAmount: 0n, kinds: new Set<string>() };
+    const parent = parents.get(parentId) ?? { metadata, amount: null, kind: null, effectiveAmount: 0n, kinds: new Set<string>(), personTransfers: 0, plainTransfers: 0 };
     if (parent.metadata !== metadata) throw new Error("Inconsistent canonical parent evidence");
     if (row.id === parentId) { parent.amount = row.amountMinor; parent.kind = row.kind; }
     parent.effectiveAmount += row.amountMinor;
     parent.kinds.add(row.kind);
+    if (row.kind === "transfer" && row.personId) parent.personTransfers += 1;
+    else if (row.kind === "transfer") parent.plainTransfers += 1;
     parents.set(parentId, parent);
     const key = `${parentId}:${row.kind}`;
     const group = groups.get(key);
@@ -48,8 +51,13 @@ export function reportExpenditure(rows: ExpenditurePosting[], rates: Expenditure
     if (group) { group.amountMinor += row.amountMinor; group.id = parentId; group.sourcePostings.push(source); }
     else groups.set(key, { ...row, sourcePostings: [source] });
   }
-  for (const parent of parents.values()) if (parent.kinds.size > 1 &&
-    (parent.kinds.size !== 2 || !parent.kinds.has("ordinary") || !parent.kinds.has("transfer") || parent.kind !== "transfer")) throw new Error("Inconsistent canonical parent classification");
+  for (const parent of parents.values()) if (parent.kinds.size > 1) {
+    const pair = (left: string) => parent.kinds.size === 2 && parent.kinds.has(left) && parent.kinds.has("transfer");
+    const splitPurchase = pair("ordinary") && parent.kind !== "transfer" && parent.personTransfers > 0 && parent.plainTransfers === 0;
+    const splitRefund = pair("refund") && parent.kind !== "transfer" && parent.personTransfers > 0 && parent.plainTransfers === 0;
+    const linkedFee = pair("ordinary") && parent.kind === "transfer" && parent.personTransfers === 0;
+    if (!splitPurchase && !splitRefund && !linkedFee) throw new Error("Inconsistent canonical parent classification");
+  }
   for (const row of groups.values()) {
     if (row.postedOn < options.from || row.postedOn > options.to || (options.accountIds && !options.accountIds.includes(row.accountId ?? ""))) continue;
     scopedTransactionCount += row.sourcePostings.length;

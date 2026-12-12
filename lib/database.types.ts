@@ -577,6 +577,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"expense_people": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"normalized_name": string,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string,"normalized_name": string,"workspace_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"normalized_name"?: string,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expense_people_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"financial_assumptions": {
                   Row: {
                     "account_id": string | null,"amount_minor": number,"cadence": string,"category_id": string | null,"confidence": number | null,"confirmed": boolean,"created_at": string,"currency_code": string,"enabled": boolean,"ends_on": string | null,"id": string,"kind": string,"name": string,"recurring_evidence_eligible": boolean,"removed_at": string | null,"schedule_anchor_on": string | null,"source": string,"starts_on": string,"version": number,"workspace_id": string
@@ -1195,14 +1215,14 @@ isOneToOne: false
                   ]
                 },"organize_identities": {
                   Row: {
-                    "created_at": string,"created_by": string,"display_name": string,"id": string,"kind": string,"merchant_id": string | null,"updated_at": string,"workspace_id": string
+                    "created_at": string,"created_by": string,"display_name": string,"id": string,"kind": string,"merchant_id": string | null,"person_id": string | null,"updated_at": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"display_name": string,"id"?: string,"kind": string,"merchant_id"?: string | null,"updated_at"?: string,"workspace_id": string
+                    "created_at"?: string,"created_by"?: string,"display_name": string,"id"?: string,"kind": string,"merchant_id"?: string | null,"person_id"?: string | null,"updated_at"?: string,"workspace_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"display_name"?: string,"id"?: string,"kind"?: string,"merchant_id"?: string | null,"updated_at"?: string,"workspace_id"?: string
+                    "created_at"?: string,"created_by"?: string,"display_name"?: string,"id"?: string,"kind"?: string,"merchant_id"?: string | null,"person_id"?: string | null,"updated_at"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -1210,6 +1230,12 @@ isOneToOne: false
       columns: ["merchant_id"]
 isOneToOne: false
       referencedRelation: "merchants"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "organize_identities_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "organize_identities_workspace_id_fkey"
@@ -1771,6 +1797,106 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"shared_payback_allocations": {
+                  Row: {
+                    "actor_id": string,"amount_minor": number,"correction_event_id": string | null,"created_at": string,"currency_code": string,"id": string,"payer_person_id": string | null,"payment_id": string,"person_id": string,"request_id": string,"share_id": string,"undone_at": string | null,"undone_by": string | null,"undone_request_id": string | null,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id": string,"amount_minor": number,"correction_event_id"?: string | null,"created_at"?: string,"currency_code": string,"id"?: string,"payer_person_id"?: string | null,"payment_id": string,"person_id": string,"request_id": string,"share_id": string,"undone_at"?: string | null,"undone_by"?: string | null,"undone_request_id"?: string | null,"workspace_id": string
+                  }
+                  Update: {
+                    "actor_id"?: string,"amount_minor"?: number,"correction_event_id"?: string | null,"created_at"?: string,"currency_code"?: string,"id"?: string,"payer_person_id"?: string | null,"payment_id"?: string,"person_id"?: string,"request_id"?: string,"share_id"?: string,"undone_at"?: string | null,"undone_by"?: string | null,"undone_request_id"?: string | null,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shared_payback_allocations_correction_event_id_fkey"
+      columns: ["correction_event_id"]
+isOneToOne: false
+      referencedRelation: "correction_events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_payer_person_id_fkey"
+      columns: ["payer_person_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "transaction_category_ledger"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_share_id_fkey"
+      columns: ["share_id"]
+isOneToOne: false
+      referencedRelation: "shared_expense_shares"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_share_id_fkey"
+      columns: ["share_id"]
+isOneToOne: false
+      referencedRelation: "transaction_splits"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"shared_payback_reviews": {
+                  Row: {
+                    "actor_id": string | null,"candidate_person_ids": (string)[],"created_at": string,"decided_at": string | null,"decided_request_id": string | null,"decision": Json | null,"id": string,"payment_id": string,"payment_version": number,"person_id": string | null,"status": string,"suggested_share_ids": (string)[],"updated_at": string,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"candidate_person_ids"?: (string)[],"created_at"?: string,"decided_at"?: string | null,"decided_request_id"?: string | null,"decision"?: Json | null,"id"?: string,"payment_id": string,"payment_version"?: number,"person_id"?: string | null,"status"?: string,"suggested_share_ids"?: (string)[],"updated_at"?: string,"workspace_id": string
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"candidate_person_ids"?: (string)[],"created_at"?: string,"decided_at"?: string | null,"decided_request_id"?: string | null,"decision"?: Json | null,"id"?: string,"payment_id"?: string,"payment_version"?: number,"person_id"?: string | null,"status"?: string,"suggested_share_ids"?: (string)[],"updated_at"?: string,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "shared_payback_reviews_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: true
+      referencedRelation: "transaction_category_ledger"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_reviews_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: true
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_reviews_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_reviews_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"source_transactions": {
                   Row: {
                     "external_id": string | null,"fee_evidence": Json | null,"id": string,"import_id": string,"normalized_row": Json | null,"original_row": NonNullable<Json>,"review_reasons": (string)[],"row_number": number,"status": string,"workspace_id": string
@@ -2043,14 +2169,14 @@ isOneToOne: false
                   ]
                 },"transaction_splits": {
                   Row: {
-                    "amount_minor": number,"category_id": string | null,"id": string,"note": string,"ordinal": number,"parent_transaction_id": string,"split_set_id": string,"workspace_id": string
+                    "amount_minor": number,"category_id": string | null,"id": string,"note": string,"ordinal": number,"parent_transaction_id": string,"person_id": string | null,"split_set_id": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_minor": number,"category_id"?: string | null,"id"?: string,"note"?: string,"ordinal": number,"parent_transaction_id": string,"split_set_id": string,"workspace_id": string
+                    "amount_minor": number,"category_id"?: string | null,"id"?: string,"note"?: string,"ordinal": number,"parent_transaction_id": string,"person_id"?: string | null,"split_set_id": string,"workspace_id": string
                   }
                   Update: {
-                    "amount_minor"?: number,"category_id"?: string | null,"id"?: string,"note"?: string,"ordinal"?: number,"parent_transaction_id"?: string,"split_set_id"?: string,"workspace_id"?: string
+                    "amount_minor"?: number,"category_id"?: string | null,"id"?: string,"note"?: string,"ordinal"?: number,"parent_transaction_id"?: string,"person_id"?: string | null,"split_set_id"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2071,6 +2197,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "transactions"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transaction_splits_person_id_fkey"
+      columns: ["person_id","workspace_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
+      referencedColumns: ["id","workspace_id"]
     },{
       foreignKeyName: "transaction_splits_split_set_id_fkey"
       columns: ["split_set_id"]
@@ -2314,11 +2446,125 @@ isOneToOne: true
           Views: {
             "effective_transactions": {
                   Row: {
-                    "account_id": string | null,"amount_minor": number | null,"category_id": string | null,"created_at": string | null,"currency_code": string | null,"description": string | null,"event_name": string | null,"id": string | null,"kind": string | null,"merchant_id": string | null,"note": string | null,"parent_transaction_id": string | null,"posted_at": string | null,"posted_on": string | null,"refund_of_id": string | null,"review_reasons": (string)[] | null,"status": string | null,"tags": (string)[] | null,"transfer_id": string | null,"version": number | null,"workspace_id": string | null
+                    "account_id": string | null,"amount_minor": number | null,"category_id": string | null,"created_at": string | null,"currency_code": string | null,"description": string | null,"event_name": string | null,"id": string | null,"kind": string | null,"merchant_id": string | null,"note": string | null,"parent_transaction_id": string | null,"person_id": string | null,"posted_at": string | null,"posted_on": string | null,"refund_of_id": string | null,"review_reasons": (string)[] | null,"status": string | null,"tags": (string)[] | null,"transfer_id": string | null,"version": number | null,"workspace_id": string | null
                   }
                   ComputedFields: never
                   Relationships: [
                     
+                  ]
+                },"shared_expense_shares": {
+                  Row: {
+                    "currency_code": string,"description": string,"id": string,"open_minor": number | null,"original_minor": number | null,"person_id": string | null,"person_name": string,"posted_on": string,"transaction_id": string,"transaction_version": number,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "transaction_splits_parent_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: false
+      referencedRelation: "transaction_category_ledger"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transaction_splits_parent_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "transaction_splits_person_id_fkey"
+      columns: ["person_id","workspace_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
+      referencedColumns: ["id","workspace_id"]
+    },{
+      foreignKeyName: "transaction_splits_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"shared_payback_allocation_rows": {
+                  Row: {
+                    "amount_minor": number,"created_at": string,"currency_code": string,"description": string,"id": string,"payer_person_id": string | null,"payment_id": string,"payment_version": number,"person_id": string,"posted_on": string,"share_id": string,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "shared_payback_allocations_payer_person_id_fkey"
+      columns: ["payer_person_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "transaction_category_ledger"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: false
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_share_id_fkey"
+      columns: ["share_id"]
+isOneToOne: false
+      referencedRelation: "shared_expense_shares"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_share_id_fkey"
+      columns: ["share_id"]
+isOneToOne: false
+      referencedRelation: "transaction_splits"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_allocations_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"shared_payback_review_rows": {
+                  Row: {
+                    "amount_minor": number,"candidate_person_ids": (string)[],"created_at": string,"currency_code": string,"description": string,"payment_id": string,"payment_version": number,"person_id": string | null,"posted_on": string,"remaining_minor": number | null,"status": string,"suggested_share_ids": (string)[],"updated_at": string,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "shared_payback_reviews_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: true
+      referencedRelation: "transaction_category_ledger"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_reviews_payment_id_fkey"
+      columns: ["payment_id"]
+isOneToOne: true
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_reviews_person_id_fkey"
+      columns: ["person_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "shared_payback_reviews_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"transaction_category_ledger": {
                   Row: {
@@ -2554,6 +2800,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"create_expense_person":
+{ Args: { "p_name": string }; Returns: Json
+                           },
 "create_manual_transaction":
 { Args: { "p_account_id": string,"p_amount_minor": string,"p_category_id": string,"p_description": string,"p_note": string,"p_posted_on": string,"p_request_id": string,"p_status": string }; Returns: Json
                            },
@@ -2565,6 +2814,9 @@ isOneToOne: false
                            },
 "data_query":
 { Args: { "p_max_rows"?: number,"p_scopes": (string)[],"p_sql": string }; Returns: Json
+                           },
+"decide_shared_payback":
+{ Args: { "p_decision": Json,"p_expected_version": number,"p_payment_id": string,"p_request_id": string }; Returns: Json
                            },
 "decline_recurring_series":
 { Args: { "p_account_id": string,"p_amount_max_minor": number,"p_amount_min_minor": number,"p_cadence": string,"p_confidence": number,"p_currency_code": string,"p_label": string,"p_occurrences": number,"p_transaction_ids": (string)[] }; Returns: {
@@ -2926,6 +3178,9 @@ isOneToOne: false
 "publish_home_card":
 { Args: { "p_card_id": string,"p_expected_layout_version"?: number,"p_expected_published"?: number,"p_target_version": number }; Returns: number
                            },
+"queue_shared_payback_reviews":
+{ Args: { "p_suggestions": Json,"p_workspace": string }; Returns: Json
+                           },
 "raise_organize_question":
 { Args: { "p_created_by": string,"p_identity_id": string,"p_identity_key": string,"p_question": string,"p_transaction_ids": (string)[],"p_workspace": string }; Returns: string
                            },
@@ -2963,6 +3218,9 @@ isOneToOne: false
       } },
 "recount_import_progress":
 { Args: { "p_import_id": string }; Returns: undefined
+                           },
+"recount_shared_payback_imports":
+{ Args: { "p_payment_id": string }; Returns: undefined
                            },
 "recurring_evidence_snapshot":
 { Args: { "p": Omit<Database["public"]['Tables']["transactions"]['Row'], Database["public"]['Tables']["transactions"]['ComputedFields']> }; Returns: Json
@@ -3185,6 +3443,17 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"shared_refund_allocations":
+{ Args: { "p_refund_id": string }; Returns: {
+              "amount_minor": number,"category_id": string,"note": string,"person_id": string,"share_id": string
+            }[]
+                           },
+"shared_refund_cumulative":
+{ Args: { "p_exclude_id"?: string,"p_magnitudes": (number)[],"p_original_id": string,"p_posted_only": boolean,"p_until_id": string }; Returns: (number)[]
+                           },
+"shared_share_open_minor":
+{ Args: { "p_exclude_refund_id"?: string,"p_share_id": string }; Returns: number
+                           },
 "similar_transaction_ids":
 { Args: { "p_from"?: string,"p_limit"?: number,"p_max_minor"?: number,"p_min_minor"?: number,"p_query": string,"p_to"?: string,"p_workspace_id": string }; Returns: {
               "id": string
@@ -3328,6 +3597,9 @@ isOneToOne: false
       } },
 "undo_scenario_record":
 { Args: { "p_event_id": string,"p_expected_version": number }; Returns: undefined
+                           },
+"undo_shared_payback":
+{ Args: { "p_allocation_id": string,"p_expected_version": number,"p_request_id": string }; Returns: Json
                            },
 "undo_transaction_batch":
 { Args: { "p_batch_id": string,"p_rows": Json }; Returns: undefined

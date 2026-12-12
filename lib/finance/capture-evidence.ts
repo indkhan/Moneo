@@ -12,6 +12,7 @@ const scopesByTool: Record<string, AiDataScope[]> = {
   accounts_list: ["accounts"], accounts_getBalances: ["accounts"], net_worth: ["accounts", "planning"], analytics_cashflow: ["transactions"], transactions_search: ["transactions"], goals_list: ["planning"],
   forecast_evaluate: ["accounts", "transactions", "planning"], finance_investigate: ["accounts", "transactions"], finance_entities: ["accounts", "transactions"], finance_detail: ["accounts", "transactions"], finance_scenario: ["accounts", "transactions"],
   reviews_investigate: ["accounts", "transactions"], reviews_start: ["accounts", "transactions"], imports_status: ["imports"], transactions_previewCategory: ["transactions"], transactions_setCategory: ["transactions"],
+  shared_expenses: ["transactions", "planning"], shared_split: ["transactions"], shared_split_confirm: ["transactions"],
 };
 export async function captureToolEvidence(name: string, input: unknown, result: unknown, context: GuardedFinanceContext, service: Db, actualReadScopes?: AiDataScope[]): Promise<EvidenceReceipt[]> {
   const scopes = [...(scopesByTool[name] ?? ["accounts", "transactions"])];

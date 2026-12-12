@@ -103,6 +103,16 @@ it("shows the retained calendar anchor after an enabled toggle makes a schedule 
   expect(html).toContain('value="2026-04-30"');
 });
 
+it("shows money owed by people separately from usable cash", async () => {
+  vi.mocked(evaluatePlanForWorkspace).mockImplementation(async () => ({ sourceCoverage: buildSourceCoverage({ from: "2026-10-01", to: "2026-10-07" }, []), input, forecast: forecastDaily(input), available: availableToSpend(input), liquidity: accountLiquidity(input), preferences: { spending_account_id: null }, preferencesVersion: 0,
+    peopleOwed: { currencyCode: "EUR", byCurrency: [{ currencyCode: "EUR", owedToYouMinor: "6000", youOweMinor: "1000", netMinor: "5000", convertedNetMinor: "5000" }], byPerson: [], netConvertedMinor: "5000", missingCurrencies: [], countedInUsableCash: false } }) as unknown as Awaited<ReturnType<typeof evaluatePlanForWorkspace>>);
+  const html = await render({ horizon: "3" });
+  expect(html).toContain("Owed by people");
+  expect(html).toContain("€60.00 owed to you");
+  expect(html).toContain("€50.00 net in EUR");
+  expect(html).toContain("not counted in the forecast or available funds");
+});
+
 it("lists upcoming obligations under the forecast chart and compares a scenario with the real plan", async () => {
   const html = await render({ horizon: "3" });
   expect(html).toContain("Tomorrow bill"); expect(html).not.toContain("change in spare cash");

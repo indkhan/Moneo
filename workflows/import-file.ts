@@ -7,6 +7,7 @@ import { stableId } from "@/lib/import/row";
 import { linkOwnTransfers } from "@/lib/finance/own-transfers";
 import { loadWorkspaceSettings } from "@/lib/settings";
 import { resolveNewIdentities } from "@/lib/organize/resolve";
+import { refreshSharedPaybackReviews } from "@/lib/organize/shared-payback-review";
 import { batchDecisions, candidateRowsSchema, stageImportRows } from "@/lib/import/batch";
 import { startAgentRun } from "@/lib/ai/agent-dispatch";
 import { serviceRoleConfig } from "@/lib/env";
@@ -29,18 +30,19 @@ export async function importFile(importId: string, workspaceId: string, rowCount
     await failImport(importId, workspaceId, String(error), runVersion);
     return;
   }
-  await linkOwnTransfersStep(workspaceId);
+  await linkOwnTransfersStep(workspaceId, importId);
   if (!followUps) return;
   await startAgentTeam(importId, workspaceId);
 }
 
-async function linkOwnTransfersStep(workspaceId: string) {
+async function linkOwnTransfersStep(workspaceId: string, importId: string) {
   "use step";
   const config = serviceRoleConfig();
   if (!config) return;
   const db = serviceClient(config.url, config.key);
   try { await resolveNewIdentities(db, workspaceId); } catch (error) { logError("import", "identities_were_not_resolved", "Identities were not resolved", error); }
   try { const { locale, timezone } = await loadWorkspaceSettings(db, workspaceId); await linkOwnTransfers(db, workspaceId, { locale, timezone, now: new Date() }); } catch (error) { logError("import", "own_account_transfers_were_not_linked", "Own-account transfers were not linked", error); }
+  try { await refreshSharedPaybackReviews(db, workspaceId, { importId }); } catch (error) { logError("import", "shared_payback_reviews_were_not_refreshed", "Shared payback reviews were not refreshed", error); }
 }
 
 async function startAgentTeam(importId: string, workspaceId: string) {

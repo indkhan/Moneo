@@ -44,21 +44,91 @@ export const transactionSplitSets = pgTable("transaction_split_sets", {
   uniqueIndex("transaction_split_sets_one_active").on(table.transactionId).where(sql`${table.undoneAt} is null`),
 ]);
 
+export const expensePeople = pgTable("expense_people", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references((): AnyPgColumn => workspaces.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  normalizedName: text("normalized_name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index("expense_people_workspace").on(table.workspaceId),
+  unique("expense_people_workspace_id_normalized_name_key").on(table.workspaceId, table.normalizedName),
+  unique("expense_people_id_workspace_id_key").on(table.id, table.workspaceId),
+  check("expense_people_name_check", sql`char_length(btrim(${table.name})) between 1 and 100`),
+  check("expense_people_normalized_name_check", sql`${table.normalizedName} = lower(btrim(${table.name}))`),
+]);
+
+export const sharedPaybackReviews = pgTable("shared_payback_reviews", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references((): AnyPgColumn => workspaces.id, { onDelete: "cascade" }),
+  paymentId: uuid("payment_id").notNull().unique().references((): AnyPgColumn => transactions.id),
+  paymentVersion: integer("payment_version").notNull().default(0),
+  personId: uuid("person_id").references(() => expensePeople.id, { onDelete: "set null" }),
+  candidatePersonIds: uuid("candidate_person_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  suggestedShareIds: uuid("suggested_share_ids").array().notNull().default(sql`'{}'::uuid[]`),
+  status: text("status").notNull().default("pending"),
+  decidedRequestId: uuid("decided_request_id"),
+  decision: jsonb("decision"),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  actorId: uuid("actor_id").references(() => authUsers.id),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("shared_payback_reviews_decided_request").on(table.workspaceId, table.decidedRequestId).where(sql`${table.decidedRequestId} is not null`),
+  index("shared_payback_reviews_open").on(table.workspaceId, table.createdAt).where(sql`${table.status} in ('pending','needs_fix')`),
+  check("shared_payback_reviews_payment_version_check", sql`${table.paymentVersion} >= 0`),
+  check("shared_payback_reviews_status_check", sql`${table.status} in ('pending','confirmed','unrelated','needs_fix')`),
+  check("shared_payback_reviews_decided_check", sql`${table.status} not in ('confirmed','unrelated') or ${table.decidedRequestId} is not null`),
+  check("shared_payback_reviews_candidate_person_ids_check", sql`cardinality(${table.candidatePersonIds}) <= 50`),
+  check("shared_payback_reviews_suggested_share_ids_check", sql`cardinality(${table.suggestedShareIds}) <= 50`),
+]);
+
+export const sharedPaybackAllocations = pgTable("shared_payback_allocations", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references((): AnyPgColumn => workspaces.id, { onDelete: "cascade" }),
+  paymentId: uuid("payment_id").notNull().references((): AnyPgColumn => transactions.id),
+  shareId: uuid("share_id").notNull().references(() => transactionSplits.id),
+  personId: uuid("person_id").notNull().references(() => expensePeople.id),
+  payerPersonId: uuid("payer_person_id").references(() => expensePeople.id, { onDelete: "set null" }),
+  amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+  currencyCode: text("currency_code").notNull(),
+  requestId: uuid("request_id").notNull(),
+  actorId: uuid("actor_id").notNull().references(() => authUsers.id),
+  correctionEventId: uuid("correction_event_id").references((): AnyPgColumn => correctionEvents.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  undoneAt: timestamp("undone_at", { withTimezone: true }),
+  undoneBy: uuid("undone_by").references(() => authUsers.id),
+  undoneRequestId: uuid("undone_request_id"),
+}, (table) => [
+  unique("shared_payback_allocations_workspace_id_request_id_share_id_key").on(table.workspaceId, table.requestId, table.shareId),
+  uniqueIndex("shared_payback_allocations_undo_request").on(table.workspaceId, table.undoneRequestId).where(sql`${table.undoneRequestId} is not null`),
+  index("shared_payback_allocations_payment").on(table.paymentId).where(sql`${table.undoneAt} is null`),
+  index("shared_payback_allocations_share").on(table.shareId).where(sql`${table.undoneAt} is null`),
+  index("shared_payback_allocations_person").on(table.personId).where(sql`${table.undoneAt} is null`),
+  check("shared_payback_allocations_amount_minor_check", sql`${table.amountMinor} <> 0`),
+  check("shared_payback_allocations_currency_code_check", sql`${table.currencyCode} ~ '^[A-Z]{3}$'`),
+]);
+
 export const transactionSplits = pgTable("transaction_splits", {
   id: uuid("id").defaultRandom().primaryKey(),
   workspaceId: uuid("workspace_id").notNull().references((): AnyPgColumn => workspaces.id),
   parentTransactionId: uuid("parent_transaction_id").notNull().references((): AnyPgColumn => transactions.id),
   splitSetId: uuid("split_set_id").notNull().references(() => transactionSplitSets.id),
   categoryId: uuid("category_id").references((): AnyPgColumn => categories.id),
+  personId: uuid("person_id"),
   amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
   note: text("note").notNull().default(""),
   ordinal: integer("ordinal").notNull(),
 }, (table) => [
   index("transaction_splits_workspace").on(table.workspaceId),
   unique("transaction_splits_split_set_id_ordinal_key").on(table.splitSetId, table.ordinal),
+  uniqueIndex("transaction_splits_one_person_line").on(table.splitSetId, table.personId).where(sql`${table.personId} is not null`),
+  index("transaction_splits_person").on(table.personId).where(sql`${table.personId} is not null`),
+  foreignKey({ columns: [table.personId, table.workspaceId], foreignColumns: [expensePeople.id, expensePeople.workspaceId], name: "transaction_splits_person_id_fkey" }),
   check("transaction_splits_amount_minor_check", sql`${table.amountMinor} <> 0`),
   check("transaction_splits_note_check", sql`char_length(${table.note}) <= 500`),
   check("transaction_splits_ordinal_check", sql`${table.ordinal} between 1 and 20`),
+  check("transaction_splits_person_category_check", sql`${table.personId} is null or ${table.categoryId} is null`),
 ]);
 
 export const workspaces = pgTable("workspaces", {
@@ -611,11 +681,13 @@ export const organizeIdentities = pgTable("organize_identities", {
   kind: text("kind").notNull(),
   displayName: text("display_name").notNull(),
   merchantId: uuid("merchant_id").references(() => merchants.id, { onDelete: "set null" }),
+  personId: uuid("person_id").references(() => expensePeople.id, { onDelete: "set null" }),
   createdBy: text("created_by").notNull().default("system"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, table => [
   index("organize_identities_workspace").on(table.workspaceId),
+  index("organize_identities_person").on(table.personId).where(sql`${table.personId} is not null`),
   check("organize_identities_kind_check", sql`${table.kind} in ('merchant','person','processor','own_account','internal')`),
   check("organize_identities_display_name_check", sql`char_length(btrim(${table.displayName})) between 1 and 200`),
   check("organize_identities_created_by_check", sql`${table.createdBy} in ('system','ai','owner')`),
@@ -1488,7 +1560,7 @@ export const agentProposals = pgTable("agent_proposals", {
   index("agent_proposals_workspace_status").on(table.workspaceId, table.status),
   index("agent_proposals_chat_request").on(table.chatRequestId).where(sql`${table.chatRequestId} is not null`),
   uniqueIndex("agent_proposals_standalone_conflict_key").on(table.workspaceId, table.conflictKey).where(sql`${table.runId} is null`),
-  check("agent_proposals_kind_check", sql`${table.kind} in ('categorize','recurring','budget','finding','iou_create','iou_settle','transaction_create','balance_set','recurring_edit','scalable_order','scalable_cancel','own_transfer','cash_withdrawal','organize_answer')`),
+  check("agent_proposals_kind_check", sql`${table.kind} in ('categorize','recurring','budget','finding','iou_create','iou_settle','transaction_create','balance_set','recurring_edit','scalable_order','scalable_cancel','own_transfer','cash_withdrawal','organize_answer','shared_split')`),
   check("agent_proposals_status_check", sql`${table.status} in ('proposed','applying','accepted','rejected','failed')`),
   check("agent_proposals_confidence_check", sql`${table.confidence} between 0 and 100`),
   check("agent_proposals_title_check", sql`char_length(${table.title}) between 1 and 200`),

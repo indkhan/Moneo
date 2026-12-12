@@ -10,6 +10,7 @@ declare
   everything text[] := array['accounts','transactions','planning','imports'];
   result jsonb;
   probe text;
+  person_a_q uuid; person_b_q uuid; dinner_q uuid; pay_q uuid; ali_share_q uuid;
 begin
   insert into auth.users(id,email) values(user_a,'qa-'||user_a||'@example.invalid'),(user_b,'qa-'||user_b||'@example.invalid');
   select id into strict workspace_a from public.workspaces where owner_id=user_a;
@@ -65,6 +66,39 @@ begin
   exception when others then
     if sqlerrm = 'Calling run without a scope must fail' then raise; end if;
   end;
+
+  insert into public.workspace_settings(workspace_id,timezone) values(workspace_a,'Europe/Berlin');
+  result := public.create_expense_person('Query Ali');
+  person_a_q := (result->>'id')::uuid;
+  result := public.create_expense_person('Query Sara');
+  person_b_q := (result->>'id')::uuid;
+  result := public.create_manual_transaction(account_a,'2026-10-02','Query dinner','-9000','posted',null,'',gen_random_uuid());
+  dinner_q := (result->>'id')::uuid;
+  perform public.split_transaction(dinner_q,0,jsonb_build_array(
+    jsonb_build_object('amount_minor','-3000','category_id',null,'note','Me'),
+    jsonb_build_object('amount_minor','-3000','category_id',null,'note','','person_id',person_a_q),
+    jsonb_build_object('amount_minor','-3000','category_id',null,'note','','person_id',person_b_q)),gen_random_uuid());
+  select id into ali_share_q from public.transaction_splits where parent_transaction_id=dinner_q and person_id=person_a_q;
+  result := public.create_manual_transaction(account_a,'2026-10-03','Query Ali pays','3000','posted',null,'',gen_random_uuid());
+  pay_q := (result->>'id')::uuid;
+  perform set_config('request.jwt.claim.role','service_role',true);
+  execute 'set local role postgres';
+  perform public.queue_shared_payback_reviews(workspace_a,jsonb_build_array(jsonb_build_object('paymentId',pay_q,'paymentVersion',0,'personId',person_a_q,'candidatePersonIds',jsonb_build_array(person_a_q),'suggestedShareIds',jsonb_build_array(ali_share_q))));
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claim.role','authenticated',true);
+
+  result := public.data_query(format('select count(*)::text c from effective_transactions where parent_transaction_id=%L and person_id is not null and kind=''transfer''', dinner_q), everything);
+  if result->'rows'->0->>0 <> '2' then raise exception 'Query view must carry both person parts: %', result; end if;
+  result := public.data_query(format('select coalesce(sum(amount_minor),0)::text s from effective_transactions where parent_transaction_id=%L and person_id is null and status=''posted'' and kind<>''transfer'' and not (''shared_payback'' = any(review_reasons))', dinner_q), everything);
+  if result->'rows'->0->>0 <> '-3000' then raise exception 'Query view personal spending must be only the owner slice: %', result; end if;
+  result := public.data_query(format('select review_reasons from effective_transactions where parent_transaction_id=%L', pay_q), everything);
+  if not (result#>>'{rows,0,0}') like '%shared_payback%' then raise exception 'Pending payback must be flagged in the query view: %', result; end if;
+  result := public.data_query(format('select coalesce(sum(amount_minor),0)::text s from effective_transactions where parent_transaction_id=%L and kind<>''transfer'' and not (''shared_payback'' = any(review_reasons))', pay_q), everything);
+  if result->'rows'->0->>0 <> '0' then raise exception 'Undecided payback must not read as income through the query view: %', result; end if;
+  result := public.data_query(format('select review_reasons from transactions where id=%L', pay_q), everything);
+  if not (result#>>'{rows,0,0}') like '%shared_payback%' then raise exception 'Pending payback must be flagged in the raw query view: %', result; end if;
+  result := public.data_query('select * from effective_transactions', array['accounts']);
+  if result->>'error' is null then raise exception 'Transactions scope off must refuse effective rows: %', result; end if;
 
   execute 'reset role';
 end $$;

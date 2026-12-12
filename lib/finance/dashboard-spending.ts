@@ -54,7 +54,7 @@ export const loadHomeSpending = cache(async (db: Db, workspaceId: string, curren
   const from = day(year, month - MONTHS, 1);
   async function loadRows() {
     const rows = await allPages<SpendingRow>((start, end, count) => db.from("effective_transactions")
-      .select("id, parent_transaction_id, account_id, posted_on, version, amount_minor::text, currency_code, status, kind, review_reasons, category_id, merchant_id", count ? { count } : undefined)
+      .select("id, parent_transaction_id, account_id, posted_on, version, amount_minor::text, currency_code, status, kind, review_reasons, category_id, merchant_id, person_id", count ? { count } : undefined)
       .eq("workspace_id", workspaceId).gte("posted_on", from).lte("posted_on", today).order("id").range(start, end), 1000);
     if (rows.length > ROW_LIMIT) throw new Error("Spending history exceeds the Home summary limit");
     return rows;

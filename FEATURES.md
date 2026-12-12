@@ -80,6 +80,9 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 | `recurring_propose` | chat | The user wants to add a recurring payment or income (bill, subscription, rent, salary), change on… | `app/api/chat/route.ts` |
 | `reviews_investigate` | chat | Investigate the selected query or an explicitly dated default review, with exact spending changes… | `app/api/chat/route.ts` |
 | `reviews_start` | chat | Investigate the current user's finance question through a bounded, durable, cancelable review. | `app/api/chat/route.ts` |
+| `shared_expenses` | chat | Read shared-expense people and what each person owes by currency from the underlying purchases, e… | `app/api/chat/route.ts` |
+| `shared_split` | chat | Split one booked ordinary payment out with people, giving each person their exact amount in the t… | `app/api/chat/route.ts` |
+| `shared_split_confirm` | chat | Confirm or cancel the shared split draft that was just read back on this call. | `app/api/chat/route.ts` |
 | `suggest_artifact` | chat | When the user asks for an interactive page, calculator, simulator, dashboard or what-if view, cal… | `app/api/chat/route.ts` |
 | `transaction_propose` | chat | The user says they spent, paid, bought, earned or received money (or an attached receipt or invoi… | `app/api/chat/route.ts` |
 | `transactions_previewCategory` | chat | Read-only impact preview for exact selected transaction UUIDs and an existing category UUID. | `app/api/chat/route.ts` |
@@ -171,12 +174,14 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/money/organization/actions.ts` | `undoReview` |
 | `app/money/organization/review-form.tsx` | `UndoReviewForm` |
 | `app/money/recurring/actions.ts` | `undoOccurrence` |
+| `app/money/shared-expenses/actions.ts` | `undoPaybackAllocation`, `undoPaybackAllocationSafely` |
 | `app/money/transactions/actions.ts` | `undoCorrection`, `undoCorrectionSafely`, `undoManualTransaction`, `undoManualTransactionSafely`, `undoTransactionBatch`, `undoTransactionBatchSafely`, `undoTransactionSplits`, `undoTransactionSplitsSafely`, `undoVerifiedLink`, `undoVerifiedLinkSafely` |
 | `app/money/wealth/actions.ts` | `undoWealthEvent`, `undoWealthEventSafely` |
 | `app/plan/actions.ts` | `undoGoalPlan`, `undoGoalPlanSafely`, `undoPlanningEvent`, `undoPlanningEventSafely`, `undoReservation`, `undoReservationSafely` |
 | `app/plan/preference-actions.ts` | `undoForecastPreferences`, `undoForecastPreferencesSafely` |
 | `app/plan/scenario-actions.ts` | `undoScenarioRecord`, `undoScenarioRecordSafely` |
 | `lib/ai/agent-actions.ts` | `undoAutoOrganization` |
+| `lib/finance/shared-expenses.ts` | `undoSharedPayback` |
 | `lib/organize/owner.ts` | `undoAnswer` |
 
 | Route | Methods |

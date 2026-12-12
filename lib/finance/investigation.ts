@@ -9,7 +9,7 @@ export type InvestigationRow = {
   id: string; parentId: string; accountId: string; categoryId: string | null; merchantId: string | null;
   date: string; amountMinor: string; currency: string; status: "posted" | "pending"; kind: "ordinary" | "refund" | "transfer";
   tags: string[]; event: string | null; reviewReasons: string[]; version: number; description: string;
-  sourceVersions?: unknown; refundOfId?: string | null;
+  sourceVersions?: unknown; refundOfId?: string | null; personId?: string | null;
 };
 export type InvestigationEntities = Record<"accounts" | "categories" | "merchants", { id: string; name: string }[]> & { labels?: { tags: string[]; events: string[] } };
 const entityKeys = ["accounts", "categories", "merchants"] as const;
@@ -85,7 +85,7 @@ function allocatedReporting(rows: InvestigationRow[], spec: InvestigationSpec, r
   if (spec.statuses.some(s => s !== "posted") || spec.classifications !== "resolved" || spec.kinds.includes("transfer")) throw new Error("Base currency accounting requires posted, resolved ordinary/refund records; use original currency for provisional or transfer analysis");
   const { from, to } = investigationSpan(spec);
   const report = reportExpenditure(rows.map(r => ({ id: r.id, parentTransactionId: r.parentId, accountId: r.accountId,
-    amountMinor: BigInt(r.amountMinor), currencyCode: r.currency, postedOn: r.date, status: r.status, kind: r.kind, reviewReasons: r.reviewReasons, version: r.version })), rates, { view: "base", currencyCode: spec.currencyPolicy.currency, from, to });
+    amountMinor: BigInt(r.amountMinor), currencyCode: r.currency, postedOn: r.date, status: r.status, kind: r.kind, reviewReasons: r.reviewReasons, version: r.version, personId: r.personId ?? null })), rates, { view: "base", currencyCode: spec.currencyPolicy.currency, from, to });
   const allocated = new Map<string, string | null>();
   for (const posting of report.postings) {
     if (posting.reportingAmountMinor === null || !posting.rate || !posting.rounding) {
