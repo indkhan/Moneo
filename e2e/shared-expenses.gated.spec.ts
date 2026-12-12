@@ -13,7 +13,7 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
   const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspace }] = await db`select w.id from public.workspaces w join auth.users u on u.id=w.owner_id where u.email=${process.env.E2E_USER_EMAIL!}`;
   const tag = crypto.randomUUID().slice(0, 8);
-  const ali = `Ali ${tag}`, sara = `Sara ${tag}`;
+  const ali = `Ali${tag}`, sara = `Sara${tag}`;
   const [account] = await db`insert into public.accounts(workspace_id,name,type,currency_code) values(${workspace},${`Shared ${tag}`},'checking','EUR') returning id`;
   const [dinner] = await db`insert into public.transactions(workspace_id,account_id,posted_on,description,amount_minor,currency_code,status)
     values(${workspace},${account.id},current_date - 2,${`Team dinner ${tag}`},-9000,'EUR','posted') returning id`;
