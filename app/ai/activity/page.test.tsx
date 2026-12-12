@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 
 const tables: string[] = [];
 const filters: [string, string][] = [];
@@ -30,7 +30,11 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id:
 } } }) }));
 
 const { default: ActivityPage } = await import("./page");
-const render = async (filter?: string) => renderToStaticMarkup(await ActivityPage({ searchParams: Promise.resolve({ filter }) }));
+async function render(filter?: string) {
+  const stream = await renderToReadableStream(await ActivityPage({ searchParams: Promise.resolve({ filter }) }));
+  await stream.allReady;
+  return (await new Response(stream).text()).replaceAll("<!-- -->", "");
+}
 
 it("filters the shared feed and queries only the sources a filter shows", async () => {
   const all = await render();

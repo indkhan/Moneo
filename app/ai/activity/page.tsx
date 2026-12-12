@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { requireWorkspace } from "@/lib/auth";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { SkeletonTable } from "@/components/skeleton";
 import { usageLabel, type ReportedUsage } from "@/lib/ai/usage";
 import { answerCardIds } from "@/lib/ai/open-proposals";
 import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
@@ -37,9 +39,26 @@ async function loadPaybackActivity(db: ReadonlyDb, workspaceId: string, filter: 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
-  const { supabase, workspace } = context;
   const requested = (await searchParams).filter;
   const filter: Filter = requested && requested in FILTERS ? requested as Filter : "all";
+  const attention = filter === "attention";
+  return <main className="mx-auto w-full max-w-[1400px] space-y-6 px-4 py-6 sm:px-8 lg:py-8">
+    <header className="flex flex-col gap-1">
+      <p className="eyebrow">{attention ? "Activity log" : "Imports · reviews · chats"}</p>
+      <h1 className="page-title">{attention ? "Needs attention" : "Activity log"}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{attention ? "Failures and decisions waiting for you. An item leaves this list once it is resolved, not when you open it." : "Imports, reviews and chats in one feed. Failures and rows waiting for you are under Needs attention."}</p>
+    </header>
+    <nav aria-label="Activity filters" className="flex flex-wrap gap-2 max-lg:flex-nowrap max-lg:overflow-x-auto [&>*]:shrink-0">{Object.entries(FILTERS).map(([key, label]) =>
+      <Link key={key} href={key === "all" ? "/ai/activity" : `/ai/activity?filter=${key}`} aria-current={filter === key ? "page" : undefined}
+        className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm max-lg:min-h-9 ${filter === key ? "border-brand bg-brand text-white" : "border-border bg-card hover:bg-muted"}`}>{label}</Link>)}</nav>
+    <Suspense fallback={<div role="status"><span className="sr-only">Loading activity…</span><SkeletonTable rows={3} /></div>}>
+      <ActivityFeed filter={filter} context={context} />
+    </Suspense>
+  </main>;
+}
+
+async function ActivityFeed({ filter, context }: { filter: Filter; context: Awaited<ReturnType<typeof requireWorkspace>> }) {
+  const { supabase, workspace } = context;
   const wants = (kind: Kind) => filter === "all" || filter === "attention" || filter === kind;
   const none = Promise.resolve({ data: null, error: null });
   const attention = filter === "attention";
@@ -96,15 +115,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const day = (iso: string) => new Date(iso).toLocaleDateString(workspace.locale, { timeZone: workspace.timezone, dateStyle: "medium" });
   const groups = visible.reduce((map, item) => map.set(day(item.at), [...(map.get(day(item.at)) ?? []), item]), new Map<string, Item[]>());
 
-  return <main className="mx-auto w-full max-w-[1400px] space-y-6 px-4 py-6 sm:px-8 lg:py-8">
-    <header className="flex flex-col gap-1">
-      <p className="eyebrow">{attention ? "Activity log" : "Imports · reviews · chats"}</p>
-      <h1 className="page-title">{attention ? "Needs attention" : "Activity log"}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{attention ? "Failures and decisions waiting for you. An item leaves this list once it is resolved, not when you open it." : "Imports, reviews and chats in one feed. Failures and rows waiting for you are under Needs attention."}</p>
-    </header>
-    <nav aria-label="Activity filters" className="flex flex-wrap gap-2 max-lg:flex-nowrap max-lg:overflow-x-auto [&>*]:shrink-0">{Object.entries(FILTERS).map(([key, label]) =>
-      <Link key={key} href={key === "all" ? "/ai/activity" : `/ai/activity?filter=${key}`} aria-current={filter === key ? "page" : undefined}
-        className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm max-lg:min-h-9 ${filter === key ? "border-brand bg-brand text-white" : "border-border bg-card hover:bg-muted"}`}>{label}</Link>)}</nav>
+  return <>
     {errors.length > 0 && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load part of this activity, so it may be incomplete. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
     {paybacks === "unavailable" && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load payback questions, so they may be missing here. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
     {jobs.data?.some(row => row.status === "queued" || row.status === "running") && <AutoRefresh />}
@@ -134,5 +145,5 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           </span>
         </Link></li>)}</ul>
     </section>)}
-  </main>;
+  </>;
 }

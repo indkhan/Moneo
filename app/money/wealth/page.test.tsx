@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 
 vi.mock("@/components/safe-form", () => ({ SafeForm: ({ children }: { children: React.ReactNode }) => children }));
 const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
@@ -36,9 +36,15 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id:
   supabase: { from: (table: string) => query(tables[table] ?? []) } }) }));
 const { default: WealthPage } = await import("./page");
 
+async function render() {
+  const stream = await renderToReadableStream(await WealthPage());
+  await stream.allReady;
+  return (await new Response(stream).text()).replaceAll("<!-- -->", "");
+}
+
 it("summarizes accounts, assets and debts and charts recorded net worth", async () => {
   vi.useFakeTimers({ now: new Date("2026-10-16T12:00:00Z"), toFake: ["Date"] });
-  const html = renderToStaticMarkup(await WealthPage());
+  const html = await render();
   vi.useRealTimers();
   expect(html).toContain("€45.00");
   expect(html).toMatch(/Accounts<\/dt><dd[^>]*>€40.00/);
@@ -58,7 +64,7 @@ it("shows the Scalable portfolio in its own panel, with today's move and each po
   tables.scalable_connections = [{ status: "active", last_synced_at: "2026-10-16T06:00:00Z", portfolio: { currency: "EUR", asOf: "2026-10-16", totalMinor: "5862", securitiesMinor: "3549", cryptoMinor: "0", cashMinor: "2313",
     performance: [{ timeframe: "INTRADAY", returnMinor: "136" }, { timeframe: "ONE_YEAR", returnMinor: "-3511" }], itemIds: ["etf", "cash"],
     activity: [{ id: "t", date: "2026-10-14", status: "SETTLED", type: "buy", description: "Tech ETF", shares: "3", amountMinor: "-2463", currencyCode: "EUR" }] } }];
-  const html = renderToStaticMarkup(await WealthPage());
+  const html = await render();
   vi.useRealTimers();
   expect(html).toContain("+€1.36");
   expect(html).toContain("-€35.11");
@@ -78,7 +84,7 @@ it("lists money lent to people with open amounts and the linked payback, keeping
   ];
   shared.allocations = [{ id: "a1", paymentId: payment, paymentVersion: 1, shareId: "s1", amountMinor: "2000", currencyCode: "EUR", description: "Bank transfer from Ali", postedOn: "2026-10-05" }];
   try {
-    const html = renderToStaticMarkup(await WealthPage());
+    const html = await render();
     vi.useRealTimers();
     expect(html).toContain("Lent to people");
     expect(html).toContain("Ali owes you €22.00");
