@@ -109,7 +109,7 @@ async function PlanSections({ context: { supabase, workspace }, params, horizon,
         <span>{BigInt(row.owedToYouMinor) > 0n ? `${formatMoney(row.owedToYouMinor, row.currencyCode, workspace.locale)} owed to you` : "Nothing owed to you"}{BigInt(row.youOweMinor) > 0n ? ` · ${formatMoney(row.youOweMinor, row.currencyCode, workspace.locale)} you owe` : ""} ({row.currencyCode})</span>
         <span className="font-mono tabular-nums">{row.convertedNetMinor !== null ? `${formatMoney(row.convertedNetMinor, currency, workspace.locale)} net in ${currency}` : "No stored exchange rate for the total"}</span>
       </li>)}</ul>
-      <p className="mt-2 text-sm"><Link href="/money/wealth#lent-to-people" className="font-medium text-brand underline">See each person in Wealth</Link></p>
+      <p className="mt-2 text-sm"><Link href="/money/wealth#lent-to-people" prefetch={false} className="font-medium text-brand underline">See each person in Wealth</Link></p>
     </section> : null}
     <Suspense><ForecastPreferenceEditor preferences={projection.preferences} version={projection.preferencesVersion} accounts={activeAccounts} today={today} /></Suspense>
     <WhatIfSection scenarios={scenarios ?? []} selected={selectedScenario} href={scenarioHref} real={baseline} scenario={projection} accounts={activeAccounts} currency={currency} locale={workspace.locale} today={today} horizon={horizon} />

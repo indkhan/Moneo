@@ -5,7 +5,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { usageLabel, type ReportedUsage } from "@/lib/ai/usage";
 import { answerCardIds } from "@/lib/ai/open-proposals";
 import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
-import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
+import type { ReadonlyDb } from "@/lib/database";
 import { PaybackReview } from "../../money/shared-expenses/payback-review";
 import { dedupePaybackReviews } from "../../money/shared-expenses/share-view";
 
@@ -19,6 +19,20 @@ type Item = { key: string; kind: Kind; at: string; badge: string; title: string;
 const JOB_STATE: Record<string, string> = { queued: "In progress", running: "In progress", completed: "Completed", failed: "Failed", canceled: "Stopped" };
 const EMPTY: Record<Exclude<Filter, "all" | "attention">, string> = { imports: "No imports yet.", analyses: "No deep reviews yet.", chats: "No chat activity yet." };
 const truncate = (value: string | null | undefined, max = 200) => !value ? "" : value.length > max ? `${value.slice(0, max)}…` : value;
+
+async function loadPaybackActivity(db: ReadonlyDb, workspaceId: string, filter: Filter) {
+  if (filter !== "attention" && filter !== "all") return null;
+  try {
+    const reviews = dedupePaybackReviews(await listSharedPaybackReviews(db, workspaceId, { openOnly: filter === "attention" }));
+    if (!reviews.length) return null;
+    const [people, shares, allocations] = await Promise.all([
+      listSharedExpensePeople(db, workspaceId),
+      listSharedExpenseShares(db, workspaceId),
+      reviews.some(review => review.status === "confirmed" || review.status === "needs_fix") ? listSharedPaybackAllocations(db, workspaceId) : [],
+    ]);
+    return { reviews, people, shares, allocations };
+  } catch { return "unavailable" as const; }
+}
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
@@ -38,7 +52,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     return query.or(`status.eq.failed${heldRequests.length ? `,id.in.(${heldRequests.join(",")})` : ""}`).limit(100);
   };
 
-  const [imports, jobs, saved, conversations, requests, held] = await Promise.all([
+  const [imports, jobs, saved, conversations, requests, held, paybacks] = await Promise.all([
     wants("imports") ? (query => attention ? query.or("status.eq.failed,review_rows.gt.0,classification_review_rows.gt.0").limit(100) : query.limit(20))(supabase.from("imports").select("id, filename, status, total_rows, new_rows, matched_rows, review_rows, classification_review_rows, rejected_rows, error, created_at")
       .eq("workspace_id", workspace.id).neq("status", "undone").order("created_at", { ascending: false })) : none,
     wants("analyses") ? (query => attention ? query.eq("status", "failed").limit(100) : query.limit(20))(supabase.from("background_jobs").select("id, status, stage, error, created_at, updated_at")
@@ -47,6 +61,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     !attention && wants("chats") ? supabase.from("conversations").select("id, title, created_at").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(20) : none,
     wants("chats") ? loadRequests() : none,
     heldCards,
+    loadPaybackActivity(supabase, workspace.id, filter),
   ]);
   const cards = new Map((requests.data ?? []).map(row => [row.id, row.status === "completed" ? answerCardIds(row.answer) : []]));
   const cardIds = [...new Set([...cards.values()].flat())];
@@ -56,26 +71,6 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const subject = (id: string) => { const first = (cards.get(id) ?? []).map(card => openIds.get(card)).find(Boolean); return first ? truncate(first, 120) : null; };
   const errors = [held, imports, jobs, saved, conversations, requests, open].map(result => result.error).filter(Boolean);
   const titles = new Map((saved.data ?? []).map(row => [row.job_id, row.title]));
-
-  let paybackReviews: SharedPaybackReview[] = [];
-  let paybackPeople: ExpensePerson[] = [];
-  let paybackShares: SharedExpenseShare[] = [];
-  let paybackAllocations: SharedPaybackAllocation[] = [];
-  let paybackLoadFailed = false;
-  if (filter === "attention" || filter === "all") {
-    try {
-      paybackReviews = dedupePaybackReviews(await listSharedPaybackReviews(supabase, workspace.id, { openOnly: attention }));
-      if (paybackReviews.length) {
-        [paybackPeople, paybackShares, paybackAllocations] = await Promise.all([
-          listSharedExpensePeople(supabase, workspace.id),
-          listSharedExpenseShares(supabase, workspace.id),
-          listSharedPaybackAllocations(supabase, workspace.id),
-        ]);
-      }
-    } catch { paybackLoadFailed = true; }
-  }
-  const pendingPaybacks = paybackReviews.filter(review => review.status === "pending" || review.status === "needs_fix");
-  const completedPaybacks = paybackReviews.filter(review => review.status === "confirmed" || review.status === "unrelated");
 
   const items: Item[] = [
     ...(imports.data ?? []).map(row => {
@@ -111,23 +106,21 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
       <Link key={key} href={key === "all" ? "/ai/activity" : `/ai/activity?filter=${key}`} aria-current={filter === key ? "page" : undefined}
         className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm max-lg:min-h-9 ${filter === key ? "border-brand bg-brand text-white" : "border-border bg-card hover:bg-muted"}`}>{label}</Link>)}</nav>
     {errors.length > 0 && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load part of this activity, so it may be incomplete. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
-    {paybackLoadFailed && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load payback questions, so they may be missing here. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
+    {paybacks === "unavailable" && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load payback questions, so they may be missing here. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
     {jobs.data?.some(row => row.status === "queued" || row.status === "running") && <AutoRefresh />}
     {attention && (imports.data?.length === 100 || jobs.data?.length === 100 || requests.data?.length === 100) && <p className="text-xs text-muted-foreground">Showing the latest 100 of each kind. Resolve these to see older ones.</p>}
     {!attention && (matching.length > 50 || (imports.data?.length === 20 || jobs.data?.length === 20 || conversations.data?.length === 20)) && <p className="text-xs text-muted-foreground">Showing recent activity only. Everything unresolved is under <Link className="underline" href="/ai/activity?filter=attention">Needs attention</Link>.</p>}
-    {!errors.length && !paybackLoadFailed && !visible.length && !paybackReviews.length && <p className="text-muted-foreground">{filter === "attention" ? "Nothing needs your attention." : filter !== "all" ? <>{EMPTY[filter]} <Link className="underline" href="/ai/activity">See all activity</Link></> : <>No activity yet. <Link className="underline" href="/import">Import a statement</Link> or run a review from <Link className="underline" href="/ai">AI</Link>.</>}</p>}
-    {pendingPaybacks.length > 0 && <section aria-label="Payback questions" className="space-y-2">
-      <h2 className="eyebrow">Payback questions</h2>
-      {pendingPaybacks.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="rounded-xl border border-border bg-card px-5 py-4">
-        <PaybackReview review={review} people={paybackPeople} shares={paybackShares} allocations={paybackAllocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
-      </div>)}
-    </section>}
-    {completedPaybacks.length > 0 && <section aria-label="Payback history" className="space-y-2">
-      <h2 className="eyebrow">Payback history</h2>
-      {completedPaybacks.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="rounded-xl border border-border bg-card px-5 py-4">
-        <PaybackReview review={review} people={paybackPeople} shares={paybackShares} allocations={paybackAllocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
-      </div>)}
-    </section>}
+    {!errors.length && !visible.length && paybacks === null && <p className="text-muted-foreground">{filter === "attention" ? "Nothing needs your attention." : filter !== "all" ? <>{EMPTY[filter]} <Link className="underline" href="/ai/activity">See all activity</Link></> : <>No activity yet. <Link className="underline" href="/import">Import a statement</Link> or run a review from <Link className="underline" href="/ai">AI</Link>.</>}</p>}
+    {paybacks && paybacks !== "unavailable" && [true, false].map(pending => {
+      const reviews = paybacks.reviews.filter(review => (review.status === "pending" || review.status === "needs_fix") === pending);
+      const label = pending ? "Payback questions" : "Payback history";
+      return reviews.length > 0 && <section key={label} aria-label={label} className="space-y-2">
+        <h2 className="eyebrow">{label}</h2>
+        {reviews.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="rounded-xl border border-border bg-card px-5 py-4">
+          <PaybackReview review={review} people={paybacks.people} shares={paybacks.shares} allocations={paybacks.allocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
+        </div>)}
+      </section>;
+    })}
     {[...groups].map(([label, entries]) => <section key={label} aria-label={label} className="space-y-2">
       <h2 className="eyebrow">{label}</h2>
       <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{entries.map(item =>

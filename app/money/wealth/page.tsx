@@ -138,7 +138,7 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
           return <li key={share.id} className="py-2">
             <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"><Link href={transactionHref(share.transactionId)} className="underline">{share.postedOn} · {share.description}</Link><span className="font-mono tabular-nums">{formatMoney(state.originalMinor, share.currencyCode)}</span></p>
             <p className="text-xs text-muted-foreground">{shareStatusText(share, workspace.locale)}</p>
-            {state.openMinor !== 0n && <Link className="text-xs text-brand underline" href={`/money/transactions?status=posted&kind=ordinary&direction=${state.openMinor > 0n ? "income" : "outflow"}&paybackShare=${share.id}`}>{state.openMinor > 0n ? "Find a payback" : "Find money you returned"}</Link>}
+            {state.openMinor !== 0n && <Link className="text-xs text-brand underline" prefetch={false} href={`/money/transactions?status=posted&kind=ordinary&direction=${state.openMinor > 0n ? "income" : "outflow"}&paybackShare=${share.id}`}>{state.openMinor > 0n ? "Find a payback" : "Find money you returned"}</Link>}
             {payments.length > 0 && <ul className="mt-0.5 space-y-0.5 text-xs text-muted-foreground">{payments.map(allocation => <li key={allocation.id}>Paid back by <Link href={transactionHref(allocation.paymentId)} className="underline">{allocation.description} · {allocation.postedOn} · {formatMoney(allocation.amountMinor, allocation.currencyCode)}</Link></li>)}</ul>}
           </li>;
         })}</ul>
