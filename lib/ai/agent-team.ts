@@ -108,7 +108,7 @@ export function anomalyFindings(rows: LedgerRow[], today: string, locale?: strin
   const fees = rows.filter(row => row.status === "posted" && row.amountMinor < 0n && row.date >= since && FEE.test(row.description));
   for (const currency of [...new Set(fees.map(row => row.currency))].sort()) {
     const items = fees.filter(row => row.currency === currency), total = items.reduce((sum, row) => sum - row.amountMinor, 0n);
-    findings.push({ agent: "anomaly", kind: "finding", conflictKey: `fees:${currency}`, title: `${items.length} fees and charges: ${formatMoney(total, currency, locale)} in 90 days`,
+    findings.push({ agent: "anomaly", kind: "finding", conflictKey: `fees:${currency}`, title: `${items.length === 1 ? "1 fee or charge" : `${items.length} fees and charges`}: ${formatMoney(total, currency, locale)} in 90 days`,
       detail: "Fees, interest or ATM charges in the last 90 days.",
       evidence: { facts: [{ label: "Total", value: formatMoney(total, currency, locale) }, { label: "Count", value: String(items.length) }, { label: "Since", value: since }],
         transactions: items.slice(0, 8).map(evidenceRow), links: [{ label: "Search fees", href: "/money/transactions?q=fee" }] },
