@@ -1,10 +1,17 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { categorizeGroups, skipUncategorized } from "./home-review-actions";
 
-const fixture = vi.hoisted(() => ({ rpc: vi.fn(), suggestions: vi.fn(), upsert: vi.fn(), update: vi.fn() }));
+const fixture = vi.hoisted(() => ({ rpc: vi.fn(), suggestions: vi.fn(), upsert: vi.fn(), update: vi.fn(), existingCategory: null as { id: string; name: string } | null }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ supabase: { rpc: fixture.rpc,
-  from: (table: string) => ({ select: () => ({ eq: () => ({ in: async (_column: string, ids: string[]) => ({ data: ids.map(id => ({ id, version: 2 })), error: null }) }) }), update: (...args: unknown[]) => ({ eq: async (...filter: unknown[]) => { fixture.update(table, ...args, ...filter); return { error: null }; } }), upsert: (...args: unknown[]) => { fixture.upsert(table, ...args); return { select: () => ({ single: async () => ({ data: { id: "00000000-0000-4000-8000-000000000009" }, error: null }) }) }; } }) }, workspace: { id: "owned" } }) }));
+  from: (table: string) => ({
+    select: () => ({ eq: () => ({
+      in: async (_column: string, ids: string[]) => ({ data: ids.map(id => ({ id, version: 2 })), error: null }),
+      ilike: () => ({ limit: () => ({ maybeSingle: async () => ({ data: fixture.existingCategory, error: null }) }) }),
+    }) }),
+    update: (...args: unknown[]) => ({ eq: async (...filter: unknown[]) => { fixture.update(table, ...args, ...filter); return { error: null }; } }),
+    upsert: (...args: unknown[]) => { fixture.upsert(table, ...args); return { select: () => ({ single: async () => ({ data: { id: "00000000-0000-4000-8000-000000000009", name: (args[0] as { name: string }).name }, error: null }) }) }; },
+  }) }, workspace: { id: "owned" } }) }));
 vi.mock("@/lib/import/organization-loader", () => ({ loadOrganizationSuggestions: fixture.suggestions }));
 vi.mock("@/lib/finance/iou", () => ({ loadLoanPayoutIds: vi.fn() }));
 
@@ -12,6 +19,8 @@ const row = { id: "00000000-0000-4000-8000-000000000001", version: 1 };
 const group = { rows: [row], categoryId: "00000000-0000-4000-8000-000000000002", key: "coffee shop" };
 
 beforeEach(() => {
+  fixture.existingCategory = null;
+  fixture.upsert.mockReset();
   fixture.rpc.mockReset().mockResolvedValue({ data: { id: "review" }, error: null });
   fixture.suggestions.mockReset().mockResolvedValue({ proposals: [{ transactionId: row.id, version: 1, descriptionKey: "coffee shop", evidence: [] }] });
 });
@@ -28,11 +37,15 @@ it("saves the rule when asked", async () => {
   expect(fixture.rpc).toHaveBeenCalledWith("apply_organization_review", { p_review_id: "review", p_save_rule: true });
 });
 
-it("creates a typed new category once and applies it", async () => {
+it("creates a typed new category once, returns it, and reuses existing ones case-insensitively", async () => {
   const rest = { rows: group.rows, key: group.key };
-  expect(await categorizeGroups([{ ...rest, newCategory: " Pets " }])).toMatchObject({ applied: { "coffee shop": 1 }, error: undefined });
+  expect(await categorizeGroups([{ ...rest, newCategory: " Pets " }])).toMatchObject({ applied: { "coffee shop": 1 }, categories: [{ id: "00000000-0000-4000-8000-000000000009", name: "Pets" }], error: undefined });
   expect(fixture.upsert).toHaveBeenCalledWith("categories", { workspace_id: "owned", name: "Pets" }, { onConflict: "workspace_id,name" });
   expect(fixture.rpc).toHaveBeenCalledWith("create_organization_review", expect.objectContaining({ p_patch: { category_id: "00000000-0000-4000-8000-000000000009" } }));
+  fixture.upsert.mockClear();
+  fixture.existingCategory = { id: "00000000-0000-4000-8000-000000000009", name: "Pets" };
+  expect(await categorizeGroups([{ ...rest, newCategory: "pets" }])).toMatchObject({ applied: { "coffee shop": 1 }, error: undefined });
+  expect(fixture.upsert).not.toHaveBeenCalled();
 });
 
 it("refuses a group with neither a category nor a new name", async () => {

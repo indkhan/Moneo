@@ -57,16 +57,37 @@ it("asks the page to reload only when detection changed a card", async () => {
 
 it("folds recurring cards, uncategorized rows and findings into one summary card each", () => {
   const html = renderToStaticMarkup(WaitingForYou({
-    proposals: [{ id: "r1", kind: "recurring_edit", title: "Gym: €30.00 monthly, confirm as recurring?", detail: "", status: "proposed" },
-      { id: "r2", kind: "recurring_edit", title: "Rent went up", detail: "", status: "proposed" }, { id: "b", kind: "balance_set", title: "Cash is €40.00", detail: "", status: "proposed" }],
+    proposals: [{ id: "r1", kind: "recurring_edit", title: "Gym · €30.00 monthly", detail: "", status: "proposed" },
+      { id: "r2", kind: "recurring_edit", title: "Rent changed to €950.00", detail: "", status: "proposed" }, { id: "b", kind: "balance_set", title: "Cash is €40.00", detail: "", status: "proposed" }],
     review: { uncategorized: 310, findings: [{ ids: ["f1", "f2"], title: "Possible duplicate", detail: "", href: null, transactions: [] }] },
   }));
   expect(html).toMatch(/Waiting for you<\/span><span[^>]*>4<span/);
   expect(html).toContain("310 transactions need a category");
-  expect(html).toContain("2 recurring changes to confirm");
+  expect(html).toContain("2 recurring payments to review");
   expect(html).toContain("1 thing looks off");
   expect(html).toContain("Cash is €40.00");
-  expect(html).not.toContain("Gym: €30.00");
+  expect(html).not.toContain("Gym · €30.00");
+});
+
+it("still renders loaded cards when the other Waiting for you query fails", () => {
+  const html = renderToStaticMarkup(WaitingForYou({
+    proposals: [{ id: "b", kind: "balance_set", title: "Cash is €40.00", detail: "", status: "proposed" }],
+    review: null,
+  }));
+  expect(html).toContain('role="alert"');
+  expect(html).toContain("Cash is €40.00");
+});
+
+it("classifies own_transfer and cash_withdrawal under Transactions instead of Balances", () => {
+  const html = renderToStaticMarkup(WaitingForYou({
+    proposals: [
+      { id: "o", kind: "own_transfer", title: "Transfer to Savings", detail: "", status: "proposed" },
+      { id: "b", kind: "balance_set", title: "Cash is €40.00", detail: "", status: "proposed" },
+    ],
+    review: { uncategorized: 0, findings: [] },
+  }));
+  expect(html).toContain(">Transactions<");
+  expect(html).toContain(">Balances<");
 });
 
 it("shows summary cards even when no single card waits", () => {

@@ -11,6 +11,7 @@ import { cookies } from "next/headers";
 import { ThemePreference } from "@/components/theme-preference";
 import { hasSupabase } from "@/lib/env";
 import { requireWorkspace } from "@/lib/auth";
+import { STANDALONE_KINDS } from "@/lib/ai/open-proposals";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
@@ -51,15 +52,24 @@ async function CallRecordSync() {
 async function loadShellData(): Promise<ShellData> {
   try {
     const { supabase, workspace } = await requireWorkspace();
-    const [accounts, recurring, reviews, jobs] = await Promise.all([
+    const [accounts, recurring, reviews, jobs, attentionImports, failedJobs, openProposals] = await Promise.all([
       supabase.from("accounts").select("id, name").eq("workspace_id", workspace.id).is("archived_at", null).order("name").limit(200),
-      supabase.from("recurring_series").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("status", "pending"),
+      supabase.from("agent_proposals").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).is("run_id", null).eq("kind", "recurring_edit").in("status", ["proposed", "failed"]),
       supabase.from("organization_reviews").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("status", "pending"),
       supabase.from("background_jobs").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).in("status", ["queued", "running"]),
+      supabase.from("imports").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).neq("status", "undone").or("and(status.eq.failed,attention_dismissed_at.is.null),and(status.eq.completed,review_rows.gt.0),and(status.eq.completed,classification_review_rows.gt.0)"),
+      supabase.from("background_jobs").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).eq("kind", "financial_review").eq("status", "failed").is("attention_dismissed_at", null),
+      supabase.from("agent_proposals").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).is("run_id", null).in("kind", STANDALONE_KINDS).in("status", ["proposed", "failed"]),
     ]);
+    const attentionCount = (attentionImports.count ?? 0) + (failedJobs.count ?? 0) + (openProposals.count ?? 0);
     return {
       accounts: accounts.data ?? [],
-      counts: { "/money/recurring": recurring.count ?? 0, "/money/organization": reviews.count ?? 0, "/ai/activity": jobs.count ?? 0 },
+      counts: {
+        "/money/recurring": recurring.count ?? 0,
+        "/money/organization": reviews.count ?? 0,
+        "/ai/activity": jobs.count ?? 0,
+        "/ai/activity?filter=attention": attentionCount,
+      },
     };
   } catch { return null; }
 }

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { transactionAccountOptions } from "@/lib/ai/transaction-proposals";
-import { cashAccountOptions } from "@/lib/ai/cash-proposals";
+import { transactionCreateSchema } from "@/lib/ai/transaction-proposals";
+import { cashWithdrawalSchema } from "@/lib/ai/cash-proposals";
 
 export const STANDALONE_KINDS = ["iou_create", "iou_settle", "transaction_create", "balance_set", "recurring_edit", "own_transfer", "cash_withdrawal", "organize_answer"];
 
@@ -17,13 +17,35 @@ export const cardTransactions = (evidence: unknown): CardTransaction[] => {
   return Array.isArray(rows) ? rows.filter((row): row is CardTransaction => typeof row?.id === "string" && typeof row?.amountMinor === "string").slice(0, 8) : [];
 };
 
+type AccountRow = { id: string; name: string; type: string; currency_code: string };
+
 export async function openStandaloneProposals(supabase: SupabaseClient, workspaceId: string): Promise<OpenProposal[]> {
   const { data, error } = await supabase.from("agent_proposals").select("id, kind, title, detail, status, conflict_key, payload, evidence").eq("workspace_id", workspaceId).is("run_id", null)
     .in("kind", STANDALONE_KINDS).in("status", ["proposed", "failed"]).order("created_at").limit(100);
   if (error) throw new Error(error.message);
-  return Promise.all((data ?? []).map(async ({ payload, evidence, ...row }) => {
-    const transactions = cardTransactions(evidence), proposal = transactions.length ? { ...row, transactions } : row;
-    if (proposal.kind === "cash_withdrawal") return { ...proposal, ...await cashAccountOptions(supabase, workspaceId, payload) };
-    return proposal.kind === "transaction_create" ? { ...proposal, ...await transactionAccountOptions(supabase, workspaceId, payload) } : proposal;
-  }));
+  const rows = data ?? [];
+  const needsAccounts = rows.some(row => row.kind === "cash_withdrawal" || row.kind === "transaction_create");
+  let accounts: AccountRow[] = [];
+  if (needsAccounts) {
+    const accountRows = await supabase.from("accounts").select("id, name, type, currency_code").eq("workspace_id", workspaceId).is("archived_at", null).order("created_at").limit(200);
+    if (accountRows.error) throw new Error(accountRows.error.message);
+    accounts = (accountRows.data ?? []) as AccountRow[];
+  }
+  return rows.map(({ payload, evidence, ...row }) => {
+    const transactions = cardTransactions(evidence), proposal: OpenProposal = transactions.length ? { ...row, transactions } : row;
+    if (proposal.kind === "cash_withdrawal") {
+      const parsed = cashWithdrawalSchema.safeParse(payload);
+      if (!parsed.success) return proposal;
+      const cash = accounts.filter(account => account.currency_code === parsed.data.currencyCode && account.type === "cash");
+      return { ...proposal, accounts: cash.map(({ id, name }) => ({ id, name })), selected: cash.length === 1 ? cash[0].id : null, createsCash: cash.length === 0 };
+    }
+    if (proposal.kind === "transaction_create") {
+      const parsed = transactionCreateSchema.safeParse(payload);
+      if (!parsed.success) return proposal;
+      const matching = accounts.filter(account => account.currency_code === parsed.data.currencyCode);
+      const cash = parsed.data.paidInCash ? matching.find(account => account.type === "cash") : undefined;
+      return { ...proposal, accounts: matching.map(({ id, name }) => ({ id, name })), selected: parsed.data.accountId ?? cash?.id ?? null, createsCash: !!parsed.data.paidInCash && !cash };
+    }
+    return proposal;
+  });
 }

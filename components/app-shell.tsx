@@ -58,7 +58,8 @@ const menuGroups = [{ label: "Money", items: money.filter(item => !item.items) }
 const subscribeScroll = (onChange: () => void) => { window.addEventListener("scroll", onChange, { passive: true }); return () => window.removeEventListener("scroll", onChange); };
 const pastTitle = () => window.scrollY > 48 ? document.querySelector("main h1")?.textContent?.trim() || " " : "";
 
-export function activeItem(pathname: string) {
+export function activeItem(pathname: string, filter?: string | null) {
+  if (pathname === "/ai/activity" && filter === "attention") return notificationsItem;
   return allItems.filter(item => pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
@@ -73,11 +74,11 @@ const shortcuts = [
   ...allItems.filter(item => item.go).map(item => ({ keys: ["G", item.go!.toUpperCase()], label: `Go to ${item.label}` })),
 ];
 
-function Count({ shell, hrefs, dot }: { shell: Promise<ShellData>; hrefs: string[]; dot?: boolean }) {
+function Count({ shell, hrefs, dot, className }: { shell: Promise<ShellData>; hrefs: string[]; dot?: boolean; className?: string }) {
   const counts = use(shell)?.counts;
   const count = hrefs.reduce((sum, href) => sum + (counts?.[href] ?? 0), 0);
   if (!count) return null;
-  if (dot) return <span className="absolute right-3 top-2 size-2 rounded-full bg-ai"><span className="sr-only">, {count} pending</span></span>;
+  if (dot) return <span className={cn("absolute right-3 top-2 size-2 rounded-full bg-ai", className)}><span className="sr-only">, {count} pending</span></span>;
   return <span className="rounded-full font-mono text-[11px] tabular-nums text-ai">
     <span aria-hidden="true">{count > 99 ? "99+" : count}</span><span className="sr-only">, {count} pending</span>
   </span>;
@@ -183,7 +184,7 @@ export function AppShell({ children, shell }: { children: React.ReactNode; shell
           <p aria-hidden="true" className={cn("min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight transition-opacity", scrolled ? "opacity-100" : "opacity-0")}>{scrolledTitle.trim() || current?.label}</p>
           <UpdatePill update={update} onClick={() => setUpdateOpen(true)} />
           <button type="button" onClick={() => setPalette(true)} aria-label="Search or ask Moneo" className="flex size-11 items-center justify-center rounded-full text-foreground active:bg-muted"><Search className="size-[21px]" strokeWidth={1.8} aria-hidden="true" /></button>
-          <IntentLink href={notificationsItem.href} aria-label={notificationsItem.label} className="flex size-11 items-center justify-center rounded-full text-foreground active:bg-muted"><Bell className="size-[21px]" strokeWidth={1.8} aria-hidden="true" /></IntentLink>
+          <IntentLink href={notificationsItem.href} aria-label={notificationsItem.label} className="relative flex size-11 items-center justify-center rounded-full text-foreground active:bg-muted"><Bell className="size-[21px]" strokeWidth={1.8} aria-hidden="true" /><Suspense><Count shell={shell} hrefs={[notificationsItem.href]} dot className="right-2 top-2 ring-2 ring-background" /></Suspense></IntentLink>
         </div>
       </header>}
       {sectionTabs && !chat && <nav aria-label={section!.label} className="overflow-x-auto px-4 pt-1 pb-1 lg:hidden">
@@ -204,7 +205,7 @@ export function AppShell({ children, shell }: { children: React.ReactNode; shell
             <UpdatePill update={update} onClick={() => setUpdateOpen(true)} />
             <AiPanel />
             <IntentLink href={notificationsItem.href} aria-label={notificationsItem.label} title={notificationsItem.label}
-              className="flex size-11 items-center justify-center rounded-xl border border-input hover:bg-muted"><Bell className="size-[18px]" strokeWidth={1.6} aria-hidden="true" /></IntentLink>
+              className="relative flex size-11 items-center justify-center rounded-xl border border-input hover:bg-muted"><Bell className="size-[18px]" strokeWidth={1.6} aria-hidden="true" /><Suspense><Count shell={shell} hrefs={[notificationsItem.href]} dot className="right-2 top-2 ring-2 ring-background" /></Suspense></IntentLink>
           </div>
         </div>
         {sectionTabs && <nav aria-label={section!.label} className="flex gap-1 overflow-x-auto px-4 pb-3 sm:px-6 lg:px-8">

@@ -7,6 +7,7 @@ import { loadOrganizationSuggestions } from "@/lib/import/organization-loader";
 import { groupUncategorized, type UncategorizedRow } from "@/lib/import/uncategorized-groups";
 
 const groupsStayUnsuggestedWhenHistoryIsUnavailable = () => null;
+const failedGroupKeepsPriorVersions = () => undefined;
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { logError } from "@/lib/log";
 
@@ -72,32 +73,49 @@ export async function refreshAfterReview() {
 const groupInput = z.object({ rows: z.array(z.object({ id: z.uuid(), version: z.number().int().min(0) }).strict()).min(1).max(1000), categoryId: z.uuid().optional(),
   newCategory: z.string().trim().min(1).max(100).optional(), key: z.string().max(1000) }).refine(group => !!group.categoryId !== !!group.newCategory);
 
-export async function categorizeGroups(inputs: z.input<typeof groupInput>[], remember = false): Promise<{ applied: Record<string, number>; rows: Record<string, { id: string; version: number }[]>; error?: string }> {
+export async function categorizeGroups(inputs: z.input<typeof groupInput>[], remember = false): Promise<{
+  applied: Record<string, number>; rows: Record<string, { id: string; version: number }[]>; categories: { id: string; name: string }[]; error?: string;
+}> {
   const groups = z.array(groupInput).min(1).max(30).safeParse(inputs);
-  if (!groups.success) return { applied: {}, rows: {}, error: "These transactions could not be categorized. Reload and try again." };
+  if (!groups.success) return { applied: {}, rows: {}, categories: [], error: "These transactions could not be categorized. Reload and try again." };
   const context = await requireWorkspace();
   const applied: Record<string, number> = {};
   const rows: Record<string, { id: string; version: number }[]> = {};
+  const categories: { id: string; name: string }[] = [];
   let error: string | undefined;
+  let activeGroup: z.infer<typeof groupInput> | undefined;
   try {
-    const created = new Map<string, string>();
+    const created = new Map<string, { id: string; name: string }>();
     for (const group of groups.data) {
-      const categoryId = group.categoryId ?? created.get(group.newCategory!) ?? await createCategory(context, group.newCategory!);
-      created.set(group.newCategory ?? "", categoryId);
+      activeGroup = group;
+      let categoryId = group.categoryId;
+      if (!categoryId) {
+        const key = group.newCategory!.toLocaleLowerCase("en");
+        const existing = created.get(key) ?? await createCategory(context, group.newCategory!);
+        if (!created.has(key)) { created.set(key, existing); categories.push(existing); }
+        categoryId = existing.id;
+      }
       applied[group.key] = await categorize(context, { ...group, categoryId }, remember === true);
       rows[group.key] = await currentVersions(context, group.rows);
+      activeGroup = undefined;
     }
   } catch (cause) {
+    if (activeGroup) {
+      const refreshed = await currentVersions(context, activeGroup.rows).catch(failedGroupKeepsPriorVersions);
+      if (refreshed?.length) rows[activeGroup.key] = refreshed;
+    }
     logError("ai", "categorizegroups_failed", "categorizeGroups failed", cause);
     error = cause instanceof z.ZodError || !(cause instanceof Error) ? "Could not categorize these transactions. Reload and try again." : cause.message;
   }
-  return { applied, rows, error };
+  return { applied, rows, categories, error };
 }
 
 async function createCategory({ supabase, workspace }: Awaited<ReturnType<typeof requireWorkspace>>, name: string) {
-  const { data, error } = await supabase.from("categories").upsert({ workspace_id: workspace.id, name }, { onConflict: "workspace_id,name" }).select("id").single();
+  const existing = await supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).ilike("name", name).limit(1).maybeSingle();
+  if (!existing.error && existing.data) return { id: existing.data.id as string, name: existing.data.name as string };
+  const { data, error } = await supabase.from("categories").upsert({ workspace_id: workspace.id, name }, { onConflict: "workspace_id,name" }).select("id, name").single();
   if (error) throw new Error(error.message);
-  return data.id as string;
+  return { id: data.id as string, name: (data.name as string | undefined) ?? name };
 }
 
 async function currentVersions({ supabase, workspace }: Awaited<ReturnType<typeof requireWorkspace>>, rows: { id: string }[]) {
