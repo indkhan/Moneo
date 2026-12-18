@@ -14,7 +14,7 @@ function truncate(value: string | null | undefined, max = 280) {
   return value.length > max ? `${value.slice(0, max)}…` : value;
 }
 
-export default async function AnalysisActivityDetail({ params }: { params: Promise<{ id: string }> }) {
+export default async function AnalysisActivityDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ from?: string }> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try {
     context = await requireWorkspace();
@@ -22,6 +22,7 @@ export default async function AnalysisActivityDetail({ params }: { params: Promi
     redirect("/setup");
   }
   const { id } = await params;
+  const fromAttention = (await searchParams)?.from === "attention";
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, workspace, settings } = context;
   const { data: job, error: jobError } = await supabase
@@ -59,8 +60,8 @@ export default async function AnalysisActivityDetail({ params }: { params: Promi
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-8 lg:px-8">
-      <Link href="/ai/activity?filter=analyses" className="text-sm underline">
-        ← AI review history
+      <Link href={fromAttention ? "/ai/activity?filter=attention" : "/ai/activity?filter=analyses"} className="text-sm underline">
+        {fromAttention ? "← Needs attention" : "← AI review history"}
       </Link>
       <p className="mt-5 eyebrow">
         Financial review · {STATE[job.status] ?? "In progress"}

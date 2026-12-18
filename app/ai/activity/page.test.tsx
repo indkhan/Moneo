@@ -5,15 +5,17 @@ const tables: string[] = [];
 const filters: [string, string][] = [];
 const rows: Record<string, unknown[]> = {
   imports: [
-    { id: "i1", filename: "failed.csv", status: "failed", total_rows: 1, new_rows: 0, matched_rows: 0, review_rows: 0, classification_review_rows: 0, rejected_rows: 0, error: "Bad file", created_at: "2026-10-02T10:00:00Z" },
-    { id: "i2", filename: "fine.csv", status: "completed", total_rows: 2, new_rows: 2, matched_rows: 0, review_rows: 0, classification_review_rows: 0, rejected_rows: 0, error: null, created_at: "2026-10-01T10:00:00Z" },
+    { id: "i1", filename: "failed.csv", status: "failed", total_rows: 1, new_rows: 0, matched_rows: 0, review_rows: 0, classification_review_rows: 0, rejected_rows: 0, error: "Bad file", attention_dismissed_at: null, created_at: "2026-10-02T10:00:00Z" },
+    { id: "i2", filename: "fine.csv", status: "completed", total_rows: 2, new_rows: 2, matched_rows: 0, review_rows: 0, classification_review_rows: 0, rejected_rows: 0, error: null, attention_dismissed_at: null, created_at: "2026-10-01T10:00:00Z" },
   ],
-  chat_requests: [{ id: "c1", conversation_id: "x", status: "completed", error: null, usage: null, answer: "Done", updated_at: "2026-10-03T10:00:00Z" }],
+  chat_requests: [{ id: "c1", conversation_id: "x", status: "completed", error: null, usage: null, answer: "Done", created_at: "2026-10-03T10:00:00Z", updated_at: "2026-10-03T10:00:00Z", attention_dismissed_at: null }],
 };
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id: "w", locale: "en-US", timezone: "UTC" }, supabase: { from: (table: string) => {
   tables.push(table);
-  const query: Record<string, unknown> = { then: (resolve: (value: unknown) => void) => resolve({ data: rows[table] ?? [], error: null }) };
-  for (const method of ["select", "eq", "neq", "in", "not", "order", "limit"]) query[method] = () => query;
+  let head = false;
+  const query: Record<string, unknown> = { then: (resolve: (value: unknown) => void) => resolve(head ? { count: 0, error: null } : { data: rows[table] ?? [], error: null }) };
+  query.select = (_cols: string, options?: { head?: boolean }) => { head = !!options?.head; return query; };
+  for (const method of ["eq", "neq", "in", "is", "not", "order", "limit"]) query[method] = () => query;
   query.or = (value: string) => { filters.push([table, value]); return query; };
   return query;
 } } }) }));
@@ -36,9 +38,9 @@ it("filters the shared feed and queries only the sources a filter shows", async 
 
 it("names what waits and keeps usage out of the attention row", async () => {
   const card = "00000000-0000-4000-8000-000000000012";
-  rows.chat_requests.push({ id: "c3", conversation_id: "z", status: "completed", error: null, usage: { model: "secret-model", total_tokens: 5 }, updated_at: "2026-10-05T10:00:00Z",
+  rows.chat_requests.push({ id: "c3", conversation_id: "z", status: "completed", error: null, usage: { model: "secret-model", total_tokens: 5 }, created_at: "2026-10-05T10:00:00Z", updated_at: "2026-10-05T10:00:00Z",
     answer: ["Added.", "```moneo-proposals", JSON.stringify([card]), "```"].join(String.fromCharCode(10)) });
-  rows.agent_proposals = [{ id: card, title: "Move Rent to Housing" }];
+  rows.agent_proposals = [{ id: card, title: "Move Rent to Housing", chat_request_id: "c3" }];
   try {
     const attention = await render("attention");
     expect(attention).toContain("Needs attention");
@@ -48,11 +50,10 @@ it("names what waits and keeps usage out of the attention row", async () => {
   } finally { rows.chat_requests.pop(); delete rows.agent_proposals; }
 });
 
-it("flags a chat reply whose cards are still open, even after the user left before it finished", async () => {
-  const card = "00000000-0000-4000-8000-000000000010", decided = "00000000-0000-4000-8000-000000000011";
-  rows.chat_requests.push({ id: "c2", conversation_id: "y", status: "completed", error: null, usage: null, updated_at: "2026-10-04T10:00:00Z",
-    answer: ["Added.", "```moneo-proposals", JSON.stringify([card, decided]), "```"].join(String.fromCharCode(10)) });
-  rows.agent_proposals = [{ id: card }];
+it("flags a chat reply whose cards are still open, even when not embedded in markdown", async () => {
+  const card = "00000000-0000-4000-8000-000000000010";
+  rows.chat_requests.push({ id: "c2", conversation_id: "y", status: "completed", error: null, usage: null, created_at: "2026-10-04T10:00:00Z", updated_at: "2026-10-04T10:00:00Z", answer: "Done." });
+  rows.agent_proposals = [{ id: card, chat_request_id: "c2" }];
   try {
     const attention = await render("attention");
     expect(attention).toContain("Chat reply · 1 card waiting for you");
@@ -61,10 +62,21 @@ it("flags a chat reply whose cards are still open, even after the user left befo
   } finally { rows.chat_requests.pop(); delete rows.agent_proposals; }
 });
 
-it("asks for unresolved imports directly under Needs attention, so old ones cannot fall out of a sample", async () => {
+it("drops a failed chat reply from Needs attention once the conversation recovers", async () => {
+  rows.chat_requests.push(
+    { id: "cf", conversation_id: "recovered", status: "failed", error: "Timeout", usage: null, answer: null, created_at: "2026-10-04T10:00:00Z", updated_at: "2026-10-04T10:00:00Z", attention_dismissed_at: null },
+    { id: "cs", conversation_id: "recovered", status: "completed", error: null, usage: null, answer: "All set", created_at: "2026-10-04T10:05:00Z", updated_at: "2026-10-04T10:05:00Z", regenerates: "cf", attention_dismissed_at: null },
+  );
+  try {
+    const attention = await render("attention");
+    expect(attention).not.toContain("/ai?conversation=recovered");
+  } finally { rows.chat_requests.splice(-2, 2); }
+});
+
+it("asks for unresolved imports directly under Needs attention, excluding dismissed failures", async () => {
   filters.length = 0;
   await render();
   expect(filters).toEqual([]);
   await render("attention");
-  expect(filters).toContainEqual(["imports", "status.eq.failed,review_rows.gt.0,classification_review_rows.gt.0"]);
+  expect(filters).toContainEqual(["imports", "and(status.eq.failed,attention_dismissed_at.is.null),review_rows.gt.0,classification_review_rows.gt.0"]);
 });

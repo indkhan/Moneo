@@ -3,18 +3,21 @@ import { redirect } from "next/navigation";
 import { requireWorkspace } from "@/lib/auth";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { usageLabel, type ReportedUsage } from "@/lib/ai/usage";
-import { answerCardIds } from "@/lib/ai/open-proposals";
+import { answerCardIds, STANDALONE_KINDS } from "@/lib/ai/open-proposals";
+import { DismissAttention } from "./dismiss-button";
 
 export const metadata = { title: "Activity log" };
 
 const FILTERS = { all: "All", attention: "Needs attention", imports: "Imports", analyses: "Reviews", chats: "Chats" } as const;
 type Filter = keyof typeof FILTERS;
 type Kind = "imports" | "analyses" | "chats";
-type Item = { key: string; kind: Kind; at: string; badge: string; title: string; detail: string; href: string; attention: boolean; quiet?: boolean; state: string; action?: string };
+type DismissTarget = { kind: "import" | "analysis" | "chat"; id: string };
+type Item = { key: string; kind: Kind; at: string; badge: string; title: string; detail: string; href: string; attention: boolean; quiet?: boolean; state: string; action?: string; dismiss?: DismissTarget };
 
 const JOB_STATE: Record<string, string> = { queued: "In progress", running: "In progress", completed: "Completed", failed: "Failed", canceled: "Stopped" };
 const EMPTY: Record<Exclude<Filter, "all" | "attention">, string> = { imports: "No imports yet.", analyses: "No deep reviews yet.", chats: "No chat activity yet." };
-const truncate = (value: string | null | undefined, max = 200) => !value ? "" : value.length > max ? `${value.slice(0, max)}…` : value;
+const truncate = (value: string | null | undefined, max = 160) => !value ? "" : value.length > max ? `${value.slice(0, max)}…` : value;
+const CHUNK = 100;
 
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
@@ -23,54 +26,137 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const requested = (await searchParams).filter;
   const filter: Filter = requested && requested in FILTERS ? requested as Filter : "all";
   const wants = (kind: Kind) => filter === "all" || filter === "attention" || filter === kind;
-  const none = Promise.resolve({ data: null, error: null });
+  const none = Promise.resolve({ data: null, error: null, count: 0 });
   const attention = filter === "attention";
-  const heldCards = attention ? Promise.resolve(supabase.from("agent_proposals").select("chat_request_id").eq("workspace_id", workspace.id).in("status", ["proposed", "failed"]).not("chat_request_id", "is", null).order("created_at", { ascending: false }).limit(1000)) : none;
+  const heldCards = attention
+    ? Promise.resolve(supabase.from("agent_proposals").select("id, title, chat_request_id").eq("workspace_id", workspace.id).in("status", ["proposed", "failed"]).not("chat_request_id", "is", null).order("created_at", { ascending: false }).limit(1000))
+    : none;
   const loadRequests = async () => {
-    const query = supabase.from("chat_requests").select("id, conversation_id, status, error, usage, answer, updated_at").eq("workspace_id", workspace.id).order("created_at", { ascending: false });
+    const query = supabase.from("chat_requests").select("id, conversation_id, status, error, usage, answer, created_at, updated_at, attention_dismissed_at").eq("workspace_id", workspace.id).order("created_at", { ascending: false });
     if (!attention) return query.limit(30);
     const { data } = await heldCards;
-    const heldRequests = [...new Set((data ?? []).map(row => row.chat_request_id as string))].slice(0, 100);
-    return query.or(`status.eq.failed${heldRequests.length ? `,id.in.(${heldRequests.join(",")})` : ""}`).limit(100);
+    const heldRequests = [...new Set((data ?? []).map(row => row.chat_request_id as string).filter(Boolean))].slice(0, 100);
+    const failedClause = "and(status.eq.failed,attention_dismissed_at.is.null)";
+    return query.or(heldRequests.length ? `${failedClause},id.in.(${heldRequests.join(",")})` : failedClause).limit(100);
   };
 
-  const [imports, jobs, saved, conversations, requests, held] = await Promise.all([
-    wants("imports") ? (query => attention ? query.or("status.eq.failed,review_rows.gt.0,classification_review_rows.gt.0").limit(100) : query.limit(20))(supabase.from("imports").select("id, filename, status, total_rows, new_rows, matched_rows, review_rows, classification_review_rows, rejected_rows, error, created_at")
+  const [imports, jobs, conversations, requests, held, homeCards] = await Promise.all([
+    wants("imports") ? (query => attention ? query.or("and(status.eq.failed,attention_dismissed_at.is.null),review_rows.gt.0,classification_review_rows.gt.0").limit(100) : query.limit(20))(supabase.from("imports")
+      .select("id, filename, status, total_rows, new_rows, matched_rows, review_rows, classification_review_rows, rejected_rows, error, attention_dismissed_at, created_at")
       .eq("workspace_id", workspace.id).neq("status", "undone").order("created_at", { ascending: false })) : none,
-    wants("analyses") ? (query => attention ? query.eq("status", "failed").limit(100) : query.limit(20))(supabase.from("background_jobs").select("id, status, stage, error, created_at, updated_at")
+    wants("analyses") ? (query => attention ? query.eq("status", "failed").is("attention_dismissed_at", null).limit(100) : query.limit(20))(supabase.from("background_jobs")
+      .select("id, status, stage, error, attention_dismissed_at, created_at, updated_at")
       .eq("workspace_id", workspace.id).eq("kind", "financial_review").order("created_at", { ascending: false })) : none,
-    wants("analyses") ? supabase.from("saved_analyses").select("job_id, title").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(20) : none,
     !attention && wants("chats") ? supabase.from("conversations").select("id, title, created_at").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(20) : none,
     wants("chats") ? loadRequests() : none,
     heldCards,
+    attention ? supabase.from("agent_proposals").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).is("run_id", null).is("chat_request_id", null).in("kind", STANDALONE_KINDS).in("status", ["proposed", "failed"]) : none,
   ]);
-  const cards = new Map((requests.data ?? []).map(row => [row.id, row.status === "completed" ? answerCardIds(row.answer) : []]));
-  const cardIds = [...new Set([...cards.values()].flat())];
-  const open = await (cardIds.length ? supabase.from("agent_proposals").select("id, title").eq("workspace_id", workspace.id).in("id", cardIds).in("status", ["proposed", "failed"]) : none);
-  const openIds = new Map((open.data ?? []).map(row => [row.id as string, (row as { title?: string }).title ?? ""]));
-  const waiting = (id: string) => (cards.get(id) ?? []).filter(card => openIds.has(card)).length;
-  const subject = (id: string) => { const first = (cards.get(id) ?? []).map(card => openIds.get(card)).find(Boolean); return first ? truncate(first, 120) : null; };
-  const errors = [held, imports, jobs, saved, conversations, requests, open].map(result => result.error).filter(Boolean);
+
+  const jobIds = !attention && wants("analyses") ? (jobs.data ?? []).map(row => row.id as string) : [];
+  const failedChatRows = (requests.data ?? []).filter(row => row.status === "failed" && !row.attention_dismissed_at);
+  const failedConversations = [...new Set(failedChatRows.map(row => row.conversation_id as string))].slice(0, 100);
+
+  const [saved, recoveredChats] = await Promise.all([
+    jobIds.length ? supabase.from("saved_analyses").select("job_id, title").eq("workspace_id", workspace.id).in("job_id", jobIds) : none,
+    failedConversations.length ? supabase.from("chat_requests").select("conversation_id, created_at, regenerates").eq("workspace_id", workspace.id).eq("status", "completed").in("conversation_id", failedConversations).order("created_at", { ascending: false }).limit(200) : none,
+  ]);
+
+  const recoveredByConversation = new Map<string, string>();
+  const regeneratedIds = new Set<string>();
+  for (const row of (recoveredChats.data ?? []) as { conversation_id: string; created_at: string; regenerates: string | null }[]) {
+    if (row.regenerates) regeneratedIds.add(row.regenerates);
+    const latest = recoveredByConversation.get(row.conversation_id);
+    if (!latest || row.created_at > latest) recoveredByConversation.set(row.conversation_id, row.created_at);
+  }
+  const isUnresolvedChatFailure = (row: { id: string; conversation_id: string; status: string; created_at?: string; updated_at: string; attention_dismissed_at?: string | null }) => {
+    if (row.status !== "failed" || row.attention_dismissed_at) return false;
+    if (regeneratedIds.has(row.id)) return false;
+    const completedAt = recoveredByConversation.get(row.conversation_id);
+    const failedAt = row.created_at ?? row.updated_at;
+    return !completedAt || completedAt <= failedAt;
+  };
+
+  const openByRequest = new Map<string, { id: string; title: string }[]>();
+  const openIds = new Map<string, string>();
+  for (const row of (held.data ?? []) as { id: string; title?: string; chat_request_id?: string | null }[]) {
+    openIds.set(row.id, row.title ?? "");
+    if (row.chat_request_id) {
+      const list = openByRequest.get(row.chat_request_id) ?? [];
+      list.push({ id: row.id, title: row.title ?? "" });
+      openByRequest.set(row.chat_request_id, list);
+    }
+  }
+  const answerCards = new Map((requests.data ?? []).map(row => [row.id, row.status === "completed" ? answerCardIds(row.answer) : []]));
+  const missingCardIds = [...new Set([...answerCards.values()].flat())].filter(id => !openIds.has(id));
+  const openResults = [];
+  for (let offset = 0; offset < missingCardIds.length; offset += CHUNK) {
+    const chunk = await supabase.from("agent_proposals").select("id, title").eq("workspace_id", workspace.id).in("id", missingCardIds.slice(offset, offset + CHUNK)).in("status", ["proposed", "failed"]);
+    openResults.push(chunk);
+    for (const row of (chunk.data ?? []) as { id: string; title?: string }[]) openIds.set(row.id, row.title ?? "");
+  }
+  const requestCards = (id: string) => {
+    const seen = new Map<string, string>();
+    for (const card of openByRequest.get(id) ?? []) seen.set(card.id, card.title);
+    for (const cardId of answerCards.get(id) ?? []) if (openIds.has(cardId) && !seen.has(cardId)) seen.set(cardId, openIds.get(cardId) ?? "");
+    return [...seen.values()];
+  };
+  const waiting = (id: string) => requestCards(id).length;
+  const subject = (id: string) => { const first = requestCards(id).find(Boolean); return first ? truncate(first, 120) : null; };
+  const errors = [held, imports, jobs, saved, conversations, requests, recoveredChats, homeCards, ...openResults].map(result => result.error).filter(Boolean);
   const titles = new Map((saved.data ?? []).map(row => [row.job_id, row.title]));
+  const homeWaitingCount = attention ? (homeCards.count ?? 0) : 0;
 
   const items: Item[] = [
     ...(imports.data ?? []).map(row => {
       const review = row.review_rows + (row.classification_review_rows ?? 0);
-      return { key: `import:${row.id}`, kind: "imports" as const, at: row.created_at, badge: "Import", title: row.filename,
-        detail: row.status === "failed" ? truncate(row.error) || "Failed" : `${row.new_rows} new · ${row.matched_rows} matched · ${review} to review · ${row.rejected_rows} rejected · ${row.total_rows} total`,
-        href: review > 0 ? `/import/${row.id}/review` : "/import", attention: row.status === "failed" || (row.status === "completed" && review > 0),
-        state: row.status === "failed" ? "Failed" : review > 0 ? "Ready to review" : row.status === "completed" ? "Completed" : "In progress", action: row.status === "failed" ? "Open imports" : review > 0 ? `Review ${review} ${review === 1 ? "item" : "items"}` : "View imports" };
+      const failed = row.status === "failed";
+      const needsReview = row.status === "completed" && review > 0;
+      const unresolvedFailure = failed && !row.attention_dismissed_at;
+      return {
+        key: `import:${row.id}`, kind: "imports" as const, at: row.created_at, badge: "Import", title: row.filename,
+        detail: failed ? truncate(row.error) || "Import failed."
+          : needsReview ? `${review} ${review === 1 ? "row" : "rows"} to review`
+          : row.status === "completed" ? `${row.new_rows} added · ${row.total_rows} total` : "Processing…",
+        href: needsReview ? `/import/${row.id}/review` : "/import",
+        attention: unresolvedFailure || needsReview,
+        state: failed ? "Failed" : needsReview ? "Needs review" : row.status === "completed" ? "Completed" : "In progress",
+        action: failed ? "Open imports" : needsReview ? "Review rows" : undefined,
+        dismiss: unresolvedFailure ? { kind: "import" as const, id: row.id } : undefined,
+      };
     }),
-    ...(jobs.data ?? []).map(row => ({ key: `analysis:${row.id}`, kind: "analyses" as const, at: row.updated_at ?? row.created_at, badge: "Review",
-      title: titles.get(row.id) ?? "Financial review", detail: row.status === "failed" ? "This review stopped before finishing." : "",
-      href: `/ai/activity/${row.id}`, attention: row.status === "failed", state: JOB_STATE[row.status] ?? "In progress", action: row.status === "completed" ? "Open review" : row.status === "failed" ? "See next steps" : "View progress" })),
-    ...(conversations.data ?? []).map(row => ({ key: `conversation:${row.id}`, kind: "chats" as const, at: row.created_at, badge: "Conversation", title: row.title,
-      detail: "", href: `/ai?conversation=${row.id}`, attention: false, quiet: true, state: "Chat", action: "Open chat" })),
-    ...(requests.data ?? []).map(row => ({ key: `chat:${row.id}`, kind: "chats" as const, at: row.updated_at, badge: "Chat",
-      title: waiting(row.id) ? subject(row.id) ?? `Chat reply · ${waiting(row.id)} ${waiting(row.id) === 1 ? "card" : "cards"} waiting for you` : `Chat reply ${row.status}`,
-      detail: row.status === "failed" ? "This reply failed. Open the chat to send it again." : waiting(row.id) ? `${waiting(row.id)} ${waiting(row.id) === 1 ? "card" : "cards"} waiting for your decision` : filter === "chats" && row.usage ? usageLabel(row.usage as ReportedUsage) : "",
-      state: row.status === "failed" ? "Failed" : waiting(row.id) ? "Ready to review" : row.status === "completed" ? "Completed" : "In progress", action: waiting(row.id) ? "Review in chat" : "Open chat",
-      href: `/ai?conversation=${row.conversation_id}`, attention: row.status === "failed" || waiting(row.id) > 0, quiet: row.status !== "failed" && !waiting(row.id) })),
+    ...(jobs.data ?? []).map(row => {
+      const unresolvedFailure = row.status === "failed" && !row.attention_dismissed_at;
+      return {
+        key: `analysis:${row.id}`, kind: "analyses" as const, at: row.updated_at ?? row.created_at, badge: "Review",
+        title: titles.get(row.id) ?? "Financial review",
+        detail: row.status === "failed" ? "Stopped before finishing." : "",
+        href: attention ? `/ai/activity/${row.id}?from=attention` : `/ai/activity/${row.id}`,
+        attention: unresolvedFailure,
+        state: JOB_STATE[row.status] ?? "In progress",
+        action: row.status === "completed" ? "Open" : row.status === "failed" ? "View error" : "Progress",
+        dismiss: unresolvedFailure ? { kind: "analysis" as const, id: row.id } : undefined,
+      };
+    }),
+    ...(conversations.data ?? []).map(row => ({
+      key: `conversation:${row.id}`, kind: "chats" as const, at: row.created_at, badge: "Chat", title: row.title,
+      detail: "", href: `/ai?conversation=${row.id}`, attention: false, quiet: true, state: "Chat", action: "Open",
+    })),
+    ...(requests.data ?? []).map(row => {
+      const openCount = waiting(row.id);
+      const unresolvedFailure = isUnresolvedChatFailure(row);
+      return {
+        key: `chat:${row.id}`, kind: "chats" as const, at: row.updated_at, badge: "Chat",
+        title: openCount ? subject(row.id) ?? `Chat reply · ${openCount} ${openCount === 1 ? "card" : "cards"} waiting for you` : `Chat reply ${row.status}`,
+        detail: unresolvedFailure ? "Reply failed. Open the chat to retry." : openCount > 1 ? `${openCount} cards waiting` : filter === "chats" && row.usage ? usageLabel(row.usage as ReportedUsage) : "",
+        state: row.status === "failed" ? "Failed" : openCount ? "Ready to review" : row.status === "completed" ? "Completed" : "In progress",
+        action: openCount ? "Review in chat" : "Open chat",
+        href: `/ai?conversation=${row.conversation_id}`,
+        attention: unresolvedFailure || openCount > 0,
+        quiet: !unresolvedFailure && !openCount,
+        dismiss: unresolvedFailure ? { kind: "chat" as const, id: row.id } : undefined,
+      };
+    }),
   ];
   const matching = items.filter(item => filter === "attention" ? item.attention : filter === "all" ? !item.quiet : item.kind === filter).sort((a, b) => b.at.localeCompare(a.at));
   const visible = attention ? matching : matching.slice(0, 50);
@@ -81,28 +167,40 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     <header className="flex flex-col gap-1">
       <p className="eyebrow">{attention ? "Activity log" : "Imports · reviews · chats"}</p>
       <h1 className="page-title">{attention ? "Needs attention" : "Activity log"}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{attention ? "Failures and decisions waiting for you. An item leaves this list once it is resolved, not when you open it." : "Imports, reviews and chats in one feed. Failures and rows waiting for you are under Needs attention."}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{attention ? "Items waiting for a decision or needing a retry." : "Recent imports, reviews and chats."}</p>
     </header>
     <nav aria-label="Activity filters" className="flex flex-wrap gap-2 max-lg:flex-nowrap max-lg:overflow-x-auto [&>*]:shrink-0">{Object.entries(FILTERS).map(([key, label]) =>
       <Link key={key} href={key === "all" ? "/ai/activity" : `/ai/activity?filter=${key}`} aria-current={filter === key ? "page" : undefined}
         className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm max-lg:min-h-9 ${filter === key ? "border-brand bg-brand text-white" : "border-border bg-card hover:bg-muted"}`}>{label}</Link>)}</nav>
-    {errors.length > 0 && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load part of this activity, so it may be incomplete. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
+    {errors.length > 0 && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load part of this activity. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
     {jobs.data?.some(row => row.status === "queued" || row.status === "running") && <AutoRefresh />}
-    {attention && (imports.data?.length === 100 || jobs.data?.length === 100 || requests.data?.length === 100) && <p className="text-xs text-muted-foreground">Showing the latest 100 of each kind. Resolve these to see older ones.</p>}
-    {!attention && (matching.length > 50 || (imports.data?.length === 20 || jobs.data?.length === 20 || conversations.data?.length === 20)) && <p className="text-xs text-muted-foreground">Showing recent activity only. Everything unresolved is under <Link className="underline" href="/ai/activity?filter=attention">Needs attention</Link>.</p>}
-    {!errors.length && !visible.length && <p className="text-muted-foreground">{filter === "attention" ? "Nothing needs your attention." : filter !== "all" ? <>{EMPTY[filter]} <Link className="underline" href="/ai/activity">See all activity</Link></> : <>No activity yet. <Link className="underline" href="/import">Import a statement</Link> or run a review from <Link className="underline" href="/ai">AI</Link>.</>}</p>}
+    {attention && homeWaitingCount > 0 && <section aria-label="Waiting on Overview" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ai-border bg-ai-soft p-4">
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{homeWaitingCount} {homeWaitingCount === 1 ? "decision" : "decisions"} waiting on Overview</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">Recurring payments, transfers and other cards ready to review.</p>
+      </div>
+      <Link href="/" className="inline-flex min-h-9 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Review on Overview</Link>
+    </section>}
+    {attention && (imports.data?.length === 100 || jobs.data?.length === 100 || requests.data?.length === 100) && <p className="text-xs text-muted-foreground">Showing the latest 100 of each kind.</p>}
+    {!attention && (matching.length > 50 || (imports.data?.length === 20 || jobs.data?.length === 20 || conversations.data?.length === 20)) && <p className="text-xs text-muted-foreground">Showing recent activity. Unresolved items are under <Link className="underline" href="/ai/activity?filter=attention">Needs attention</Link>.</p>}
+    {!errors.length && !visible.length && !homeWaitingCount && <p className="text-muted-foreground">{filter === "attention" ? "Nothing needs your attention." : filter !== "all" ? <>{EMPTY[filter]} <Link className="underline" href="/ai/activity">See all activity</Link></> : <>No activity yet. <Link className="underline" href="/import">Import a statement</Link> or run a review from <Link className="underline" href="/ai">AI</Link>.</>}</p>}
     {[...groups].map(([label, entries]) => <section key={label} aria-label={label} className="space-y-2">
       <h2 className="eyebrow">{label}</h2>
       <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{entries.map(item =>
-        <li key={item.key}><Link href={item.href} className="flex items-start gap-3 px-5 py-4 hover:bg-muted/50">
-          <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${item.attention ? "bg-warning" : "bg-border"}`} />
-          <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="line-clamp-2 min-w-0 font-medium">{item.title}</span>
-              <span className="text-xs text-muted-foreground">{item.state} · {item.badge} · {new Date(item.at).toLocaleTimeString(workspace.locale, { timeZone: workspace.timezone, timeStyle: "short" })}</span></span>
-            {item.detail && <span className="mt-0.5 block text-sm text-muted-foreground">{item.detail}</span>}
-            {item.action && <span className="mt-1 block text-xs underline">{item.action}</span>}
-          </span>
-        </Link></li>)}</ul>
+        <li key={item.key} className="flex items-center gap-3 px-5 py-4 hover:bg-muted/40">
+          <Link href={item.href} className="flex min-w-0 flex-1 items-start gap-3">
+            <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${item.attention ? "bg-warning" : "bg-border"}`} />
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className="line-clamp-2 min-w-0 font-medium">{item.title}</span>
+                <span className="text-xs text-muted-foreground">{item.state} · {item.badge} · {new Date(item.at).toLocaleTimeString(workspace.locale, { timeZone: workspace.timezone, timeStyle: "short" })}</span>
+              </span>
+              {item.detail && <span className="mt-0.5 block text-sm text-muted-foreground">{item.detail}</span>}
+              {item.action && <span className="mt-1 inline-block text-xs font-medium text-foreground underline underline-offset-2">{item.action}</span>}
+            </span>
+          </Link>
+          {item.dismiss && <DismissAttention kind={item.dismiss.kind} id={item.dismiss.id} />}
+        </li>)}</ul>
     </section>)}
   </main>;
 }
