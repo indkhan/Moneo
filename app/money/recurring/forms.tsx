@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { Modal } from "@/components/command-palette";
 import { cadenceWords, recurringCadences } from "@/lib/finance/cadences";
 import type { ActionState } from "./actions";
@@ -28,24 +28,28 @@ export function ScheduleDialog({ title, trigger, triggerLabel, triggerClassName,
   title: string; trigger: React.ReactNode; triggerLabel?: string; triggerClassName?: string; action: Action; remove?: Action; hidden?: Record<string, string>; defaults: ScheduleDefaults;
   accounts?: { id: string; name: string; currencyCode: string }[]; categories: string[]; submitLabel: string; onDone?: () => void;
 }) {
-  const [openedAt, setOpenedAt] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [state, submit, pending] = useActionState<ActionState, FormData>(async (previous, data) => {
     const next = await action(previous, data);
-    if (next.done) onDone?.();
+    if (next.done) { setOpen(false); onDone?.(); }
     return next;
   }, {});
-  const [removed, removeSubmit, removing] = useActionState<ActionState, FormData>(remove ?? (async () => ({})), {});
+  const [removed, removeSubmit, removing] = useActionState<ActionState, FormData>(async (previous, data) => {
+    if (!remove) return {};
+    const next = await remove(previous, data);
+    if (next.done) setOpen(false);
+    return next;
+  }, {});
   const [values, setValues] = useState(defaults);
   const [accountId, setAccountId] = useState(accounts?.[0]?.id ?? "");
-  const open = openedAt !== null && Math.max(state.done ?? 0, removed.done ?? 0) < openedAt;
-  const close = () => setOpenedAt(null);
+  const close = () => setOpen(false);
   const currencyCode = accounts ? accounts.find(account => account.id === accountId)?.currencyCode ?? "" : defaults.currencyCode ?? "";
   const set = (key: keyof ScheduleDefaults) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setValues(current => ({ ...current, [key]: event.target.value }));
   const summary = values.amount && values.startsOn ? `${cadenceWords[values.cadence] ?? ""}: ${values.amount} ${currencyCode} ${values.direction === "out" ? "going out" : "coming in"}, next on ${values.startsOn}` : "";
-  const listId = `categories-${title.replace(/\W/g, "")}`;
+  const listId = useId();
   return <>
-    <button type="button" aria-label={triggerLabel} className={triggerClassName} onClick={() => { setValues(defaults); setConfirmingRemove(false); setOpenedAt(Date.now()); }}>{trigger}</button>
+    <button type="button" aria-label={triggerLabel} className={triggerClassName} onClick={() => { setValues(defaults); setConfirmingRemove(false); setOpen(true); }}>{trigger}</button>
     <Modal open={open} onClose={close} label={title} className="inset-0 size-full items-center justify-center px-4">
       <form action={submit} className="grid max-h-[calc(100dvh-2rem)] w-full max-w-md gap-3 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl">
         <Hidden values={{ ...hidden, shownStartsOn: defaults.startsOn, ...(currencyCode ? { currencyCode } : {}) }} />
