@@ -8,7 +8,7 @@ import { expandSchedule } from "@/lib/finance/model";
 import { wealthAmount } from "@/lib/finance/wealth";
 import { liveAccounts } from "@/lib/ai/transaction-proposals";
 import { createSchedule, decideSeries, editSchedule, removeSchedule, scheduleFields, seriesSchema, type ScheduleFields, type SeriesDecision } from "@/lib/recurring/schedules";
-import { loadSuggestions, olderRuns, priceChanges, seriesDecision } from "@/lib/recurring/suggestions";
+import { loadSuggestions, olderRuns, priceChanges, rankSuggestions, seriesDecision } from "@/lib/recurring/suggestions";
 
 const supersededRunsAreAlreadyHiddenFromPending = () => undefined;
 
@@ -124,9 +124,11 @@ export async function proposeRecurring(context: Context, input: z.infer<typeof r
   return { proposalId: data.id as string, title };
 }
 
+const STALE_DISMISS_ERROR = /^(Source changed|Evidence not found|Source not eligible|Sources do not|Anchor or amount|Account not found|Account currency changed|Account changed|Sources already belong|Sources overlap|Original anchor)/;
+
 export async function decideCurrentSeries(context: Context, stored: SeriesDecision, decision: "confirmed" | "dismissed", changes: Partial<ScheduleFields> = {}, requestId?: string) {
   const { candidates, superseded } = await loadSuggestions(context.supabase, context.workspace);
-  const found = candidates.find(item => item.series.accountId === stored.accountId && item.series.runAnchorId === stored.runAnchorId);
+  const found = candidates.find(item => item.series.accountId === stored.accountId && item.series.runAnchorId === stored.runAnchorId && item.series.cadence === stored.cadence);
   await decideSeries(context, found ? seriesDecision(found) : stored, decision, changes, requestId);
   for (const older of found ? olderRuns(superseded, found) : []) await decideSeries(context, seriesDecision(older), "dismissed").catch(supersededRunsAreAlreadyHiddenFromPending);
 }
@@ -142,7 +144,17 @@ export async function applyRecurringProposal(context: Context, proposalId: strin
 
 export async function dismissRecurringProposal(context: Context, proposalId: string, payload: unknown) {
   const parsed = recurringEditSchema.parse(payload);
-  if (parsed.action === "confirm") await decideCurrentSeries(context, parsed.series, "dismissed", {}, proposalId);
+  if (parsed.action !== "confirm") return;
+  const { candidates, superseded } = await loadSuggestions(context.supabase, context.workspace);
+  const found = candidates.find(item => item.series.accountId === parsed.series.accountId && item.series.runAnchorId === parsed.series.runAnchorId && item.series.cadence === parsed.series.cadence);
+  if (found?.status === "dismissed") return;
+  try {
+    await decideSeries(context, found ? seriesDecision(found) : parsed.series, "dismissed", {}, proposalId);
+  } catch (cause) {
+    if (!found && cause instanceof Error && STALE_DISMISS_ERROR.test(cause.message)) return;
+    throw cause;
+  }
+  for (const older of found ? olderRuns(superseded, found) : []) await decideSeries(context, seriesDecision(older), "dismissed").catch(supersededRunsAreAlreadyHiddenFromPending);
 }
 
 export type RecurringCardDetails = {
@@ -157,7 +169,7 @@ export async function recurringCardDetails(context: Context, proposals: { id: st
     const parsed = recurringEditSchema.safeParse(payload);
     if (!parsed.success || parsed.data.action !== "confirm") return [id, null];
     const { series: stored, changes } = parsed.data;
-    const found = candidates.find(item => item.series.accountId === stored.accountId && item.series.runAnchorId === stored.runAnchorId);
+    const found = candidates.find(item => item.series.accountId === stored.accountId && item.series.runAnchorId === stored.runAnchorId && item.series.cadence === stored.cadence);
     if (!found) return [id, null];
     const { series, evidence, assumption } = found;
     const latest = evidence.at(-1);
@@ -179,17 +191,17 @@ export async function syncRecurringProposals(context: Context): Promise<boolean>
   const suggestions = await loadSuggestions(supabase, workspace);
   if (suggestions.queryError || suggestions.storedError || suggestions.detectError) return false;
   const money = (minor: string | bigint, currency: string) => formatMoney(minor, currency, workspace.locale);
+  const { likely } = rankSuggestions(suggestions.pending.filter(item => item.related.length <= 1));
   const wanted = [
     ...priceChanges(suggestions.candidates).map(({ series, evidence, schedule, latest }) => {
-      const up = BigInt(latest.amount_minor.replace("-", "")) > BigInt(schedule.amount_minor.replace("-", ""));
-      return { conflict_key: `recurring_price:${latest.id}`, title: `${schedule.name} went ${up ? "up" : "down"}: update to ${money(latest.amount_minor, series.currencyCode)}`.slice(0, 200),
-        detail: `Scheduled ${money(schedule.amount_minor, series.currencyCode)}; charged ${money(latest.amount_minor, series.currencyCode)} on ${latest.posted_on}. Dismiss to keep the current amount.`,
+      return { conflict_key: `recurring_price:${latest.id}`, title: `${schedule.name} changed to ${money(latest.amount_minor, series.currencyCode)}`.slice(0, 200),
+        detail: `Was ${money(schedule.amount_minor, series.currencyCode)} · charged ${money(latest.amount_minor, series.currencyCode)} on ${latest.posted_on}`,
         payload: { action: "confirm" as const, series: seriesDecision({ series, evidence }), changes: { amountMinor: latest.amount_minor } } };
     }),
-    ...suggestions.pending.filter(item => item.related.length <= 1).slice(0, MAX_NEW).map(({ series, evidence }) => {
+    ...likely.slice(0, MAX_NEW).map(({ series, evidence }) => {
       const latest = evidence.at(-1)?.amount_minor ?? series.amountMaxMinor.toString();
-      return { conflict_key: `recurring_new:${series.runAnchorId}`, title: `${series.label}: ${money(latest, series.currencyCode)} ${series.cadence}, confirm as recurring?`.slice(0, 200),
-        detail: `${series.occurrences} matching ${latest.startsWith("-") ? "payments" : "incoming payments"} found. You set the amount, date and category when you confirm.`,
+      return { conflict_key: `recurring_new:${series.runAnchorId}:${series.cadence}`, title: `${series.label} · ${money(latest, series.currencyCode)} ${series.cadence}`.slice(0, 200),
+        detail: `${series.occurrences} matching ${latest.startsWith("-") ? "payments" : "incoming payments"}`,
         payload: { action: "confirm" as const, series: seriesDecision({ series, evidence }), changes: {} } };
     }),
   ];

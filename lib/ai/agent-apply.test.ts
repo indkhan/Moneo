@@ -81,12 +81,17 @@ it("claims before applying, records failures, and rejecting writes nothing canon
   expect(rejected.calls.map(call => call.name)).toEqual(["agent_proposals"]);
 });
 
-it("remembers “Not recurring” on the series, but dismissing a price change keeps the schedule", async () => {
+it("remembers “Not recurring” on the series, still dismisses stale cards, and keeps schedules on price-change dismissal", async () => {
   const series = { accountId: id(20), label: "Gym", cadence: "monthly", currencyCode: "EUR", evidence: [1, 2, 3].map(n => ({ id: id(n + 30), version: 1 })), runAnchorId: id(31), evidenceLimited: false };
   const fresh = fakeContext({ rejected: { id: id(8), conflict_key: `recurring_new:${id(31)}`, payload: { action: "confirm", series, changes: {} } } });
   expect(await decideProposals(fresh.context, [id(8)], "reject")).toEqual([{ id: id(8), status: "rejected" }]);
   expect(fresh.calls.map(call => call.name)).toEqual(["review_recurring_series_versions", "agent_proposals"]);
   expect(fresh.calls[0]).toMatchObject({ args: { p_decision: "dismissed", p_run_anchor_id: id(31) } });
+  const stale = fakeContext({
+    rejected: { id: id(10), conflict_key: `recurring_new:${id(31)}:quarterly`, payload: { action: "confirm", series: { ...series, cadence: "quarterly" }, changes: {} } },
+    rpc: { review_recurring_series_versions: { error: { message: "Sources already belong to another cadence" } } },
+  });
+  expect(await decideProposals(stale.context, [id(10)], "reject")).toEqual([{ id: id(10), status: "rejected" }]);
   const price = fakeContext({ rejected: { id: id(9), conflict_key: `recurring_price:${id(32)}`, payload: { action: "confirm", series, changes: { amountMinor: "-1299" } } } });
   await decideProposals(price.context, [id(9)], "reject");
   expect(price.calls.some(call => call.kind === "rpc")).toBe(false);
