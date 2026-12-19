@@ -6,7 +6,8 @@ import { requireWorkspace } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { bulkInput, directedAmount, splitInput, versionedRows } from "@/lib/finance/transaction-input";
-import { createSharedExpensePerson, listSharedExpensePeople } from "@/lib/finance/shared-expenses";
+import { createSharedExpensePerson, listSharedExpensePeople, setExpensePersonAccount } from "@/lib/finance/shared-expenses";
+import { checkedIban } from "@/lib/iban";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
 import { logError } from "@/lib/log";
 import { similarRows } from "./similar";
@@ -251,7 +252,7 @@ export async function clearLink(form: FormData) {
 
 const splitRow = z.object({
   amount: z.string().trim().max(30), categoryId: z.uuid().nullable(), note: z.string().trim().max(500),
-  personId: z.uuid().nullable().optional(), personName: z.string().trim().min(1).max(100).optional(),
+  personId: z.uuid().nullable().optional(), personName: z.string().trim().min(1).max(100).optional(), iban: z.string().trim().max(42).optional(),
 }).strict();
 
 export async function splitTransaction(form: FormData) {
@@ -279,14 +280,17 @@ export async function splitTransaction(form: FormData) {
     const key = name.toLowerCase();
     if (seen.has(key)) throw new Error("Name each person once");
     seen.add(key);
-    return { id: saved?.id, name };
+    if (row.iban && !checkedIban(row.iban)) throw new Error(`Check the IBAN for ${name}`);
+    return { id: saved?.id, name, iban: row.iban };
   });
-  const allocations = await Promise.all(children.map(async (child, index) => {
+  const allocations: ((typeof children)[number] & { person_id?: string })[] = [];
+  for (const [index, child] of children.entries()) {
     const contact = contacts[index];
-    if (!contact) return child;
+    if (!contact) { allocations.push(child); continue; }
     const personId = contact.id ?? (await createSharedExpensePerson(supabase, contact.name)).id;
-    return { ...child, person_id: personId };
-  }));
+    if (contact.iban) await setExpensePersonAccount(supabase, personId, contact.iban);
+    allocations.push({ ...child, person_id: personId });
+  }
   const personIds = allocations.flatMap(child => child.person_id ? [child.person_id] : []);
   const { error } = await supabase.rpc("split_transaction", { p_transaction_id: id, p_expected_version: expectedVersion,
     p_children: allocations, p_request_id: requestId });

@@ -509,5 +509,27 @@ begin
     then raise exception 'Split undo after payback undo wrong'; end if;
   if (select coalesce(sum(applied_minor),0) from public.iou_repayments where workspace_id=workspace and undone_at is null) <> 1500
     then raise exception 'Legacy IOU repayment changed'; end if;
+
+  perform public.set_expense_person_account(ali,'BE68539007547034');
+  perform public.set_expense_person_account(ali,'BE68539007547034');
+  if (select i.person_id from public.organize_identity_aliases a join public.organize_identities i on i.id=a.identity_id where a.workspace_id=workspace and a.alias_type='iban' and a.value='BE68539007547034') is distinct from ali
+    then raise exception 'Typed IBAN not attached to the person'; end if;
+  begin
+    perform public.set_expense_person_account(sara,'BE68539007547034');
+  insert into public.own_account_identifiers(workspace_id,iban,label) values(workspace,'GB82WEST12345698765432','Mine');
+  begin
+    perform public.set_expense_person_account(ali,'GB82WEST12345698765432');
+    raise exception 'Own account attached to a person' using errcode='ZX001';
+  exception when sqlstate '22023' then null; end;
+    raise exception 'One IBAN attached to two people' using errcode='ZX001';
+  exception when sqlstate '22023' then null; end;
+  perform set_config('request.jwt.claim.sub',stranger::text,true);
+  begin
+    perform public.set_expense_person_account(ali,null);
+    raise exception 'Foreign account change accepted' using errcode='ZX001';
+  exception when sqlstate 'P0002' then null; end;
+  perform set_config('request.jwt.claim.sub',actor::text,true);
+  perform public.set_expense_person_account(ali,null);
+  perform public.set_expense_person_account(sara,'BE68539007547034');
 end;
 $$;

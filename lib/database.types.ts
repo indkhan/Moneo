@@ -3413,6 +3413,9 @@ isOneToOne: false
 "save_workspace_preferences":
 { Args: { "p_display_currency": string,"p_preferences": Json,"p_workspace_id": string }; Returns: undefined
                            },
+"set_expense_person_account":
+{ Args: { "p_iban": string,"p_person": string }; Returns: undefined
+                           },
 "set_goal_allocation":
 { Args: { "p_account_id": string,"p_amount_minor": number,"p_goal_id": string }; Returns: {
               "account_id": string,

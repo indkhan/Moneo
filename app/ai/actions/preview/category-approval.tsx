@@ -12,7 +12,7 @@ export function CategoryApproval({ rows, category, names, requestId, locale }: {
   const targets = rows.filter(row => selected.includes(row.id));
   const totals = new Map<string, bigint>();
   for (const row of targets) totals.set(row.currency_code, (totals.get(row.currency_code) ?? 0n) + BigInt(row.amount_minor));
-  return <SafeForm action={bulkEditTransactionsSafely} className="space-y-4">
+  return <SafeForm action={bulkEditTransactionsSafely} className="flex flex-col gap-4">
     <input type="hidden" name="rows" value={JSON.stringify(targets.map(row => ({ id: row.id, version: row.version })))} />
     <input type="hidden" name="requestId" value={requestId} />
     <input type="hidden" name="query" value={new URLSearchParams({ category: category.id, applied: String(targets.length) }).toString()} />
@@ -26,6 +26,6 @@ export function CategoryApproval({ rows, category, names, requestId, locale }: {
       </label></li>)}</ul>
     <p aria-live="polite" className="text-sm">{targets.length} selected{totals.size > 0 && <>, net {[...totals].map(([currency, amount]) => formatMoney(amount.toString(), currency, locale)).join(" · ")}. Separate currencies stay separate</>}.</p>
     <p className="text-sm text-muted-foreground">Amounts, currencies, source records and links stay as they are. You can undo this batch from Transactions.</p>
-    <button disabled={!targets.length} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">Apply to {targets.length} {targets.length === 1 ? "transaction" : "transactions"}</button>
+    <button disabled={!targets.length} className="min-h-10 self-start rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50">Apply to {targets.length} {targets.length === 1 ? "transaction" : "transactions"}</button>
   </SafeForm>;
 }
