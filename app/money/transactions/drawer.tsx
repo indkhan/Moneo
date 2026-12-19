@@ -18,8 +18,8 @@ const LINK_COLUMNS = "id, version, description, posted_on, amount_minor::text, c
 
 function escapeLike(value: string) { return value.replace(/[%_]/g, "\\$&"); }
 
-export async function TransactionDrawer({ id, query, linkSearch, accountNames, categories, merchants }: {
-  id: string; query: string; linkSearch: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[];
+export async function TransactionDrawer({ id, query, linkSearch, linkPanel, accountNames, categories, merchants }: {
+  id: string; query: string; linkSearch: string; linkPanel?: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[];
 }) {
   const { supabase, workspace } = await requireWorkspace();
   const money = (amount: string | bigint, currency: string) => formatMoney(amount, currency, workspace.locale);
@@ -75,7 +75,7 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
   const originals = (sources.data ?? []).flatMap(source => [source.source_transactions].flat().filter(Boolean)) as { import_id: string; row_number: number }[];
   const canSplit = selected.kind === "ordinary" && selected.status === "posted" && !selected.review_reasons?.length && !selected.transfer_id && !selected.refund_of_id && !inboundRefunds.data?.length && !inboundTransfer.data?.length;
 
-  const search = <form method="get" className="flex gap-2">{[...new URLSearchParams(query)].filter(([key]) => key !== "transaction" && key !== "linkSearch").map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}{hidden("transaction", selected.id)}<input name="linkSearch" defaultValue={linkSearch} maxLength={200} aria-label="Find the other side by description" placeholder="Search by description" className={`${control} flex-1`} /><button className={outlineButton}>Search</button></form>;
+  const search = (panel: string) => <form method="get" className="flex gap-2">{hidden("linkPanel", panel)}{[...new URLSearchParams(query)].filter(([key]) => key !== "transaction" && key !== "linkSearch" && key !== "linkPanel").map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}{hidden("transaction", selected.id)}<input name="linkSearch" defaultValue={linkSearch} maxLength={200} aria-label="Find the other side by description" placeholder="Search by description" className={`${control} flex-1`} /><button className={outlineButton}>Search</button></form>;
 
   return <aside aria-label="Transaction details" className="fixed inset-y-0 right-0 z-50 w-full max-w-lg overflow-y-auto border-l border-border bg-card shadow-2xl">
     <FocusOnOpen label={`Details for ${selected.description}`} />
@@ -138,9 +138,9 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
             {fees.data?.length ? <ul className="space-y-1 text-muted-foreground">{fees.data.map(fee => <li key={fee.transaction_id} className="flex justify-between gap-3"><span className="min-w-0">{fee.treatment === "included" ? "Fee inside the amount" : "Fee charged on top"} · {fee.note}</span><span className="shrink-0 font-mono tabular-nums">{money(fee.fee_minor, fee.transaction_id === selected.id ? selected.currency_code : counterpart.data?.currency_code ?? selected.currency_code)}</span></li>)}</ul> : null}
             {receipt.data.fx_evidence ? <details><summary className="cursor-pointer text-muted-foreground">Exchange rate used</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(receipt.data.fx_evidence, null, 2)}</pre></details> : null}
             <SafeForm action={undoVerifiedLinkSafely}>{hidden("id", selected.id)}{hidden("linkId", receipt.data.id)}{hidden("query", query)}{hidden("rows", versionRows)}<button className={`${ghostButton} -ml-3`}>Undo verified link</button></SafeForm>
-          </div> : <LinkChoices initiallyOpen={Boolean(linkSearch)} options={[
-            ...(canLinkTransfer ? [{ key: "transfer", label: "Link transfer", panel: <>{search}<VerifiedLinkEditor locale={workspace.locale} operation="transfer" primary={selected} candidates={(transferCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} /></> }] : []),
-            ...(canLinkRefund ? [{ key: "refund", label: "Link refund", panel: <>{search}<VerifiedLinkEditor locale={workspace.locale} operation="refund" primary={selected} candidates={(refundCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} />
+          </div> : <LinkChoices initial={linkPanel ?? (linkSearch ? canLinkTransfer ? "transfer" : "refund" : undefined)} options={[
+            ...(canLinkTransfer ? [{ key: "transfer", label: "Link transfer", panel: <>{search("transfer")}<VerifiedLinkEditor locale={workspace.locale} operation="transfer" primary={selected} candidates={(transferCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} /></> }] : []),
+            ...(canLinkRefund ? [{ key: "refund", label: "Link refund", panel: <>{search("refund")}<VerifiedLinkEditor locale={workspace.locale} operation="refund" primary={selected} candidates={(refundCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} />
               <SafeForm action={markRefundSafely}>{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className={quietLink}>Mark as a refund without a purchase</button></SafeForm></> }] : []),
             ...(untrackedOwn.data?.length ? [{ key: "own", label: "My other account", panel: <SafeForm action={markOwnAccountTransferSafely} className="flex flex-col gap-3">{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}
               <label className={fieldLabel}>{amount < 0n ? "Moved to" : "Moved from"} (not tracked in Moneo)<select name="identifierId" required className={`${control} w-full`}>{untrackedOwn.data.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
