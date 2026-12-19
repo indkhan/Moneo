@@ -67,7 +67,7 @@ test("archiving an account with money asks what happened to it, and moving it ke
   await article.getByRole("button", { name: `Archive ${name}`, exact: true }).click();
   await expect(article.getByText(/still holds €250.00. What happens to it\?/)).toBeVisible();
   await shot(page, "accounts-archive-question");
-  await article.getByRole("radio", { name: "I moved it to another of my accounts" }).check();
+  await article.getByRole("radio", { name: "Moved to another account" }).check();
   await article.getByRole("combobox").last().selectOption({ label: target });
   await article.getByRole("button", { name: "Archive account", exact: true }).click();
   await expect(page.getByRole("region", { name: "Archived accounts" }).getByRole("textbox", { name: `Name of ${name}`, exact: true })).toBeVisible({ timeout: 30_000 });
@@ -100,7 +100,7 @@ test("archiving as cash makes a Cash account holding the money, and gone records
   const cashName = `Going to cash ${suffix}`, goneName = `Gone bank ${suffix}`;
   const toCash = await seedAccount(workspace, cashName, 12000), gone = await seedAccount(workspace, goneName, 3400);
 
-  await archive(page, cashName, "I took it out as cash");
+  await archive(page, cashName, "Took it out as cash");
   const [cash] = await db`select id from public.accounts where workspace_id=${workspace} and type='cash' and archived_at is null`;
   expect(await db`select amount_minor::text,kind,transfer_id is not null linked from public.transactions where account_id in (${toCash},${cash.id}) order by amount_minor`)
     .toEqual([{ amount_minor: "-12000", kind: "transfer", linked: true }, { amount_minor: "12000", kind: "transfer", linked: true }]);
@@ -207,7 +207,7 @@ test("archiving into a bank-synced account adds only the outgoing row, and the b
     const card = page.getByRole("article", { name, exact: true });
     await card.getByText("More", { exact: true }).click();
     await card.getByRole("button", { name: `Archive ${name}`, exact: true }).click();
-    await card.getByRole("radio", { name: "I moved it to another of my accounts" }).check();
+    await card.getByRole("radio", { name: "Moved to another account" }).check();
     await card.getByRole("combobox").last().selectOption({ label: target });
     await expect(card).toContainText("Your bank's own row completes the transfer");
     await card.getByRole("button", { name: "Archive account", exact: true }).click();

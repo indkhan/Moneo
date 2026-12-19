@@ -138,7 +138,7 @@ async function WealthContent({ context, params }: { context: Awaited<ReturnType<
 
     {lentGroups.length > 0 && <LentToPeople groups={lentGroups} allocations={sharedAllocations} questions={paybackQuestions} people={sharedPeople} accounts={personAccounts} shares={sharedShares} locale={workspace.locale} />}
 
-    <section aria-label="Add wealth" className="flex flex-wrap gap-2">{sections.map(([kind, title]) => <details key={kind} className="group rounded-lg border border-border bg-card open:basis-full open:p-5"><summary className="cursor-pointer px-3 py-1.5 text-sm font-medium group-open:p-0">Add {kind === "holding" ? "investment" : kind}<span className="sr-only"> ({title})</span></summary><WealthForm kind={kind} {...choices} /></details>)}</section>
+    <section aria-label="Add wealth" className="flex flex-wrap gap-2">{sections.map(([kind, title]) => <details key={kind} className="group rounded-3xl border border-input bg-card open:basis-full open:rounded-xl open:border-border open:p-5"><summary className="flex min-h-10 cursor-pointer list-none items-center px-4 text-sm font-medium group-open:min-h-0 group-open:px-0">+ Add {kind === "holding" ? "investment" : kind}<span className="sr-only"> ({title})</span></summary><WealthForm kind={kind} {...choices} /></details>)}</section>
 
     {sections.map(([kind, title]) => {
       const rows = active.filter(item => item.kind === kind && !scalableIds.has(item.id));
@@ -156,7 +156,7 @@ async function WealthContent({ context, params }: { context: Awaited<ReturnType<
               return <p className={`text-xs ${gain > 0n ? "text-success" : gain < 0n ? "text-danger" : "text-muted-foreground"}`}>{gain > 0n ? "+" : ""}{formatMoney(gain, item.currency_code)}{cost > 0n ? ` (${gain > 0n ? "+" : ""}${(Number(gain * 10000n / cost) / 100).toFixed(1)}%)` : ""} since bought for {formatMoney(cost, item.currency_code)}</p>; })()}
             {item.kind === "debt" && (payments === null ? <p className="text-xs text-warning">Update the next repayment date and principal to project payments.</p> : payments.length > 0 && <ul className="space-y-0.5 text-xs text-muted-foreground">{payments.slice(0, 3).map(payment => <li key={payment.date}>{payment.date}: {formatMoney(payment.paymentMinor, item.currency_code)} payment, {formatMoney(payment.interestMinor, item.currency_code)} assumed interest, {formatMoney(payment.remainingMinor, item.currency_code)} left</li>)}</ul>)}
             <div className="flex flex-wrap items-start gap-4">
-              <details className="min-w-0 flex-1"><summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Edit valuation and details</summary><WealthForm kind={item.kind} item={item} {...choices} /></details>
+              <details className="min-w-0 flex-1 open:basis-full"><summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Edit</summary><WealthForm kind={item.kind} item={item} {...choices} /></details>
               <SafeForm action={removeWealthItemSafely}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="version" value={item.version} /><input type="hidden" name="requestId" value={crypto.randomUUID()} /><button aria-label={`Remove ${item.name} (keep history)`} className="min-h-11 text-sm text-muted-foreground hover:text-foreground">Remove</button></SafeForm>
             </div>
           </article>;

@@ -54,16 +54,14 @@ export default async function CurrencyPage({ searchParams }: { searchParams?: Pr
       <header>
         <p className="eyebrow"><Link href="/plan" className="hover:text-foreground">Plan</Link> · display and exchange rates</p>
         <h1 className="mt-1 page-title">Currency</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Choose how amounts are shown. Your original transactions and balances are never changed.
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Changes how amounts are shown, never your records.</p>
       </header>
       {params.saved === "rate" && <p role="status" className="text-sm font-medium">Rate saved.</p>}
       {params.saved === "display" && <p role="status" className="text-sm font-medium">Display currency is {display}.</p>}
 
       <section className={card}>
         <h2 className="text-sm font-medium">Display currency</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Currently {display}. Search by name or code.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Now {display}</p>
         <SafeForm action={setDisplayCurrencySafely} className="mt-4 flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-sm font-medium">Currency
             <CurrencySelect name="currency" label="Display currency" defaultValue={display} locale={workspace.locale} />
@@ -74,8 +72,7 @@ export default async function CurrencyPage({ searchParams }: { searchParams?: Pr
 
       <section id="add-rate" className={`${card} scroll-mt-24`}>
         <h2 className="text-sm font-medium">Manual FX rate</h2>
-        <p className="mt-1 text-sm text-muted-foreground">How many units of the second currency you get for 1 unit of the first. Balances use the latest rate on or before their date. Spending reports need a rate for the exact day. Missing rates stay unavailable, never zero.</p>
-        <p className="mt-1 text-sm text-muted-foreground">Results round to the second currency&apos;s smallest unit. Bank fees and spreads are only included if the rate you enter includes them.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Balances use the latest rate up to their date; spending needs the exact day. Bank fees count only if your rate includes them.</p>
         {foreign.length === 0 && <p className="mt-3 text-sm">All your accounts use {display}, so you do not need a rate.</p>}
         {missing.length > 0 && <ul className="mt-3 space-y-1 text-sm">{missing.map(currency => <li key={currency}>No {currency} to {display} rate saved yet. <Link href={`/plan/currency?from=${currency}&to=${display}#add-rate`} className="font-medium text-brand underline">Add this rate</Link></li>)}</ul>}
         <SafeForm action={addFxRateSafely} className="mt-4">
@@ -102,7 +99,7 @@ export default async function CurrencyPage({ searchParams }: { searchParams?: Pr
 
       <section className={card}>
         <h2 className="text-sm font-medium">Accounts</h2>
-        <p className="mt-1 text-sm text-muted-foreground">An account keeps the currency it was opened in. The display currency only changes how totals are shown.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Each keeps its own currency.</p>
         {!accounts?.length && <p className="mt-3 text-sm text-muted-foreground"><Link href="/money/accounts" className="text-brand underline">Add an account</Link> to start.</p>}
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {accounts?.map((account) => (

@@ -46,7 +46,7 @@ export function AccountHeadroom({ input, params, names, locale, result }: {
       <label className="grid gap-1 text-sm font-medium">Funding date<input type="date" name="fundingDate" defaultValue={params.fundingDate ?? ""} className={field} /></label>
       <label className="grid gap-1 text-sm font-medium">Funding amount ({input.currencyCode})<input name="funding" inputMode="decimal" placeholder="0.00" defaultValue={params.funding ?? ""} className={field} /></label>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">No automatic transfer from another account. Funding here is only a what-if; your real balances do not change. Press Evaluate account to apply it.</p>
+        <p className="mt-2 text-xs text-muted-foreground">What-if only; real balances don’t change. Press Evaluate account to apply.</p>
       </details>
     </form>
     {fundingError && <p role="alert" className="text-sm text-foreground font-medium">Funding was not applied: {fundingError}</p>}
