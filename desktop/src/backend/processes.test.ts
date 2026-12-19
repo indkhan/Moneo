@@ -28,3 +28,15 @@ it("starts file storage a second time when the first start fails, and reports a 
   await expect(startWithOneRetry(broken, async () => {})).rejects.toThrow("still down");
   expect(broken).toHaveBeenCalledTimes(2);
 });
+
+it("keeps a chosen port from other programs until Moneo's own service takes it", async () => {
+  const { holdPort, portIsFree } = await import("./processes");
+  const held = await holdPort(0);
+  try {
+    expect(await portIsFree(held.port)).toBe(false);
+    const other = await holdPort(held.port);
+    expect(other.port).not.toBe(held.port);
+    await other.release();
+  } finally { await held.release(); }
+  expect(await portIsFree(held.port)).toBe(true);
+});

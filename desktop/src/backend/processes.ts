@@ -86,6 +86,26 @@ export function freePort() {
   });
 }
 
+export type HeldPort = { port: number; release(): Promise<void> };
+
+function holdExactPort(port: number) {
+  return new Promise<HeldPort>((resolve, reject) => {
+    const server = net.createServer(socket => socket.destroy());
+    server.once("error", reject);
+    server.listen({ host: "127.0.0.1", port, exclusive: true }, () => {
+      server.unref();
+      resolve({
+        port: (server.address() as net.AddressInfo).port,
+        release: () => new Promise(done => { server.close(() => done()); }),
+      });
+    });
+  });
+}
+
+export function holdPort(preferred: number) {
+  return holdExactPort(preferred).catch(() => holdExactPort(0));
+}
+
 export async function preferredPort(port: number) {
   return (await portIsFree(port)) ? port : freePort();
 }

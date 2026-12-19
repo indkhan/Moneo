@@ -7,7 +7,7 @@ import { newConfig, readConfig, writeConfig, type Config } from "./config";
 import { startGateway } from "./gateway";
 import { applyMigrations, bootstrap, bootstrapFiles, bundledMigrations, connect, createOwner, migrationState, revokeMigrationOwners } from "./migrations";
 import { bundledMajor, checkMajor, initCluster, isInitialized, recoverStalePid, runningPid, startCluster, stopCluster, type Cluster } from "./postgres";
-import { defaultFork, exe, freePort, httpOk, isAlive, openLog, PidFile, pipeTo, platformKey, preferredPort, spawnService, startWithOneRetry, waitFor, type ForkFn, type ForkedProcess } from "./processes";
+import { defaultFork, exe, freePort, holdPort, httpOk, isAlive, openLog, PidFile, pipeTo, platformKey, preferredPort, spawnService, startWithOneRetry, waitFor, type ForkFn, type ForkedProcess } from "./processes";
 
 export type { ForkFn, ForkedProcess } from "./processes";
 export type BackendPaths = { resources: string; home: string };
@@ -132,8 +132,9 @@ export async function startBackend(paths: BackendPaths, progress: Progress, opti
   await pids.killStale([l.backend, l.storageApi], note);
   const cluster: Cluster = { bin: l.pgBin, data: l.data, logs: path.join(l.logs, "postgres"), port: config.ports.db, password: secrets.POSTGRES_PASSWORD };
   if (!fresh) await recoverStalePid(cluster, note);
-  config.ports.db = cluster.port = await preferredPort(config.ports.db);
-  config.ports.api = await preferredPort(config.ports.api);
+  const dbPort = await holdPort(config.ports.db), apiPort = await holdPort(config.ports.api);
+  config.ports.db = cluster.port = dbPort.port;
+  config.ports.api = apiPort.port;
   await writeConfig(l.configFile, config);
   const apiUrl = `http://127.0.0.1:${config.ports.api}`;
   const dbUrl = (user: string) => `postgresql://${user}:${encodeURIComponent(secrets.POSTGRES_PASSWORD)}@127.0.0.1:${cluster.port}/postgres`;
@@ -165,6 +166,7 @@ export async function startBackend(paths: BackendPaths, progress: Progress, opti
     await Promise.all(dbs.splice(0).map(db => db.end({ timeout: 5 }).catch(() => {})));
     for (const service of services.splice(0).reverse()) await service.stop().catch(error => note(`Stopping ${service.name}: ${error.message}`));
     await gateway?.close();
+    await Promise.all([dbPort.release(), apiPort.release()]);
     await stopCluster(cluster).catch(error => note(`Stopping PostgreSQL: ${error.message}`));
     await fs.rm(l.pids, { force: true });
     note("Backend stopped");
@@ -176,6 +178,7 @@ export async function startBackend(paths: BackendPaths, progress: Progress, opti
     const postmaster = await step("database", fresh ? "Creating the database" : "Starting the database", async () => {
       if (fresh) await initCluster(cluster, paths.home);
       else await checkMajor(cluster, versions.postgres);
+      await dbPort.release();
       return startCluster(cluster, note);
     });
     monitor = setInterval(() => {
@@ -303,7 +306,8 @@ export async function startBackend(paths: BackendPaths, progress: Progress, opti
       ...(storageBeforeApp ? [storageReady] : []),
     ]);
 
-    gateway = await step("gateway", "Connecting the services", () => startGateway(config.ports.api, { auth: authPort, rest: restPort, storage: storagePort }, note));
+    await apiPort.release();
+    gateway = await step("gateway", "Connecting the services", () => startGateway(apiPort.port, { auth: authPort, rest: restPort, storage: storagePort }, note));
 
     const applied = await step("migrate", "Updating the database", () => applyMigrations(admin, owner, l.migrations, state.pending, note));
     if (applied) {

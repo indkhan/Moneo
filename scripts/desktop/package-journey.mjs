@@ -143,7 +143,7 @@ try {
   const addAccount = async choice => {
     await page.goto(`${origin}/money/accounts`, { waitUntil: "domcontentloaded" });
     await page.getByText("Add account", { exact: true }).click();
-    await page.getByRole("button", { name: new RegExp(`^${choice}`) }).click();
+    await page.getByRole("button", { name: new RegExp(`^${choice} `) }).click();
   };
   await addAccount("Connect Scalable");
   const mockScalableUrl = "https://example.com/moneo-qa-scalable-authorize";
