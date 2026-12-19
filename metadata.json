@@ -1,0 +1,50 @@
+{
+  "cli_version": "0.12.1",
+  "checkpoint_id": "01MA7WFC4Q5GZVK1YN0DP1HRRC",
+  "strategy": "manual-commit",
+  "branch": "t3/simplify-transaction-sharing-ui",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "app/money/shared-expenses/payback-review.tsx",
+    "app/money/shared-expenses/share-view.test.ts",
+    "app/money/shared-expenses/share-view.ts",
+    "app/money/transactions/drawer.tsx",
+    "app/money/transactions/ledger.test.tsx",
+    "app/money/transactions/people-split.tsx",
+    "app/money/transactions/split-editor.tsx",
+    "app/money/wealth/page.test.tsx",
+    "app/money/wealth/page.tsx",
+    "e2e/shared-expenses.gated.spec.ts",
+    "lib/ai/shared-split.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 72,
+    "cache_creation_tokens": 178196,
+    "cache_read_tokens": 4789694,
+    "output_tokens": 18150,
+    "api_call_count": 36
+  },
+  "redaction": {
+    "replacements": 119,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 118,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
