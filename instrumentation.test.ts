@@ -5,9 +5,11 @@ import { DESKTOP_BACKEND_READY } from "./instrumentation-node";
 import { createServer, type AddressInfo } from "node:net";
 import { getAllPorts } from "@workflow/utils/get-port";
 const startWorld = vi.hoisted(() => vi.fn(async () => {}));
+const resumeRuns = vi.hoisted(() => vi.fn(async () => {}));
 const startScheduler = vi.hoisted(() => vi.fn());
 const startBankReturnListener = vi.hoisted(() => vi.fn());
 vi.mock("workflow/runtime", () => ({ getWorld: () => ({ start: startWorld }) }));
+vi.mock("@/lib/workflow-recovery", () => ({ resumeRunsCreatedBefore: resumeRuns }));
 vi.mock("@/lib/scheduler", () => ({ startScheduler }));
 vi.mock("@/lib/bank/return-listener", () => ({ startBankReturnListener }));
 
@@ -60,6 +62,7 @@ it("holds background work in the desktop app until its backend is ready, so reco
     desktop.emit("message", { data: DESKTOP_BACKEND_READY });
     desktop.emit("message", { data: DESKTOP_BACKEND_READY });
     await vi.waitFor(() => expect(startBankReturnListener).toHaveBeenCalledTimes(1));
+    expect(resumeRuns).toHaveBeenCalledTimes(1);
     expect(startWorld).toHaveBeenCalledTimes(1);
     expect(startScheduler).toHaveBeenCalledTimes(1);
   } finally { Reflect.deleteProperty(process, "parentPort"); }
