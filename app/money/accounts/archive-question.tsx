@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { archiveWithAnswer } from "./actions";
-import { chip, control, outlineButton, primaryButton } from "@/components/form-styles";
+import { chip, chipInput, control, outlineButton, primaryButton } from "@/components/form-styles";
 
 type Target = { id: string; name: string; type?: string; bankSynced?: boolean };
 
@@ -13,7 +13,7 @@ export function ArchiveQuestion({ account, amount, targets, requestId, onCancel 
   const toBank = outcome === "moved" && targets.find(target => target.id === targetId)?.bankSynced;
   const cash = targets.filter(target => target.type === "cash");
   const choices = outcome === "moved" ? targets : outcome === "cash" && cash.length > 1 ? cash : [];
-  const choice = (value: "moved" | "cash" | "gone", label: string, disabled = false) => <label className={`${chip(outcome === value)} ${disabled ? "cursor-not-allowed opacity-50" : ""}`}><input type="radio" name="outcome" value={value} disabled={disabled} checked={outcome === value} onChange={() => setOutcome(value)} className="sr-only" />{label}</label>;
+  const choice = (value: "moved" | "cash" | "gone", label: string, disabled = false) => <label className={`${chip(outcome === value)} ${disabled ? "cursor-not-allowed opacity-50" : ""}`}><input type="radio" name="outcome" value={value} disabled={disabled} checked={outcome === value} onChange={() => setOutcome(value)} className={chipInput} />{label}</label>;
   return <form action={action} className="mt-2 flex basis-full flex-col gap-3 rounded-xl border border-border bg-card p-4 text-sm">
     <input type="hidden" name="accountId" value={account.id} /><input type="hidden" name="version" value={account.version} /><input type="hidden" name="requestId" value={requestId} />
     <fieldset className="space-y-2"><legend className="mb-2 font-medium">{account.name} still holds {amount}. What happens to it?</legend>

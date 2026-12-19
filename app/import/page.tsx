@@ -8,7 +8,7 @@ import type { ImportMapping, SourceRow, WorkbookScope } from "@/lib/import/csv";
 import { WorkbookScopeReview, type WorkbookSheet } from "./workbook-scope";
 import { formatMoney } from "@/lib/finance/format";
 import { PhoneCollapse } from "@/components/phone-collapse";
-import { chip } from "@/components/form-styles";
+import { chip, chipInput } from "@/components/form-styles";
 
 type Preview = {
   accountName: string;
@@ -478,8 +478,8 @@ export default function ImportPage() {
         </div>
         <fieldset className="space-y-3"><legend className="text-sm font-medium">How does your file show amounts?</legend>
           <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <label className={chip(!splitAmounts)}><input type="radio" className="sr-only" name="amount-layout" checked={!splitAmounts} onChange={() => { setSplitAmounts(false); edit({ debitColumn: undefined, creditColumn: undefined }); }} />One column, like -12.50 or 12.50</label>
-            <label className={chip(splitAmounts)}><input type="radio" className="sr-only" name="amount-layout" checked={splitAmounts} onChange={() => { setSplitAmounts(true); edit({ amountColumn: undefined }); }} />Two columns, money out and money in</label>
+            <label className={chip(!splitAmounts)}><input type="radio" className={chipInput} name="amount-layout" checked={!splitAmounts} onChange={() => { setSplitAmounts(false); edit({ debitColumn: undefined, creditColumn: undefined }); }} />One column, like -12.50 or 12.50</label>
+            <label className={chip(splitAmounts)}><input type="radio" className={chipInput} name="amount-layout" checked={splitAmounts} onChange={() => { setSplitAmounts(true); edit({ amountColumn: undefined }); }} />Two columns, money out and money in</label>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             {splitAmounts ? <>{chooseColumn("Money out", "debitColumn")}{chooseColumn("Money in", "creditColumn")}</> : <>
