@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { bulkInput, directedAmount, splitInput, versionedRows } from "@/lib/finance/transaction-input";
 import { createSharedExpensePerson, listSharedExpensePeople, setExpensePersonAccount } from "@/lib/finance/shared-expenses";
-import { normalizeIban } from "@/lib/iban";
+import { checkedIban } from "@/lib/iban";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
 import { logError } from "@/lib/log";
 import { similarRows } from "./similar";
@@ -280,7 +280,7 @@ export async function splitTransaction(form: FormData) {
     const key = name.toLowerCase();
     if (seen.has(key)) throw new Error("Name each person once");
     seen.add(key);
-    if (row.iban && !normalizeIban(row.iban)) throw new Error(`Check the IBAN for ${name}`);
+    if (row.iban && !checkedIban(row.iban)) throw new Error(`Check the IBAN for ${name}`);
     return { id: saved?.id, name, iban: row.iban };
   });
   const allocations: ((typeof children)[number] & { person_id?: string })[] = [];

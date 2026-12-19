@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeIban } from "@/lib/iban";
+import { checkedIban } from "@/lib/iban";
 import { allPages } from "@/lib/all-pages";
 import type { Db, ReadonlyDb } from "@/lib/database";
 import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackDecision, SharedPaybackReview, SharedPaybackSuggestion, SharedPeopleMovement } from "./shared-expense-types";
@@ -55,7 +55,7 @@ export async function listExpensePersonAccounts(db: ReadonlyDb, workspaceId: str
 }
 
 export async function setExpensePersonAccount(db: Db, personId: string, iban: string | null): Promise<void> {
-  const value = iban === null ? null : normalizeIban(iban);
+  const value = iban === null ? null : checkedIban(iban);
   if (iban !== null && !value) throw new Error("Check the IBAN");
   const { error } = await db.rpc("set_expense_person_account", { p_person: z.uuid().parse(personId), p_iban: value as string });
   if (error) throw new Error(error.message);

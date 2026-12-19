@@ -15,6 +15,7 @@ begin
   end if;
   if p_iban !~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{8,30}$' then raise exception 'Check the IBAN' using errcode='22023'; end if;
   if exists(select 1 from public.own_account_identifiers where workspace_id = v_person.workspace_id and iban = p_iban)
+    or exists(select 1 from public.bank_connection_accounts where workspace_id = v_person.workspace_id and upper(replace(iban,' ','')) = p_iban)
     then raise exception 'That IBAN is one of your own accounts' using errcode='22023'; end if;
   select i.* into v_identity from public.organize_identity_aliases a join public.organize_identities i on i.id = a.identity_id
     where a.workspace_id = v_person.workspace_id and a.alias_type = 'iban' and a.value = p_iban for update of i;

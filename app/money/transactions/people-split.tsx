@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { SafeForm } from "@/components/safe-form";
 import { splitTransactionSafely } from "./actions";
+import { forgetPersonAccountSafely } from "../shared-expenses/actions";
 import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { formatMoney as formatCurrency } from "@/lib/finance/format";
 import type { ExpensePerson } from "@/lib/finance/shared-expense-types";
@@ -23,7 +24,13 @@ export function PeopleSplit({ id, version, amountMinor, currency, categories, qu
   const [shareMode, setShareMode] = useState<"even" | "exact">("even");
   const [meCategoryId, setMeCategoryId] = useState(currentCategoryId ?? "");
   const [extraCategories, setExtraCategories] = useState<{ amount: string; categoryId: string | null }[]>([]);
+  const [forgetError, setForgetError] = useState<string>();
   const total = absMinor(amountMinor);
+  const forget = (personId: string) => startTransition(async () => {
+    const form = new FormData();
+    form.set("personId", personId);
+    setForgetError((await forgetPersonAccountSafely({}, form)).error);
+  });
 
   let built: ReturnType<typeof buildPeopleSplit> | null = null;
   let buildError: string | null = null;
@@ -92,7 +99,10 @@ export function PeopleSplit({ id, version, amountMinor, currency, categories, qu
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{participant.name}</span>
           {participant.personId && accounts[participant.personId]
-            ? <span className="block font-mono text-xs text-muted-foreground">{accounts[participant.personId]}</span>
+            ? <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="font-mono">{accounts[participant.personId]}</span>
+                <button type="button" aria-label={`Forget ${participant.name}’s account`} onClick={() => forget(participant.personId ?? "")} className="underline-offset-2 hover:text-foreground hover:underline">Forget</button>
+              </span>
             : <input aria-label={`IBAN for ${participant.name}`} value={participant.iban ?? ""} maxLength={42} autoComplete="off" placeholder="IBAN (optional)" onChange={event => patch(index, { iban: event.target.value })} className="w-full max-w-64 rounded bg-transparent py-0.5 font-mono text-xs placeholder:font-sans focus-visible:outline-2 focus-visible:outline-brand" />}
         </span>
         {shareMode === "exact"
@@ -114,6 +124,7 @@ export function PeopleSplit({ id, version, amountMinor, currency, categories, qu
     </div>
 
     {showError && <p role="alert" className="text-sm text-danger">{buildError}</p>}
+    {forgetError && <p role="alert" className="text-sm text-danger">{forgetError}</p>}
 
     <div className="flex flex-wrap items-center gap-3">
       <button disabled={!built} className={primaryButton}>{participants.length ? label : "Split"}</button>
