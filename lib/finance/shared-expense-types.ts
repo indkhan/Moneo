@@ -13,6 +13,10 @@ export type SharedExpenseShare = {
   openMinor: string;
 };
 
+export type PersonLoan = Omit<SharedExpenseShare, "transactionId" | "transactionVersion"> & { loanVersion: number; valuedOn: string };
+export type PersonLine = SharedExpenseShare | PersonLoan;
+export const isLoanLine = (line: PersonLine): line is PersonLoan => "loanVersion" in line;
+
 export type SharedPaybackReview = {
   paymentId: string;
   paymentVersion: number;
@@ -38,6 +42,9 @@ export type SharedPaybackAllocation = {
   postedOn: string;
 };
 
+export type LoanRepayment = SharedPaybackAllocation & { wealthEventId: string; loanVersion: number };
+export const isLoanRepayment = (link: SharedPaybackAllocation | LoanRepayment): link is LoanRepayment => "wealthEventId" in link;
+
 export type SharedPaybackDecision = {
   paymentId: string;
   paymentVersion: number;
@@ -46,6 +53,7 @@ export type SharedPaybackDecision = {
   | {
       kind: "confirm";
       shares: { shareId: string; transactionVersion: number; amountMinor: string }[];
+      loans?: { itemId: string; amountMinor: string }[];
       payerPersonId?: string;
       rememberSenderAs?: string;
     }

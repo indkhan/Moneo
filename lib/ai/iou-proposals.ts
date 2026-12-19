@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
 import { minorDigits } from "@/lib/finance/fx";
-import { iouCreateSchema, loadCountedRepayments, repaymentMatches, type IouItem } from "@/lib/finance/iou";
+import { iouCreateSchema } from "@/lib/finance/iou";
 import { wealthAmount } from "@/lib/finance/wealth";
 
 type Context = { supabase: SupabaseClient; workspace: { id: string; timezone: string; locale: string }; chatRequestId?: string };
@@ -42,42 +42,9 @@ export async function proposeIou({ supabase, workspace, chatRequestId }: Context
   return { proposalId: data.id as string, title: sentence(payload.direction, payload.person, formatted), replaced };
 }
 
-export async function proposeRepayments({ supabase, workspace, chatRequestId }: Context) {
-  const { data: rows, error } = await supabase.from("wealth_items").select("id, kind, name, currency_code, amount_minor::text, as_of, version, removed_at, linked_account_id")
-    .eq("workspace_id", workspace.id).is("removed_at", null).is("linked_account_id", null).in("kind", ["asset", "debt"]).limit(1000);
-  if (error) throw new Error(error.message);
-  const items = (rows ?? []) as IouItem[];
-  if (!items.length) return [];
-  const since = items.reduce((min, item) => item.as_of < min ? item.as_of : min, items[0].as_of);
-  const recent = await supabase.from("transactions").select("id, description, amount_minor::text, currency_code, posted_on").eq("workspace_id", workspace.id).eq("status", "posted")
-    .gte("posted_on", since).order("posted_on", { ascending: false }).limit(2000);
-  if (recent.error) throw new Error(recent.error.message);
-  const matches = repaymentMatches(items, recent.data ?? [], await loadCountedRepayments(supabase, workspace.id));
-  if (!matches.length) return [];
-  const keys = matches.map(match => `iou_settle:${match.itemId}:${match.transactionId}`);
-  const known = await supabase.from("agent_proposals").select("conflict_key").eq("workspace_id", workspace.id).is("run_id", null).in("conflict_key", keys);
-  if (known.error) throw new Error(known.error.message);
-  const seen = new Set((known.data ?? []).map(row => row.conflict_key));
-  const byTransaction = new Map((recent.data ?? []).map(transaction => [transaction.id, transaction]));
-  const fresh = matches.flatMap((match, index) => {
-    const transaction = byTransaction.get(match.transactionId)!, item = items.find(candidate => candidate.id === match.itemId)!;
-    if (seen.has(keys[index])) return [];
-    const applied = formatMoney(match.appliedMinor, item.currency_code, workspace.locale), owed = formatMoney(match.owedMinor, item.currency_code, workspace.locale);
-    return [{ workspace_id: workspace.id, agent: "chat", kind: "iou_settle", ...(chatRequestId ? { chat_request_id: chatRequestId } : {}),  conflict_key: keys[index], confidence: match.appliedMinor === match.owedMinor ? 90 : 70,
-      title: (match.direction === "lent" ? `${match.person} paid you ${applied}` : `You paid ${match.person} ${applied}`).slice(0, 200),
-      detail: `“${transaction.description}” on ${transaction.posted_on}. Counting it against ${owed} still ${match.direction === "lent" ? "owed to you" : "owed by you"}.`,
-      evidence: { facts: [], transactions: [{ id: transaction.id, date: transaction.posted_on, description: transaction.description, amountMinor: transaction.amount_minor, currency: transaction.currency_code }], links: [] },
-      payload: { itemId: match.itemId, transactionId: match.transactionId, appliedMinor: match.appliedMinor } }];
-  });
-  if (!fresh.length) return [];
-  const inserted = await supabase.from("agent_proposals").insert(fresh).select("id, title");
-  if (inserted.error && inserted.error.code !== "23505") throw new Error(inserted.error.message);
-  return inserted.data ?? [];
-}
-
 export async function openIouProposals(supabase: SupabaseClient, workspaceId: string) {
   const { data, error } = await supabase.from("agent_proposals").select("id, kind, title, detail, evidence").eq("workspace_id", workspaceId).is("run_id", null)
-    .in("kind", ["iou_create", "iou_settle"]).in("status", ["proposed", "failed"]).order("created_at").limit(50);
+    .eq("kind", "iou_create").in("status", ["proposed", "failed"]).order("created_at").limit(50);
   if (error) throw new Error(error.message);
-  return (data ?? []) as { id: string; kind: "iou_create" | "iou_settle"; title: string; detail: string; evidence: { transactions?: { id: string }[] } }[];
+  return (data ?? []) as { id: string; kind: "iou_create"; title: string; detail: string; evidence: { transactions?: { id: string }[] } }[];
 }

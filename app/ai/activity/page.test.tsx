@@ -13,14 +13,15 @@ const rows: Record<string, unknown[]> = {
 const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
 vi.mock("@/lib/finance/shared-expenses", () => ({
   listSharedExpensePeople: async () => shared.people,
-  listSharedExpenseShares: async () => shared.shares,
+  listPersonLines: async () => shared.shares,
+  listLoanRepayments: async () => [],
   listSharedPaybackReviews: async () => shared.reviews,
   listSharedPaybackAllocations: async () => shared.allocations,
   createSharedExpensePerson: async () => { throw new Error("not in this test"); },
   decideSharedPayback: async () => {},
   undoSharedPayback: async () => {},
 }));
-vi.mock("../../money/shared-expenses/actions", () => ({ decidePaybackSafely: async () => ({}), undoPaybackAllocationSafely: async () => ({}) }));
+vi.mock("../../money/shared-expenses/actions", () => ({ decidePaybackSafely: async () => ({}), undoPaybackAllocationSafely: async () => ({}), undoLoanRepaymentSafely: async () => ({}) }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id: "w", locale: "en-US", timezone: "UTC" }, supabase: { from: (table: string) => {
   tables.push(table);
   let head = false;

@@ -10,9 +10,9 @@ import { VerifiedLinkEditor, type LinkPosting } from "./verified-link-editor";
 import { PendingHoldPanel } from "./pending-hold-panel";
 import { similarRows } from "./similar";
 import { describeChanges, kindLabel, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
-import { listExpensePersonAccounts, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { listExpensePersonAccounts, listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { PaybackReview } from "../shared-expenses/payback-review";
-import { absMinor, dedupePaybackReviews } from "../shared-expenses/share-view";
+import { absMinor, dedupePaybackReviews, settleableMinor } from "../shared-expenses/share-view";
 import { PeopleShares } from "./people-shares";
 import { LinkChoices } from "./link-choices";
 import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink, textarea } from "@/components/form-styles";
@@ -75,13 +75,13 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   const canChoosePayback = !paybackReview && canLinkTransfer && !splitSet.data && !selected.transfer_id && !selected.refund_of_id
     && !inboundRefunds.data?.length && !inboundTransfer.data?.length && sharedPeople.length > 0 && amount !== 0n;
   const [paybackShares, allocationsForPayment, allocationsForShares] = await Promise.all([
-    paybackReview || canChoosePayback ? listSharedExpenseShares(supabase, ws) : Promise.resolve([]),
-    paybackReview ? listSharedPaybackAllocations(supabase, ws, { paymentId: id }) : Promise.resolve([]),
+    paybackReview || canChoosePayback ? listPersonLines(supabase, ws) : Promise.resolve([]),
+    paybackReview ? Promise.all([listSharedPaybackAllocations(supabase, ws, { paymentId: id }), listLoanRepayments(supabase, ws, { paymentId: id })]).then(links => links.flat()) : Promise.resolve([]),
     sharesForTransaction.length ? listSharedPaybackAllocations(supabase, ws, { shareIds: sharesForTransaction.map(share => share.id) }) : Promise.resolve([]),
   ]);
-  const manualChoices = canChoosePayback ? paybackShares.filter(share => (amount < 0n ? BigInt(share.openMinor) < 0n : BigInt(share.openMinor) > 0n)) : [];
+  const manualChoices = canChoosePayback ? paybackShares.filter(share => settleableMinor(share, { amountMinor: selected.amount_minor, postedOn: selected.posted_on }) > 0n) : [];
   const targetShare = paybackShares.find(share => share.id === paybackShareId && share.currencyCode === selected.currency_code
-    && (amount > 0n ? BigInt(share.openMinor) > 0n : BigInt(share.openMinor) < 0n));
+    && settleableMinor(share, { amountMinor: selected.amount_minor, postedOn: selected.posted_on }) > 0n);
 
   const categoryNames = Object.fromEntries(categories.map(row => [row.id, row.name]));
   const merchantNames = Object.fromEntries(merchants.map(row => [row.id, row.name]));
@@ -128,7 +128,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
         <PaybackReview key={`${selected.id}:${selected.version}:${targetShare?.id ?? ""}`} review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} locale={workspace.locale} targetShare={targetShare} />
       </section>}
       {canChoosePayback && manualChoices.length > 0 && <details open={targetShare ? true : undefined} className="space-y-2 rounded-lg border border-border p-3">
-        <summary className="cursor-pointer text-sm font-medium">{amount < 0n ? "Link money returned" : "Link a payback"}</summary>
+        <summary className="cursor-pointer text-sm font-medium">Link a payback</summary>
         <PaybackReview manual people={sharedPeople} shares={manualChoices} allocations={[]} locale={workspace.locale} targetShare={targetShare} review={{
           paymentId: id, paymentVersion: selected.version, personId: null,
           candidatePersonIds: [...new Set(manualChoices.map(share => share.personId))], suggestedShareIds: [],

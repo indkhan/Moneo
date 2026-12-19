@@ -70,7 +70,7 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 | `investments_security` | chat | Any security on Scalable, owned or not: search by name/ticker/ISIN, its live quote and moves, its… | `lib/ai/investment-tools.ts` |
 | `investments_transactions` | chat | Scalable buys, sells, deposits, withdrawals and dividends, newest first, with filters. | `lib/ai/investment-tools.ts` |
 | `investments_watchlist` | chat | The user's Scalable watchlist with live prices. | `lib/ai/investment-tools.ts` |
-| `iou_findRepayments` | chat | Check recent bank transactions for repayments of money the user lent to or borrowed from people,… | `app/api/chat/route.ts` |
+| `iou_findRepayments` | chat | Check recent bank transactions for money people paid back, or the user paid back, on loans and sh… | `app/api/chat/route.ts` |
 | `iou_propose` | chat | The user says they lent or gave money to a person, or borrowed or received money from one. | `app/api/chat/route.ts` |
 | `net_worth` | chat | The user's net worth, today or on any past date, from the same calculation as Home and Wealth: th… | `app/api/chat/route.ts` |
 | `organize_propose` | chat | The user says what their payments to a payee are (a category and/or merchant that already exist). | `app/api/chat/route.ts` |
@@ -174,7 +174,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/money/organization/actions.ts` | `undoReview` |
 | `app/money/organization/review-form.tsx` | `UndoReviewForm` |
 | `app/money/recurring/actions.ts` | `undoOccurrence` |
-| `app/money/shared-expenses/actions.ts` | `undoPaybackAllocation`, `undoPaybackAllocationSafely` |
+| `app/money/shared-expenses/actions.ts` | `undoLoanRepayment`, `undoLoanRepaymentSafely`, `undoPaybackAllocation`, `undoPaybackAllocationSafely` |
 | `app/money/transactions/actions.ts` | `undoCorrection`, `undoCorrectionSafely`, `undoManualTransaction`, `undoManualTransactionSafely`, `undoTransactionBatch`, `undoTransactionBatchSafely`, `undoTransactionSplits`, `undoTransactionSplitsSafely`, `undoVerifiedLink`, `undoVerifiedLinkSafely` |
 | `app/money/wealth/actions.ts` | `undoWealthEvent`, `undoWealthEventSafely` |
 | `app/plan/actions.ts` | `undoGoalPlan`, `undoGoalPlanSafely`, `undoPlanningEvent`, `undoPlanningEventSafely`, `undoReservation`, `undoReservationSafely` |

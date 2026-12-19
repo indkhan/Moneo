@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { Check, ChevronDown, Undo2 } from "lucide-react";
 import { SafeForm } from "@/components/safe-form";
-import { decidePaybackSafely, undoPaybackAllocationSafely } from "./actions";
-import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
+import { decidePaybackSafely, undoLoanRepaymentSafely, undoPaybackAllocationSafely } from "./actions";
+import { isLoanLine, isLoanRepayment, type ExpensePerson, type LoanRepayment, type PersonLine, type SharedPaybackAllocation, type SharedPaybackReview } from "@/lib/finance/shared-expense-types";
 import { formatInputAmount, formatMoney, parseManualAmount } from "@/lib/finance/format";
-import { absMinor, defaultAllocations } from "./share-view";
+import { absMinor, defaultAllocations, lineHref, settleableMinor } from "./share-view";
 import { Avatar, ghostButton, outlineButton, primaryButton } from "./people-ui";
 
 const transactionHref = (id: string) => `/money/transactions?transaction=${id}`;
@@ -17,24 +17,24 @@ const chip = (active: boolean) => `inline-flex min-h-9 items-center gap-1.5 roun
 export function PaybackReview({ review, people, shares, allocations, locale, manual = false, targetShare }: {
   review: SharedPaybackReview;
   people: ExpensePerson[];
-  shares: SharedExpenseShare[];
-  allocations: SharedPaybackAllocation[];
+  shares: PersonLine[];
+  allocations: (SharedPaybackAllocation | LoanRepayment)[];
   locale?: string;
   manual?: boolean;
-  targetShare?: SharedExpenseShare;
+  targetShare?: PersonLine;
 }) {
   const money = (minor: bigint | string, currency = review.currencyCode) => formatMoney(minor, currency, locale);
   const amountAbs = absMinor(review.amountMinor);
   const remainingAbs = absMinor(review.remainingMinor);
   const isReturn = BigInt(review.amountMinor) < 0n;
-  const openForPayment = (share: SharedExpenseShare) => BigInt(share.openMinor) * (isReturn ? -1n : 1n);
+  const openForPayment = (share: PersonLine) => settleableMinor(share, review);
   const personName = (personId: string) => people.find(person => person.id === personId)?.name ?? shares.find(share => share.personId === personId)?.personName ?? "Someone";
   const candidateIds = [...new Set([review.personId, ...review.candidatePersonIds].filter((id): id is string => Boolean(id)))];
   const suggested = defaultAllocations(review, shares);
   const initialSelection = targetShare ? defaultAllocations({ ...review, suggestedShareIds: [targetShare.id] }, shares) : suggested;
   const [chosenPersonId, setChosenPersonId] = useState(review.personId ?? (candidateIds.length === 1 ? candidateIds[0] ?? "" : ""));
   const [sharePersonId, setSharePersonId] = useState(targetShare?.personId ?? chosenPersonId);
-  const [pickerOpen, setPickerOpen] = useState(manual || (targetShare !== undefined && remainingAbs > 0n));
+  const [pickerOpen, setPickerOpen] = useState(manual || (targetShare !== undefined && remainingAbs > 0n) || (review.status === "pending" && !suggested.length && Boolean(chosenPersonId)));
   const [selectedIds, setSelectedIds] = useState<string[]>(() => initialSelection.map(({ share }) => share.id));
   const [amounts, setAmounts] = useState<Record<string, string>>(() => Object.fromEntries(initialSelection.map(({ share, amountMinor }) => [share.id, formatInputAmount(amountMinor, share.currencyCode)])));
   const [remember, setRemember] = useState(false);
@@ -50,7 +50,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
   const manualPicker = manual || review.status === "confirmed" || review.status === "unrelated";
 
   let pickerInvalid = false;
-  const pickerProposal: { share: SharedExpenseShare; amountMinor: bigint }[] = [];
+  const pickerProposal: { share: PersonLine; amountMinor: bigint }[] = [];
   if (pickerOpen) {
     for (const share of sortedShares) {
       if (!selectedIds.includes(share.id)) continue;
@@ -78,11 +78,12 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
         <Check className="size-4 shrink-0 text-success" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">
           <span className="font-mono tabular-nums">{money(absMinor(allocation.amountMinor), allocation.currencyCode)}</span>
-          {share && <> · <Link className="underline-offset-2 hover:underline" href={transactionHref(share.transactionId)}>{share.description}</Link></>}
+          {share && <> · <Link className="underline-offset-2 hover:underline" href={lineHref(share)}>{share.description}</Link></>}
         </span>
-        <SafeForm action={undoPaybackAllocationSafely} className="contents">
-          <input type="hidden" name="allocationId" value={allocation.id} />
-          <input type="hidden" name="paymentVersion" value={allocation.paymentVersion} />
+        <SafeForm action={isLoanRepayment(allocation) ? undoLoanRepaymentSafely : undoPaybackAllocationSafely} className="contents">
+          {isLoanRepayment(allocation)
+            ? <><input type="hidden" name="eventId" value={allocation.wealthEventId} /><input type="hidden" name="loanVersion" value={allocation.loanVersion} /></>
+            : <><input type="hidden" name="allocationId" value={allocation.id} /><input type="hidden" name="paymentVersion" value={allocation.paymentVersion} /></>}
           <input type="hidden" name="requestId" value={undoRequestIds.get(allocation.id) ?? ""} />
           <button className={`${ghostButton} min-h-9 gap-1.5`}><Undo2 className="size-3.5" aria-hidden="true" />Undo</button>
         </SafeForm>
@@ -130,7 +131,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
     {!manual && title(shownSenderName, heading)}
     {allocationList}
 
-    {senderQuestion && <div role="group" aria-label="Who sent this?" className="flex flex-wrap items-center gap-1.5">
+    {senderQuestion && <div role="group" aria-label={isReturn ? "Who got this?" : "Who sent this?"} className="flex flex-wrap items-center gap-1.5">
       <span className="mr-1 text-sm text-muted-foreground">Who?</span>
       {candidateIds.map(id => <button key={id} type="button" aria-pressed={chosenPersonId === id} onClick={() => chooseSender(id)} className={chip(chosenPersonId === id)}><Avatar name={personName(id)} size="sm" />{personName(id)}</button>)}
     </div>}
@@ -138,7 +139,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
     {!pickerOpen && activeProposal.length > 0 && <ul className="space-y-1.5">
       {activeProposal.map(({ share, amountMinor }) => <li key={share.id} className="flex items-center gap-2 rounded-lg bg-success-soft px-3 py-2 text-sm">
         <Check className="size-4 shrink-0 text-success" aria-hidden="true" />
-        <Link className="min-w-0 flex-1 truncate underline-offset-2 hover:underline" href={transactionHref(share.transactionId)}>{share.description}<span className="text-muted-foreground"> · {shortDate(share.postedOn, locale)}</span></Link>
+        <Link className="min-w-0 flex-1 truncate underline-offset-2 hover:underline" href={lineHref(share)}>{share.description}<span className="text-muted-foreground"> · {shortDate(share.postedOn, locale)}</span></Link>
         <span className="font-mono tabular-nums">{money(amountMinor, share.currencyCode)}{amountMinor < openForPayment(share) && <span className="text-muted-foreground"> of {money(openForPayment(share), share.currencyCode)}</span>}</span>
       </li>)}
     </ul>}
@@ -177,7 +178,8 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
         <input type="hidden" name="paymentVersion" value={review.paymentVersion} />
         <input type="hidden" name="requestId" value={confirmRequestId} />
         <input type="hidden" name="kind" value="confirm" />
-        <input type="hidden" name="shares" value={JSON.stringify(activeProposal.map(({ share, amountMinor }) => ({ shareId: share.id, transactionVersion: share.transactionVersion, amountMinor: amountMinor.toString() })))} />
+        <input type="hidden" name="shares" value={JSON.stringify(activeProposal.flatMap(({ share, amountMinor }) => isLoanLine(share) ? [] : [{ shareId: share.id, transactionVersion: share.transactionVersion, amountMinor: amountMinor.toString() }]))} />
+        <input type="hidden" name="loans" value={JSON.stringify(activeProposal.flatMap(({ share, amountMinor }) => isLoanLine(share) ? [{ itemId: share.id, amountMinor: amountMinor.toString() }] : []))} />
         {!manual && chosenPersonId && <input type="hidden" name="payerPersonId" value={chosenPersonId} />}
         {!manual && remember && chosenPersonId && <input type="hidden" name="rememberSenderAs" value={chosenPersonId} />}
         {canConfirm && <button disabled={confirmBlocked} className={primaryButton}>{manual ? "Link payback" : "Confirm"}</button>}
@@ -191,7 +193,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
         <button className={`${ghostButton} ml-auto`}>Not a payback</button>
       </SafeForm>}
     </div>
-    {!manual && !isReturn && chosenPersonId && <label className="flex items-center gap-2 text-xs text-muted-foreground">
+    {!manual && chosenPersonId && <label className="flex items-center gap-2 text-xs text-muted-foreground">
       <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} className="accent-[var(--color-brand)]" />Remember {personName(chosenPersonId)}’s account
     </label>}
   </div>;

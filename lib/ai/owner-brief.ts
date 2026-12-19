@@ -2,6 +2,7 @@ import type { ReadonlyDb } from "@/lib/database";
 import { recurringCadences } from "@/lib/finance/cadences";
 import { formatMoney } from "@/lib/finance/format";
 import { loadWealthItems, wealthOverview } from "@/lib/finance/wealth";
+import { listSharedExpenseShares } from "@/lib/finance/shared-expenses";
 import type { AiDataScope } from "@/lib/settings";
 
 type Context = { supabase: ReadonlyDb; workspace: { id: string; locale: string }; settings: { ai_data_scopes: AiDataScope[] } };
@@ -18,10 +19,10 @@ export async function ownerBrief({ supabase, workspace, settings }: Context) {
         scopes.push("accounts");
         return (data ?? []).map(row => `${name(row.name)} (${row.type}, ${row.currency_code})`);
       }) : null,
-    allowed("planning") ? loadWealthItems(supabase, workspace.id).then(items => {
-      scopes.push("planning");
-      return wealthOverview(items).items.filter(item => item.person).slice(0, 50)
-        .map(item => `${name(item.person!)}: ${item.group === "lent" ? "owes you" : "you owe"} ${item.amountFormatted} (since ${item.asOf})`);
+    allowed("planning") ? Promise.all([loadWealthItems(supabase, workspace.id), allowed("transactions") ? listSharedExpenseShares(supabase, workspace.id) : []]).then(([items, shares]) => {
+      scopes.push("planning", ...(allowed("transactions") ? ["transactions" as const] : []));
+      return wealthOverview(items, shares.map(share => ({ ...share, netMinor: share.openMinor }))).people.slice(0, 50)
+        .map(person => `${name(person.person)}: ${person.direction === "they_owe_you" ? "owes you" : "you owe"} ${person.amountFormatted}`);
     }) : null,
     allowed("planning") && allowed("transactions") ? supabase.from("financial_assumptions").select("name, amount_minor::text, currency_code, cadence")
       .eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).is("removed_at", null).in("cadence", recurringCadences)
@@ -33,6 +34,6 @@ export async function ownerBrief({ supabase, workspace, settings }: Context) {
       }) : null,
   ]);
   const section = (title: string, lines: string[] | null) => lines === null ? [] : [`${title}: ${lines.length ? lines.join("; ") : "none"}`];
-  const text = [...section("Accounts", accounts), ...section("People with open loans", people), ...section("Recurring payments", recurring)].join("\n");
+  const text = [...section("Accounts", accounts), ...section("People who owe or are owed", people), ...section("Recurring payments", recurring)].join("\n");
   return { text, scopes: [...new Set(scopes)] };
 }

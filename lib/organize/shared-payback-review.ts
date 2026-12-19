@@ -1,16 +1,18 @@
-import type { Db } from "@/lib/database";
+import type { Db, ReadonlyDb } from "@/lib/database";
 import {
+  listPersonLines,
   listSharedExpensePeople,
-  listSharedExpenseShares,
   listSharedPaybackReviews,
   queueSharedPaybackReviews,
 } from "@/lib/finance/shared-expenses";
-import type { ExpensePerson, SharedExpenseShare, SharedPaybackReview, SharedPaybackSuggestion } from "@/lib/finance/shared-expense-types";
+import { isLoanLine, type ExpensePerson, type PersonLine, type SharedPaybackReview, type SharedPaybackSuggestion } from "@/lib/finance/shared-expense-types";
 import { loadRawContext, type RawContext } from "@/lib/bank/raw-context";
 import { loadOwnAccounts, sourceIbans } from "@/lib/finance/own-transfers";
 import { normalizeIban } from "@/lib/iban";
 import { wealthAmount } from "@/lib/finance/wealth";
 import { serviceDb } from "@/lib/service-db";
+import { loadLoanPayoutIds } from "@/lib/finance/iou";
+import { logError } from "@/lib/log";
 import { normalizeName, normalizeText } from "./identity";
 
 type Payment = {
@@ -28,6 +30,8 @@ type Payment = {
 
 type IdentityRow = { id: string; kind: string; displayName: string; personId: string | null };
 
+type OpenLines = { lines: PersonLine[]; incoming: boolean; outgoing: boolean };
+
 type Result<T> = { data: T | null; error: { message: string } | null };
 
 const PAYMENT_COLUMNS = "id, version, description, amount_minor::text, currency_code, posted_on, account_id, identity_id, merchant_id, kind, status, refund_of_id, transfer_id";
@@ -42,6 +46,16 @@ const checked = <T,>(result: Result<T>): T => {
 };
 
 const minor = (value: string): bigint | null => (/^-?\d+$/.test(value.trim()) ? BigInt(value.trim()) : null);
+
+async function loadOpenLines(db: Db, workspaceId: string): Promise<OpenLines> {
+  const lines = (await listPersonLines(db, workspaceId)).filter(line => minor(line.openMinor) !== 0n);
+  return { lines, incoming: lines.some(line => !line.openMinor.startsWith("-")), outgoing: lines.some(line => line.openMinor.startsWith("-")) };
+}
+
+const directionFilter = (open: OpenLines) => [open.incoming && "amount_minor.gt.0", open.outgoing && "amount_minor.lt.0"].filter(Boolean).join(",");
+
+const owedMinor = (line: PersonLine, payment: Payment) => BigInt(line.openMinor) * (payment.amountMinor < 0n ? -1n : 1n);
+const canSettle = (line: PersonLine, payment: Payment) => owedMinor(line, payment) > 0n && (!isLoanLine(line) || line.valuedOn <= payment.postedOn);
 
 export function deferredPaybackIds(reviews: SharedPaybackReview[]): Set<string> {
   return new Set(reviews
@@ -69,7 +83,7 @@ function toPayment(row: Record<string, unknown>, originalRows: unknown[]): Payme
   if (typeof row.id !== "string" || typeof row.version !== "number" || typeof row.description !== "string"
     || amount === null || typeof row.currency_code !== "string" || typeof row.posted_on !== "string"
     || typeof row.account_id !== "string" || row.status !== "posted" || row.kind !== "ordinary"
-    || row.refund_of_id !== null || row.transfer_id !== null || amount <= 0n) return null;
+    || row.refund_of_id !== null || row.transfer_id !== null || amount === 0n) return null;
   return {
     id: row.id,
     version: row.version,
@@ -100,7 +114,7 @@ function paymentFromTransactionRow(row: Record<string, unknown>): Payment | null
   return toPayment(row, originalRows);
 }
 
-async function* importPaymentChunks(db: Db, workspaceId: string, importId: string): AsyncGenerator<Payment[]> {
+async function* importPaymentChunks(db: Db, workspaceId: string, importId: string, open: OpenLines): AsyncGenerator<Payment[]> {
   for (let offset = 0; ; offset += PAGE) {
     const rows = checked(await db.from("source_transactions")
       .select(`original_row, transaction_sources!inner(transactions!inner(${PAYMENT_COLUMNS}))`)
@@ -108,7 +122,7 @@ async function* importPaymentChunks(db: Db, workspaceId: string, importId: strin
       .eq("import_id", importId)
       .eq("transaction_sources.transactions.status", "posted")
       .eq("transaction_sources.transactions.kind", "ordinary")
-      .gt("transaction_sources.transactions.amount_minor", 0)
+      .or(directionFilter(open), { referencedTable: "transaction_sources.transactions" })
       .is("transaction_sources.transactions.refund_of_id", null)
       .is("transaction_sources.transactions.transfer_id", null)
       .order("id")
@@ -126,14 +140,14 @@ async function* importPaymentChunks(db: Db, workspaceId: string, importId: strin
   }
 }
 
-async function loadBookedPayments(db: Db, workspaceId: string, column: "id" | "identity_id" | "merchant_id", ids: string[]): Promise<Payment[]> {
+async function loadBookedPayments(db: Db, workspaceId: string, column: "id" | "identity_id" | "merchant_id", ids: string[], open: OpenLines): Promise<Payment[]> {
   if (!ids.length) return [];
   const rows = checked(await db.from("transactions")
     .select(`${PAYMENT_COLUMNS}, transaction_sources(source_transactions(original_row))`)
     .eq("workspace_id", workspaceId)
     .eq("status", "posted")
     .eq("kind", "ordinary")
-    .gt("amount_minor", 0)
+    .or(directionFilter(open))
     .is("refund_of_id", null)
     .is("transfer_id", null)
     .in(column, ids)
@@ -147,7 +161,7 @@ async function loadBookedPayments(db: Db, workspaceId: string, column: "id" | "i
   });
 }
 
-async function loadPersonPayments(db: Db, workspaceId: string, personIds: string[]): Promise<Payment[]> {
+async function loadPersonPayments(db: Db, workspaceId: string, personIds: string[], open: OpenLines): Promise<Payment[]> {
   const ids = [...new Set(personIds)].sort().slice(0, MAX_PERSONS);
   if (!ids.length) return [];
   const people: ExpensePerson[] = (await listSharedExpensePeople(db, workspaceId)).filter((person: ExpensePerson) => ids.includes(person.id));
@@ -174,7 +188,7 @@ async function loadPersonPayments(db: Db, workspaceId: string, personIds: string
       .eq("workspace_id", workspaceId)
       .eq("status", "posted")
       .eq("kind", "ordinary")
-      .gt("amount_minor", 0)
+      .or(directionFilter(open))
       .is("refund_of_id", null)
       .is("transfer_id", null)
       .ilike("description", `%${needle}%`)
@@ -188,8 +202,8 @@ async function loadPersonPayments(db: Db, workspaceId: string, personIds: string
     }
   }
   const [byIdentity, byMerchant] = await Promise.all([
-    loadBookedPayments(db, workspaceId, "identity_id", identityIds),
-    loadBookedPayments(db, workspaceId, "merchant_id", merchantIds),
+    loadBookedPayments(db, workspaceId, "identity_id", identityIds, open),
+    loadBookedPayments(db, workspaceId, "merchant_id", merchantIds, open),
   ]);
   const merged = new Map<string, Payment>();
   for (const payment of [...byIdentity, ...byMerchant, ...byDescription]) {
@@ -230,44 +244,30 @@ function instructedMinor(raw: RawContext | null): { currency: string; amount: bi
   }
 }
 
-function suggestShares(payment: Payment, shares: SharedExpenseShare[], raw: RawContext | null): string[] {
-  const open = shares
-    .filter(share => { const value = minor(share.openMinor); return value !== null && value > 0n; })
-    .sort((a, b) => a.postedOn.localeCompare(b.postedOn) || a.id.localeCompare(b.id))
-    .slice(0, MAX_SUGGESTED_SHARES);
-  if (!open.length) return [];
+function suggestLines(payment: Payment, open: PersonLine[], raw: RawContext | null): string[] {
   const texts = [payment.description, raw?.counterparty_name ?? "", ...originalTexts(payment.originalRows)].join(" ");
-  const referenced = open.filter(share => texts.includes(share.id) || texts.includes(share.transactionId));
-  if (referenced.length) return referenced.map(share => share.id);
+  const referenced = open.filter(line => texts.includes(line.id) || (!isLoanLine(line) && texts.includes(line.transactionId))).slice(0, MAX_SUGGESTED_SHARES);
+  if (referenced.length) return referenced.map(line => line.id);
   const instructed = instructedMinor(raw);
   if (instructed && instructed.currency !== payment.currencyCode) {
-    const converted = open.filter(share => share.currencyCode === instructed.currency && minor(share.openMinor) === instructed.amount);
-    if (converted.length) return [converted[0].id];
+    const converted = open.find(line => line.currencyCode === instructed.currency && owedMinor(line, payment) === instructed.amount);
+    if (converted) return [converted.id];
   }
-  const sameCurrency = open.filter(share => share.currencyCode === payment.currencyCode);
-  const exact = sameCurrency.filter(share => minor(share.openMinor) === payment.amountMinor);
-  if (exact.length > 1) return [];
-  const [exactMatch] = exact;
-  if (exactMatch) return [exactMatch.id];
-  const chosen: string[] = [];
-  let remaining = payment.amountMinor;
-  for (const share of sameCurrency) {
-    if (remaining <= 0n) break;
-    const openMinor = minor(share.openMinor);
-    if (openMinor === null || openMinor <= 0n) continue;
-    chosen.push(share.id);
-    remaining -= openMinor;
-  }
-  return chosen;
+  const sameCurrency = open.filter(line => line.currencyCode === payment.currencyCode);
+  const paid = payment.amountMinor < 0n ? -payment.amountMinor : payment.amountMinor;
+  const exact = sameCurrency.filter(line => owedMinor(line, payment) === paid);
+  const likely = exact.length ? exact : sameCurrency;
+  return likely.length === 1 ? likely.map(line => line.id) : [];
 }
 
-async function suggestionsForPayments(db: Db, workspaceId: string, payments: Payment[]): Promise<SharedPaybackSuggestion[]> {
+async function suggestionsForPayments(db: Db, workspaceId: string, payments: Payment[], open: OpenLines): Promise<SharedPaybackSuggestion[]> {
   if (!payments.length) return [];
-  const [raw, own, identities, people] = await Promise.all([
+  const [raw, own, identities, people, loanPayouts] = await Promise.all([
     loadRawContext(db, workspaceId, payments.map(payment => payment.id)),
     loadOwnAccounts(db, workspaceId),
     loadIdentities(db, workspaceId, payments.flatMap(payment => payment.identityId ? [payment.identityId] : [])),
     listSharedExpensePeople(db, workspaceId),
+    loadLoanPayoutIds(db, workspaceId),
   ]);
   const merchantIds = [...new Set(payments.flatMap(payment => payment.merchantId ? [payment.merchantId] : []))].sort();
   const merchants = new Map<string, string>();
@@ -275,15 +275,6 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
     for (const row of checked(await db.from("merchants").select("id, name").eq("workspace_id", workspaceId).in("id", merchantIds)) as { id: string; name: string }[])
       merchants.set(row.id, row.name);
   }
-  const sharesByPerson = new Map<string, SharedExpenseShare[]>();
-  const openShares = async (personId: string): Promise<SharedExpenseShare[]> => {
-    const cached = sharesByPerson.get(personId);
-    if (cached) return cached;
-    const shares = (await listSharedExpenseShares(db, workspaceId, { personId }))
-      .filter((share: SharedExpenseShare) => { const value = minor(share.openMinor); return value !== null && value > 0n; });
-    sharesByPerson.set(personId, shares);
-    return shares;
-  };
   const ibanIdentities = new Map<string, Map<string, IdentityRow>>();
   const identitiesForIban = async (iban: string): Promise<Map<string, IdentityRow>> => {
     const cached = ibanIdentities.get(iban);
@@ -296,7 +287,7 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
   const suggestions: SharedPaybackSuggestion[] = [];
   for (const payment of payments) {
     const context = raw.get(payment.id) ?? null;
-    if (context?.own_account || context?.payment_type === "exchange") continue;
+    if (loanPayouts.has(payment.id) || context?.own_account || context?.payment_type === "exchange") continue;
     const identity = payment.identityId ? identities.get(payment.identityId) ?? null : null;
     if (identity && (identity.kind === "own_account" || identity.kind === "internal")) continue;
     const rawIban = context?.counterparty_iban ? normalizeIban(context.counterparty_iban) : null;
@@ -332,10 +323,8 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
         }
       }
     }
-    const openCandidates: string[] = [];
-    for (const personId of [...candidateIds].sort()) {
-      if ((await openShares(personId)).length) openCandidates.push(personId);
-    }
+    const settleable = open.lines.filter(line => candidateIds.has(line.personId) && canSettle(line, payment));
+    const openCandidates = [...new Set(settleable.map(line => line.personId))].sort();
     if (!openCandidates.length) continue;
     const [only] = openCandidates;
     if (openCandidates.length > 1 || !only) {
@@ -347,7 +336,7 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
       paymentVersion: payment.version,
       personId: trustedPersonIds.size === 1 && trustedPersonIds.has(only) ? only : null,
       candidatePersonIds: [only],
-      suggestedShareIds: suggestShares(payment, await openShares(only), context),
+      suggestedShareIds: suggestLines(payment, settleable, context),
     });
   }
   return suggestions;
@@ -371,22 +360,42 @@ export async function refreshSharedPaybackReviews(
   workspaceId: string,
   target: { importId: string } | { personIds: string[] } | { paymentId: string },
 ): Promise<void> {
+  const open = await loadOpenLines(db, workspaceId);
+  if (!open.lines.length) return;
   const seen = new Set<string>();
   const process = async (payments: Payment[]) => {
     const unseen = payments.filter(payment => !seen.has(payment.id));
     for (const payment of unseen) seen.add(payment.id);
     if (!unseen.length) return;
-    await queueNewSuggestions(db, workspaceId, await suggestionsForPayments(db, workspaceId, unseen));
+    await queueNewSuggestions(db, workspaceId, await suggestionsForPayments(db, workspaceId, unseen, open));
   };
   if ("importId" in target) {
-    for await (const payments of importPaymentChunks(db, workspaceId, target.importId)) await process(payments);
+    for await (const payments of importPaymentChunks(db, workspaceId, target.importId, open)) await process(payments);
     return;
   }
   if ("paymentId" in target) {
-    await process(await loadBookedPayments(db, workspaceId, "id", [target.paymentId]));
+    await process(await loadBookedPayments(db, workspaceId, "id", [target.paymentId], open));
     return;
   }
-  await process(await loadPersonPayments(db, workspaceId, target.personIds));
+  await process(await loadPersonPayments(db, workspaceId, target.personIds, open));
+}
+
+export async function refreshPaybacksForOpenPeople(db: Db, workspaceId: string): Promise<SharedPaybackReview[]> {
+  const open = await loadOpenLines(db, workspaceId);
+  const personIds = [...new Set(open.lines.map(line => line.personId))];
+  for (let offset = 0; offset < personIds.length; offset += MAX_PERSONS) await refreshSharedPaybackReviews(db, workspaceId, { personIds: personIds.slice(offset, offset + MAX_PERSONS) });
+  return (await listSharedPaybackReviews(db, workspaceId, { openOnly: true })).filter(review => review.status === "pending");
+}
+
+export async function refreshPaybacksAfterPersonChange(workspaceId: string, personId: string): Promise<void> {
+  try { await refreshSharedPaybacksAfterOwnerChange(workspaceId, { personIds: [personId] }); }
+  catch (cause) { logError("server", "payback_review_could_not_refresh", "Could not look for paybacks after a change to a person", cause, { workspaceId }); }
+}
+
+export async function refreshPaybacksAfterLoanChange(db: ReadonlyDb, workspaceId: string, loanId: string): Promise<void> {
+  const { data, error } = await db.from("wealth_items").select("person_id").eq("workspace_id", workspaceId).eq("id", loanId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data?.person_id) await refreshPaybacksAfterPersonChange(workspaceId, data.person_id);
 }
 
 export const refreshSharedPaybacksAfterOwnerChange = (workspaceId: string, target: { personIds: string[] } | { paymentId: string }) =>

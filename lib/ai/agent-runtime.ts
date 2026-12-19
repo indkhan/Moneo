@@ -12,7 +12,7 @@ import { StopWork, retryLeftoversAt } from "@/lib/organize/batcher";
 import { calibration } from "@/lib/organize/calibration";
 import { loadJudgedLabels, loadOrganizeInput } from "@/lib/organize/load";
 import { answersSchema, organize, type Ask, type AskRequest, type Decided, type Label, type OrganizeInput, type OrganizeRow, type Source } from "@/lib/organize/organizer";
-import { proposeRepayments } from "@/lib/ai/iou-proposals";
+import { refreshPaybacksForOpenPeople } from "@/lib/organize/shared-payback-review";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { openRecurringProposals, syncRecurringProposals } from "@/lib/ai/recurring-proposals";
 import { AGENTS, WAVES, aiConfidence, anomalyFindings, budgetProposals, deterministicBriefing, mergeProposals, planRun, verifiedBriefing,
@@ -366,8 +366,9 @@ export async function mergeRun(runId: string, workspaceId: string) {
       checked(await db.from("agent_proposals").update({ confidence: item.confidence, notes: item.notes }).eq("run_id", runId).eq("workspace_id", workspaceId).eq("conflict_key", item.conflictKey));
   }
   for (const text of resolutions.slice(0, 10)) await report(lead, { type: "note", text });
-  try { for (const found of await proposeRepayments({ supabase: db, workspace })) await report(lead, { type: "finding", text: found.title }); }
-  catch (cause) { await report(lead, { type: "note", text: `Could not check loan repayments: ${cause instanceof Error ? cause.message : String(cause)}` }); }
+  try { const waiting = (await refreshPaybacksForOpenPeople(db, workspace.id)).length;
+    if (waiting) await report(lead, { type: "finding", text: `${waiting} possible payback${waiting === 1 ? "" : "s"} to confirm in Needs attention` }); }
+  catch (cause) { await report(lead, { type: "note", text: `Could not check for paybacks: ${cause instanceof Error ? cause.message : String(cause)}` }); }
   await report(lead, { type: "step", text: `${proposals.length} proposals ready for review` }, { summary: `Merged ${before.length} results into ${proposals.length} proposals; ${resolutions.length} conflicts resolved` });
   return true;
 }

@@ -22,8 +22,10 @@ import { describeMonthSplit, loadNetWorthEvidence, netWorthModel } from "@/lib/f
 import { chartedIsins } from "@/lib/scalable/charts";
 import { scalableItemId } from "@/lib/scalable/portfolio";
 import { scalablePortfolioHistory } from "@/lib/scalable/portfolio-history";
-import { listExpensePersonAccounts, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { listExpensePersonAccounts, listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { LentToPeople } from "./lent-to-people";
+import { LoanForm } from "./loan-form";
+import { isLoanLine } from "@/lib/finance/shared-expense-types";
 import { dedupePaybackReviews, groupSharesByPerson } from "../shared-expenses/share-view";
 import { PositionDrawer } from "./position-drawer";
 
@@ -32,6 +34,8 @@ export const metadata = { title: "Wealth" };
 const MONTHS = 12;
 const HISTORY = 50;
 const sections = [["holding", "Investments"], ["asset", "Assets"], ["debt", "Debts"]] as const;
+const addPill = "group rounded-3xl border border-input bg-card open:basis-full open:rounded-xl open:border-border open:p-5";
+const addSummary = "flex min-h-10 cursor-pointer list-none items-center px-4 text-sm font-medium group-open:min-h-0 group-open:px-0";
 type WealthParams = { removed?: string; history?: string; position?: string };
 
 function sum(items: WealthItem[]) {
@@ -58,7 +62,7 @@ async function WealthContent({ context, params }: { context: Awaited<ReturnType<
   const formatMoney = (amount: Parameters<typeof formatCurrency>[0], currency: string) => formatCurrency(amount, currency, workspace.locale);
   const today = calendarDate(new Date(), workspace.timezone);
   const itemsPromise = loadWealthItems(supabase, workspace.id, true), eventsPromise = loadWealthEvents(db, workspace.id), balancesPromise = loadBalanceEvidence(db, workspace.id, new Date().toISOString());
-  const [items, accounts, assumptions, pending, events, scalable, netWorthEvidence, imports, repayments, charted, sharedPeople, sharedShares, openPaybacks, sharedAllocations, personAccounts] = await Promise.all([
+  const [items, accounts, assumptions, pending, events, scalable, netWorthEvidence, imports, repayments, charted, sharedPeople, personLines, openPaybacks, sharedAllocations, loanRepayments, personAccounts] = await Promise.all([
     itemsPromise,
     supabase.from("accounts").select("id, name, type, currency_code, archived_at").eq("workspace_id", workspace.id).order("name"),
     supabase.from("financial_assumptions").select("id, name, amount_minor::text, currency_code, starts_on").eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).eq("cadence", "monthly").is("removed_at", null).order("name"),
@@ -71,9 +75,10 @@ async function WealthContent({ context, params }: { context: Awaited<ReturnType<
     loadRepaymentLinks(db, workspace.id),
     chartedIsins(db, workspace.id),
     listSharedExpensePeople(supabase, workspace.id),
-    listSharedExpenseShares(supabase, workspace.id),
+    listPersonLines(supabase, workspace.id),
     listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }),
     listSharedPaybackAllocations(supabase, workspace.id),
+    listLoanRepayments(supabase, workspace.id),
     listExpensePersonAccounts(supabase, workspace.id),
   ]);
   for (const result of [accounts, assumptions, pending]) if (result.error) throw result.error;
@@ -99,7 +104,8 @@ async function WealthContent({ context, params }: { context: Awaited<ReturnType<
   const findings = netWorthFindings({ accounts: resolved, snapshots: evidence.snapshots, ledger: evidence.ledger, timeZone: workspace.timezone, locale: workspace.locale, portfolio, imports, repayments,
     lastCalculated: calculated.rows.at(-1) ?? null, firstReal: firstRealValue(allValuations, calculatedHistory.knownIds, calculated.before, portfolio?.currency ?? "EUR"), movedOnBoundaryMinor: worth.movedOnBoundaryMinor });
   const scalableHistory = portfolio ? scalablePortfolioHistory({ evidence: netWorthEvidence, model: worth, portfolio, today, timeZone: workspace.timezone }) : { points: [], calculatedBefore: null };
-  const lentGroups = groupSharesByPerson(sharedShares);
+  const lentGroups = groupSharesByPerson(personLines);
+  const loanIds = new Set(personLines.filter(isLoanLine).map(loan => loan.id));
   const lentPersonIds = new Set(lentGroups.map(group => group.personId));
   const paybackQuestions = dedupePaybackReviews(openPaybacks).filter(review =>
     (review.personId !== null && lentPersonIds.has(review.personId)) || review.candidatePersonIds.some(id => lentPersonIds.has(id)));
@@ -136,12 +142,12 @@ async function WealthContent({ context, params }: { context: Awaited<ReturnType<
       history={scalableHistory.points} calculatedBefore={scalableHistory.calculatedBefore}
       historyFailed={scalable.data?.history_status === "failed"} syncedAt={scalable.data?.last_synced_at ?? null} active={scalable.data?.status === "active"} locale={workspace.locale} timeZone={workspace.timezone} positionLinks={positionLinks} />}
 
-    {lentGroups.length > 0 && <LentToPeople groups={lentGroups} allocations={sharedAllocations} questions={paybackQuestions} people={sharedPeople} accounts={personAccounts} shares={sharedShares} locale={workspace.locale} />}
+    {lentGroups.length > 0 && <LentToPeople groups={lentGroups} allocations={[...sharedAllocations, ...loanRepayments]} questions={paybackQuestions} people={sharedPeople} accounts={personAccounts} shares={personLines} today={today} locale={workspace.locale} />}
 
-    <section aria-label="Add wealth" className="flex flex-wrap gap-2">{sections.map(([kind, title]) => <details key={kind} className="group rounded-3xl border border-input bg-card open:basis-full open:rounded-xl open:border-border open:p-5"><summary className="flex min-h-10 cursor-pointer list-none items-center px-4 text-sm font-medium group-open:min-h-0 group-open:px-0">+ Add {kind === "holding" ? "investment" : kind}<span className="sr-only"> ({title})</span></summary><WealthForm kind={kind} {...choices} /></details>)}</section>
+    <section aria-label="Add wealth" className="flex flex-wrap gap-2"><details className={addPill}><summary className={addSummary}>+ Add loan</summary><LoanForm people={sharedPeople} today={today} currency={workspace.display_currency} locale={workspace.locale} /></details>{sections.map(([kind, title]) => <details key={kind} className={addPill}><summary className={addSummary}>+ Add {kind === "holding" ? "investment" : kind}<span className="sr-only"> ({title})</span></summary><WealthForm kind={kind} {...choices} /></details>)}</section>
 
     {sections.map(([kind, title]) => {
-      const rows = active.filter(item => item.kind === kind && !scalableIds.has(item.id));
+      const rows = active.filter(item => item.kind === kind && !scalableIds.has(item.id) && !loanIds.has(item.id));
       if (!rows.length) return null;
       return <section key={kind} aria-label={title} className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-medium">{title} <span className="font-normal text-muted-foreground">{rows.length}</span></h2>

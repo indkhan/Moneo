@@ -53,10 +53,11 @@ export function reportExpenditure(rows: ExpenditurePosting[], rates: Expenditure
   }
   for (const parent of parents.values()) if (parent.kinds.size > 1) {
     const pair = (left: string) => parent.kinds.size === 2 && parent.kinds.has(left) && parent.kinds.has("transfer");
+    const restOfPayback = pair("ordinary") && parent.kind === "ordinary";
     const splitPurchase = pair("ordinary") && parent.kind !== "transfer" && parent.personTransfers > 0 && parent.plainTransfers === 0;
     const splitRefund = pair("refund") && parent.kind !== "transfer" && parent.personTransfers > 0 && parent.plainTransfers === 0;
     const linkedFee = pair("ordinary") && parent.kind === "transfer" && parent.personTransfers === 0;
-    if (!splitPurchase && !splitRefund && !linkedFee) throw new Error("Inconsistent canonical parent classification");
+    if (!restOfPayback && !splitPurchase && !splitRefund && !linkedFee) throw new Error("Inconsistent canonical parent classification");
   }
   for (const row of groups.values()) {
     if (row.postedOn < options.from || row.postedOn > options.to || (options.accountIds && !options.accountIds.includes(row.accountId ?? ""))) continue;

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { deferredPaybackIds, refreshSharedPaybackReviews } from "./shared-payback-review";
-import type { SharedExpenseShare, SharedPaybackReview, SharedPaybackSuggestion } from "@/lib/finance/shared-expense-types";
+import type { PersonLine, PersonLoan, SharedExpenseShare, SharedPaybackReview, SharedPaybackSuggestion } from "@/lib/finance/shared-expense-types";
 
 type Row = Record<string, unknown>;
 
@@ -12,19 +12,19 @@ const state = vi.hoisted(() => ({
   aliases: [] as Row[],
   merchants: [] as Row[],
   people: [] as { id: string; name: string }[],
-  shares: new Map<string, SharedExpenseShare[]>(),
+  shares: new Map<string, PersonLine[]>(),
   reviews: new Map<string, SharedPaybackReview[]>(),
   queued: [] as SharedPaybackSuggestion[][],
   rpcCalls: [] as string[],
   rawByPayment: new Map<string, Row>(),
   ownTracked: new Map<string, string>(),
   ownUntracked: new Map<string, string>(),
+  loanPayouts: new Set<string>(),
 }));
 
 vi.mock("@/lib/finance/shared-expenses", () => ({
   listSharedExpensePeople: vi.fn(async () => state.people),
-  listSharedExpenseShares: vi.fn(async (_db: unknown, _workspaceId: string, filter?: { personId?: string }) =>
-    filter?.personId ? state.shares.get(filter.personId) ?? [] : [...state.shares.values()].flat()),
+  listPersonLines: vi.fn(async () => [...state.shares.values()].flat()),
   listSharedPaybackReviews: vi.fn(async (_db: unknown, _workspaceId: string, filter?: { paymentId?: string }) =>
     filter?.paymentId ? state.reviews.get(filter.paymentId) ?? [] : [...state.reviews.values()].flat()),
   queueSharedPaybackReviews: vi.fn(async (_db: unknown, _workspaceId: string, suggestions: SharedPaybackSuggestion[]) => {
@@ -49,6 +49,8 @@ vi.mock("@/lib/finance/shared-expenses", () => ({
   }),
 }));
 
+vi.mock("@/lib/finance/iou", () => ({ loadLoanPayoutIds: vi.fn(async () => state.loanPayouts) }));
+
 vi.mock("@/lib/bank/raw-context", () => ({
   loadRawContext: vi.fn(async (_db: unknown, _workspaceId: string, ids: string[]) =>
     new Map(ids.flatMap(id => state.rawByPayment.has(id) ? [[id, state.rawByPayment.get(id)]] as const : []))),
@@ -68,9 +70,9 @@ type Filter = { column: string; op: string; value: unknown };
 
 function matches(row: Row, filters: Filter[]): boolean {
   return filters.every(filter => {
+    if (filter.op === "or") return String(filter.value).split(",").some(part => part === "amount_minor.gt.0" ? BigInt(String(row.amount_minor)) > 0n : part === "amount_minor.lt.0" && BigInt(String(row.amount_minor)) < 0n);
     const value = row[filter.column];
     if (filter.op === "eq") return value === filter.value;
-    if (filter.op === "gt") return typeof value === "string" && typeof filter.value === "number" && BigInt(value) > BigInt(filter.value);
     if (filter.op === "in") return Array.isArray(filter.value) && filter.value.includes(value);
     if (filter.op === "is") return filter.value === null ? value === null || value === undefined : value === filter.value;
     if (filter.op === "ilike") {
@@ -107,7 +109,9 @@ function makeDb() {
     const add = (op: string) => (column: string, value: unknown) => { filters.push({ column, op, value }); return builder; };
     Object.assign(builder, {
       select: () => builder,
-      eq: add("eq"), gt: add("gt"), is: add("is"), ilike: add("ilike"),
+      eq: add("eq"),
+      or: (value: string, options?: { referencedTable?: string }) => add("or")(options?.referencedTable ? `${options.referencedTable}.amount_minor` : "amount_minor", value),
+      is: add("is"), ilike: add("ilike"),
       in: add("in"),
       order: (column: string, options?: { ascending?: boolean }) => { orders.push({ column, ascending: options?.ascending !== false }); return builder; },
       range: (fromValue: number, toValue: number) => { range = [fromValue, toValue]; return builder; },
@@ -183,6 +187,7 @@ function reset() {
   state.rawByPayment.clear();
   state.ownTracked.clear();
   state.ownUntracked.clear();
+  state.loanPayouts.clear();
 }
 
 function payment(over: Partial<Row> = {}): Row {
@@ -417,6 +422,49 @@ it("rechecks booked payments when a split lands later", async () => {
   await refreshSharedPaybackReviews(db, WS, { personIds: ["ali"] });
   expect(queuedFlat()).toMatchObject([{ paymentId: "pay-1", candidatePersonIds: ["ali"] }]);
   expect(queuedFlat()[0]?.suggestedShareIds).toEqual(["share-ali-1"]);
+});
+
+const loan = (over: Partial<PersonLoan> = {}): PersonLoan => ({ id: "loan-1", personId: "ali", personName: "Ali Khan", description: "Loan", postedOn: "2026-09-01",
+  currencyCode: "EUR", originalMinor: "50000", openMinor: "50000", loanVersion: 1, valuedOn: "2026-09-01", ...over });
+
+it("asks about a loan repayment from the remembered account, whatever the payment says", async () => {
+  trustedAli();
+  state.shares.set("ali", [loan()]);
+  addPayment(payment({ description: "Thanks!", amount_minor: "20000" }));
+  state.rawByPayment.set("pay-1", raw({ counterparty_name: "A. K." }));
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  expect(queuedFlat()).toEqual([{ paymentId: "pay-1", paymentVersion: 1, personId: "ali", candidatePersonIds: ["ali"], suggestedShareIds: ["loan-1"] }]);
+});
+
+it("guesses nothing when a payment could be for several open loans and shares", async () => {
+  trustedAli();
+  state.shares.set("ali", [share("ali"), loan(), loan({ id: "loan-2", openMinor: "8000" })]);
+  addPayment(payment({ amount_minor: "20000" }));
+  state.rawByPayment.set("pay-1", raw());
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  expect(queuedFlat()).toMatchObject([{ paymentId: "pay-1", suggestedShareIds: [] }]);
+});
+
+it("asks about money sent only when the owner owes that person", async () => {
+  trustedAli();
+  state.shares.set("ali", [loan()]);
+  addPayment(payment({ amount_minor: "-5000", description: "To Ali Khan" }));
+  state.rawByPayment.set("pay-1", raw());
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  expect(queuedFlat()).toEqual([]);
+  state.shares.set("ali", [loan({ openMinor: "-5000" })]);
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  expect(queuedFlat()).toMatchObject([{ paymentId: "pay-1", suggestedShareIds: ["loan-1"] }]);
+});
+
+it("never asks about the transfer that made the loan, or a payment older than the loan's value", async () => {
+  trustedAli();
+  state.shares.set("ali", [loan(), share("ali", { openMinor: "0" })]);
+  addPayment(payment({ id: "pay-out" }));
+  addPayment(payment({ id: "pay-early", posted_on: "2026-08-31" }));
+  state.loanPayouts.add("pay-out");
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  expect(queuedFlat()).toEqual([]);
 });
 
 it("defers pending, needs-fix and fully allocated paybacks from ordinary labeling", () => {

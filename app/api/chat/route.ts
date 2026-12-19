@@ -20,7 +20,11 @@ import type { ChatStreamEvent } from "@/lib/ai/use-chat-request";
 import { branchHistory, chatSkeleton } from "@/lib/ai/branch-history";
 import { ancestors } from "@/lib/ai/chat-tree";
 import { chatFollowUps, planInput } from "@/lib/ai/follow-ups";
-import { iouInputSchema, proposeIou, proposeRepayments } from "@/lib/ai/iou-proposals";
+import { serviceDb } from "@/lib/service-db";
+import { formatMoney } from "@/lib/finance/format";
+import { listSharedExpensePeople } from "@/lib/finance/shared-expenses";
+import { refreshPaybacksForOpenPeople } from "@/lib/organize/shared-payback-review";
+import { iouInputSchema, proposeIou } from "@/lib/ai/iou-proposals";
 import { createSharedSplitProposal, explicitSharedSplitConfirmation, readSharedExpenses, resolveSharedSplitDraft, sharedExpensesReadInput, sharedSplitInputSchema, sharedSplitReadback } from "@/lib/ai/shared-split";
 import { confirmSharedSplit, decideSharedSplitProposal, sharedSplitConfirmInputSchema } from "@/lib/ai/shared-split-confirm";
 import { proposeTransaction, transactionInputSchema } from "@/lib/ai/transaction-proposals";
@@ -404,11 +408,13 @@ ${artifact.briefing}` : ""}`,
             }
             catch (error) { if (error instanceof DataQueryError) return { error: error.message }; throw error; }
           }, false, false) }) } : {}),
-        ...(canInvestigate ? { iou_findRepayments: tool({ description: "Check recent bank transactions for repayments of money the user lent to or borrowed from people, and show each as a card to accept or dismiss. Nothing changes until they accept.", inputSchema: z.object({}).strict(),
+        ...(canInvestigate ? { iou_findRepayments: tool({ description: "Check recent bank transactions for money people paid back, or the user paid back, on loans and shared expenses. Returns the payments still waiting for the user to confirm. Nothing is counted until they do.", inputSchema: z.object({}).strict(),
           execute: () => scopedTool(["accounts", "transactions"], async latest => {
-            const found = await proposeRepayments({ ...latest, chatRequestId: requestId });
-            proposalCards.push(...found.map(item => item.id as string));
-            return { found: found.map(item => item.title), note: found.length ? "Cards are shown to the user below your answer." : "No new repayments found." };
+            const waiting = await refreshPaybacksForOpenPeople(serviceDb(), latest.workspace.id);
+            const names = new Map((await listSharedExpensePeople(latest.supabase, latest.workspace.id)).map(person => [person.id, person.name]));
+            return { waiting: waiting.map(review => ({ transactionId: review.paymentId, description: review.description, date: review.postedOn,
+              amount: formatMoney(review.amountMinor, review.currencyCode, latest.workspace.locale), possiblyFrom: review.candidatePersonIds.map(id => names.get(id)) })),
+              link: "/ai/activity?filter=attention", note: waiting.length ? "Name each payment and link the user to Needs attention to confirm it." : "No unconfirmed paybacks found." };
           }) }) } : {}),
         ...(settings.ai_data_scopes.includes("planning") && settings.ai_data_scopes.includes("transactions") ? { recurring_list: tool({ description: "List confirmed recurring payments and income (id, name, amount, direction, cadence, next date, category) and detected suggestions not yet confirmed. Use before recurring_propose to change, remove or confirm one.", inputSchema: z.object({}).strict(), execute: () => aiEvidence(["transactions", "planning"], latest => listRecurring(latest)) }) } : {}),
         ...(settings.ai_data_scopes.includes("planning") ? { goals_list: tool({ description: "List the user's goals", inputSchema: z.object({}), execute: () => aiEvidence(["planning"], latest => listGoals(latest)) }),
