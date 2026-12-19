@@ -3,6 +3,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { updateGoalPlanSafely, undoGoalPlanSafely, undoReservationSafely } from "./actions";
 import { button, stackedField as field } from "./ui";
+import { amountControl } from "@/components/form-styles";
 
 export type Goal = { id: string; version: number; name: string; target_minor: string; currency_code: string; target_date: string | null; priority: number; status: string; notes: string | null; planned_monthly_minor: string; contribution_starts_on: string | null; recorded_saved_minor: string | null; saved_as_of: string | null };
 
@@ -10,18 +11,17 @@ export function GoalPlanEditor({ goal, today }: { goal: Goal; today: string }) {
   return <details><summary className="cursor-pointer text-sm underline">Edit goal and contribution plan</summary>
     <SafeForm action={updateGoalPlanSafely} className="mt-3 grid gap-4 sm:grid-cols-2">
       <input type="hidden" name="goalId" value={goal.id} /><input type="hidden" name="version" value={goal.version} /><input type="hidden" name="requestId" value={crypto.randomUUID()} />
-      <label className="text-sm font-medium">Name<input name="name" required maxLength={120} defaultValue={goal.name} className={field} /></label>
-      <label className="text-sm font-medium">Target ({goal.currency_code})<input name="target" required inputMode="decimal" defaultValue={formatInputAmount(goal.target_minor, goal.currency_code)} className={field} /></label>
-      <label className="text-sm font-medium">Target date<input name="targetDate" type="date" defaultValue={goal.target_date ?? ""} className={field} /></label>
-      <label className="text-sm font-medium">Priority (0 is first)<input name="priority" type="number" min={0} max={100} required defaultValue={goal.priority} className={field} /></label>
-      <label className="text-sm font-medium">Status<select name="status" defaultValue={goal.status} className={field}><option value="active">Active</option><option value="paused">Paused</option><option value="completed">Completed</option><option value="archived">Archived</option></select></label>
-      <label className="text-sm font-medium">Planned monthly contribution ({goal.currency_code})<input name="monthly" required inputMode="decimal" defaultValue={formatInputAmount(goal.planned_monthly_minor, goal.currency_code)} className={field} /></label>
-      <label className="text-sm font-medium">First contribution date<input name="startsOn" type="date" defaultValue={goal.contribution_starts_on ?? ""} className={field} /></label>
-      <label className="text-sm font-medium">Saved so far ({goal.currency_code})<input name="saved" inputMode="decimal" defaultValue={goal.recorded_saved_minor === null ? "" : formatInputAmount(goal.recorded_saved_minor, goal.currency_code)} placeholder="Unknown" className={field} /></label>
-      <label className="text-sm font-medium">Savings as of<input name="savedAsOf" type="date" max={today} defaultValue={goal.saved_as_of ?? ""} className={field} /></label>
-      <label className="text-sm font-medium">Notes<textarea name="notes" maxLength={1000} defaultValue={goal.notes ?? ""} className={field} /></label>
-      <div className="space-y-3 sm:col-span-2"><p className="text-sm text-muted-foreground">Saving this form does not move any money.</p>
-      <button className={button}>Save goal plan</button></div>
+      <label className="text-xs text-muted-foreground">Name<input name="name" required maxLength={120} defaultValue={goal.name} className={field} /></label>
+      <label className="text-xs text-muted-foreground">Target ({goal.currency_code})<input name="target" required inputMode="decimal" defaultValue={formatInputAmount(goal.target_minor, goal.currency_code)} className={`${amountControl} mt-1 w-full`} /></label>
+      <label className="text-xs text-muted-foreground">Target date<input name="targetDate" type="date" defaultValue={goal.target_date ?? ""} className={field} /></label>
+      <label className="text-xs text-muted-foreground">Priority (0 is first)<input name="priority" type="number" min={0} max={100} required defaultValue={goal.priority} className={field} /></label>
+      <label className="text-xs text-muted-foreground">Status<select name="status" defaultValue={goal.status} className={field}><option value="active">Active</option><option value="paused">Paused</option><option value="completed">Completed</option><option value="archived">Archived</option></select></label>
+      <label className="text-xs text-muted-foreground">Planned monthly contribution ({goal.currency_code})<input name="monthly" required inputMode="decimal" defaultValue={formatInputAmount(goal.planned_monthly_minor, goal.currency_code)} className={`${amountControl} mt-1 w-full`} /></label>
+      <label className="text-xs text-muted-foreground">First contribution date<input name="startsOn" type="date" defaultValue={goal.contribution_starts_on ?? ""} className={field} /></label>
+      <label className="text-xs text-muted-foreground">Saved so far ({goal.currency_code})<input name="saved" inputMode="decimal" defaultValue={goal.recorded_saved_minor === null ? "" : formatInputAmount(goal.recorded_saved_minor, goal.currency_code)} placeholder="Unknown" className={`${amountControl} mt-1 w-full`} /></label>
+      <label className="text-xs text-muted-foreground">Savings as of<input name="savedAsOf" type="date" max={today} defaultValue={goal.saved_as_of ?? ""} className={field} /></label>
+      <label className="text-xs text-muted-foreground">Notes<textarea name="notes" maxLength={1000} defaultValue={goal.notes ?? ""} className={field} /></label>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2"><button className={button}>Save goal plan</button><p className="text-xs text-muted-foreground">No money moves.</p></div>
     </SafeForm>
   </details>;
 }

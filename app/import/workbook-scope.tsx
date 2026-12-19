@@ -19,8 +19,7 @@ export function WorkbookScopeReview({inventory, initialScope, busy, onEdit, onPr
   const invalid = tables.some(table => workbookRangeError(table, tables, rowCount(table)));
   return <section aria-label="Workbook scope" className="space-y-4 rounded-lg border border-border p-4">
     <h3 className="text-base font-semibold">Choose worksheets and tables</h3>
-    <p className="text-sm text-muted-foreground">Only the rows in the tables you select are imported. Check each header row and last row against the source preview: move the header row down past any title rows, and end the last row before any totals.</p>
-    <details className="text-sm text-muted-foreground"><summary className="cursor-pointer">More details</summary><p className="mt-2">Hidden sheets and summary rows are left out unless you select them. Selected tables must have matching headers.</p></details>
+    <p className="text-sm text-muted-foreground">Only selected rows are imported. Start below titles, end before totals. Tables need matching headers.</p>
     {inventory.map(sheet => <article key={sheet.sheetId} className="space-y-3 rounded-lg border border-border p-4 text-sm">
       <label><input type="checkbox" disabled={busy || sheet.rowCount < 2} checked={tables.some(table => table.sheetId === sheet.sheetId)} onChange={event => edit(event.target.checked ? [...tables,{sheetId:sheet.sheetId,headerRow:1,endRow:sheet.rowCount}] : tables.filter(table => table.sheetId !== sheet.sheetId))} /> Include {sheet.name}</label>
       <p className="text-muted-foreground">{sheet.rowCount} source rows, {sheet.columnCount} columns, {sheet.state}{sheet.rowCount < 2 ? "; no table data to select" : ""}</p>

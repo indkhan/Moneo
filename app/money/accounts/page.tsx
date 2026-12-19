@@ -23,6 +23,7 @@ import { loadWealthItems } from "@/lib/finance/wealth";
 import { holdingRows } from "@/lib/scalable/holding-rows";
 import { maskAccountNumber } from "@/lib/import/csv";
 import { ScalableLiveToggle } from "./scalable-live-toggle";
+import { control, fieldLabel, ghostButton, primaryButton } from "@/components/form-styles";
 import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
 
 export const metadata = { title: "Accounts" };
@@ -161,14 +162,14 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
         <div className="flex flex-col gap-1"><p className="eyebrow">Money · balances and sources</p><h1 className="page-title">Accounts</h1></div>
         <AddAccountPanel>
           <SafeForm action={addAccountSafely} className="absolute right-0 z-10 mt-2 grid w-72 max-w-full gap-3 rounded-xl border border-border bg-card p-4 shadow-lg">
-            <label className="grid gap-1 text-sm">Name<input name="name" className={field} maxLength={120} required /></label>
+            <label className={fieldLabel}>Name<input name="name" className={control} maxLength={120} required /></label>
             <div className="flex gap-3">
-              <label className="grid flex-1 gap-1 text-sm">Type<select name="type" className={field}>{accountTypes.map(type => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
-              <label className="grid gap-1 text-sm">Currency<input name="currency" className={`${field} w-20 uppercase`} defaultValue={workspace.display_currency} pattern="[A-Za-z]{3}" maxLength={3} required /></label>
+              <label className={`${fieldLabel} flex-1`}>Type<select name="type" className={control}>{accountTypes.map(type => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
+              <label className={fieldLabel}>Currency<input name="currency" className={`${control} w-20 uppercase`} defaultValue={workspace.display_currency} pattern="[A-Za-z]{3}" maxLength={3} required /></label>
             </div>
-            <p className="text-xs text-muted-foreground">Currency can’t be changed later.</p>
-            <button className="min-h-9 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90">Add account</button>
-            <button type="button" data-close className="min-h-9 rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted">Cancel</button>
+            <p className="text-xs text-muted-foreground">Currency is fixed once added.</p>
+            <button className={primaryButton}>Add account</button>
+            <button type="button" data-close className={ghostButton}>Cancel</button>
           </SafeForm>
         </AddAccountPanel>
       </div>

@@ -10,10 +10,11 @@ import { VerifiedLinkEditor, type LinkPosting } from "./verified-link-editor";
 import { PendingHoldPanel } from "./pending-hold-panel";
 import { similarRows } from "./similar";
 import { describeChanges, kindLabel, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
+import { LinkChoices } from "./link-choices";
+import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink, textarea } from "@/components/form-styles";
 
 type Named = { id: string; name: string };
 const LINK_COLUMNS = "id, version, description, posted_on, amount_minor::text, currency_code";
-const field = "mt-1 block w-full rounded-lg border border-border bg-card px-3 py-2 text-sm";
 
 function escapeLike(value: string) { return value.replace(/[%_]/g, "\\$&"); }
 
@@ -74,6 +75,8 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
   const originals = (sources.data ?? []).flatMap(source => [source.source_transactions].flat().filter(Boolean)) as { import_id: string; row_number: number }[];
   const canSplit = selected.kind === "ordinary" && selected.status === "posted" && !selected.review_reasons?.length && !selected.transfer_id && !selected.refund_of_id && !inboundRefunds.data?.length && !inboundTransfer.data?.length;
 
+  const search = <form method="get" className="flex gap-2">{[...new URLSearchParams(query)].filter(([key]) => key !== "transaction" && key !== "linkSearch").map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}{hidden("transaction", selected.id)}<input name="linkSearch" defaultValue={linkSearch} maxLength={200} aria-label="Find the other side by description" placeholder="Search by description" className={`${control} flex-1`} /><button className={outlineButton}>Search</button></form>;
+
   return <aside aria-label="Transaction details" className="fixed inset-y-0 right-0 z-50 w-full max-w-lg overflow-y-auto border-l border-border bg-card shadow-2xl">
     <FocusOnOpen label={`Details for ${selected.description}`} />
     <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card px-6 py-3">{close}<span className="text-xs text-muted-foreground">Esc to close · j/k to move</span></div>
@@ -98,57 +101,53 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
 
       {selected.status === "pending" && selected.kind === "ordinary" && amount < 0n && <PendingHoldPanel transaction={selected} />}
 
-      <section aria-label="Quick edit"><SafeForm action={quickEditTransactionSafely} className="space-y-3">
+      <section aria-label="Quick edit"><SafeForm action={quickEditTransactionSafely} className="grid gap-3 sm:grid-cols-2">
         {hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}{hidden("requestId", crypto.randomUUID())}
         {hidden("originalCategory", categoryName)}{hidden("originalNote", selected.note ?? "")}{hidden("originalMerchant", selected.merchant_id ?? "")}
-        <label className="block text-sm">Category<input name="category" list="drawer-categories" defaultValue={categoryName} readOnly={!!splitSet.data} maxLength={100} placeholder="Uncategorized" className={field} /></label>
+        <label className={fieldLabel}>Category<input name="category" list="drawer-categories" defaultValue={categoryName} readOnly={!!splitSet.data} maxLength={100} placeholder="Uncategorized" className={`${control} w-full`} />{splitSet.data && <span>Undo the split to change it.</span>}</label>
         <datalist id="drawer-categories">{categories.map(category => <option key={category.id} value={category.name} />)}</datalist>
-        {splitSet.data ? <p className="text-xs text-muted-foreground">Undo the split to change the category.</p> : <p className="text-xs text-muted-foreground">Type a new name to create a category.</p>}
-        <label className="block text-sm">Merchant<select name="merchant" defaultValue={selected.merchant_id ?? ""} className={field}><option value="">Unknown merchant</option>{merchants.map(merchant => <option key={merchant.id} value={merchant.id}>{merchant.name}</option>)}</select></label>
-        <label className="block text-sm">Note<textarea name="note" defaultValue={selected.note ?? ""} maxLength={2000} rows={2} className={field} /></label>
-        <button className="rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90">Save correction</button>
-        <p className="text-xs text-muted-foreground">Each change is recorded below and can be undone.</p>
+        <label className={fieldLabel}>Merchant<select name="merchant" defaultValue={selected.merchant_id ?? ""} className={`${control} w-full`}><option value="">Unknown merchant</option>{merchants.map(merchant => <option key={merchant.id} value={merchant.id}>{merchant.name}</option>)}</select></label>
+        <label className={`${fieldLabel} sm:col-span-2`}>Note<textarea name="note" defaultValue={selected.note ?? ""} maxLength={2000} rows={2} className={textarea} /></label>
+        <button className={`${primaryButton} justify-self-start`}>Save correction</button>
       </SafeForm></section>
 
-      {similar.length > 0 && <section aria-label="Similar transactions"><SafeForm action={applyCategoryToSimilarSafely} className="space-y-2 rounded-lg border border-border p-3 text-sm">
+      {similar.length > 0 && <section aria-label="Similar transactions"><SafeForm action={applyCategoryToSimilarSafely} className="flex flex-col gap-2 rounded-xl border border-border p-4 text-sm">
         {hidden("id", selected.id)}{hidden("query", query)}
-        <p>{similar.length} other {similar.length === 1 ? "transaction has" : "transactions have"} this description but {similar.length === 1 ? "is" : "are"} not in {categoryName}.</p>
-        <button className="rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-muted">Put {similar.length === 1 ? "it" : `all ${similar.length}`} in {categoryName}</button>
-        <p className="text-xs text-muted-foreground">Also saves a rule so future imports and agent runs use {categoryName}. Undo from <Link href="/money/organization" className="underline">Organization</Link>.</p>
+        <p>{similar.length} more with this description {similar.length === 1 ? "isn’t" : "aren’t"} in {categoryName}.</p>
+        <button className={`${outlineButton} self-start`}>Put {similar.length === 1 ? "it" : `all ${similar.length}`} in {categoryName}</button>
+        <p className="text-xs text-muted-foreground">Also sets a rule for future imports. Undo in <Link href="/money/organization" className="underline">Organization</Link>.</p>
       </SafeForm></section>}
 
-      {splitSet.data ? <section aria-label="Split allocations" className="rounded-lg border border-border p-3">
-        <h3 className="font-medium">Split allocations</h3>
-        <p className="mt-1 text-xs text-muted-foreground">The original amount, source and category are kept. Balances count the original once; spending uses these allocations. Undo the split before changing the category or linking transfers or refunds.</p>
-        <ul className="mt-2 text-sm">{splitRows.data?.map(row => <li key={row.id}>{money(row.amount_minor, selected.currency_code)} · {categoryNames[row.category_id ?? ""] ?? "Uncategorized"}{row.note ? ` · ${row.note}` : ""}</li>)}</ul>
-        <SafeForm action={undoTransactionSplitsSafely} className="mt-3">{hidden("setId", splitSet.data.id)}{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className="text-sm underline">Undo splits</button></SafeForm>
+      {splitSet.data ? <section aria-label="Split allocations" className="rounded-xl border border-border p-4">
+        <h3 className="text-sm font-medium">Split</h3>
+        <ul className="mt-2 divide-y divide-border text-sm">{splitRows.data?.map(row => <li key={row.id} className="flex items-baseline justify-between gap-3 py-2"><span className="min-w-0">{categoryNames[row.category_id ?? ""] ?? "Uncategorized"}{row.note ? <span className="text-muted-foreground"> · {row.note}</span> : null}</span><span className="shrink-0 font-mono tabular-nums">{money(row.amount_minor, selected.currency_code)}</span></li>)}</ul>
+        <SafeForm action={undoTransactionSplitsSafely} className="mt-2">{hidden("setId", splitSet.data.id)}{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className={`${ghostButton} -ml-3`}>Undo splits</button></SafeForm>
       </section> : canSplit && <SplitEditor locale={workspace.locale} id={selected.id} version={selected.version} amountMinor={selected.amount_minor} currency={selected.currency_code} categories={categories} query={query} requestId={crypto.randomUUID()} />}
 
       <section aria-label="Transfer or refund" className="space-y-3 border-t border-border pt-5">
-        <h3 className="font-medium">Transfer or refund</h3>
-        <p className="text-sm text-muted-foreground">Transfers don’t count as income or spending. Refunds reduce spending in the month they arrive. Links can be undone from the history below.</p>
+        <h3 className="text-sm font-medium">Transfer or refund</h3>
         {counterpart.data && <p className="text-sm">Transfer pair: <Link className="underline" href={open(counterpart.data.id)}>{counterpart.data.description} · {counterpart.data.posted_on}</Link></p>}
         {ownAccountTransfer && (ownAccountTransfer.after as { rule?: string }).rule === "exchange" ? <p className="text-sm">Currency exchange within your own money. Moneo keeps this side as the bank booked it, in its own currency{(ownAccountTransfer.after as { exchange_with?: string | null }).exchange_with ? <>; <Link className="underline" href={open(String((ownAccountTransfer.after as { exchange_with: string }).exchange_with))}>the other side</Link> is in another account</> : ""}.</p>
           : ownAccountTransfer && <p className="text-sm">Transfer {amount < 0n ? "to" : "from"} your own account {String((ownAccountTransfer.after as { own_account?: string }).own_account ?? "")}, which Moneo doesn’t track.</p>}
         {refundOriginal.data && <p className="text-sm">Refund of: <Link className="underline" href={open(refundOriginal.data.id)}>{refundOriginal.data.description} · {refundOriginal.data.posted_on}</Link></p>}
-        {inboundRefunds.data?.length ? <div className="text-sm"><p className="text-muted-foreground">Refunds of this transaction:</p><ul className="mt-1 space-y-1">{inboundRefunds.data.map(item => <li key={item.id}><Link className="underline" href={open(item.id)}>{item.description} · {item.posted_on}</Link></li>)}</ul></div> : null}
-        {inboundTransfer.data?.filter(item => item.id !== counterpart.data?.id).map(item => <p key={item.id} className="text-sm text-muted-foreground">Also linked here as a transfer: {item.description} · {item.posted_on}</p>)}
-        {splitSet.data ? <p className="text-sm text-muted-foreground">Undo the split before linking this as a transfer or refund.</p> : selected.status !== "posted" ? <p className="text-sm text-muted-foreground">Only posted transactions can be linked as transfers or refunds.</p> : <>
-          {receipt.data ? <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
-            <p>Verified {receipt.data.operation === "refund" ? "refund" : "transfer"}. The original source amounts are kept.</p>
-            {fees.data?.length ? <ul className="text-muted-foreground">{fees.data.map(fee => <li key={fee.transaction_id}>Fee {money(fee.fee_minor, fee.transaction_id === selected.id ? selected.currency_code : counterpart.data?.currency_code ?? selected.currency_code)} ({fee.treatment === "included" ? "included in the posting" : "charged separately"}) · {fee.note}</li>)}</ul> : null}
-            {receipt.data.fx_evidence ? <details><summary className="cursor-pointer text-muted-foreground">Exchange-rate evidence</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(receipt.data.fx_evidence, null, 2)}</pre></details> : null}
-            <SafeForm action={undoVerifiedLinkSafely}>{hidden("id", selected.id)}{hidden("linkId", receipt.data.id)}{hidden("query", query)}{hidden("rows", versionRows)}<button className="underline">Undo verified link</button></SafeForm>
-          </div> : <>
-            <form method="get" className="flex flex-wrap items-end gap-2">{[...new URLSearchParams(query)].filter(([key]) => key !== "transaction" && key !== "linkSearch").map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}{hidden("transaction", selected.id)}<label className="text-sm">Find the other side by description<input name="linkSearch" defaultValue={linkSearch} maxLength={200} className={field} /></label><button className="rounded-lg border border-border px-3 py-2 text-sm">Search</button></form>
-            {canLinkTransfer && <VerifiedLinkEditor locale={workspace.locale} operation="transfer" primary={selected} candidates={(transferCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} />}
-            {untrackedOwn.data?.length ? <SafeForm action={markOwnAccountTransferSafely} className="flex flex-wrap items-end gap-2">{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}
-              <label className="text-sm">{amount < 0n ? "Moved to" : "Moved from"} my own account Moneo doesn’t track<select name="identifierId" required className={field}>{untrackedOwn.data.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-              <button className="rounded-lg border border-border px-3 py-2 text-sm">Mark as transfer</button></SafeForm> : null}
-            {canLinkRefund && <><VerifiedLinkEditor locale={workspace.locale} operation="refund" primary={selected} candidates={(refundCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} />
-              <SafeForm action={markRefundSafely}>{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className="text-sm underline">Mark as a refund without linking a purchase</button></SafeForm></>}
-          </>}
-          {!receipt.data && (selected.kind !== "ordinary" || selected.transfer_id || selected.refund_of_id) && <SafeForm action={clearLinkSafely} className="border-t border-border pt-4">{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className="text-sm underline">Make this a regular transaction again</button></SafeForm>}
+        {inboundRefunds.data?.length ? <div className="text-sm"><p className="text-muted-foreground">Refunds of this:</p><ul className="mt-1 space-y-1">{inboundRefunds.data.map(item => <li key={item.id}><Link className="underline" href={open(item.id)}>{item.description} · {item.posted_on}</Link></li>)}</ul></div> : null}
+        {inboundTransfer.data?.filter(item => item.id !== counterpart.data?.id).map(item => <p key={item.id} className="text-sm text-muted-foreground">Also linked as a transfer: {item.description} · {item.posted_on}</p>)}
+        {splitSet.data ? <p className="text-sm text-muted-foreground">Undo the split to link a transfer or refund.</p> : selected.status !== "posted" ? <p className="text-sm text-muted-foreground">Only posted transactions can be linked.</p> : <>
+          {receipt.data ? <div className="space-y-2 rounded-xl border border-border p-4 text-sm">
+            <p className="font-medium">Verified {receipt.data.operation === "refund" ? "refund" : "transfer"}</p>
+            {fees.data?.length ? <ul className="space-y-1 text-muted-foreground">{fees.data.map(fee => <li key={fee.transaction_id} className="flex justify-between gap-3"><span className="min-w-0">{fee.treatment === "included" ? "Fee inside the amount" : "Fee charged on top"} · {fee.note}</span><span className="shrink-0 font-mono tabular-nums">{money(fee.fee_minor, fee.transaction_id === selected.id ? selected.currency_code : counterpart.data?.currency_code ?? selected.currency_code)}</span></li>)}</ul> : null}
+            {receipt.data.fx_evidence ? <details><summary className="cursor-pointer text-muted-foreground">Exchange rate used</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(receipt.data.fx_evidence, null, 2)}</pre></details> : null}
+            <SafeForm action={undoVerifiedLinkSafely}>{hidden("id", selected.id)}{hidden("linkId", receipt.data.id)}{hidden("query", query)}{hidden("rows", versionRows)}<button className={`${ghostButton} -ml-3`}>Undo verified link</button></SafeForm>
+          </div> : <LinkChoices initiallyOpen={Boolean(linkSearch)} options={[
+            ...(canLinkTransfer ? [{ key: "transfer", label: "Link transfer", panel: <>{search}<VerifiedLinkEditor locale={workspace.locale} operation="transfer" primary={selected} candidates={(transferCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} /></> }] : []),
+            ...(canLinkRefund ? [{ key: "refund", label: "Link refund", panel: <>{search}<VerifiedLinkEditor locale={workspace.locale} operation="refund" primary={selected} candidates={(refundCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} />
+              <SafeForm action={markRefundSafely}>{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className={quietLink}>Mark as a refund without a purchase</button></SafeForm></> }] : []),
+            ...(untrackedOwn.data?.length ? [{ key: "own", label: "My other account", panel: <SafeForm action={markOwnAccountTransferSafely} className="flex flex-col gap-3">{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}
+              <label className={fieldLabel}>{amount < 0n ? "Moved to" : "Moved from"} (not tracked in Moneo)<select name="identifierId" required className={`${control} w-full`}>{untrackedOwn.data.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+              <p className="text-xs text-muted-foreground">It stops counting as income or spending.</p>
+              <button className={`${primaryButton} self-start`}>Mark as transfer</button></SafeForm> }] : []),
+          ]} />}
+          {!receipt.data && (selected.kind !== "ordinary" || selected.transfer_id || selected.refund_of_id) && <SafeForm action={clearLinkSafely}>{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className={quietLink}>Make this a regular transaction again</button></SafeForm>}
         </>}
       </section>
 

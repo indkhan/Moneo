@@ -49,7 +49,7 @@ export function ReviewActions({ importId, sourceId, rowNumber, frozenId = null, 
     </label>}
     <button className="min-h-10 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50" type="button" aria-label={`Accept as new, row ${rowNumber}`} disabled={busy || (unavailable && !destinationId)} onClick={() => void decide("accept")}>Accept as new</button>
     <button className="min-h-10 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted" type="button" aria-label={`Reject, row ${rowNumber}`} disabled={busy} onClick={() => void decide("reject")}>Reject</button>
-    <p className="w-full text-xs text-muted-foreground">Reject leaves this row out of your totals and keeps the original. Undo decision in Decided rows puts this row back in review. Accepted rows can be reopened only while their transaction and balance evidence have no later changes or dependencies.</p>
+    <p className="w-full text-xs text-muted-foreground">Rejected rows stay out of totals. Undo under Decided rows; accepted rows only until something depends on them.</p>
     {error && <p role="alert" className="w-full text-sm text-danger">{error}</p>}
   </div>;
 }
