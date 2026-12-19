@@ -1,0 +1,81 @@
+Okay, so the thing is, I want to make a video of it and release it, so can you go and get the latest version of mono and try it out, test it if everything is set up well and all of that? And if that is the case, let me know. I already have a video in the repository or somewhere, I don't know, in one of the PRs, and then I will publish that video, but yeah, just before that, just check it once if everything is working properly. When I checked it, everything is working. There were a few books that I made a PR which were supposed to fix it and it is already there on main. But I did not try it. So yeah, just have everything on main, build the application, try it and then let me know.
+
+---
+
+<task-notification>
+<task-id>bczfe4r59</task-id>
+<tool-use-id>toolu_01Vi8Yf2Jp9T611FC98UCRRf</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\24d5b02f32c768de\37bb570d-74e7-4103-ac62-559e75d34553\tasks\bczfe4r59.output</output-file>
+<status>completed</status>
+<summary>Background command "Run smoke and user-journey checks on the release app" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bvo6em181</task-id>
+<tool-use-id>toolu_013m9b2U4TJHsST616Ts2EuX</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\24d5b02f32c768de\37bb570d-74e7-4103-ac62-559e75d34553\tasks\bvo6em181.output</output-file>
+<status>completed</status>
+<summary>Background command "Build the Windows desktop app and installer from main" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bvdy7wqi9</task-id>
+<tool-use-id>toolu_01VdofeEzsg2aLTy5ikzbYRz</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\24d5b02f32c768de\37bb570d-74e7-4103-ac62-559e75d34553\tasks\bvdy7wqi9.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the full browser suite on a production build of main" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bssejzuws</task-id>
+<tool-use-id>toolu_013z5nqL9XEQxtsYvSZkJveH</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\24d5b02f32c768de\37bb570d-74e7-4103-ac62-559e75d34553\tasks\bssejzuws.output</output-file>
+<status>completed</status>
+<summary>Background command "Search for the rendered launch video file" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+Continue where you left off.
+
+---
+
+Continue where you left off. Your last turn was cut short, so a command or other action it started may have finished or may still be running. Before you repeat one that changes state, confirm it did not take effect and is not still running; if you cannot tell, say so instead of repeating it.
+
+---
+
+it hinkt he latest thing does not have the latest build build it and alsog et the latest and fix the thing as well and all it have a reliease for it as well
+
+---
+
+publish that and what does not work fix it make it work and then have it
+
+---
+
+and u can release it as well
+
+---
+
+<task-notification>
+<task-id>bwvia7vhn</task-id>
+<tool-use-id>toolu_01JG4GW85SRGKiLxUiMdVSyF</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\24d5b02f32c768de\37bb570d-74e7-4103-ac62-559e75d34553\tasks\bwvia7vhn.output</output-file>
+<status>completed</status>
+<summary>Background command "Read the desktop start order" completed (exit code 0)</summary>
+</task-notification>
+
+---
+
+<task-notification>
+<task-id>bbknb704u</task-id>
+<tool-use-id>toolu_0141vN1R7po2THN5xcv2Jnqy</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\24d5b02f32c768de\37bb570d-74e7-4103-ac62-559e75d34553\tasks\bbknb704u.output</output-file>
+<status>completed</status>
+<summary>Background command "Update two outdated checks, run all checks and build 0.5.3" completed (exit code 0)</summary>
+</task-notification>
