@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.12.1",
+  "checkpoint_id": "01MA88JPHQ6E3CATRJ9PZ5VCXG",
+  "session_id": "8793ecfe-c32a-411c-bc39-207fdc8d8dd5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T23:00:56.3995966Z",
+  "branch": "t3/friend-expense-sharing-repayments",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "lib/database.types.ts",
+    "lib/schema.ts",
+    "supabase/migrations/202612200001_loans_belong_to_people.sql",
+    "supabase/tests/loans-people.sql",
+    "supabase/tests/shared-expenses.sql"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "b4fc944f96ba",
+  "checkpoint_transcript_start": 406,
+  "transcript_lines_at_start": 406,
+  "compact_transcript_start": 25,
+  "token_usage": {
+    "input_tokens": 60,
+    "cache_creation_tokens": 398202,
+    "cache_read_tokens": 6590620,
+    "output_tokens": 55346,
+    "api_call_count": 30
+  },
+  "redaction": {
+    "replacements": 17,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 13,
+      "key_context": 4,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}

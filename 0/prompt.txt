@@ -1,0 +1,18 @@
+What does linking alone mean for the other things? Yes, it should always ask before setting a pay back, even on exact I-band match, because let's say he's just giving the money because I want I asked money for loan. That's another thing. Or he's giving me money for something else. Maybe he has a few separate loans and he's giving me something for something, So there are a lot of different possibilities. So, yeah, and yeah, you can push those PR and merge them in that order as push them and merge them however you like about the length thing itself, it should be that okay, this person lent me this. It should show a total number that he has lent me total. Plus, below that, or in that, it should show each specific length. This length, that length, this length. You know what I mean? And yeah, tell me what this linking don't mean exactly.
+
+---
+
+Update on pull request #371 (https://github.com/indkhan/Moneo/pull/371), which T3 Code is watching for you:
+- Checks failed on eb4fde8:
+  - lint (cancelled) https://github.com/indkhan/Moneo/actions/runs/50550057363/job/155976935295
+  - typecheck (cancelled) https://github.com/indkhan/Moneo/actions/runs/50550057363/job/155976935035
+  - test (cancelled) https://github.com/indkhan/Moneo/actions/runs/50550057363/job/155976935370
+  - build (cancelled) https://github.com/indkhan/Moneo/actions/runs/50550057363/job/155976935282
+  - database (cancelled) https://github.com/indkhan/Moneo/actions/runs/50550057363/job/155976935289
+  - browser (cancelled) https://github.com/indkhan/Moneo/actions/runs/50550057363/job/155976935281
+
+Look into each item and act on it as your task requires. This PR stays linked and watched, so do not link, watch, or list it again. End your turn when you are done, and T3 Code wakes you on the next change. When you hand the work back to the user, call unwatch_pull_request first so the thread returns to their inbox.
+
+---
+
+Yes, if that is what linking loan mean, then yes, go ahead with this. But since this is a big change, you can build it however you multiple PR, single PR and once everything is done, test the application specifically that part. And once that is done, with all the mergers you wanted and all of that, merge it to main and release a new release, and yeah, then everything is done. And make it that as less text as possible because everything is explainable, you don't need extra verbose text, it's not for AI to read, but it's actually for humans to read. So the way the last PRs were just making it simpler, you have to, if you're adding something or removing something, or the section you're working at, it should be that, okay.
