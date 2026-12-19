@@ -516,12 +516,12 @@ begin
     then raise exception 'Typed IBAN not attached to the person'; end if;
   begin
     perform public.set_expense_person_account(sara,'BE68539007547034');
+    raise exception 'One IBAN attached to two people' using errcode='ZX001';
+  exception when sqlstate '22023' then null; end;
   insert into public.own_account_identifiers(workspace_id,iban,label) values(workspace,'GB82WEST12345698765432','Mine');
   begin
     perform public.set_expense_person_account(ali,'GB82WEST12345698765432');
     raise exception 'Own account attached to a person' using errcode='ZX001';
-  exception when sqlstate '22023' then null; end;
-    raise exception 'One IBAN attached to two people' using errcode='ZX001';
   exception when sqlstate '22023' then null; end;
   perform set_config('request.jwt.claim.sub',stranger::text,true);
   begin

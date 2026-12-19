@@ -800,7 +800,10 @@ export const wealthItems = pgTable("wealth_items", {
   paymentAssumptionId: uuid("payment_assumption_id").references((): AnyPgColumn => financialAssumptions.id), paymentTransactionId: uuid("payment_transaction_id").references(() => transactions.id),
   version: integer("version").notNull().default(1), removedAt: timestamp("removed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(), updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  personId: uuid("person_id"),
 }, (table) => [
+  index("wealth_items_person").on(table.personId).where(sql`${table.personId} is not null`),
+  foreignKey({ name: "wealth_items_person_id_fkey", columns: [table.personId, table.workspaceId], foreignColumns: [expensePeople.id, expensePeople.workspaceId] }),
   index("wealth_items_workspace").on(table.workspaceId),
   check("wealth_items_kind_check", sql`${table.kind} in ('holding','asset','debt')`),
   check("wealth_items_name_check", sql`char_length(${table.name}) between 1 and 120`),
