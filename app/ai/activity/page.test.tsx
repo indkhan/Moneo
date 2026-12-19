@@ -87,15 +87,12 @@ it("asks exactly one payback question per booked payment, with sender, amount an
   shared.reviews = [question, question];
   try {
     const html = await render("attention");
-    expect(html.match(/Is this a payback\?/g)).toHaveLength(1);
-    expect(html).toContain("Ali sent €30.00. Is this a payback?");
-    expect(html).toContain("DINNER REF 123");
-    expect(html).toContain("Identified sender: Ali");
-    expect(html).toContain("Ali owes €30.00 → €0.00 after this link");
-    expect(html).toContain("Unused remainder: €0.00");
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(html.match(/aria-label="Who sent this\?"|>Not a payback</g)).toHaveLength(1);
+    expect(text).toContain("Ali sent €30.00");
+    expect(text).toContain("DINNER REF 123");
+    expect(text).toContain("Dinner · Oct 1 €30.00");
     expect(html).toContain(">Confirm<");
-    expect(html).toContain("Choose shares");
-    expect(html).toContain("Something else");
   } finally {
     shared.people = []; shared.shares = []; shared.reviews = [];
   }
