@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SharedExpenseShare, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
-import { buildPeopleSplit, dedupePaybackReviews, defaultAllocations, evenShareAmounts, groupSharesByPerson, shareState, shareStatusText } from "./share-view";
+import { buildPeopleSplit, dedupePaybackReviews, defaultAllocations, evenShareAmounts, groupSharesByPerson, shareState } from "./share-view";
 
 const share = (overrides: Partial<SharedExpenseShare> = {}): SharedExpenseShare => ({
   id: "s1", personId: "p1", personName: "Ali", transactionId: "t1", transactionVersion: 2,
@@ -17,12 +17,6 @@ describe("share state", () => {
     expect(shareState(share({ openMinor: "1000" }))).toMatchObject({ kind: "partial", paidBackMinor: 2000n });
     expect(shareState(share({ openMinor: "0" }))).toMatchObject({ kind: "paid", paidBackMinor: 3000n });
     expect(shareState(share({ openMinor: "-500" }))).toMatchObject({ kind: "youOwe", paidBackMinor: 3500n });
-  });
-  it("names the exact amounts still owed or owed back", () => {
-    expect(shareStatusText(share({ openMinor: "1000" }), "en-US")).toContain("€20.00 back");
-    expect(shareStatusText(share({ openMinor: "1000" }), "en-US")).toContain("€10.00 still owed");
-    expect(shareStatusText(share({ openMinor: "-500" }), "en-US")).toBe("You owe Ali €5.00 back");
-    expect(shareStatusText(share({ openMinor: "0" }), "en-US")).toBe("Paid back");
   });
 });
 

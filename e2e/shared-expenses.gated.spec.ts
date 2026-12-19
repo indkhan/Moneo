@@ -22,40 +22,43 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
   const drawer = page.locator("aside[aria-label='Transaction details']");
   try {
     await page.goto(`/money/transactions?transaction=${dinner.id}`);
-    await drawer.getByText("Split into categories").click();
-    await drawer.getByRole("button", { name: "Split with people", exact: true }).click();
-    const names = drawer.getByPlaceholder("Pick a contact or type a new name");
-    await names.nth(0).fill(ali);
-    await names.nth(1).fill(sara);
-    await expect(drawer.getByText(/Me €30/)).toBeVisible();
-    await drawer.getByRole("button", { name: "Preview splits" }).click();
-    await expect(drawer.getByText(/Your spending becomes/)).toContainText(eur(30));
-    await expect(drawer.getByText(new RegExp(`${ali}:`))).toContainText(eur(30));
-    await drawer.getByRole("button", { name: "Confirm splits" }).click();
-    await expect(drawer.getByText("Shared with people")).toBeVisible({ timeout: 30_000 });
-    await expect(drawer).toContainText(ali);
-    await expect(drawer).toContainText(sara);
-    await expect(drawer).toContainText(eur(30));
-    await expect(drawer.getByRole("link", { name: /Lent to people/ })).toBeVisible();
+    await drawer.getByRole("button", { name: "Split with people" }).click();
+    const someone = drawer.getByRole("combobox", { name: "Add someone" });
+    await someone.fill(ali);
+    await someone.press("Enter");
+    await someone.fill(sara);
+    await someone.press("Enter");
+    const split = drawer.getByRole("button", { name: "Split with 2 people" });
+    await expect(split).toBeEnabled();
+    await expect(drawer.getByRole("listitem").filter({ hasText: "You" }).first()).toContainText(eur(30));
+    await expect(drawer.getByRole("listitem").filter({ hasText: ali })).toContainText(eur(30));
+    await split.click();
+    const shared = drawer.getByRole("region", { name: "Shared with people" });
+    await expect(shared).toBeVisible({ timeout: 30_000 });
+    await expect(shared).toContainText(ali);
+    await expect(shared).toContainText(sara);
+    await expect(shared).toContainText(eur(30));
+    await expect(shared.getByRole("link", { name: "In Wealth" })).toBeVisible();
 
     await page.goto("/money/wealth");
     await expect(page.getByText("Lent to people")).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(new RegExp(`${ali} owes you`))).toContainText(eur(30));
-    await expect(page.getByText(new RegExp(`${sara} owes you`))).toContainText(eur(30));
     const aliStatement = page.getByRole("article").filter({ has: page.getByRole("heading", { name: ali, exact: true }) });
-    await aliStatement.getByRole("link", { name: "Find a payback" }).click();
+    const saraStatement = page.getByRole("article").filter({ has: page.getByRole("heading", { name: sara, exact: true }) });
+    await expect(aliStatement).toContainText(/owes you/);
+    await expect(aliStatement).toContainText(eur(30));
+    await expect(saraStatement).toContainText(/owes you/);
+    await aliStatement.getByRole("link", { name: "Find payback" }).click();
     await page.getByRole("link", { name: `${ali} dinner payback ${tag}`, exact: true }).click();
     const prepared = drawer.getByRole("region", { name: "Payback question" });
-    const [aliContact] = await db`select id from public.expense_people where workspace_id=${workspace} and name=${ali}`;
-    await expect(prepared.getByRole("combobox", { name: "Whose share does this cover?" })).toHaveValue(aliContact.id, { timeout: 30_000 });
-    await expect(prepared.getByRole("textbox", { name: `Amount to link for Team dinner ${tag}` })).toHaveValue("30.00");
+    await expect(prepared.getByRole("button", { name: ali, exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+    await expect(prepared.getByRole("listitem").filter({ hasText: `Team dinner ${tag}` })).toContainText(eur(30));
     await page.goto("/money/wealth");
     await page.getByRole("link", { name: new RegExp(`Team dinner ${tag}`) }).first().click();
-    await expect(drawer.getByText("Shared with people")).toBeVisible({ timeout: 30_000 });
+    await expect(drawer.getByRole("region", { name: "Shared with people" })).toBeVisible({ timeout: 30_000 });
 
     await page.goto("/ai/activity?filter=attention");
-    const paybackCard = page.getByRole("region", { name: "Payback questions" }).locator(":scope > div").filter({ hasText: new RegExp(`${ali} sent.*Is this a payback`) });
-    const questions = paybackCard.getByText(new RegExp(`${ali} sent.*Is this a payback`));
+    const paybackCard = page.getByRole("region", { name: "Payback questions" }).locator(":scope > div").filter({ hasText: new RegExp(`${ali} sent`) });
+    const questions = paybackCard.getByText(new RegExp(`${ali} sent`));
     await expect(questions).toHaveCount(1, { timeout: 30_000 });
     await expect(questions).toContainText(eur(30));
     await expect(page.getByText(new RegExp(`dinner payback ${tag}`))).toBeVisible();
@@ -64,7 +67,7 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
     await expect(questions).toHaveCount(0, { timeout: 30_000 });
 
     await page.goto(`/money/transactions?transaction=${dinner.id}`);
-    await expect(drawer).toContainText(new RegExp(`${ali} ·.*Paid back`, "s"));
+    await expect(drawer.getByRole("region", { name: "Shared with people" }).getByRole("listitem").filter({ hasText: ali }).first()).toContainText("Paid back");
     await expect(drawer.getByText(eur(30)).first()).toBeVisible();
     await page.reload();
     await expect(drawer).toContainText("Paid back");
@@ -80,7 +83,7 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
     await expect(history.getByRole("link", { name: new RegExp(`Team dinner ${tag}`) })).toBeVisible();
     await history.getByRole("button", { name: "Undo", exact: true }).click();
     await page.goto(`/money/transactions?transaction=${dinner.id}`);
-    await expect(drawer.getByText(new RegExp(`${ali}.*still owed`))).toContainText(eur(30));
+    await expect(drawer.getByRole("region", { name: "Shared with people" }).getByRole("listitem").filter({ hasText: ali }).first()).toContainText(/owed/);
     await page.goto("/ai/activity?filter=attention");
     await expect(questions).toHaveCount(1, { timeout: 30_000 });
   } finally {

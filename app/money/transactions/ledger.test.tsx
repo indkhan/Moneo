@@ -75,8 +75,9 @@ it("drawer shows who owes what on a split purchase, with the payment linked back
     const html = renderToStaticMarkup(await TransactionDrawer({ id: id(1), query: "", linkSearch: "", accountNames: { [id(50)]: "Checking" }, categories: tables.categories as never, merchants: [] }));
     expect(html).toContain("Shared with people");
     expect(html).toContain("Ali");
-    expect(html).toContain("€20.00 back");
-    expect(html).toContain("€10.00 still owed");
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Bank transfer from Ali €20.00");
+    expect(text).toContain("€10.00 owed");
     expect(html).toContain(`transaction=${id(84)}`);
     expect(html).toContain("/money/wealth#lent-to-people");
   } finally {

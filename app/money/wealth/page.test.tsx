@@ -87,9 +87,10 @@ it("lists money lent to people with open amounts and the linked payback, keeping
     const html = await render();
     vi.useRealTimers();
     expect(html).toContain("Lent to people");
-    expect(html).toContain("Ali owes you €22.00");
-    expect(html).toContain("€20.00 back");
-    expect(html).toContain("€10.00 still owed");
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Ali €22.00 owes you");
+    expect(text).toContain("Bank transfer from Ali · €20.00");
+    expect(text).toContain("€10.00 owed");
     expect(html).toContain(`transaction=${payment}`);
     expect(html).toContain(`transaction=${dinner}`);
     expect(html).toContain("Index fund");

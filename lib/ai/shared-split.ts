@@ -214,7 +214,7 @@ export async function createSharedSplitProposal(context: SharedSplitContext, dra
   }
   const readback = sharedSplitReadback(draft, workspace.locale);
   const title = `Split ${readback.totalFormatted} · ${draft.transaction.description}`.slice(0, 200);
-  const detail = `Your share ${readback.ownFormatted}${draft.people.map(person => ` · ${person.personName} ${formatMoney(person.amountMinor, draft.transaction.currencyCode, workspace.locale)}`).join("")}. Nothing changes until you accept.`;
+  const detail = `Your share ${readback.ownFormatted}${draft.people.map(person => ` · ${person.personName} ${formatMoney(person.amountMinor, draft.transaction.currencyCode, workspace.locale)}`).join("")}`;
   const inserted = await supabase.from("agent_proposals").insert({
     workspace_id: workspace.id, agent: "chat", kind: "shared_split",
     ...(context.chatRequestId ? { chat_request_id: context.chatRequestId } : {}),

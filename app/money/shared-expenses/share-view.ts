@@ -1,5 +1,5 @@
 import type { ExpensePerson, SharedExpenseShare, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
-import { formatInputAmount, formatMoney, parseManualAmount } from "@/lib/finance/format";
+import { formatInputAmount, parseManualAmount } from "@/lib/finance/format";
 
 export const absMinor = (value: string | bigint): bigint => {
   const minor = typeof value === "bigint" ? value : BigInt(value);
@@ -15,15 +15,6 @@ export function shareState(share: SharedExpenseShare): ShareState {
   if (openMinor === 0n) return { kind: "paid", originalMinor, openMinor, paidBackMinor: originalMinor };
   const paidBackMinor = originalMinor > openMinor ? originalMinor - openMinor : 0n;
   return { kind: paidBackMinor > 0n ? "partial" : "open", originalMinor, openMinor, paidBackMinor };
-}
-
-export function shareStatusText(share: SharedExpenseShare, locale?: string): string {
-  const state = shareState(share);
-  const money = (minor: bigint) => formatMoney(minor, share.currencyCode, locale);
-  if (state.kind === "youOwe") return `You owe ${share.personName} ${money(-state.openMinor)} back`;
-  if (state.kind === "paid") return "Paid back";
-  if (state.kind === "partial") return `Partly paid back: ${money(state.paidBackMinor)} back, ${money(state.openMinor)} still owed`;
-  return `${money(state.openMinor)} still owed`;
 }
 
 export function evenShareAmounts(totalAbsMinor: bigint, peopleCount: number): { perPersonMinor: bigint; meMinor: bigint } {
