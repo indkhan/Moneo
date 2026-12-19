@@ -4,7 +4,7 @@ import { safely, type SafeState } from "@/lib/safe-action";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { decideSharedPayback, undoSharedPayback } from "@/lib/finance/shared-expenses";
+import { decideSharedPayback, setExpensePersonAccount, undoSharedPayback } from "@/lib/finance/shared-expenses";
 import type { SharedPaybackDecision } from "@/lib/finance/shared-expense-types";
 
 const version = z.coerce.number().int().min(0).max(2147483647);
@@ -42,5 +42,12 @@ export async function undoPaybackAllocation(form: FormData) {
   revalidatePath("/", "layout");
 }
 
+export async function forgetPersonAccount(form: FormData) {
+  const { supabase } = await requireWorkspace();
+  await setExpensePersonAccount(supabase, z.uuid().parse(form.get("personId")), null);
+  revalidatePath("/", "layout");
+}
+
+export async function forgetPersonAccountSafely(_state: SafeState, form: FormData) { return safely(form, forgetPersonAccount); }
 export async function decidePaybackSafely(_state: SafeState, form: FormData) { return safely(form, decidePayback); }
 export async function undoPaybackAllocationSafely(_state: SafeState, form: FormData) { return safely(form, undoPaybackAllocation); }

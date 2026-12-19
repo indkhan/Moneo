@@ -29,7 +29,7 @@ export function BulkBar({ targets, categories, merchants, query, requestId, loca
   const change = (fn: () => void) => { fn(); setPreview(false); };
   const control = "min-h-9 rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm text-foreground";
   return <section aria-label="Bulk edit" className="sticky bottom-4 z-20 max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))] rounded-xl border border-border bg-card p-3 shadow-lg">
-    <SafeForm action={bulkEditTransactionsSafely} className="space-y-3">
+    <SafeForm action={bulkEditTransactionsSafely} className="flex flex-col gap-3">
       <input type="hidden" name="rows" value={JSON.stringify(targets.map(row => ({ id: row.id, version: row.version })))} />
       <input type="hidden" name="requestId" value={requestId} /><input type="hidden" name="query" value={query} />
       <input type="hidden" name="mode" value={mode} /><input type="hidden" name="value" value={value} /><input type="hidden" name="newCategory" value={newCategory} />

@@ -88,6 +88,28 @@ it("drops a failed chat reply from Needs attention once the conversation recover
   } finally { rows.chat_requests.splice(-2, 2); }
 });
 
+it("asks exactly one payback question per booked payment, with sender, amount and bank reference, and writes nothing to open it", async () => {
+  const person = "00000000-0000-4000-8000-000000000081", shareId = "00000000-0000-4000-8000-000000000082", payment = "00000000-0000-4000-8000-000000000083";
+  const question = {
+    paymentId: payment, paymentVersion: 2, personId: person, candidatePersonIds: [person], suggestedShareIds: [shareId],
+    description: "Transfer from Ali · DINNER REF 123", postedOn: "2026-10-04", currencyCode: "EUR", amountMinor: "3000", remainingMinor: "3000", status: "pending",
+  };
+  shared.people = [{ id: person, name: "Ali" }];
+  shared.shares = [{ id: shareId, personId: person, personName: "Ali", transactionId: "00000000-0000-4000-8000-000000000084", transactionVersion: 1, description: "Dinner", postedOn: "2026-10-01", currencyCode: "EUR", originalMinor: "3000", openMinor: "3000" }];
+  shared.reviews = [question, question];
+  try {
+    const html = await render("attention");
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(html.match(/aria-label="Who sent this\?"|>Not a payback</g)).toHaveLength(1);
+    expect(text).toContain("Ali sent €30.00");
+    expect(text).toContain("DINNER REF 123");
+    expect(text).toContain("Dinner · Oct 1 €30.00");
+    expect(html).toContain(">Confirm<");
+  } finally {
+    shared.people = []; shared.shares = []; shared.reviews = [];
+  }
+});
+
 it("asks for unresolved imports directly under Needs attention, excluding dismissed failures", async () => {
   filters.length = 0;
   await render();

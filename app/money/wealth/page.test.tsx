@@ -8,6 +8,7 @@ vi.mock("@/lib/finance/shared-expenses", () => ({
   listSharedExpenseShares: async () => shared.shares,
   listSharedPaybackReviews: async () => shared.reviews,
   listSharedPaybackAllocations: async () => shared.allocations,
+  listExpensePersonAccounts: async () => ({}),
   loadSharedPeopleMovements: async () => [
     ...shared.shares.map(share => ({ personId: share.personId as string, currencyCode: share.currencyCode as string, postedOn: share.postedOn as string, deltaMinor: share.originalMinor as string, source: "purchase" as const, sourceTransactionId: share.transactionId as string, shareId: share.id as string })),
     ...shared.allocations.map(allocation => ({ personId: "", currencyCode: allocation.currencyCode as string, postedOn: allocation.postedOn as string, deltaMinor: (-BigInt(allocation.amountMinor as string)).toString(), source: "payback" as const, sourceTransactionId: allocation.paymentId as string, shareId: allocation.shareId as string })),
@@ -87,9 +88,10 @@ it("lists money lent to people with open amounts and the linked payback, keeping
     const html = await render();
     vi.useRealTimers();
     expect(html).toContain("Lent to people");
-    expect(html).toContain("Ali owes you €22.00");
-    expect(html).toContain("€20.00 back");
-    expect(html).toContain("€10.00 still owed");
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Ali €22.00 owes you");
+    expect(text).toContain("Bank transfer from Ali · €20.00");
+    expect(text).toContain("€10.00 owed");
     expect(html).toContain(`transaction=${payment}`);
     expect(html).toContain(`transaction=${dinner}`);
     expect(html).toContain("Index fund");

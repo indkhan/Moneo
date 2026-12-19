@@ -10,9 +10,10 @@ import { VerifiedLinkEditor, type LinkPosting } from "./verified-link-editor";
 import { PendingHoldPanel } from "./pending-hold-panel";
 import { similarRows } from "./similar";
 import { describeChanges, kindLabel, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
-import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { listExpensePersonAccounts, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { PaybackReview } from "../shared-expenses/payback-review";
-import { absMinor, dedupePaybackReviews, shareState, shareStatusText } from "../shared-expenses/share-view";
+import { absMinor, dedupePaybackReviews } from "../shared-expenses/share-view";
+import { PeopleShares } from "./people-shares";
 
 type Named = { id: string; name: string };
 const LINK_COLUMNS = "id, version, description, posted_on, amount_minor::text, currency_code";
@@ -63,8 +64,9 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
   ]);
   for (const result of [splitRows, fees, transferCandidates, refundCandidates, untrackedOwn]) if (result.error) throw result.error;
   const similar = splitSet.data ? [] : (await similarRows(supabase, ws, selected)).rows;
-  const [sharedPeople, sharesForTransaction, paybackReviews] = await Promise.all([
+  const [sharedPeople, personAccounts, sharesForTransaction, paybackReviews] = await Promise.all([
     listSharedExpensePeople(supabase, ws),
+    listExpensePersonAccounts(supabase, ws),
     listSharedExpenseShares(supabase, ws, { transactionId: id }),
     listSharedPaybackReviews(supabase, ws, { paymentId: id }),
   ]);
@@ -132,7 +134,12 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
         }} />
       </details>}
 
-      <section aria-label="Quick edit"><SafeForm action={quickEditTransactionSafely} className="space-y-3">
+      {canSplit && !splitSet.data && <SplitEditor locale={workspace.locale} id={selected.id} version={selected.version} amountMinor={selected.amount_minor} currency={selected.currency_code} categories={categories} query={query} requestId={crypto.randomUUID()} people={sharedPeople} accounts={personAccounts} currentCategoryId={selected.category_id ?? null} />}
+
+      {sharesForTransaction.length > 0 && <PeopleShares shares={sharesForTransaction} allocations={allocationsForShares} amountMinor={amount} currency={selected.currency_code} locale={workspace.locale} openTransaction={open}
+        undo={splitSet.data && <SafeForm action={undoTransactionSplitsSafely}>{hidden("setId", splitSet.data.id)}{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Undo split</button></SafeForm>} />}
+
+      <section aria-label="Quick edit"><SafeForm action={quickEditTransactionSafely} className="flex flex-col gap-3">
         {hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}{hidden("requestId", crypto.randomUUID())}
         {hidden("originalCategory", categoryName)}{hidden("originalNote", selected.note ?? "")}{hidden("originalMerchant", selected.merchant_id ?? "")}
         <label className="block text-sm">Category<input name="category" list="drawer-categories" defaultValue={categoryName} readOnly={!!splitSet.data} maxLength={100} placeholder="Uncategorized" className={field} /></label>
@@ -140,40 +147,22 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
         {splitSet.data ? <p className="text-xs text-muted-foreground">Undo the split to change the category.</p> : <p className="text-xs text-muted-foreground">Type a new name to create a category.</p>}
         <label className="block text-sm">Merchant<select name="merchant" defaultValue={selected.merchant_id ?? ""} className={field}><option value="">Unknown merchant</option>{merchants.map(merchant => <option key={merchant.id} value={merchant.id}>{merchant.name}</option>)}</select></label>
         <label className="block text-sm">Note<textarea name="note" defaultValue={selected.note ?? ""} maxLength={2000} rows={2} className={field} /></label>
-        <button className="rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90">Save correction</button>
+        <button className="self-start rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90">Save correction</button>
         <p className="text-xs text-muted-foreground">Each change is recorded below and can be undone.</p>
       </SafeForm></section>
 
-      {similar.length > 0 && <section aria-label="Similar transactions"><SafeForm action={applyCategoryToSimilarSafely} className="space-y-2 rounded-lg border border-border p-3 text-sm">
+      {similar.length > 0 && <section aria-label="Similar transactions"><SafeForm action={applyCategoryToSimilarSafely} className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
         {hidden("id", selected.id)}{hidden("query", query)}
         <p>{similar.length} other {similar.length === 1 ? "transaction has" : "transactions have"} this description but {similar.length === 1 ? "is" : "are"} not in {categoryName}.</p>
-        <button className="rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-muted">Put {similar.length === 1 ? "it" : `all ${similar.length}`} in {categoryName}</button>
+        <button className="self-start rounded-lg border border-border px-3 py-1.5 font-medium hover:bg-muted">Put {similar.length === 1 ? "it" : `all ${similar.length}`} in {categoryName}</button>
         <p className="text-xs text-muted-foreground">Also saves a rule so future imports and agent runs use {categoryName}. Undo from <Link href="/money/organization" className="underline">Organization</Link>.</p>
       </SafeForm></section>}
 
-      {splitSet.data ? <section aria-label="Split allocations" className="rounded-lg border border-border p-3">
+      {splitSet.data && sharesForTransaction.length === 0 && <section aria-label="Split allocations" className="rounded-lg border border-border p-3">
         <h3 className="font-medium">Split allocations</h3>
         <p className="mt-1 text-xs text-muted-foreground">The original amount, source and category are kept. Balances count the original once; spending uses these allocations. Undo the split before changing the category or linking transfers or refunds.</p>
         <ul className="mt-2 text-sm">{splitRows.data?.map(row => <li key={row.id}>{money(row.amount_minor, selected.currency_code)} · {categoryNames[row.category_id ?? ""] ?? "Uncategorized"}{row.note ? ` · ${row.note}` : ""}</li>)}</ul>
         <SafeForm action={undoTransactionSplitsSafely} className="mt-3">{hidden("setId", splitSet.data.id)}{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className="text-sm underline">Undo splits</button></SafeForm>
-      </section> : canSplit && <SplitEditor locale={workspace.locale} id={selected.id} version={selected.version} amountMinor={selected.amount_minor} currency={selected.currency_code} categories={categories} query={query} requestId={crypto.randomUUID()} people={sharedPeople} currentCategoryId={selected.category_id ?? null} />}
-
-      {sharesForTransaction.length > 0 && <section aria-label="Shared with people" className="rounded-lg border border-border p-3">
-        <h3 className="font-medium">Shared with people</h3>
-        {amount < 0n && (() => {
-          const lent = sharesForTransaction.filter(share => share.currencyCode === selected.currency_code).reduce((sum, share) => sum + shareState(share).originalMinor, 0n);
-          const paid = -amount;
-          return <p className="mt-1 text-sm text-muted-foreground">Paid {money(paid, selected.currency_code)} · Your spending {money(paid - lent, selected.currency_code)} · Lent {money(lent, selected.currency_code)}</p>;
-        })()}
-        <ul className="mt-2 space-y-2 text-sm">{sharesForTransaction.map(share => {
-          const state = shareState(share);
-          const payments = allocationsForShares.filter(allocation => allocation.shareId === share.id);
-          return <li key={share.id}>
-            <p>{share.personName} · {share.description} · {money(state.originalMinor, share.currencyCode)} · {shareStatusText(share, workspace.locale)}</p>
-            {payments.length > 0 && <ul className="mt-0.5 space-y-0.5 text-muted-foreground">{payments.map(allocation => <li key={allocation.id}>Paid back by <Link className="underline" href={open(allocation.paymentId)}>{allocation.description} · {allocation.postedOn} · {money(allocation.amountMinor, allocation.currencyCode)}</Link></li>)}</ul>}
-          </li>;
-        })}</ul>
-        <p className="mt-2 text-sm"><Link href="/money/wealth#lent-to-people" className="underline">See this in Wealth → Lent to people</Link></p>
       </section>}
 
       <section aria-label="Transfer or refund" className="space-y-3 border-t border-border pt-5">

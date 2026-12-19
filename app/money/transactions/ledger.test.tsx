@@ -8,6 +8,7 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
 vi.mock("@/lib/finance/shared-expenses", () => ({
   listSharedExpensePeople: async () => shared.people,
+  listExpensePersonAccounts: async () => ({}),
   listSharedExpenseShares: async () => shared.shares,
   listSharedPaybackReviews: async () => shared.reviews,
   listSharedPaybackAllocations: async () => shared.allocations,
@@ -75,8 +76,9 @@ it("drawer shows who owes what on a split purchase, with the payment linked back
     const html = renderToStaticMarkup(await TransactionDrawer({ id: id(1), query: "", linkSearch: "", accountNames: { [id(50)]: "Checking" }, categories: tables.categories as never, merchants: [] }));
     expect(html).toContain("Shared with people");
     expect(html).toContain("Ali");
-    expect(html).toContain("€20.00 back");
-    expect(html).toContain("€10.00 still owed");
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("Bank transfer from Ali €20.00");
+    expect(text).toContain("€10.00 owed");
     expect(html).toContain(`transaction=${id(84)}`);
     expect(html).toContain("/money/wealth#lent-to-people");
   } finally {

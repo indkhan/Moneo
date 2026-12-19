@@ -47,6 +47,13 @@ const toolDirectives = [
   /^\/\s*<reference\s[^>]*\/>\s*$/,
 ];
 
+const safeFormGap = {
+  meta: { type: "problem", schema: [], messages: { gap: "SafeForm wraps its children in a display:contents fieldset, so space-x/space-y never reach them. Use flex flex-col gap-* (or grid gap-*)." } },
+  create: context => ({
+    "JSXOpeningElement[name.name='SafeForm'] > JSXAttribute[name.name='className'] Literal[value=/space-[xy]-/]": node => context.report({ node, messageId: "gap" }),
+  }),
+};
+
 const noComments = {
   meta: {
     type: "suggestion",
@@ -235,8 +242,8 @@ export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
   {
-    plugins: { moneo: { rules: { "no-comments": noComments, "import-boundaries": importBoundaries, "no-process-env": noProcessEnv } } },
-    rules: { "moneo/no-comments": "error", "moneo/import-boundaries": "error" },
+    plugins: { moneo: { rules: { "no-comments": noComments, "import-boundaries": importBoundaries, "no-process-env": noProcessEnv, "safe-form-gap": safeFormGap } } },
+    rules: { "moneo/no-comments": "error", "moneo/import-boundaries": "error", "moneo/safe-form-gap": "error" },
   },
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
   {
