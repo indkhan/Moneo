@@ -25,6 +25,19 @@ it("compares month-to-date with the same days last month and ranks categories an
   expect(summary.merchants.map(group => [group.id, group.spendingMinor])).toEqual([["shop", 350n], ["landlord", 200n]]);
 });
 
+it("counts only your €30 slice of a split dinner and none of the confirmed payback as income", () => {
+  const person = (id: string, parent: string, amount: string, personId: string): SpendingRow =>
+    row(id, "2026-03-05", amount, { parent_transaction_id: parent, kind: "transfer", category_id: null, person_id: personId });
+  const summary = summarizeSpending([
+    row("me", "2026-03-05", "-3000", { parent_transaction_id: "dinner" }),
+    person("ali-share", "dinner", "-3000", "ali"),
+    person("sara-share", "dinner", "-3000", "sara"),
+    { ...person("ali-payback", "ali-pay", "3000", "ali"), posted_on: "2026-03-09" },
+  ], [], "EUR", "2026-03-31");
+  expect(summary.thisMonth).toMatchObject({ spendingMinor: 3000n, incomeMinor: 0n, partial: false });
+  expect(summary.categories.map(group => [group.id, group.spendingMinor])).toEqual([["food", 3000n]]);
+});
+
 it("totals income per month and ranks where it came from, leaving transfers out", () => {
   const summary = summarizeSpending([
     row("1", "2026-03-01", "300000", { category_id: "salary", merchant_id: "employer" }),

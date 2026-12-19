@@ -1,10 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { requireWorkspace } from "@/lib/auth";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { SkeletonTable } from "@/components/skeleton";
 import { usageLabel, type ReportedUsage } from "@/lib/ai/usage";
 import { answerCardIds, STANDALONE_KINDS } from "@/lib/ai/open-proposals";
 import { DismissAttention } from "./dismiss-button";
+import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import type { ReadonlyDb } from "@/lib/database";
+import { PaybackReview } from "../../money/shared-expenses/payback-review";
+import { dedupePaybackReviews } from "../../money/shared-expenses/share-view";
 
 export const metadata = { title: "Activity log" };
 
@@ -19,12 +25,43 @@ const EMPTY: Record<Exclude<Filter, "all" | "attention">, string> = { imports: "
 const truncate = (value: string | null | undefined, max = 160) => !value ? "" : value.length > max ? `${value.slice(0, max)}…` : value;
 const CHUNK = 100;
 
+async function loadPaybackActivity(db: ReadonlyDb, workspaceId: string, filter: Filter) {
+  if (filter !== "attention" && filter !== "all") return null;
+  try {
+    const reviews = dedupePaybackReviews(await listSharedPaybackReviews(db, workspaceId, { openOnly: filter === "attention" }));
+    if (!reviews.length) return null;
+    const [people, shares, allocations] = await Promise.all([
+      listSharedExpensePeople(db, workspaceId),
+      listSharedExpenseShares(db, workspaceId),
+      reviews.some(review => review.status === "confirmed" || review.status === "needs_fix") ? listSharedPaybackAllocations(db, workspaceId) : [],
+    ]);
+    return { reviews, people, shares, allocations };
+  } catch { return "unavailable" as const; }
+}
+
 export default async function ActivityPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
-  const { supabase, workspace } = context;
   const requested = (await searchParams).filter;
   const filter: Filter = requested && requested in FILTERS ? requested as Filter : "all";
+  const attention = filter === "attention";
+  return <main className="mx-auto w-full max-w-[1400px] space-y-6 px-4 py-6 sm:px-8 lg:py-8">
+    <header className="flex flex-col gap-1">
+      <p className="eyebrow">{attention ? "Activity log" : "Imports · reviews · chats"}</p>
+      <h1 className="page-title">{attention ? "Needs attention" : "Activity log"}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{attention ? "Items waiting for a decision or needing a retry." : "Recent imports, reviews and chats."}</p>
+    </header>
+    <nav aria-label="Activity filters" className="flex flex-wrap gap-2 max-lg:flex-nowrap max-lg:overflow-x-auto [&>*]:shrink-0">{Object.entries(FILTERS).map(([key, label]) =>
+      <Link key={key} href={key === "all" ? "/ai/activity" : `/ai/activity?filter=${key}`} aria-current={filter === key ? "page" : undefined}
+        className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm max-lg:min-h-9 ${filter === key ? "border-brand bg-brand text-white" : "border-border bg-card hover:bg-muted"}`}>{label}</Link>)}</nav>
+    <Suspense fallback={<div role="status"><span className="sr-only">Loading activity…</span><SkeletonTable rows={3} /></div>}>
+      <ActivityFeed filter={filter} context={context} />
+    </Suspense>
+  </main>;
+}
+
+async function ActivityFeed({ filter, context }: { filter: Filter; context: Awaited<ReturnType<typeof requireWorkspace>> }) {
+  const { supabase, workspace } = context;
   const wants = (kind: Kind) => filter === "all" || filter === "attention" || filter === kind;
   const none = Promise.resolve({ data: null, error: null, count: 0 });
   const attention = filter === "attention";
@@ -40,7 +77,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     return query.or(heldRequests.length ? `${failedClause},id.in.(${heldRequests.join(",")})` : failedClause).limit(100);
   };
 
-  const [imports, jobs, conversations, requests, held, homeCards] = await Promise.all([
+  const [imports, jobs, conversations, requests, held, homeCards, paybacks] = await Promise.all([
     wants("imports") ? (query => attention ? query.or("and(status.eq.failed,attention_dismissed_at.is.null),review_rows.gt.0,classification_review_rows.gt.0").limit(100) : query.limit(20))(supabase.from("imports")
       .select("id, filename, status, total_rows, new_rows, matched_rows, review_rows, classification_review_rows, rejected_rows, error, attention_dismissed_at, created_at")
       .eq("workspace_id", workspace.id).neq("status", "undone").order("created_at", { ascending: false })) : none,
@@ -51,6 +88,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     wants("chats") ? loadRequests() : none,
     heldCards,
     attention ? supabase.from("agent_proposals").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).is("run_id", null).is("chat_request_id", null).in("kind", STANDALONE_KINDS).in("status", ["proposed", "failed"]) : none,
+    loadPaybackActivity(supabase, workspace.id, filter),
   ]);
 
   const jobIds = !attention && wants("analyses") ? (jobs.data ?? []).map(row => row.id as string) : [];
@@ -163,16 +201,9 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
   const day = (iso: string) => new Date(iso).toLocaleDateString(workspace.locale, { timeZone: workspace.timezone, dateStyle: "medium" });
   const groups = visible.reduce((map, item) => map.set(day(item.at), [...(map.get(day(item.at)) ?? []), item]), new Map<string, Item[]>());
 
-  return <main className="mx-auto w-full max-w-[1400px] space-y-6 px-4 py-6 sm:px-8 lg:py-8">
-    <header className="flex flex-col gap-1">
-      <p className="eyebrow">{attention ? "Activity log" : "Imports · reviews · chats"}</p>
-      <h1 className="page-title">{attention ? "Needs attention" : "Activity log"}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{attention ? "Items waiting for a decision or needing a retry." : "Recent imports, reviews and chats."}</p>
-    </header>
-    <nav aria-label="Activity filters" className="flex flex-wrap gap-2 max-lg:flex-nowrap max-lg:overflow-x-auto [&>*]:shrink-0">{Object.entries(FILTERS).map(([key, label]) =>
-      <Link key={key} href={key === "all" ? "/ai/activity" : `/ai/activity?filter=${key}`} aria-current={filter === key ? "page" : undefined}
-        className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-sm max-lg:min-h-9 ${filter === key ? "border-brand bg-brand text-white" : "border-border bg-card hover:bg-muted"}`}>{label}</Link>)}</nav>
+  return <>
     {errors.length > 0 && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load part of this activity. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
+    {paybacks === "unavailable" && <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm text-danger">Could not load payback questions. <Link className="underline" href={filter === "all" ? "/ai/activity" : `/ai/activity?filter=${filter}`}>Try again</Link></p>}
     {jobs.data?.some(row => row.status === "queued" || row.status === "running") && <AutoRefresh />}
     {attention && homeWaitingCount > 0 && <section aria-label="Waiting on Overview" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-ai-border bg-ai-soft p-4">
       <div className="min-w-0 flex-1">
@@ -183,7 +214,17 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     </section>}
     {attention && (imports.data?.length === 100 || jobs.data?.length === 100 || requests.data?.length === 100) && <p className="text-xs text-muted-foreground">Showing the latest 100 of each kind.</p>}
     {!attention && (matching.length > 50 || (imports.data?.length === 20 || jobs.data?.length === 20 || conversations.data?.length === 20)) && <p className="text-xs text-muted-foreground">Showing recent activity. Unresolved items are under <Link className="underline" href="/ai/activity?filter=attention">Needs attention</Link>.</p>}
-    {!errors.length && !visible.length && !homeWaitingCount && <p className="text-muted-foreground">{filter === "attention" ? "Nothing needs your attention." : filter !== "all" ? <>{EMPTY[filter]} <Link className="underline" href="/ai/activity">See all activity</Link></> : <>No activity yet. <Link className="underline" href="/import">Import a statement</Link> or run a review from <Link className="underline" href="/ai">AI</Link>.</>}</p>}
+    {!errors.length && !visible.length && !homeWaitingCount && paybacks === null && <p className="text-muted-foreground">{filter === "attention" ? "Nothing needs your attention." : filter !== "all" ? <>{EMPTY[filter]} <Link className="underline" href="/ai/activity">See all activity</Link></> : <>No activity yet. <Link className="underline" href="/import">Import a statement</Link> or run a review from <Link className="underline" href="/ai">AI</Link>.</>}</p>}
+    {paybacks && paybacks !== "unavailable" && [true, false].map(pending => {
+      const reviews = paybacks.reviews.filter(review => (review.status === "pending" || review.status === "needs_fix") === pending);
+      const label = pending ? "Payback questions" : "Payback history";
+      return reviews.length > 0 && <section key={label} aria-label={label} className="space-y-2">
+        <h2 className="eyebrow">{label}</h2>
+        {reviews.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="rounded-xl border border-border bg-card px-5 py-4">
+          <PaybackReview review={review} people={paybacks.people} shares={paybacks.shares} allocations={paybacks.allocations.filter(allocation => allocation.paymentId === review.paymentId)} locale={workspace.locale} />
+        </div>)}
+      </section>;
+    })}
     {[...groups].map(([label, entries]) => <section key={label} aria-label={label} className="space-y-2">
       <h2 className="eyebrow">{label}</h2>
       <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">{entries.map(item =>
@@ -202,5 +243,5 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
           {item.dismiss && <DismissAttention kind={item.dismiss.kind} id={item.dismiss.id} />}
         </li>)}</ul>
     </section>)}
-  </main>;
+  </>;
 }

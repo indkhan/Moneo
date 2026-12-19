@@ -75,7 +75,14 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
     for (const row of older) recurringEvidence.set(row.id, row);
     const refundIds = [...new Set(transactions.flatMap(row => row.refund_of_id ? [row.refund_of_id] : []))];
     const originals = await byIds<{ id: string; category_id: string | null }>("id,category_id", refundIds);
-    for (const row of transactions) if (row.refund_of_id) row.refund_category_id = originals.find(original => original.id === row.refund_of_id)?.category_id ?? row.refund_category_id;
+    const sharedRefunds = new Set<string>();
+    for (let index = 0; index < refundIds.length; index += 100) {
+      const { data, error } = await db.from("transaction_splits").select("parent_transaction_id, person_id").eq("workspace_id", workspaceId)
+        .in("parent_transaction_id", refundIds.slice(index, index + 100));
+      if (error) throw error;
+      for (const item of data ?? []) if (item.person_id) sharedRefunds.add(item.parent_transaction_id);
+    }
+    for (const row of transactions) if (row.refund_of_id) row.refund_category_id = sharedRefunds.has(row.refund_of_id) && row.category_id ? row.category_id : originals.find(original => original.id === row.refund_of_id)?.category_id ?? row.refund_category_id;
     return { preferences, budgets, categories, goals, recurring, limits, dismissals, canonical, sourceMetadata, first, transactions, recurringEvidence };
 });
 
@@ -92,7 +99,7 @@ export const budgetsThisMonth = cache(({ budgets, categories, limits, transactio
 
 async function loadInsights({ db, workspaceId, currency, today, settings, projection, missingInputs, names, wealth, evidence: pendingEvidence }: InsightPanelProps) {
     const evidence = await (pendingEvidence ?? loadInsightEvidence(db, workspaceId, currency, today));
-    const { preferences, categories, goals, recurring, dismissals, canonical, sourceMetadata, first, transactions, recurringEvidence } = evidence;
+    const { preferences, categories, goals, recurring, dismissals, sourceMetadata, first, transactions, recurringEvidence } = evidence;
     const sourceCoverage = buildSourceCoverage({ from: first, to: today }, transactions, sourceMetadata?.imports, sourceMetadata?.sources);
     const warnings = describeMissingInputs([...missingInputs, ...(projection.input.missingInputs ?? [])], names);
     if (transactions.some(row => row.status === "posted" && row.review_reasons?.length)) warnings.push("Some financial classifications need review; comparisons omit uncertain rows");
@@ -108,7 +115,7 @@ async function loadInsights({ db, workspaceId, currency, today, settings, projec
       const id = `${event.accountId}:${event.date}`, previous = obligations.get(id);
       obligations.set(id, { id, name: "Confirmed payments", date: event.date, amountMinor: ((previous ? BigInt(previous.amountMinor) : 0n) + event.expectedMinor).toString(), currency });
     }
-    const insights = buildInsights({ today, currency, locale: settings.locale, transactions, canonicalTransactions: canonical, categories, budgets: budgetEvidence, sourceCoverage, forecastSourceCoverage: projection.sourceCoverage,
+    const insights = buildInsights({ today, currency, locale: settings.locale, transactions, canonicalTransactions: transactions, categories, budgets: budgetEvidence, sourceCoverage, forecastSourceCoverage: projection.sourceCoverage,
       recurring: recurring.map(series => ({ ...series, evidence: [series.invalidated_assumption_version, series.evidence_baseline, (series.evidence_baseline ?? []).map(row => recurringEvidence.get(row.id) ?? null)] })),
       obligations: [...obligations.values()],
       goals: goals.filter(goal => goal.status === "active").map(goal => ({ id: goal.id, name: goal.name, targetMinor: goal.target_minor, savedMinor: goal.recorded_saved_minor, savedAsOf: goal.saved_as_of })),

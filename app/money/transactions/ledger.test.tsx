@@ -5,6 +5,17 @@ import { TransactionDrawer } from "./drawer";
 import { requireWorkspace } from "@/lib/auth";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
+const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
+vi.mock("@/lib/finance/shared-expenses", () => ({
+  listSharedExpensePeople: async () => shared.people,
+  listSharedExpenseShares: async () => shared.shares,
+  listSharedPaybackReviews: async () => shared.reviews,
+  listSharedPaybackAllocations: async () => shared.allocations,
+  createSharedExpensePerson: async () => { throw new Error("not in this test"); },
+  decideSharedPayback: async () => {},
+  undoSharedPayback: async () => {},
+}));
+vi.mock("../shared-expenses/actions", () => ({ decidePaybackSafely: async () => ({}), undoPaybackAllocationSafely: async () => ({}) }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn(), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("./actions", () => Object.fromEntries(["applyCategoryToSimilar", "bulkEditTransactions", "clearLink", "createManualTransaction", "createManualTransactionSafely", "quickEditTransactionSafely", "undoCorrectionSafely", "verifiedLinkSafely", "undoVerifiedLinkSafely", "undoManualTransactionSafely", "restoreManualTransactionSafely", "applyCategoryToSimilarSafely", "undoTransactionBatchSafely", "markRefundSafely", "markOwnAccountTransferSafely", "clearLinkSafely", "splitTransactionSafely", "undoTransactionSplitsSafely", "bulkEditTransactionsSafely", "markRefund", "quickEditTransaction", "splitTransaction", "undoCorrection", "undoTransactionSplits", "undoVerifiedLink", "verifiedLink"].map(name => [name, vi.fn()])));
 vi.mock("../views/actions", () => ({ deleteTransactionView: vi.fn(), renameTransactionView: vi.fn(), saveTransactionView: vi.fn(), updateTransactionViewFilters: vi.fn() }));
@@ -54,4 +65,21 @@ it("drawer shows exact money, readable correction history, its undo and the save
   expect(html).toContain("Category: Groceries → Dining");
   expect(html).toContain(`name="eventId" value="${id(70)}"`);
   expect(html).toContain('name="originalCategory" value="Groceries"');
+});
+
+it("drawer shows who owes what on a split purchase, with the payment linked back", async () => {
+  shared.people = [{ id: id(81), name: "Ali" }];
+  shared.shares = [{ id: id(80), personId: id(81), personName: "Ali", transactionId: id(1), transactionVersion: 1, description: "Row 1 purchase", postedOn: "2026-09-01", currencyCode: "EUR", originalMinor: "3000", openMinor: "1000" }];
+  shared.allocations = [{ id: id(83), paymentId: id(84), paymentVersion: 1, shareId: id(80), amountMinor: "2000", currencyCode: "EUR", description: "Bank transfer from Ali", postedOn: "2026-09-03" }];
+  try {
+    const html = renderToStaticMarkup(await TransactionDrawer({ id: id(1), query: "", linkSearch: "", accountNames: { [id(50)]: "Checking" }, categories: tables.categories as never, merchants: [] }));
+    expect(html).toContain("Shared with people");
+    expect(html).toContain("Ali");
+    expect(html).toContain("€20.00 back");
+    expect(html).toContain("€10.00 still owed");
+    expect(html).toContain(`transaction=${id(84)}`);
+    expect(html).toContain("/money/wealth#lent-to-people");
+  } finally {
+    shared.people = []; shared.shares = []; shared.allocations = [];
+  }
 });

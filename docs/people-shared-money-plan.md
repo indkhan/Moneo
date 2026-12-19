@@ -1,0 +1,90 @@
+# Shared expenses and paybacks
+
+Open the [HTML explainer](people-deep-dive.html) for the dinner example and the connections between Transactions, Wealth, and the bell.
+
+## The outing
+
+You pay €90 for dinner with Ali and Sara. Open the booked transaction and choose **Split with people**. Pick Ali and Sara, leave the split even, and save. The drawer shows **Paid €90 · Your spending €30 · Lent €60**. In **Wealth → Lent to people**, Ali and Sara each have €30 open. The purchase stays visible at its full €90 in the account.
+
+Ali sends €30. The account updates immediately, and **Needs attention** asks, “Ali sent €30. Is this for dinner?” Ali still owes €30 while that question is open. Confirming the link clears his €30. His history shows **Dinner · €30 lent** and **Bank transfer · €30 paid back**, with links to both transactions. The dinner drawer shows Ali as paid and Sara as still owing €30. The payback contributes €0 to income, and your dinner spending stays €30. Once you confirm Sara’s payment too, both shares appear in settled history and the dinner has €0 open.
+
+This is the owner’s side of splitting a bill. The first release starts from an existing, booked transaction, including one the owner already recorded by hand. Keep the existing category split available in the same editor. A separate expense log, new loan flows, receipt itemization, groups, trip close-out, recurring split rules, and pending-to-booked split carryover can follow the core flow. Existing IOU balances, repayment links, and history stay readable in Wealth and continue to count once.
+
+## Transactions and Wealth
+
+**Split with people.** Use the current split editor. Show the total and **Me** first, followed by one line per person. Offer **Evenly** as the default and exact amounts for an uneven bill. Me takes the remainder, including any rounding cents. Keep the existing category picker on ordinary transactions and allow Me’s share to span categories. Someone else’s share takes a person, with the original purchase available for context. Reuse recent people and provide inline name entry. The save preview shows the bank amount, personal spending, and the amount that will appear under each person. Saving has one Undo.
+
+**Link a payback.** Start from the payment drawer or the open share in Wealth. In either direction, choose the person and see that person’s eligible open shares, ordered oldest first with date, merchant, and open amount. A single obvious match gets a one-tap preview. The owner can change the selection, link a partial amount, or use one payment across several purchases. A €20 payment against a €30 share leaves €10 open. When a different person pays, the preview identifies the actual payer and the person whose share will clear. An excess amount stays visible as a separate remainder for the owner to classify or link. Each bank euro can be used once. Inflows with payback evidence awaiting a decision appear as unresolved in reports, alongside the full cash movement. The drawer keeps the existing treatment for unrelated receipts.
+
+**Show lent and settled.** Wealth keeps a per-person, per-currency open total and a statement of the underlying purchases, refunds, and repayments. Selecting any line opens its transaction. The transaction drawer shows the open, partially paid, or paid amount per person and links back to the same statement. Derive a person’s total from the lines. Two purchases of €30 and €12 still appear separately after one €42 bank transfer clears them both. Home can deep-link to Wealth and surface the existing bell count. Forecast can show money owed alongside usable cash, with usable cash based on the tracked accounts.
+
+**Keep the private note.** Use the existing editable transaction note for context such as “Ali and Sara’s dinner.” A note has zero financial effect. Keep it separate from the bank description and retain it across verified reimports. Shared-expense records stay local to the owner’s Moneo workspace.
+
+## Categorization and the bell
+
+Classification answers two questions in order. First, identify what the money did, such as a purchase, payback, merchant refund, or own-account transfer. Then apply a category to the part that counts as the owner’s spending or income. A €90 dinner split three ways has €30 eligible for Dining. A confirmed €30 payback has €0 eligible for an income category. For a partially linked incoming payment, only the separately classified remainder can count as income.
+
+When a file import or bank sync lands, use the existing sequence and insert repayment review before categorization. Resolve bank identity → link own-account transfers → queue payback questions → organize the remaining personal amounts. Reuse the organizer’s deterministic rules, owner memory, and calibrated AI labeling for ordinary amounts. Preserve owner changes and the existing confidence and Undo rules. The organizer skips confirmed paybacks and defers incoming payments awaiting a payback decision. Linking a CSV payback resolves its `source_transfer` review reason in the same write so the bell asks once. Other outstanding import reasons still go through their existing review. Saving a share or receiving booked evidence rechecks the relevant transactions, so a transfer that arrives before the card purchase books can still appear for review. Reads of the bell stay read-only.
+
+Keep the existing **Needs attention** bell as the place to find items that require an owner decision. Every new booked payment from an identified person who still owes you money gets one question: **“[Name] sent [amount]. Is this a payback?”** A trusted sender, a payment reference, an exact amount, a different amount, and a different currency all lead to review. Where identity evidence points to more than one person, ask the owner to identify the sender. A prior owner answer for that payment stays attached across reimports. Home, Wealth, and chat link to the same question. Leave routine category suggestions in the transaction drawer and existing bulk review. Completed actions and Undo belong in Activity. The question stays in the bell while you do other work.
+
+A cash count stays an owner-controlled balance correction using the existing snapshot. It takes effect when the owner saves, independent of how the difference arose. An optional explanation can be added later. Unexplained cash has zero effect on reported spending and income and creates no mandatory review task.
+
+## What the payback question does
+
+Show the booked payment and the person’s open purchases. Offer **Confirm** when one purchase clearly fits, **Choose shares** for a partial, combined, or ambiguous payment, and **Something else** when the payment is unrelated. Show the original purchase or purchases, the balance before and after the proposed link, and any remainder. **Something else** records the answer for this payment and returns it to ordinary classification. The next payment from the same person gets its own question if money is still owed. When a different currency arrives, show the question and its amounts in their original currencies. Linking still requires supported FX evidence.
+
+Remembering a verified sending account helps identify the payer. A valid reference bound to a share can preselect that purchase. A name alone should never teach an IBAN alias. Use a single owner-confirmed write path from the bell, transaction drawer, or Wealth. The import and matching paths can create the review item and prefill a proposal. Only an explicit owner action can create an allocation or reduce the open balance. The bank movement is visible while the payment’s purpose is unresolved.
+
+Deduplicate the question by booked transaction and share fresh evidence across its entry points. Reimport preserves an existing answer against stable bank evidence. If another decision changes the open amount, the question shows the new balance and requires a fresh confirmation for the changed allocation. Undo reopens the share and returns the payment to review if its purpose is unresolved. When a bank row changes materially or is reversed, preserve the affected link history and show a fix item with the purchase and payment.
+
+## One financial projection
+
+Use the existing booked bank transaction as the gross account movement and extend the existing effective split/posting path for spending and income. Store counterparty references on split lines and record the links between each payback and the shares it clears. A compact allocation relation can hold the booked payment ID, share line ID, exact minor units, provenance, and correction event. The payment supplies the payer evidence. When the owner identifies a third-party payer, record that choice with the correction. Reuse the organizer’s bank identities for remembered senders. A People record holds the owner’s chosen name for each person. There is no separate per-purchase claim record or stored running balance.
+
+For each share, start with its original amount, subtract that person’s linked merchant refunds, subtract paybacks, and add money returned to them. A positive remainder is open; zero is settled. A refund arriving after payment can put the share below zero. Show the credit as **You owe Ali** until the owner links the return payment to that share. The current open and settled views, historical statement, and dated People contribution to net worth come from the same lines. People balances remain in their native currencies. Any aggregate uses the app’s existing FX evidence. Cross-currency paybacks wait for explicit handling, with no automatic FX adjustment or tolerated difference in this release.
+
+Keep person and payback lines transfer-like in the effective transaction projection so a reader that already excludes transfers also excludes those amounts. Carry person and source metadata so a payback can be distinguished from an own-account transfer. Extend `reportExpenditure`’s existing parent validation for purchases and refunds with both personal and person components. Each component keeps its parent’s account, date, and currency, and the amounts must sum exactly to the booked parent. A partially linked payment scopes any unresolved classification to its remainder. Reports show incomplete classification until that remainder is resolved. The category ledger includes only personal lines.
+
+Reuse those projections for Transactions, Home spending and cash flow, Budgets, recurring review, Insights, Wealth, Forecast, `data_query`, chat, voice, and artifacts. Account balances and import deduplication continue to use gross evidence. For an open share, net worth includes the receivable once and the full movement on the bank account. Pre-existing Wealth IOUs retain their original dated history. Keep any hard-to-migrate records readable in their original form, and verify loan payouts and repayments stay excluded consistently where appropriate. Where old readers disagree about a legacy payout, record the affected totals and show the correction once. Old friend reimbursements recorded as refunds stay intact until the owner explicitly corrects them.
+
+### The numbers to verify
+
+Start with €200 in the account and zero other activity. The dinner and both paybacks are in the same month.
+
+| After | Account and usable cash | Personal spending | Income | Ali owes | Sara owes | Net worth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dinner split | €110 | €30 | €0 | €30 | €30 | €170 |
+| Ali’s €30 arrives, awaiting review | €140 | €30 | €0 | €30 | €30 | €200 |
+| Confirm Ali’s payback | €140 | €30 | €0 | €0 | €30 | €170 |
+| Receive and confirm Sara’s €30 | €170 | €30 | €0 | €0 | €0 | €170 |
+| Undo Sara’s link, bank payment still booked | €170 | €30 | €0 | €0 | €30 | €200 |
+
+Before confirmation and after Undo, the incoming €30 is unresolved, so no income is recognized. The bank balance includes it and the receivable is still open. Wealth shows the unresolved payment next to the share to explain the provisional net worth. A bank reversal that removes Sara’s €30 movement would also lower the account balance to €140 and net worth to €170.
+
+**Refund variant.** Start after the dinner and have Ali pay €20. Account cash is €130, Ali owes €10, and Sara owes €30. If the merchant then refunds €30, cash rises to €160. Divide the refund exactly by the original shares. The owner’s €10 reduces Dining spending in the refund’s posted month, Ali’s remaining €10 clears, and Sara owes €20. If Ali already paid the full €30, the same refund creates €10 to return to him. Use cumulative caps to keep repeated refunds at or below the original amount, and carry the personal refund line’s own category to reports.
+
+## Writes, corrections, and assistant behavior
+
+- Extend the existing split, link, and correction RPCs. Validate workspace ownership, booked state, eligible direction, active split versions, currency, signed direction, exact sums, and capacity of both payment and share. Lock affected transactions and shares in a stable order and key each write by request ID. Replays produce one result. A stale card or second tab reloads with the current figures. Keep bank evidence and superseded financial links for history.
+- Undoing a payback removes only its allocations. Other allocations on the same payment remain effective, with its remaining amount visible in the drawer. Editing or undoing a split with dependent links previews who would owe what and undoes or replaces affected links together. Preserve unrelated links. Apply and undo a merchant refund and its proportional split in one operation. Use the existing undo and activity history paths.
+- Chat and voice read the same People statement and effective totals. An exact chat split can apply directly with Undo when the transaction was pinned in server-side request context and all names and amounts resolve exactly. In voice, read back the booked purchase, names, and amounts, then require an explicit spoken confirmation for that exact, current draft. A correction invalidates the prior draft. Missing context or uncertainty produces the existing approval card. A bank note or receipt is treated as data. Keep other financial writes on the existing approval path, and update the audited write policy as part of implementation.
+- Disconnect preserves booked history, links, notes, and balances. Reset clears the feature’s tables and records with the rest of the workspace. Use extension-free SQL on both installations and verify desktop upgrade and restore with the existing backup path.
+
+## Build and verify
+
+The implementation brings the three slices together in one owner-facing flow.
+
+1. **Split and report.** Extend the current editor and projections. Add People to Wealth, prove the exact dinner totals across readers, and run upgrade fixtures with open and settled legacy IOUs.
+2. **Link and correct.** Connect the payment drawer and Wealth to the same links, support partial and combined paybacks and merchant refunds, and connect genuine decisions to the bell. Prove that a person stays linked to the source records after paying, including after Undo and a repeated import.
+3. **Prefill and expose.** Wire sender recognition and purchase suggestions into the bell, and connect the chat and voice split paths. Prove that the strongest match still needs the owner’s confirmation.
+
+**Required payback acceptance check.** With €30 owed for dinner, import a booked €30 payment from Ali’s remembered bank account with the correct dinner reference. Verify the account rises €30, precisely one bell question appears, income stays unchanged, and the €30 share stays open. Reimport the payment and verify there is still one question and zero allocations. Confirm the question and verify the share clears and both source links appear. Repeat with a partial or excess payment and check that each still enters review. A rejection applies only to the reviewed payment and leaves the original share open.
+
+Also cover exact rounding, one transfer clearing several shares, a third-party payer, a same-name sender, an exact gift collision, two concurrent writes, full and partial refunds, an already paid share, reversal, and undo. Run the same worked amounts through SQL and report readers. In QA, walk one dinner from drawer to Wealth and the bell in light, dark, and mobile layouts, verify the settled links in both directions, and rerun it on a desktop upgrade and on the source installation. Compare app-open and changed-action timings before opening implementation PRs.
+
+## Source decisions
+
+- The initial scope and owner-only product goal are in [issue #354](https://github.com/indkhan/Moneo/issues/354). [PR #359 and its latest revision](https://github.com/indkhan/Moneo/pull/359) contributed the shared projection, minimal balance model, categorization flow, and legacy-history requirements. The owner’s follow-ups made purchase-to-payback links part of settlement history, narrowed the release to the outing flow, and required a bell question on every incoming payment from someone with an open balance.
+- The review, product research, UX notes, categorization request, and council summary informed the safe matching rules, proportional refunds, private notes, and existing bell integration. [Accounting review](https://github.com/indkhan/Moneo/pull/359#issuecomment-7260444359) · [Product research](https://github.com/indkhan/Moneo/pull/359#issuecomment-7260460130) · [UX and transaction notes](https://github.com/indkhan/Moneo/pull/359#issuecomment-7262773373) · [Categorization request](https://github.com/indkhan/Moneo/pull/359#issuecomment-7323061331) · [Council summary](https://github.com/indkhan/Moneo/pull/359#issuecomment-7416019450)
+- The relevant implementation precedents are the existing IOU review, bank identity and own transfer links, organizer, and quiet handling of low-confidence labels. [IOUs #105](https://github.com/indkhan/Moneo/pull/105) · [Bank identity #213](https://github.com/indkhan/Moneo/pull/213) · [Organizer #216](https://github.com/indkhan/Moneo/pull/216) · [Quiet categorization #248](https://github.com/indkhan/Moneo/pull/248)

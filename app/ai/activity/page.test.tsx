@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 
 const tables: string[] = [];
 const filters: [string, string][] = [];
@@ -10,6 +10,17 @@ const rows: Record<string, unknown[]> = {
   ],
   chat_requests: [{ id: "c1", conversation_id: "x", status: "completed", error: null, usage: null, answer: "Done", created_at: "2026-10-03T10:00:00Z", updated_at: "2026-10-03T10:00:00Z", attention_dismissed_at: null }],
 };
+const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
+vi.mock("@/lib/finance/shared-expenses", () => ({
+  listSharedExpensePeople: async () => shared.people,
+  listSharedExpenseShares: async () => shared.shares,
+  listSharedPaybackReviews: async () => shared.reviews,
+  listSharedPaybackAllocations: async () => shared.allocations,
+  createSharedExpensePerson: async () => { throw new Error("not in this test"); },
+  decideSharedPayback: async () => {},
+  undoSharedPayback: async () => {},
+}));
+vi.mock("../../money/shared-expenses/actions", () => ({ decidePaybackSafely: async () => ({}), undoPaybackAllocationSafely: async () => ({}) }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id: "w", locale: "en-US", timezone: "UTC" }, supabase: { from: (table: string) => {
   tables.push(table);
   let head = false;
@@ -21,7 +32,11 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id:
 } } }) }));
 
 const { default: ActivityPage } = await import("./page");
-const render = async (filter?: string) => renderToStaticMarkup(await ActivityPage({ searchParams: Promise.resolve({ filter }) }));
+async function render(filter?: string) {
+  const stream = await renderToReadableStream(await ActivityPage({ searchParams: Promise.resolve({ filter }) }));
+  await stream.allReady;
+  return (await new Response(stream).text()).replaceAll("<!-- -->", "");
+}
 
 it("filters the shared feed and queries only the sources a filter shows", async () => {
   const all = await render();

@@ -45,6 +45,14 @@ it("describes only the tables the AI may read", () => {
   expect(schema).not.toContain("accounts:");
 });
 
+it("warns that person parts and undecided paybacks are never spending or income", () => {
+  const schema = dataQuerySchema(["transactions"]);
+  expect(schema).toContain("person_id");
+  expect(schema).toContain("shared_payback");
+  expect(schema).toContain("review_reasons");
+  expect(schema).toMatch(/effective_transactions:[\s\S]*never count it as your spending or income/);
+});
+
 describe("charting a data_query result", () => {
   it("charts exact amounts, refuses rows in another currency unless filtered out, and rejects a column the query didn't return", () => {
     const result = shapeDataQuery({ columns: ["month", "spent", "currency_code"], rows: [["2026-09", "9007199254740993", "EUR"], ["2026-09", "500", "USD"], ["2026-10", "1250", "EUR"]], truncated: null });

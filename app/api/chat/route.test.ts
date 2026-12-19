@@ -26,6 +26,7 @@ vi.mock("@/lib/finance/start-review", () => ({ startFinancialReview: vi.fn(async
 vi.mock("@/lib/finance/review-loader", () => ({ loadFinancialReviewEvidence: vi.fn(async () => ({ source: "exact evidence" })) }));
 vi.mock("@/lib/ai/artifact-agent", () => ({ artifactBriefing: async () => null, artifactTools: () => ({}) }));
 vi.mock("@/lib/finance/edit-preview", async original => ({ ...await original<typeof import("@/lib/finance/edit-preview")>(), loadCategoryPreview: vi.fn(async () => ({ href: "/ai/actions/preview?ids=selected&category=owned", warning: "Preview only" })) }));
+vi.mock("@/lib/organize/shared-payback-review", async original => ({ ...await original<typeof import("@/lib/organize/shared-payback-review")>(), refreshSharedPaybacksAfterOwnerChange: vi.fn(async () => undefined) }));
 vi.mock("@/lib/ai/chart-data", async original => ({ ...await original<typeof import("@/lib/ai/chart-data")>(),
   loadChartData: vi.fn(async () => ({ dataset: { columns: { month: { kind: "date" }, spending: { kind: "money", currency: "EUR" } }, rows: [{ month: "2026-09", spending: "123456" }, { month: "2026-10", spending: "7" }] } })) }));
 vi.mock("@/lib/finance/tools", async importOriginal => ({
@@ -53,6 +54,66 @@ async function withHistory(nodes: { id: string; parent_id: string | null; regene
 }
 const replayed = () => (vi.mocked(generateText).mock.calls[0][0].messages as { content: unknown }[]).map(item => String(item.content).split("\n")[0]);
 const request = (message: string) => new Request("http://localhost/api/chat", { method: "POST", body: JSON.stringify({ conversationId: "00000000-0000-4000-8000-000000000002", requestId, message }) });
+const TX = "00000000-0000-4000-8000-0000000000aa", ALI_ID = "00000000-0000-4000-8000-0000000000bb", SARA_ID = "00000000-0000-4000-8000-0000000000cc", FOOD_ID = "00000000-0000-4000-8000-0000000000dd";
+type SharedRow = Record<string, unknown>;
+async function useSharedDb() {
+  const smart = new Set(["transactions", "expense_people", "categories", "transaction_split_sets", "agent_proposals", "chat_requests"]);
+  const tables: Record<string, SharedRow[]> = {
+    transactions: [{ id: TX, workspace_id: "workspace", description: "Team dinner", posted_on: "2026-10-01", amount_minor: "-9000", currency_code: "EUR", status: "posted", kind: "ordinary", review_reasons: [], transfer_id: null, refund_of_id: null, category_id: FOOD_ID, version: 3 }],
+    expense_people: [{ id: ALI_ID, workspace_id: "workspace", name: "Ali" }, { id: SARA_ID, workspace_id: "workspace", name: "Sara" }],
+    categories: [{ id: FOOD_ID, workspace_id: "workspace", name: "Food" }],
+    transaction_split_sets: [],
+    agent_proposals: [],
+    chat_requests: [{ id: requestId, workspace_id: "workspace", status: "completed", parent_id: null, regenerates: null, created_at: "2026-10-01T00:00:00.000Z" }],
+  };
+  const calls: { name: string; args: Record<string, unknown> }[] = [];
+  let sequence = 900;
+  const from = (table: string) => {
+    if (!smart.has(table)) {
+      const query: Record<string, unknown> = { select: () => query, eq: () => query, order: () => query, limit: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: { id: "conversation", title_settled: true }, error: null }) };
+      query.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve);
+      return query;
+    }
+    const rows = tables[table] ??= [];
+    const filters: [string, "eq" | "in" | "is" | "ilike", unknown][] = [];
+    let updateValues: SharedRow | undefined, inserted: SharedRow[] = [], limitValue: number | undefined;
+    const matches = (row: SharedRow) => filters.every(([column, operation, value]) => operation === "eq" ? row[column] === value : operation === "in" ? Array.isArray(value) && value.includes(row[column]) : operation === "is" ? (row[column] ?? null) === value : new RegExp(`^${String(value).replace(/[%_]/g, char => char === "%" ? ".*" : ".")}$`, "i").test(String(row[column] ?? "")));
+    const filtered = () => rows.filter(matches);
+    const flush = () => { if (!updateValues) return []; const matched = filtered(); for (const row of matched) Object.assign(row, updateValues); updateValues = undefined; return matched; };
+    const query: Record<string, unknown> = {
+      select: () => query,
+      eq: (column: string, value: unknown) => { filters.push([column, "eq", value]); return query; },
+      in: (column: string, value: unknown) => { filters.push([column, "in", value]); return query; },
+      is: (column: string, value: unknown) => { filters.push([column, "is", value]); return query; },
+      ilike: (column: string, value: string) => { filters.push([column, "ilike", value]); return query; },
+      order: () => query, range: () => query,
+      limit: (value: number) => { limitValue = value; return query; },
+      update: (values: SharedRow) => { updateValues = values; return query; },
+      insert: (value: SharedRow | SharedRow[]) => { inserted = (Array.isArray(value) ? value : [value]).map(row => { const stored = { ...(table === "agent_proposals" ? { status: "proposed" } : {}), id: `00000000-0000-4000-8000-${String(++sequence).padStart(12, "0")}`, ...row }; rows.push(stored); return stored; }); return query; },
+      maybeSingle: async () => updateValues ? { data: flush()[0] ?? null, error: null } : { data: filtered()[0] ?? null, error: null },
+      single: async () => ({ data: inserted[0] ?? filtered()[0] ?? null, error: null }),
+    };
+    query.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: updateValues ? flush() : inserted.length ? inserted : limitValue === undefined ? filtered() : filtered().slice(0, limitValue), error: null }).then(resolve);
+    return query;
+  };
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    calls.push({ name, args });
+    if (name === "start_chat_request") return { data: { started: true, parent: null }, error: null };
+    if (name === "finish_chat_request") return { data: "completed", error: null };
+    if (name === "split_transaction") return { data: { setId: "00000000-0000-4000-8000-0000000000ee", undone: false }, error: null };
+    if (name === "create_expense_person") return { data: { id: ALI_ID, name: String(args.p_name) }, error: null };
+    return { data: null, error: null };
+  };
+  const base = await requireWorkspace();
+  const context = { ...base, supabase: { from, rpc } } as unknown as typeof base;
+  vi.mocked(requireWorkspace).mockResolvedValue(context);
+  const post = (message: string, extra: Record<string, unknown> = {}, settings?: string[]) => {
+    if (settings) vi.mocked(requireWorkspace).mockResolvedValue({ ...context, settings: { ...DEFAULT_SETTINGS, ai_data_scopes: settings } } as typeof context);
+    return POST(new Request("http://localhost/api/chat", { method: "POST", body: JSON.stringify({ conversationId: "00000000-0000-4000-8000-000000000002", requestId, message, ...extra }) }));
+  };
+  return { tables, calls, context, post };
+}
+type SharedTool = { execute: (input: unknown, options?: unknown) => Promise<unknown> };
 it("publishes the model's own Markdown answer with usage and tool calls", async () => {
   vi.mocked(generateText).mockImplementationOnce(async options => {
     const tools = options.tools as unknown as Record<string, { execute: (input: unknown, options: unknown) => Promise<unknown> }>;
@@ -456,4 +517,80 @@ it("stops at the next model step after an explicit cancel and never publishes ov
   const finishes = vi.mocked(context.supabase.rpc).mock.calls.filter(call => call[0] === "finish_chat_request");
   expect(finishes.map(call => (call[1] as { p_status: string }).p_status)).toEqual(["failed"]);
   expect(vi.mocked(context.supabase.rpc)).not.toHaveBeenCalledWith("take_chat_steers", expect.anything());
+});
+
+const toolsOf = (index: number) => (vi.mocked(generateText).mock.calls[index]?.[0].tools ?? {}) as Record<string, SharedTool>;
+
+it("offers shared expense reads only with transactions and planning, and the split write with transactions", async () => {
+  const base = await requireWorkspace();
+  await POST(request("What is owed?"));
+  expect(toolsOf(0)).toHaveProperty("shared_expenses");
+  expect(toolsOf(0)).toHaveProperty("shared_split");
+  expect(toolsOf(0)).not.toHaveProperty("shared_split_confirm");
+  vi.mocked(requireWorkspace).mockResolvedValue({ ...base, settings: { ...DEFAULT_SETTINGS, ai_data_scopes: ["transactions"] } } as unknown as typeof base);
+  await POST(request("What is owed?"));
+  expect(toolsOf(1)).not.toHaveProperty("shared_expenses");
+  expect(toolsOf(1)).toHaveProperty("shared_split");
+});
+
+it("denies shared expense tools after their scope is revoked or the workspace changes", async () => {
+  await POST(request("What is owed?"));
+  const tools = toolsOf(0), current = await requireWorkspace();
+  vi.mocked(requireWorkspace).mockResolvedValue({ ...current, settings: { ...DEFAULT_SETTINGS, ai_data_scopes: ["transactions"] } } as unknown as typeof current);
+  await expect(tools.shared_expenses?.execute({}, {})).rejects.toThrow(/disabled/);
+  vi.mocked(requireWorkspace).mockResolvedValue({ ...current, settings: { ...DEFAULT_SETTINGS, ai_data_scopes: [] } } as unknown as typeof current);
+  await expect(tools.shared_split?.execute({ transactionId: TX, shares: [{ personName: "Ali", amount: "30" }] }, {})).rejects.toThrow(/disabled/);
+  vi.mocked(requireWorkspace).mockResolvedValue({ ...current, workspace: { ...current.workspace, id: "different" } } as unknown as typeof current);
+  await expect(tools.shared_split?.execute({ transactionId: TX, shares: [{ personName: "Ali", amount: "30" }] }, {})).rejects.toThrow("Workspace changed");
+});
+
+it("applies an exact shared split directly only for the pinned transaction, with no card", async () => {
+  const shared = await useSharedDb();
+  let result: unknown;
+  vi.mocked(generateText).mockImplementationOnce(async options => {
+    result = await (options.tools as Record<string, SharedTool>).shared_split?.execute({ transactionId: TX, shares: [{ personName: "Ali", amount: "30" }, { personId: SARA_ID, amount: "30" }] }, { toolCallId: "split" });
+    return { text: "Split applied." };
+  });
+  const body = await (await shared.post("Split this dinner with Ali and Sara, 30 each", { context: { about: { kind: "transaction", id: TX, label: "Team dinner" } } })).json();
+  expect(body.answer).toBe("Split applied.");
+  expect(result).toMatchObject({ applied: true, href: `/money/transactions?transaction=${TX}` });
+  expect(shared.calls.filter(call => call.name === "split_transaction")).toHaveLength(1);
+  expect(shared.tables.agent_proposals?.[0]).toMatchObject({ kind: "shared_split", status: "accepted" });
+});
+
+it("uses a proposal card instead of applying directly when the transaction is not pinned", async () => {
+  const shared = await useSharedDb();
+  let result: unknown;
+  vi.mocked(generateText).mockImplementationOnce(async options => {
+    result = await (options.tools as Record<string, SharedTool>).shared_split?.execute({ transactionId: TX, shares: [{ personName: "Ali", amount: "30" }, { personId: SARA_ID, amount: "30" }] }, { toolCallId: "split" });
+    return { text: "Waiting for you." };
+  });
+  const body = await (await shared.post("Split the dinner with Ali and Sara, 30 each")).json();
+  expect(body.answer).toContain("```moneo-proposal\n");
+  expect(result).toMatchObject({ proposed: expect.stringContaining("Team dinner") });
+  expect(shared.calls.filter(call => call.name === "split_transaction")).toEqual([]);
+  expect(shared.tables.agent_proposals?.[0]).toMatchObject({ kind: "shared_split", status: "proposed" });
+});
+
+it("in a voice call prepares the exact draft and refuses to confirm in the drafting turn", async () => {
+  const shared = await useSharedDb();
+  let draft: { proposalId: string } | undefined, confirmError: unknown, hasConfirm = false;
+  vi.mocked(generateText).mockImplementationOnce(async options => {
+    const tools = options.tools as Record<string, SharedTool>;
+    hasConfirm = "shared_split_confirm" in tools;
+    draft = await tools.shared_split?.execute({ transactionId: TX, shares: [{ personName: "Ali", amount: "30" }, { personName: "Sara", amount: "30" }] }, { toolCallId: "draft" }) as { proposalId: string };
+    await tools.shared_split_confirm?.execute({
+      proposalId: draft.proposalId, transactionId: TX, transactionVersion: 3, ownAmountMinor: "-3000",
+      shares: [{ personId: ALI_ID, amountMinor: "-3000" }, { personId: SARA_ID, amountMinor: "-3000" }],
+    }, { toolCallId: "confirm" }).catch((cause: unknown) => { confirmError = cause; });
+    return { text: "I read back the split." };
+  });
+  const body = await (await shared.post("yes", { context: { via: "call", answered: [{ requestId, text: "Split the dinner", answer: "Ali 30 and Sara 30" }] } })).json();
+  expect(body.answer).toContain("I read back the split.");
+  expect(hasConfirm).toBe(true);
+  expect(draft?.proposalId).toBeTruthy();
+  expect(confirmError).toBeInstanceOf(Error);
+  expect((confirmError as Error).message).toMatch(/later turn/);
+  expect(shared.calls.filter(call => call.name === "split_transaction")).toEqual([]);
+  expect(shared.tables.agent_proposals?.[0]).toMatchObject({ kind: "shared_split", status: "proposed" });
 });

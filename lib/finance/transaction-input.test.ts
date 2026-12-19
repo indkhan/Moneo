@@ -47,6 +47,22 @@ describe("manual and bulk transaction inputs", () => {
     expect(() => bulkInput({ ...base, confirmed: "false" })).toThrow();
     expect(() => bulkInput({ ...base, rows: [base.rows[0], base.rows[0]] })).toThrow();
   });
+  it("carries a person on a money-out share and keeps the old rows unchanged", () => {
+    const person = "00000000-0000-4000-8000-000000000003";
+    expect(splitInput([
+      { amount: "-30", categoryId: null, personId: null, note: "Me" },
+      { amount: "-30", categoryId: null, personId: person, note: "" },
+      { amount: "-30", categoryId: null, note: "" },
+    ], "EUR", -9000n)).toEqual([
+      { amount_minor: "-3000", category_id: null, note: "Me" },
+      { amount_minor: "-3000", category_id: null, note: "", person_id: person },
+      { amount_minor: "-3000", category_id: null, note: "" },
+    ]);
+    const category = "00000000-0000-4000-8000-000000000004";
+    expect(() => splitInput([{ amount: "-1", categoryId: category, personId: person, note: "" }, { amount: "-1", categoryId: null, note: "" }], "EUR", -200n)).toThrow(/person's share/);
+    expect(() => splitInput([{ amount: "-1", categoryId: null, personId: person, note: "" }, { amount: "-1", categoryId: null, personId: person, note: "" }], "EUR", -200n)).toThrow(/each person once/);
+    expect(() => splitInput([{ amount: "1", categoryId: null, personId: person, note: "" }, { amount: "1", categoryId: null, note: "" }], "EUR", 200n)).toThrow(/money out/);
+  });
   it("requires exact same-direction allocations without changing the parent currency or total", () => {
     const rows = [{ amount: "-90071992547400.00", categoryId: null, note: "Food" }, { amount: "-9.93", categoryId: null, note: "Other" }];
     expect(splitInput(rows, "EUR", -9007199254740993n)).toEqual([
@@ -55,5 +71,15 @@ describe("manual and bulk transaction inputs", () => {
     expect(() => splitInput(rows, "EUR", -1n)).toThrow();
     expect(() => splitInput([{ amount: "1", categoryId: null, note: "" }, { amount: "-2", categoryId: null, note: "" }], "EUR", -100n)).toThrow();
     expect(() => splitInput([{ amount: "0", categoryId: null, note: "" }, { amount: "-1", categoryId: null, note: "" }], "EUR", -100n)).toThrow();
+  });
+  it("carries a person on a share line only when one is given, without changing ordinary splits", () => {
+    const person = "00000000-0000-4000-8000-000000000009";
+    expect(splitInput([
+      { amount: "-30.00", categoryId: null, note: "" },
+      { amount: "-30.00", categoryId: null, note: "", personId: person },
+    ], "EUR", -6000n)).toEqual([
+      { amount_minor: "-3000", category_id: null, note: "" },
+      { amount_minor: "-3000", category_id: null, note: "", person_id: person },
+    ]);
   });
 });

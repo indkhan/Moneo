@@ -61,7 +61,8 @@ export function canonicalFunctionDefinition(definition) {
 export function applicationMigrationSql(file, sql, schema) {
   if (schema) {
     if (!/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error("Invalid disposable schema name");
-    sql = sql.replace(/\bn\.nspname(\s*=\s*)'public'/g, `n.nspname$1'${schema}'`);
+    sql = sql.replace(/\bn\.nspname(\s*=\s*)'public'/g, `n.nspname$1'${schema}'`)
+      .replace(/\bmoneo_query\b/g, `${schema}_query`);
   }
   if (file.endsWith("_initial.sql")) {
     const boundary = sql.indexOf("insert into storage.buckets");

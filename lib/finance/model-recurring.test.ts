@@ -19,7 +19,7 @@ async function evaluateFixture(item = assumption, ledger: BalanceTransaction[] =
     }, in: (key:string,values:unknown[]) => {
       if(table==="recurring_series") rows=rows.filter(row=>values.includes((row as Record<string,unknown>)[key]));
       return query;
-    }, is: () => query, order: () => query,
+    }, is: () => query, not: () => query, order: () => query,
       range: async () => ({ data: rows, error: null }), maybeSingle: async () => ({ data: null, error: null }) };
     return query;
   } };

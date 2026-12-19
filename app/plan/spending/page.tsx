@@ -49,8 +49,19 @@ async function loadSpending(supabase: Db, workspaceId: string, from: string, bef
     supabase.from("transactions").select("id, category_id, currency_code").eq("workspace_id", workspaceId).in("id", refundIds.slice(index * 100, index * 100 + 100))));
   const originals = new Map<string, { category_id: string | null; currency_code: string }>();
   for (const { data, error } of batches) { if (error) throw error; for (const item of data ?? []) originals.set(item.id, item); }
+  const sharedOriginals = new Set<string>();
+  for (let index = 0; index < refundIds.length; index += 100) {
+    const { data, error } = await supabase.from("transaction_splits").select("parent_transaction_id").eq("workspace_id", workspaceId)
+      .not("person_id", "is", null).in("parent_transaction_id", refundIds.slice(index, index + 100));
+    if (error) throw error;
+    for (const item of data ?? []) sharedOriginals.add(item.parent_transaction_id);
+  }
   for (const row of rows) if (row.kind === "refund" && row.refundOfId) {
     const original = originals.get(row.refundOfId);
+    if (sharedOriginals.has(row.refundOfId) && row.categoryId) {
+      row.refundOfCurrencyCode = original?.currency_code ?? null;
+      continue;
+    }
     row.refundOfCategoryId = original?.category_id ?? null;
     row.refundOfCurrencyCode = original?.currency_code ?? null;
   }

@@ -9,6 +9,7 @@ import { recurringDateTolerance } from "./recurring";
 import { reconcileOccurrence, settlementPosting, type OccurrenceSettlement } from "./recurring-occurrences";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "./source-coverage";
 import { evidenceFingerprint } from "./evidence-receipts";
+import { loadSharedPeopleMovements, sharedPeopleTotals } from "./shared-expenses";
 
 type Scheduled = { account_id: string | null; amount_minor: string; currency_code: string; cadence: string; starts_on: string; ends_on: string | null; enabled?: boolean; source?: string; schedule_anchor_on?: string | null };
 
@@ -56,7 +57,7 @@ export function expandSchedule(item: Scheduled, start: string, days: number, unc
 }
 
 export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: { id: string; display_currency: string; timezone: string }, horizonDays = 30, scenarioId?: string,
-  evidence?: { balanceEvidence?: ReturnType<typeof loadBalanceEvidence>; wealth?: ReturnType<typeof loadWealthItems>; canReadImports?: boolean; sourceMetadata?: ReturnType<typeof loadSourceCoverageMetadata> }) {
+  evidence?: { balanceEvidence?: ReturnType<typeof loadBalanceEvidence>; wealth?: ReturnType<typeof loadWealthItems>; canReadImports?: boolean; sourceMetadata?: ReturnType<typeof loadSourceCoverageMetadata>; people?: PromiseLike<Awaited<ReturnType<typeof loadSharedPeopleMovements>>> }) {
   if (!Number.isInteger(horizonDays) || horizonDays < 1 || horizonDays > 365) throw new Error("Invalid forecast horizon");
   async function allRows<T>(query: { range(from: number, to: number): PromiseLike<{ data: T[] | null; error: unknown }> }) {
     const rows: T[] = [];
@@ -69,7 +70,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
   }
   const sourceMetadataPromise = evidence?.sourceMetadata ?? loadSourceCoverageMetadata(supabase, workspace.id, evidence?.canReadImports ?? true);
   const [balanceEvidence, wealth, preferencesResult,
-    allocations, assumptions, rates, recurringSeries, settlements, sourceMetadata] = await Promise.all([
+    allocations, assumptions, rates, recurringSeries, settlements, sourceMetadata, people] = await Promise.all([
       evidence?.balanceEvidence ?? loadBalanceEvidence(supabase, workspace.id, new Date().toISOString()),
       evidence?.wealth ?? loadWealthItems(supabase, workspace.id),
       supabase.from("forecast_preferences").select("currency_code, safety_buffer_minor::text, daily_spending_minor::text, uncertainty_bps, spending_account_id, spending_starts_on, version").eq("workspace_id", workspace.id).maybeSingle(),
@@ -84,6 +85,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
         .select("id, assumption_id, scheduled_on, transaction_id, completes_occurrence, receipt, undone_at, version")
         .eq("workspace_id", workspace.id).order("id")),
       sourceMetadataPromise,
+      evidence?.people ?? loadSharedPeopleMovements(supabase, workspace.id),
     ]);
   if (preferencesResult.error) throw preferencesResult.error;
   const preferences = preferencesResult.data ? forecastPreferencesSchema.parse(preferencesResult.data) : defaultForecastPreferences(workspace.display_currency);
@@ -204,6 +206,26 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
     }),
     events, scenarioEvents, missingInputs,
   };
+  const peopleByPerson = sharedPeopleTotals(people, startDate).map(total => {
+    const convertedMinor = convert(BigInt(total.netMinor), total.currencyCode, startDate);
+    return { personId: total.personId, currencyCode: total.currencyCode, netMinor: total.netMinor, convertedMinor: convertedMinor?.toString() ?? null };
+  });
+  const peopleCurrencies = [...new Set(peopleByPerson.map(total => total.currencyCode))].sort().map(currencyCode => {
+    const rows = peopleByPerson.filter(total => total.currencyCode === currencyCode);
+    const owedToYouMinor = rows.reduce((sum, total) => sum + (BigInt(total.netMinor) > 0n ? BigInt(total.netMinor) : 0n), 0n);
+    const youOweMinor = rows.reduce((sum, total) => sum + (BigInt(total.netMinor) < 0n ? -BigInt(total.netMinor) : 0n), 0n);
+    const convertedNetMinor = rows.every(total => total.convertedMinor !== null) ? rows.reduce((sum, total) => sum + BigInt(total.convertedMinor ?? "0"), 0n) : null;
+    return { currencyCode, owedToYouMinor: owedToYouMinor.toString(), youOweMinor: youOweMinor.toString(), netMinor: (owedToYouMinor - youOweMinor).toString(), convertedNetMinor: convertedNetMinor?.toString() ?? null };
+  });
+  const peopleOwed = {
+    currencyCode: workspace.display_currency,
+    byCurrency: peopleCurrencies,
+    byPerson: peopleByPerson,
+    netConvertedMinor: peopleCurrencies.length && peopleCurrencies.every(row => row.convertedNetMinor !== null)
+      ? peopleCurrencies.reduce((sum, row) => sum + BigInt(row.convertedNetMinor ?? "0"), 0n).toString() : null,
+    missingCurrencies: peopleCurrencies.filter(row => row.convertedNetMinor === null).map(row => row.currencyCode),
+    countedInUsableCash: false as const,
+  };
   const forecast = forecastDaily(input);
   const available = availableToSpend(input);
   const boundary = spendable.some(account => !account.balance.as_of) ? undefined : spendable.flatMap(account => account.balance.as_of ? [calendarDate(account.balance.as_of, workspace.timezone)] : []).sort()[0];
@@ -212,8 +234,8 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
     balanceEvidence.ledger.filter(row => accountIds.has(row.account_id)).map(row => ({ ...row, kind: row.kind ?? "ordinary" })), sourceMetadata?.imports, sourceMetadata?.sources);
   const calculationEvidence = { workspace: { displayCurrency: workspace.display_currency, timezone: workspace.timezone }, startDate,
     balances: { accounts: balanceEvidence.accounts, snapshots: balanceEvidence.snapshots, ledger: balanceEvidence.ledger },
-    wealth, debts, preferences, preferencesVersion, allocations, assumptions, rates, recurringSeries, settlements, sourceMetadata, scenario: scenarioEvidence, conversions };
-  return { forecast, available, liquidity: accountLiquidity(input), input, preferences, preferencesVersion, sourceCoverage, asOf: balanceEvidence.asOf,
+    wealth, debts, preferences, preferencesVersion, allocations, assumptions, rates, recurringSeries, settlements, sourceMetadata, scenario: scenarioEvidence, conversions, people };
+  return { forecast, available, liquidity: accountLiquidity(input), input, preferences, preferencesVersion, sourceCoverage, asOf: balanceEvidence.asOf, peopleOwed,
     calculationEvidence, sourceVersion: evidenceFingerprint(calculationEvidence),
     accountLabels: spendable.map(account => ({ id: account.id, name: account.name })),
     resultBasis: "accepted balance evidence and confirmed assumptions; source completeness unknown" };

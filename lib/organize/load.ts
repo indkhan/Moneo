@@ -2,8 +2,10 @@ import type { Db } from "@/lib/database";
 import { loadRawContext } from "@/lib/bank/raw-context";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { MAX_ORGANIZATION_RULES, organizationRuleSchema } from "@/lib/import/organization";
+import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { judgeLabel, type AiLabel, type LabelledRow } from "./calibration";
 import type { HistoryRow, Identity, Memory, OrganizeInput, OrganizeRow } from "./organizer";
+import { deferredPaybackIds } from "./shared-payback-review";
 
 type Result<T> = { data: T | null; error: { message: string } | null };
 const checked = <T,>(result: Result<T>): T => { if (result.error) throw new Error(result.error.message); return result.data as T; };
@@ -38,7 +40,10 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
   ]);
   const corrected = new Set(corrections.map(row => row.transaction_id));
   const asked = new Set((checked(questions) as { transaction_ids: string[] }[]).flatMap(row => row.transaction_ids));
-  const eligible = targets.filter(row => row.kind !== "transfer" && !(row.review_reasons ?? []).length && !corrected.has(row.id) && !loans.has(row.id) && !asked.has(row.id));
+  const paybackDeferred = targets.some(row => row.kind === "ordinary" && BigInt(row.amount_minor) > 0n)
+    ? deferredPaybackIds(await listSharedPaybackReviews(db, workspaceId))
+    : new Set<string>();
+  const eligible = targets.filter(row => row.kind !== "transfer" && !(row.review_reasons ?? []).length && !corrected.has(row.id) && !loans.has(row.id) && !asked.has(row.id) && !paybackDeferred.has(row.id));
 
   const identityIds = [...new Set(eligible.map(row => row.identity_id).filter((id): id is string => !!id))];
   const identities = new Map<string, Identity>(), ownHistory: Row[] = [];
@@ -72,6 +77,7 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
     merchants: new Map((checked(merchants) as { id: string; name: string }[]).map(row => [row.id, row.name])),
     accounts: new Map((checked(accounts) as { id: string; name: string }[]).map(row => [row.id, row.name])),
     suppressed,
+    paybackDeferred,
   };
 }
 

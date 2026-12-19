@@ -73,7 +73,7 @@ export function buildInsights(input: InsightInput, preferences: InsightPreferenc
     add("budget_pressure", budget.id, [input.today.slice(0, 7), budget.currency, budget.spentMinor, budget.allowanceMinor], `${budget.name} budget pressure`,
       `${money(spent, budget.currency)} spent against ${money(allowance, budget.currency)} allowance in ${input.today.slice(0, 7)}, including supported rollover.`, "/plan/spending");
   }
-  const reviewed = (input.canonicalTransactions ?? input.transactions).filter(row => row.status === "posted" && row.kind === "ordinary" && !row.review_reasons?.length && BigInt(row.amount_minor) < 0n && row.posted_on <= input.today);
+  const reviewed = (input.canonicalTransactions ?? input.transactions).filter(row => row.status === "posted" && row.kind === "ordinary" && !row.person_id && !row.review_reasons?.length && BigInt(row.amount_minor) < 0n && row.posted_on <= input.today);
   for (const row of reviewed.filter(row => row.posted_on >= new Date(Date.parse(`${input.today}T00:00:00Z`) - 6 * 86400000).toISOString().slice(0, 10))) {
     const peers = reviewed.filter(peer => peer.id !== row.id && peer.account_id === row.account_id && peer.currency_code === row.currency_code && peer.posted_on < row.posted_on).map(peer => -BigInt(peer.amount_minor)).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
     if (peers.length < 10 || row.currency_code !== preferences.currency_code) continue;

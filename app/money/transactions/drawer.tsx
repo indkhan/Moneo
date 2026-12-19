@@ -10,6 +10,9 @@ import { VerifiedLinkEditor, type LinkPosting } from "./verified-link-editor";
 import { PendingHoldPanel } from "./pending-hold-panel";
 import { similarRows } from "./similar";
 import { describeChanges, kindLabel, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
+import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { PaybackReview } from "../shared-expenses/payback-review";
+import { absMinor, dedupePaybackReviews, shareState, shareStatusText } from "../shared-expenses/share-view";
 
 type Named = { id: string; name: string };
 const LINK_COLUMNS = "id, version, description, posted_on, amount_minor::text, currency_code";
@@ -17,8 +20,8 @@ const field = "mt-1 block w-full rounded-lg border border-border bg-card px-3 py
 
 function escapeLike(value: string) { return value.replace(/[%_]/g, "\\$&"); }
 
-export async function TransactionDrawer({ id, query, linkSearch, accountNames, categories, merchants }: {
-  id: string; query: string; linkSearch: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[];
+export async function TransactionDrawer({ id, query, linkSearch, accountNames, categories, merchants, paybackRefreshFailed = false, paybackShareId }: {
+  id: string; query: string; linkSearch: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; paybackRefreshFailed?: boolean; paybackShareId?: string;
 }) {
   const { supabase, workspace } = await requireWorkspace();
   const money = (amount: string | bigint, currency: string) => formatMoney(amount, currency, workspace.locale);
@@ -60,6 +63,22 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
   ]);
   for (const result of [splitRows, fees, transferCandidates, refundCandidates, untrackedOwn]) if (result.error) throw result.error;
   const similar = splitSet.data ? [] : (await similarRows(supabase, ws, selected)).rows;
+  const [sharedPeople, sharesForTransaction, paybackReviews] = await Promise.all([
+    listSharedExpensePeople(supabase, ws),
+    listSharedExpenseShares(supabase, ws, { transactionId: id }),
+    listSharedPaybackReviews(supabase, ws, { paymentId: id }),
+  ]);
+  const paybackReview = dedupePaybackReviews(paybackReviews)[0] ?? null;
+  const canChoosePayback = !paybackReview && canLinkTransfer && !splitSet.data && !selected.transfer_id && !selected.refund_of_id
+    && !inboundRefunds.data?.length && !inboundTransfer.data?.length && sharedPeople.length > 0 && amount !== 0n;
+  const [paybackShares, allocationsForPayment, allocationsForShares] = await Promise.all([
+    paybackReview || canChoosePayback ? listSharedExpenseShares(supabase, ws) : Promise.resolve([]),
+    paybackReview ? listSharedPaybackAllocations(supabase, ws, { paymentId: id }) : Promise.resolve([]),
+    sharesForTransaction.length ? listSharedPaybackAllocations(supabase, ws, { shareIds: sharesForTransaction.map(share => share.id) }) : Promise.resolve([]),
+  ]);
+  const manualChoices = canChoosePayback ? paybackShares.filter(share => (amount < 0n ? BigInt(share.openMinor) < 0n : BigInt(share.openMinor) > 0n)) : [];
+  const targetShare = paybackShares.find(share => share.id === paybackShareId && share.currencyCode === selected.currency_code
+    && (amount > 0n ? BigInt(share.openMinor) > 0n : BigInt(share.openMinor) < 0n));
 
   const categoryNames = Object.fromEntries(categories.map(row => [row.id, row.name]));
   const merchantNames = Object.fromEntries(merchants.map(row => [row.id, row.name]));
@@ -98,6 +117,21 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
 
       {selected.status === "pending" && selected.kind === "ordinary" && amount < 0n && <PendingHoldPanel transaction={selected} />}
 
+      {paybackRefreshFailed && <p role="status" className="rounded-lg border border-border bg-muted p-3 text-sm">Saved. Payback suggestions couldn’t refresh.</p>}
+
+      {paybackReview && <section aria-label="Payback question" className="rounded-lg border border-border p-3">
+        <PaybackReview key={`${selected.id}:${selected.version}:${targetShare?.id ?? ""}`} review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} locale={workspace.locale} targetShare={targetShare} />
+      </section>}
+      {canChoosePayback && manualChoices.length > 0 && <details open={targetShare ? true : undefined} className="space-y-2 rounded-lg border border-border p-3">
+        <summary className="cursor-pointer text-sm font-medium">{amount < 0n ? "Link money returned" : "Link a payback"}</summary>
+        <PaybackReview manual people={sharedPeople} shares={manualChoices} allocations={[]} locale={workspace.locale} targetShare={targetShare} review={{
+          paymentId: id, paymentVersion: selected.version, personId: null,
+          candidatePersonIds: [...new Set(manualChoices.map(share => share.personId))], suggestedShareIds: [],
+          description: selected.description, postedOn: selected.posted_on, currencyCode: selected.currency_code,
+          amountMinor: selected.amount_minor, remainingMinor: absMinor(amount).toString(), status: "pending",
+        }} />
+      </details>}
+
       <section aria-label="Quick edit"><SafeForm action={quickEditTransactionSafely} className="space-y-3">
         {hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}{hidden("requestId", crypto.randomUUID())}
         {hidden("originalCategory", categoryName)}{hidden("originalNote", selected.note ?? "")}{hidden("originalMerchant", selected.merchant_id ?? "")}
@@ -122,7 +156,25 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
         <p className="mt-1 text-xs text-muted-foreground">The original amount, source and category are kept. Balances count the original once; spending uses these allocations. Undo the split before changing the category or linking transfers or refunds.</p>
         <ul className="mt-2 text-sm">{splitRows.data?.map(row => <li key={row.id}>{money(row.amount_minor, selected.currency_code)} · {categoryNames[row.category_id ?? ""] ?? "Uncategorized"}{row.note ? ` · ${row.note}` : ""}</li>)}</ul>
         <SafeForm action={undoTransactionSplitsSafely} className="mt-3">{hidden("setId", splitSet.data.id)}{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className="text-sm underline">Undo splits</button></SafeForm>
-      </section> : canSplit && <SplitEditor locale={workspace.locale} id={selected.id} version={selected.version} amountMinor={selected.amount_minor} currency={selected.currency_code} categories={categories} query={query} requestId={crypto.randomUUID()} />}
+      </section> : canSplit && <SplitEditor locale={workspace.locale} id={selected.id} version={selected.version} amountMinor={selected.amount_minor} currency={selected.currency_code} categories={categories} query={query} requestId={crypto.randomUUID()} people={sharedPeople} currentCategoryId={selected.category_id ?? null} />}
+
+      {sharesForTransaction.length > 0 && <section aria-label="Shared with people" className="rounded-lg border border-border p-3">
+        <h3 className="font-medium">Shared with people</h3>
+        {amount < 0n && (() => {
+          const lent = sharesForTransaction.filter(share => share.currencyCode === selected.currency_code).reduce((sum, share) => sum + shareState(share).originalMinor, 0n);
+          const paid = -amount;
+          return <p className="mt-1 text-sm text-muted-foreground">Paid {money(paid, selected.currency_code)} · Your spending {money(paid - lent, selected.currency_code)} · Lent {money(lent, selected.currency_code)}</p>;
+        })()}
+        <ul className="mt-2 space-y-2 text-sm">{sharesForTransaction.map(share => {
+          const state = shareState(share);
+          const payments = allocationsForShares.filter(allocation => allocation.shareId === share.id);
+          return <li key={share.id}>
+            <p>{share.personName} · {share.description} · {money(state.originalMinor, share.currencyCode)} · {shareStatusText(share, workspace.locale)}</p>
+            {payments.length > 0 && <ul className="mt-0.5 space-y-0.5 text-muted-foreground">{payments.map(allocation => <li key={allocation.id}>Paid back by <Link className="underline" href={open(allocation.paymentId)}>{allocation.description} · {allocation.postedOn} · {money(allocation.amountMinor, allocation.currencyCode)}</Link></li>)}</ul>}
+          </li>;
+        })}</ul>
+        <p className="mt-2 text-sm"><Link href="/money/wealth#lent-to-people" className="underline">See this in Wealth → Lent to people</Link></p>
+      </section>}
 
       <section aria-label="Transfer or refund" className="space-y-3 border-t border-border pt-5">
         <h3 className="font-medium">Transfer or refund</h3>

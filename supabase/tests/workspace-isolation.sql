@@ -30,7 +30,7 @@ begin
   foreach target_table in array array['workspace_settings','accounts','balance_snapshots','data_sources','imports','source_transactions','categories','merchants',
     'transactions','pending_hold_resolutions','transaction_sources','correction_events','goals','goal_allocations','financial_assumptions','scenarios','scenario_overrides',
     'forecast_runs','background_jobs','saved_analyses','conversations','messages',
-    'recurring_series','recurring_series_transactions','recurring_occurrence_settlements','fx_rates','spending_plans','transaction_views','planning_events','chat_requests','chat_steers','manual_transaction_entries','transaction_batches','dashboard_layouts','transaction_split_sets','transaction_splits','summary_runs','goal_events','wealth_items','wealth_events','goal_reservation_events','forecast_preferences','forecast_preference_events','money_metadata_events','spending_plan_limits','scenario_events','transaction_links','transaction_link_fees','insight_preferences','insight_dismissals','import_control_events','import_staging','organization_rules','organization_reviews','bank_transaction_raw','ai_usage','app_logs'] loop
+    'recurring_series','recurring_series_transactions','recurring_occurrence_settlements','fx_rates','spending_plans','transaction_views','planning_events','chat_requests','chat_steers','manual_transaction_entries','transaction_batches','dashboard_layouts','expense_people','transaction_split_sets','transaction_splits','summary_runs','goal_events','wealth_items','wealth_events','goal_reservation_events','forecast_preferences','forecast_preference_events','money_metadata_events','spending_plan_limits','scenario_events','transaction_links','transaction_link_fees','insight_preferences','insight_dismissals','import_control_events','import_staging','organization_rules','organization_reviews','bank_transaction_raw','ai_usage','app_logs'] loop
     -- The same fixture also verifies older private upgrade baselines.
     if target_table in ('organization_rules','organization_reviews') and to_regclass(format('%I.%I',app_schema,target_table)) is null then continue; end if;
     data := jsonb_build_object('id',md5(target_table||workspace_b)::uuid,'workspace_id',workspace_b,'name','Synthetic foreign',
@@ -60,7 +60,7 @@ begin
     if target_table='chat_steers' then data := data || jsonb_build_object('chat_request_id',md5('chat_requests'||workspace_b)::uuid); end if;
     if target_table='balance_snapshots' then data := data - 'source_transaction_id'; end if;
     if target_table='dashboard_layouts' then data := data || '{"items":[]}'::jsonb; end if;
-    if target_table='transaction_splits' then data := data || jsonb_build_object('parent_transaction_id',md5('transactions'||workspace_b)::uuid,'split_set_id',md5('transaction_split_sets'||workspace_b)::uuid,'ordinal',1); end if;
+    if target_table='transaction_splits' then data := (data || jsonb_build_object('parent_transaction_id',md5('transactions'||workspace_b)::uuid,'split_set_id',md5('transaction_split_sets'||workspace_b)::uuid,'person_id',md5('expense_people'||workspace_b)::uuid,'ordinal',1)) - 'category_id'; end if;
     if target_table='ai_usage' then data := data || '{"task":"chat","model_id":"gpt-test","source":"openai","status":"succeeded"}'::jsonb; end if;
     if target_table='app_logs' then data := data || '{"level":"info","area":"ai","event":"ai.chat","message":"synthetic"}'::jsonb; end if;
     if target_table='summary_runs' then data := data || '{"period_start":"2026-10-01"}'::jsonb; end if;
@@ -131,6 +131,11 @@ begin
   insert into public.scalable_transfers(workspace_id,provider_id,type,amount_minor,currency_code,occurred_at,on_date,status) values(workspace_b,'P1','DEPOSIT',100,'EUR','2026-10-01T00:00:00Z','2026-10-01','SETTLED');
   insert into public.iou_repayments(workspace_id,item_id,transaction_id,wealth_event_id,applied_minor,currency_code,transaction_amount_minor,transaction_posted_on,request_id)
     values(workspace_b,md5('wealth_items'||workspace_b)::uuid,md5('transactions'||workspace_b)::uuid,md5('wealth_events'||workspace_b)::uuid,1,'EUR',100,'2026-10-01',gen_random_uuid());
+  if to_regclass(format('%I.shared_payback_reviews',app_schema)) is not null then
+    insert into public.shared_payback_reviews(workspace_id,payment_id) values(workspace_b,md5('transactions'||workspace_b)::uuid);
+    insert into public.shared_payback_allocations(workspace_id,payment_id,share_id,person_id,amount_minor,currency_code,request_id,actor_id)
+      values(workspace_b,md5('transactions'||workspace_b)::uuid,md5('transaction_splits'||workspace_b)::uuid,md5('expense_people'||workspace_b)::uuid,1,'EUR',gen_random_uuid(),user_b);
+  end if;
   insert into public.scalable_value_history(workspace_id,on_date,currency_code,securities_minor,crypto_minor,cash_minor,total_minor) values(workspace_b,'2026-10-01','EUR',1,2,3,6);
   insert into public.scalable_trade_details(workspace_id,provider_id,isin,price_text) values(workspace_b,'isolation-trade','XS0000000001','1.5');
   insert into public.scalable_security_charts(workspace_id,isin,timeframe,currency_code,points,fetched_at) values(workspace_b,'IE00B4L5Y983','one_month','EUR','[{"at":"2026-10-01T00:00:00Z","price":"1.5"}]','2026-10-02T00:00:00Z');
@@ -200,6 +205,9 @@ begin
     format('select public.undo_transaction_metadata(%L,0)',md5('correction_events'||workspace_b)::uuid),
     format('select public.undo_transaction_batch(%L,%L::jsonb)',md5('transaction_batches'||workspace_b)::uuid,'[]'),
     format('select public.split_transaction(%L,0,%L::jsonb,%L)',foreign_transaction,'[{"amount_minor":"50","category_id":null,"note":""},{"amount_minor":"50","category_id":null,"note":""}]',gen_random_uuid()),
+    format('select public.decide_shared_payback(%L,0,%L,%L::jsonb)',foreign_transaction,gen_random_uuid(),'{"kind":"unrelated"}'),
+    format('select public.undo_shared_payback(%L,0,%L)',md5('shared_payback_allocations'||workspace_b)::uuid,gen_random_uuid()),
+    format('select public.queue_shared_payback_reviews(%L,%L::jsonb)',workspace_b,'[]'),
     format('select public.undo_transaction_splits(%L,0)',md5('transaction_split_sets'||workspace_b)::uuid),
     format('select public.undo_ai_organization(array[%L]::uuid[])',md5('organizer_ops'||workspace_b)::uuid),
     format('select public.confirm_organize_memory(%L,null,null,true,%L)',md5('organize_identities'||workspace_b)::uuid,'Synthetic'),

@@ -13,7 +13,7 @@ const FILTERS = [["loans", "Loans"], ["transactions", "Transactions"], ["balance
 type Filter = (typeof FILTERS)[number][0];
 const filterOf = (kind: string): Filter =>
   kind.startsWith("iou_") ? "loans"
-  : kind === "transaction_create" || kind === "own_transfer" || kind === "cash_withdrawal" ? "transactions"
+  : kind === "transaction_create" || kind === "shared_split" || kind === "own_transfer" || kind === "cash_withdrawal" ? "transactions"
   : kind === "organize_answer" ? "organize"
   : "balances";
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;

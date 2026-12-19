@@ -10,6 +10,7 @@ import { parseIouName } from "./iou";
 import { loadTransferLegs } from "./own-transfers";
 import { brokerShownOn, matchTransfers, transitOn, type BrokerTransfer } from "./transit";
 import { loadWealthItems, wealthEvidence } from "./wealth";
+import { loadSharedPeopleMovements } from "./shared-expenses";
 
 type Workspace = { id: string; timezone: string };
 
@@ -22,17 +23,18 @@ export async function loadScalableTransfers(db: ReadonlyDb, workspaceId: string)
   return { rows, complete: (connections.data ?? []).length > 0 };
 }
 
-export async function loadNetWorthEvidence(db: ReadonlyDb, workspace: Workspace, given: { balances?: PromiseLike<Awaited<ReturnType<typeof loadBalanceEvidence>>>; items?: PromiseLike<Awaited<ReturnType<typeof loadWealthItems>>>; events?: PromiseLike<Awaited<ReturnType<typeof loadWealthEvents>>> } = {}) {
-  const [balances, items, events, scalable, transfers, legs] = await Promise.all([
+export async function loadNetWorthEvidence(db: ReadonlyDb, workspace: Workspace, given: { balances?: PromiseLike<Awaited<ReturnType<typeof loadBalanceEvidence>>>; items?: PromiseLike<Awaited<ReturnType<typeof loadWealthItems>>>; events?: PromiseLike<Awaited<ReturnType<typeof loadWealthEvents>>>; people?: PromiseLike<Awaited<ReturnType<typeof loadSharedPeopleMovements>>> } = {}) {
+  const [balances, items, events, scalable, transfers, legs, people] = await Promise.all([
     given.balances ?? loadBalanceEvidence(db, workspace.id, new Date().toISOString()), given.items ?? loadWealthItems(db, workspace.id, true), given.events ?? loadWealthEvents(db, workspace.id),
-    loadScalableHistory(db, workspace.id), loadScalableTransfers(db, workspace.id), loadTransferLegs(db, workspace.id),
+    loadScalableHistory(db, workspace.id), loadScalableTransfers(db, workspace.id), loadTransferLegs(db, workspace.id), given.people ?? loadSharedPeopleMovements(db, workspace.id),
   ]);
-  return { timeZone: workspace.timezone, balances, items, events, scalable, transfers, legs };
+  return { timeZone: workspace.timezone, balances, items, events, scalable, transfers, legs, people };
 }
 export type NetWorthEvidence = Awaited<ReturnType<typeof loadNetWorthEvidence>>;
 
 export function netWorthModel(evidence: NetWorthEvidence) {
-  const { balances, items, events, scalable, transfers, legs, timeZone } = evidence;
+  const { balances, items, events, scalable, transfers, legs, timeZone, people } = evidence;
+  const peopleMovements = people.map(movement => ({ currencyCode: movement.currencyCode, postedOn: movement.postedOn, deltaMinor: BigInt(movement.deltaMinor) }));
   const today = calendarDate(balances.asOf, timeZone);
   const valuations = valuationHistory(events, items, timeZone);
   const firstReal = firstSyncedOn(valuations, scalable.knownIds);
@@ -51,8 +53,8 @@ export function netWorthModel(evidence: NetWorthEvidence) {
   const dated = wealthEvidence(active, today);
   const calculated = { rows: scalable.rows, before: firstReal };
   const points = (dates: string[]): NetWorthPoint[] => netWorthSeries({ dates: dates.filter(date => date !== today), timeZone, accountIds: new Set(balances.accounts.map(account => account.id)), archivedOn: archiveDates(balances.accounts, timeZone),
-    snapshots: balances.snapshots, ledger: balances.ledger, valuations, calculated, transit: windows }).concat(dates.includes(today) ? [now] : []).sort((a, b) => a.date.localeCompare(b.date));
-  const now = currentNetWorth(today, accounts, dated.included.map(valuation => ({ ...valuation, debt: kinds.get(valuation.id) === "debt" })), transitOn(windows, today));
+    snapshots: balances.snapshots, ledger: balances.ledger, valuations, calculated, transit: windows, people: peopleMovements }).concat(dates.includes(today) ? [now] : []).sort((a, b) => a.date.localeCompare(b.date));
+  const now = currentNetWorth(today, accounts, dated.included.map(valuation => ({ ...valuation, debt: kinds.get(valuation.id) === "debt" })), transitOn(windows, today), peopleMovements);
   const movedOnBoundaryMinor = transfers.rows.filter(row => row.on_date === firstReal && row.status === "SETTLED" && !row.is_cancellation).reduce((sum, row) => sum + BigInt(row.amount_minor), 0n);
 
   const monthSplit = (currency: string, base = monthEndBefore(today, 0)) => {
@@ -98,7 +100,7 @@ export function netWorthModel(evidence: NetWorthEvidence) {
     const changeMinor = totalChangeMinor - newlyAddedMinor;
     return { base, baseMinor: netWorth(basePoint).get(currency) ?? 0n, totalChangeMinor, changeMinor, moneyMinor: changeMinor - investmentsMinor, investmentsMinor, newlyAddedMinor };
   };
-  return { timeZone, today, now, points, monthSplit, accounts, active, dated, kinds, valuations, firstReal, calculated, windows, unresolved, movedOnBoundaryMinor };
+  return { timeZone, today, now, points, monthSplit, accounts, active, dated, kinds, valuations, firstReal, calculated, windows, unresolved, movedOnBoundaryMinor, people };
 }
 export type NetWorthModel = ReturnType<typeof netWorthModel>;
 
@@ -118,7 +120,7 @@ export async function loadFxRates(db: ReadonlyDb, workspaceId: string, displayCu
 
 export function convertedNetWorth(model: NetWorthModel, rates: Rate[], displayCurrency: string) {
   const missingInputs: string[] = [];
-  const parts = { cash: 0n, assets: 0n, debts: 0n, transit: 0n };
+  const parts = { cash: 0n, assets: 0n, debts: 0n, transit: 0n, people: 0n };
   let totalMinor = 0n, convertedCount = 0;
   const add = (amountMinor: bigint, from: string, asOf: string, source: string, name: string, part: keyof typeof parts) => {
     const rate = from === displayCurrency ? undefined : rates.find(row => row.from_currency === from && String(row.rate_date).slice(0, 10) <= asOf);
@@ -136,6 +138,11 @@ export function convertedNetWorth(model: NetWorthModel, rates: Rate[], displayCu
   missingInputs.push(...model.dated.missingInputs);
   for (const valuation of model.dated.included) add(valuation.amountMinor, valuation.currencyCode, valuation.asOf, valuation.provenance, valuation.name, model.kinds.get(valuation.id) === "debt" ? "debts" : "assets");
   for (const [currency, amount] of model.now.transit) add(amount, currency, model.today, "own transfer", "Money between your accounts", "transit");
+  for (const [currency, amount] of model.now.people) {
+    const before = totalMinor;
+    add(amount, currency, model.today, "shared expense", "Money owed by people", amount > 0n ? "assets" : "debts");
+    parts.people += totalMinor - before;
+  }
   return { totalMinor, parts, missingInputs, convertedCount };
 }
 
@@ -164,7 +171,7 @@ export async function readNetWorth({ supabase, workspace }: Reader, input: unkno
     const split = model.monthSplit(workspace.display_currency);
     const names = new Map(model.active.map(item => [item.id, item.name]));
     return { date: on, currencyCode: workspace.display_currency, amountMinor: total.totalMinor.toString(), amountFormatted: money(total.totalMinor),
-      parts: { accountsFormatted: money(total.parts.cash), investmentsAndAssetsFormatted: money(total.parts.assets), debtsFormatted: money(total.parts.debts), ...(total.parts.transit ? { betweenYourAccountsFormatted: money(total.parts.transit) } : {}) },
+      parts: { accountsFormatted: money(total.parts.cash), investmentsAndAssetsFormatted: money(total.parts.assets), debtsFormatted: money(total.parts.debts), ...(total.parts.people ? { peopleNetFormatted: money(total.parts.people) } : {}), ...(total.parts.transit ? { betweenYourAccountsFormatted: money(total.parts.transit) } : {}) },
       leftOut: describeMissingInputs(total.missingInputs, names), freshness, unresolvedTransfers, link,
       ...(split ? { thisMonth: { changeFormatted: money(split.changeMinor), moneyInAndOutFormatted: money(split.moneyMinor), investmentsFormatted: money(split.investmentsMinor), newlyAddedFormatted: money(split.newlyAddedMinor), note: "The change excludes what's newly added this month; the total includes it." } } : {}),
       ...(trend ? { trend } : {}) };
@@ -175,6 +182,7 @@ export async function readNetWorth({ supabase, workspace }: Reader, input: unkno
   return { date: on, known: true, currencyCode: workspace.display_currency, amountMinor: (totals.get(workspace.display_currency) ?? 0n).toString(), amountFormatted: money(totals.get(workspace.display_currency) ?? 0n),
     otherCurrencies: [...totals].filter(([currency]) => currency !== workspace.display_currency).map(([currency, amount]) => ({ currencyCode: currency, amountFormatted: money(amount, currency) })),
     parts: { accountsFormatted: money(point.accounts.get(workspace.display_currency) ?? 0n), investmentsAndAssetsFormatted: money(point.assets.get(workspace.display_currency) ?? 0n), debtsFormatted: money(point.debts.get(workspace.display_currency) ?? 0n) },
+    ...(point.people.size ? { peopleByCurrency: [...point.people].map(([currencyCode, amount]) => ({ currencyCode, amountFormatted: money(amount, currencyCode) })) } : {}),
     ...(model.firstReal && on < model.firstReal ? { calculatedPortfolio: "Scalable's value on this day is calculated from its transactions and past prices." } : {}),
     ...(point.uncertain.length ? { notProven: point.uncertain } : {}), unresolvedTransfers, link, ...(trend ? { trend } : {}) };
 }

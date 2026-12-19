@@ -6,6 +6,9 @@ import { requireWorkspace } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { bulkInput, directedAmount, splitInput, versionedRows } from "@/lib/finance/transaction-input";
+import { createSharedExpensePerson, listSharedExpensePeople } from "@/lib/finance/shared-expenses";
+import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
+import { logError } from "@/lib/log";
 import { similarRows } from "./similar";
 
 const uuidPattern = /^[0-9a-f-]{36}$/i;
@@ -118,8 +121,17 @@ export async function createManualTransaction(form: FormData) {
     p_note: z.string().max(2000).parse(form.get("note") ?? ""), p_request_id: z.uuid().parse(form.get("requestId")),
   });
   if (error) throw new Error(error.message);
+  let refreshFailed = false;
+  if (amount > 0n && data.id) {
+    try {
+      await refreshSharedPaybacksAfterOwnerChange(workspace.id, { paymentId: data.id });
+    } catch (error) {
+      refreshFailed = true;
+      logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a transaction", error, { workspaceId: workspace.id });
+    }
+  }
   revalidatePath("/", "layout");
-  redirect(data.id ? `/money/transactions?transaction=${z.uuid().parse(data.id)}` : "/money/transactions");
+  redirect(data.id ? `/money/transactions?transaction=${z.uuid().parse(data.id)}${refreshFailed ? "&paybackRefresh=failed" : ""}` : "/money/transactions");
 }
 
 export async function undoManualTransaction(form: FormData) {
@@ -237,19 +249,58 @@ export async function clearLink(form: FormData) {
   redirect(`${returnPath(form)}&transaction=${id}`);
 }
 
+const splitRow = z.object({
+  amount: z.string().trim().max(30), categoryId: z.uuid().nullable(), note: z.string().trim().max(500),
+  personId: z.uuid().nullable().optional(), personName: z.string().trim().min(1).max(100).optional(),
+}).strict();
+
 export async function splitTransaction(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const id = z.uuid().parse(form.get("id"));
   if (form.get("confirmed") !== "true") throw new Error("Preview the allocations before confirming");
+  const expectedVersion = version.parse(form.get("version"));
+  const requestId = z.uuid().parse(form.get("requestId"));
   const { data: parent, error: lookupError } = await supabase.from("transactions").select("amount_minor::text, currency_code")
     .eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (lookupError || !parent) throw new Error("Transaction not found");
-  const children = splitInput(JSON.parse(z.string().max(30000).parse(form.get("children"))), parent.currency_code, BigInt(parent.amount_minor));
-  const { error } = await supabase.rpc("split_transaction", { p_transaction_id: id, p_expected_version: version.parse(form.get("version")),
-    p_children: children, p_request_id: z.uuid().parse(form.get("requestId")) });
+  const rawRows = z.array(splitRow).min(2).max(20).parse(JSON.parse(z.string().max(30000).parse(form.get("children"))));
+  const parentMinor = BigInt(parent.amount_minor);
+  const children = splitInput(rawRows.map(({ amount, categoryId, note }) => ({ amount, categoryId, note })), parent.currency_code, parentMinor);
+  const people = rawRows.some(row => row.personId || row.personName) ? await listSharedExpensePeople(supabase, workspace.id) : [];
+  const seen = new Set<string>();
+  const contacts = rawRows.map(row => {
+    if (!row.personId && !row.personName) return null;
+    if (parentMinor >= 0n) throw new Error("People splits are for money out, like a shared purchase");
+    if (row.categoryId) throw new Error("A person's share has no category. Your share carries the category");
+    const saved = row.personId ? people.find(person => person.id === row.personId)
+      : people.find(person => person.name.toLowerCase() === row.personName?.toLowerCase());
+    if (row.personId && !saved) throw new Error("That person isn't in your contacts. Pick a saved contact or enter a new name");
+    const name = saved?.name ?? row.personName ?? "";
+    const key = name.toLowerCase();
+    if (seen.has(key)) throw new Error("Name each person once");
+    seen.add(key);
+    return { id: saved?.id, name };
+  });
+  const allocations = await Promise.all(children.map(async (child, index) => {
+    const contact = contacts[index];
+    if (!contact) return child;
+    const personId = contact.id ?? (await createSharedExpensePerson(supabase, contact.name)).id;
+    return { ...child, person_id: personId };
+  }));
+  const personIds = allocations.flatMap(child => child.person_id ? [child.person_id] : []);
+  const { error } = await supabase.rpc("split_transaction", { p_transaction_id: id, p_expected_version: expectedVersion,
+    p_children: allocations, p_request_id: requestId });
   if (error) throw new Error(error.message);
+  let refreshFailed = false;
+  if (personIds.length) {
+    try { await refreshSharedPaybacksAfterOwnerChange(workspace.id, { personIds }); }
+    catch (error) {
+      refreshFailed = true;
+      logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a split", error, { workspaceId: workspace.id });
+    }
+  }
   revalidatePath("/", "layout");
-  redirect(`${returnPath(form)}&transaction=${id}`);
+  redirect(`${returnPath(form)}&transaction=${id}${refreshFailed ? "&paybackRefresh=failed" : ""}`);
 }
 
 export async function undoTransactionSplits(form: FormData) {
