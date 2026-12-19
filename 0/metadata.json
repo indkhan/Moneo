@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.12.1",
+  "checkpoint_id": "01MA85WFEG1NACM5GHD6EHVR8K",
+  "session_id": "fff2cbc9-3da3-43a9-80a5-f740d5e6c506",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-19T22:13:48.6705158Z",
+  "branch": "t3/simplify-cluttered-finance-forms",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "app/money/accounts/archive-question.tsx"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-sonnet-5-5",
+  "turn_id": "ee47c03b183c",
+  "checkpoint_transcript_start": 713,
+  "transcript_lines_at_start": 713,
+  "compact_transcript_start": 90,
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 14029,
+    "cache_read_tokens": 4572882,
+    "output_tokens": 5854,
+    "api_call_count": 13
+  },
+  "redaction": {
+    "replacements": 15,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 12,
+      "key_context": 3,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  }
+}
