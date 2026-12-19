@@ -54,14 +54,14 @@ test("a split dinner and a loan to the same person are owed in Wealth, paid back
     await aliStatement.getByRole("link", { name: "Find payback" }).click();
     await page.getByRole("link", { name: `${ali} dinner payback ${tag}`, exact: true }).click();
     const prepared = drawer.getByRole("region", { name: "Payback question" });
-    await expect(prepared.getByRole("button", { name: ali, exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
-    await expect(prepared.getByRole("listitem").filter({ hasText: `Team dinner ${tag}` })).toContainText(eur(30));
+    await expect(prepared.getByRole("group", { name: "Who sent this?" }).getByRole("button", { name: ali, exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+    await expect(prepared.getByRole("checkbox", { name: new RegExp(`Team dinner ${tag}`) })).toBeChecked();
     await page.goto("/money/wealth");
     await page.getByRole("link", { name: new RegExp(`Team dinner ${tag}`) }).first().click();
     await expect(drawer.getByRole("region", { name: "Shared with people" })).toBeVisible({ timeout: 30_000 });
 
     await page.goto("/ai/activity?filter=attention");
-    const paybackCard = page.getByRole("region", { name: "Payback questions" }).locator(":scope > div").filter({ hasText: new RegExp(`${ali} sent`) });
+    const paybackCard = page.getByRole("region", { name: "Payback questions" }).locator(":scope > div").filter({ hasText: `dinner payback ${tag}` });
     const questions = paybackCard.getByText(new RegExp(`${ali} sent`));
     await expect(questions).toHaveCount(1, { timeout: 30_000 });
     await expect(questions).toContainText(eur(30));
@@ -98,7 +98,7 @@ test("a split dinner and a loan to the same person are owed in Wealth, paid back
     const addLoan = page.getByRole("region", { name: "Add wealth" });
     await addLoan.getByRole("combobox", { name: "Person" }).fill(ali);
     await addLoan.getByRole("textbox", { name: "Amount" }).fill("50");
-    await addLoan.getByLabel("Date").fill(await db`select (current_date - 3)::text as day`.then(([row]) => row.day));
+    await addLoan.getByRole("textbox", { name: "Date", exact: true }).fill(await db`select (current_date - 3)::text as day`.then(([row]) => row.day));
     await addLoan.getByRole("button", { name: "Add loan" }).click();
     await expect(aliHistory).toContainText(eur(80), { timeout: 30_000 });
     await expect(aliHistory).toContainText(/Loan ·/);

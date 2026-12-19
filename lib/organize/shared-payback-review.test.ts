@@ -31,8 +31,7 @@ vi.mock("@/lib/finance/shared-expenses", () => ({
     state.queued.push(suggestions);
     for (const suggestion of suggestions) {
       const existing = state.reviews.get(suggestion.paymentId) ?? [];
-      if (existing.some(review => review.paymentVersion === suggestion.paymentVersion)) continue;
-      state.reviews.set(suggestion.paymentId, [...existing, {
+      state.reviews.set(suggestion.paymentId, [...existing.filter(review => review.paymentVersion !== suggestion.paymentVersion), {
         paymentId: suggestion.paymentId,
         paymentVersion: suggestion.paymentVersion,
         personId: suggestion.personId,
@@ -443,6 +442,16 @@ it("guesses nothing when a payment could be for several open loans and shares", 
   state.rawByPayment.set("pay-1", raw());
   await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
   expect(queuedFlat()).toMatchObject([{ paymentId: "pay-1", suggestedShareIds: [] }]);
+});
+
+it("drops its guess when a new loan makes an open question ambiguous", async () => {
+  trustedAli();
+  addPayment(payment({ amount_minor: "20000" }));
+  state.rawByPayment.set("pay-1", raw());
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  state.shares.set("ali", [share("ali"), loan()]);
+  await refreshSharedPaybackReviews(makeDb(), WS, { personIds: ["ali"] });
+  expect(queuedFlat().map(row => row.suggestedShareIds)).toEqual([["share-ali-1"], []]);
 });
 
 it("asks about money sent only when the owner owes that person", async () => {

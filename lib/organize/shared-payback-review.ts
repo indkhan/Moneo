@@ -342,12 +342,17 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
   return suggestions;
 }
 
+const question = ({ personId, candidatePersonIds, suggestedShareIds }: Pick<SharedPaybackSuggestion, "personId" | "candidatePersonIds" | "suggestedShareIds">) =>
+  JSON.stringify([personId, candidatePersonIds, suggestedShareIds]);
+const sameQuestion = (review: SharedPaybackReview, suggestion: SharedPaybackSuggestion) => question(review) === question(suggestion);
+
 async function queueNewSuggestions(db: Db, workspaceId: string, suggestions: SharedPaybackSuggestion[]): Promise<void> {
   const fresh: SharedPaybackSuggestion[] = [];
   for (const suggestion of suggestions) {
     const existing = await listSharedPaybackReviews(db, workspaceId, { paymentId: suggestion.paymentId });
-    const sameVersion = existing.some((review: SharedPaybackReview) => review.paymentVersion === suggestion.paymentVersion);
-    if (sameVersion) continue;
+    const alreadyAsked = existing.some((review: SharedPaybackReview) => review.paymentVersion === suggestion.paymentVersion
+      && (review.status !== "pending" || sameQuestion(review, suggestion)));
+    if (alreadyAsked) continue;
     const staleAnswer = existing.some((review: SharedPaybackReview) => review.status === "confirmed" || review.status === "unrelated" || review.status === "needs_fix");
     if (staleAnswer) continue;
     fresh.push(suggestion);
