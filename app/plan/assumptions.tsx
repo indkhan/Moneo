@@ -3,6 +3,7 @@ import { SafeForm } from "@/components/safe-form";
 import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { addAssumptionSafely, deleteAssumptionSafely, toggleAssumptionSafely, updateAssumptionSafely } from "./actions";
 import { button, cadenceLabels, field, formLabel, linkButton } from "./ui";
+import { amountControl } from "@/components/form-styles";
 
 type Assumption = { id: string; account_id: string | null; name: string; amount_minor: string; currency_code: string; cadence: string; starts_on: string; schedule_anchor_on: string | null; ends_on: string | null; source: string; confirmed: boolean; enabled: boolean; version: number };
 const label = (cadence: string) => cadenceLabels[cadence as keyof typeof cadenceLabels] ?? cadence;
@@ -26,15 +27,15 @@ export function AssumptionList({ assumptions, error, accounts, names, locale, to
       <div className="mt-2 flex flex-wrap items-start gap-4">
         <SafeForm action={toggleAssumptionSafely}><Metadata item={item} /><input type="hidden" name="enabled" value={item.enabled ? "false" : "true"} /><button aria-label={`${item.enabled ? "Disable" : "Enable"} ${item.name}`} className={linkButton}>{item.enabled ? "Disable" : "Enable"}</button></SafeForm>
         <SafeForm action={deleteAssumptionSafely}><Metadata item={item} /><button aria-label={`Remove ${item.name}`} className={linkButton}>Remove</button></SafeForm>
-        <details><summary className="cursor-pointer text-sm underline">Edit</summary>
-          <SafeForm action={updateAssumptionSafely} className="mt-3 flex flex-wrap gap-2"><Metadata item={item} />
-            <input name="name" required maxLength={120} defaultValue={item.name} aria-label={`Edit ${item.name} name`} className={field} />
-            <select name="direction" defaultValue={BigInt(item.amount_minor) < 0n ? "out" : "in"} aria-label={`Edit ${item.name} money in or out`} className={field}><option value="out">Expense</option><option value="in">Income</option></select>
-            <input name="amount" required inputMode="decimal" defaultValue={formatInputAmount(BigInt(item.amount_minor) < 0n ? -BigInt(item.amount_minor) : item.amount_minor, item.currency_code)} aria-label={`Edit ${item.name} amount (${item.currency_code})`} className={field + " w-28"} />
-            <select name="cadence" defaultValue={item.cadence} aria-label={`Edit ${item.name} cadence`} className={field}>{cadenceOptions}</select>
-            <input type="date" name="startsOn" required defaultValue={item.starts_on} aria-label={`Edit ${item.name} start date`} className={field} />
-            <input type="date" name="endsOn" defaultValue={item.ends_on ?? ""} aria-label={`Edit ${item.name} end date`} className={field} />
-            <button className={linkButton}>Save</button></SafeForm>
+        <details className="min-w-0 open:basis-full"><summary className="cursor-pointer text-sm underline">Edit</summary>
+          <SafeForm action={updateAssumptionSafely} className="mt-3 grid gap-3 sm:grid-cols-3"><Metadata item={item} />
+            <label className={formLabel}>Name<input name="name" required maxLength={120} defaultValue={item.name} aria-label={`Edit ${item.name} name`} className={field} /></label>
+            <label className={formLabel}>In or out<select name="direction" defaultValue={BigInt(item.amount_minor) < 0n ? "out" : "in"} aria-label={`Edit ${item.name} money in or out`} className={field}><option value="out">Expense</option><option value="in">Income</option></select></label>
+            <label className={formLabel}>Amount ({item.currency_code})<input name="amount" required inputMode="decimal" defaultValue={formatInputAmount(BigInt(item.amount_minor) < 0n ? -BigInt(item.amount_minor) : item.amount_minor, item.currency_code)} aria-label={`Edit ${item.name} amount (${item.currency_code})`} className={amountControl} /></label>
+            <label className={formLabel}>Cadence<select name="cadence" defaultValue={item.cadence} aria-label={`Edit ${item.name} cadence`} className={field}>{cadenceOptions}</select></label>
+            <label className={formLabel}>Starts<input type="date" name="startsOn" required defaultValue={item.starts_on} aria-label={`Edit ${item.name} start date`} className={field} /></label>
+            <label className={formLabel}>Ends<input type="date" name="endsOn" defaultValue={item.ends_on ?? ""} aria-label={`Edit ${item.name} end date`} className={field} /></label>
+            <button className={`${button} justify-self-start`}>Save</button></SafeForm>
         </details>
       </div>
     </li>)}</ul>
