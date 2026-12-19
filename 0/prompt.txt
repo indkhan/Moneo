@@ -1,0 +1,21 @@
+[T3 Code: the agent in T3 thread "bc4b7a5a-74cf-4fb4-89d3-30308b8405ea" sent this message, not the user.]
+
+Find every form or panel in Moneo that looks cluttered, over-complicated or unstyled, make it clear and normal-looking, and open a pull request against main. The owner asked for this: they loved a before/after redesign of the "split a transaction with people" screens and want the same treatment elsewhere. Follow AGENTS.md.
+
+The style they liked: as little text as possible (no explanatory paragraphs where a label or layout says it), one obvious primary action, secondary actions quiet, chips and toggles instead of stacked fieldsets and radio lists, amounts right-aligned in mono, consistent inputs and spacing, good in light, dark and mobile. See commits fa7c7d35 and 35c23c19 (local branch t3/simplify-transaction-sharing-ui, readable with `git show`, not on main) for the reference. Before screenshots of the old and new are under C:/Users/mgsuk/.t3/worktrees/Moneo/t3-7e9f011e-d11173546d304535/.qa/shots/ (before/, after/).
+
+Likely offenders, not a complete list, so search for more: the transaction drawer's "Transfer or refund" / "Verified transfer" box (app/money/transactions/verified-link-editor.tsx), the "Split by category" editor (split-editor.tsx), the drawer's quick-edit form, bulk edit preview, wealth add/edit forms, and forms with bare `rounded border p-2` controls.
+
+Do not redesign the people-split, shared-shares, payback-review or lent-to-people screens: the reference branch owns them and will be its own PR. It also fixes a SafeForm spacing bug (its `display: contents` fieldset swallows `space-y`, so use `flex flex-col gap-*`) and adds a `moneo/safe-form-gap` lint rule; apply the gap classes where you touch a form, but leave the lint rule to that branch to avoid conflicts.
+
+Keep behaviour, validation, confirmations and undo exactly as they are: this is UI only. Never remove text that states a financial consequence the owner must know before confirming; shorten it. Use the QA backend only (never the owner's app), take before/after screenshots (skill verify-ui), measure speed (skill measure-speed), and embed both in the PR description.
+
+---
+
+<task-notification>
+<task-id>bqtm8bhhm</task-id>
+<tool-use-id>toolu_011UTahebjGXu2CsJNUnzJmN</tool-use-id>
+<output-file>C:\Users\mgsuk\AppData\Local\Temp\claude\7a590290826f8c0a\fff2cbc9-3da3-43a9-80a5-f740d5e6c506\tasks\bqtm8bhhm.output</output-file>
+<status>completed</status>
+<summary>Background command "Install dependencies and set up QA in both checkouts" completed (exit code 0)</summary>
+</task-notification>
