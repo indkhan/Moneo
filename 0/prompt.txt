@@ -1,0 +1,4 @@
+we have to solve issue https://github.com/indkhan/Moneo/issues/370
+tell me the simplest and best way looking at the whole applicaiton so that nothign breaks and conitnue it not from current main but after getting the code from all the prs except of pr 313 (bring them all together here) 
+and then u continue and tell me and if something they do is breaking we fix that as well 
+for now we talk but the end goal to to get each of these pr merged into main and the pr you will make to fix 370 and close the issue 370 and the application for the part of money expense share between friends and they paying back works completely
