@@ -33,7 +33,7 @@ export function VerifiedLinkEditor({ primary, candidates, rates, categories, ope
     }
   } catch(error) { preview=error instanceof Error?error.message:"Review the posting evidence"; }
   const changed=()=>setReviewed(false);
-  return <SafeForm action={verifiedLinkSafely} className="space-y-3 rounded-lg border p-3">
+  return <SafeForm action={verifiedLinkSafely} className="flex flex-col gap-3 rounded-lg border p-3">
     <h4 className="font-medium">Verified {operation}</h4><p className="text-xs text-muted-foreground">Source amounts and categories remain intact. The latest 100 eligible postings are shown. Undo splits before linking; refund originals require completed classification review.</p>
     <input type="hidden" name="id" value={primary.id}/><input type="hidden" name="version" value={primary.version}/><input type="hidden" name="otherVersion" value={other?.version??""}/><input type="hidden" name="operation" value={operation}/><input type="hidden" name="requestId" value={requestId}/><input type="hidden" name="query" value={query}/><input type="hidden" name="fees" value={JSON.stringify(operation==="transfer"?fees:[])}/>
     <label className="block text-sm">{operation==="transfer"?"Transfer counterpart":"Refund original"}<select name="otherId" required value={otherId} onChange={event=>{setOtherId(event.target.value);changed();}} className="mt-1 w-full rounded border p-2"><option value="">Choose source</option>{candidates.map(row=><option key={row.id} value={row.id}>{row.posted_on} · {row.description} · {formatMoney(row.amount_minor,row.currency_code)}</option>)}</select></label>
