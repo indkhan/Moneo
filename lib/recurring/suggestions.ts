@@ -30,7 +30,7 @@ export function rankSuggestions<T extends { series: { label: string; currencyCod
 
 export const loadSuggestions = cache(async (supabase: ReadonlyDb, workspace: { id: string }) => {
   const storedQuery = Promise.resolve(supabase.from("recurring_series")
-    .select("id, account_id, normalized_label, cadence, currency_code, status, assumption_id, label, evidence_invalidated, evidence_baseline, recurring_series_transactions(transaction_id), assumption:financial_assumptions(id,name,amount_minor::text,cadence,starts_on,source,confirmed,enabled,removed_at,category:categories(name))")
+    .select("id, account_id, normalized_label, cadence, currency_code, status, assumption_id, run_anchor_id, label, evidence_invalidated, evidence_baseline, recurring_series_transactions(transaction_id), assumption:financial_assumptions(id,name,amount_minor::text,cadence,starts_on,source,confirmed,enabled,removed_at,category:categories(name))")
     .eq("workspace_id", workspace.id));
 
   const rows: TxRow[] = [];
@@ -72,10 +72,15 @@ export const loadSuggestions = cache(async (supabase: ReadonlyDb, workspace: { i
   }
   const byId = new Map(rows.map(row => [row.id, row]));
   const candidates = detected.map(series => {
-    const related = stored.filter(item => item.account_id === series.accountId && item.currency_code === series.currencyCode && item.cadence === series.cadence &&
-      item.recurring_series_transactions?.some(link => series.transactionIds.includes(link.transaction_id)));
-    const state = related.length === 1 ? related[0] : undefined;
-    return { series, related, status: state?.status ?? "pending", assumption: Array.isArray(state?.assumption) ? state.assumption[0] : state?.assumption,
+    const related = stored.filter(item => item.account_id === series.accountId && item.currency_code === series.currencyCode &&
+      (item.run_anchor_id === series.runAnchorId || item.recurring_series_transactions?.some(link => series.transactionIds.includes(link.transaction_id))));
+    const exact = related.filter(item => item.cadence === series.cadence);
+    const state = related.length === 1 && exact.length === 1 ? exact[0] : undefined;
+    const allDismissed = related.length > 0 && related.every(item => item.status === "dismissed");
+    const confirmedOtherCadence = related.some(item => item.cadence !== series.cadence && item.status === "confirmed");
+    const status = state?.status ?? (allDismissed ? "dismissed" : confirmedOtherCadence ? "confirmed" : "pending");
+    const assumption = state ? (Array.isArray(state.assumption) ? state.assumption[0] : state.assumption) : undefined;
+    return { series, related, status, assumption,
       evidence: series.transactionIds.map(id => byId.get(id)).filter((row): row is TxRow => Boolean(row)) };
   });
   const superseded = candidates.filter(item => item.status === "pending" && candidates.some(other => other !== item && sameRun(item, other) && firstDate(other) > lastDate(item)));
@@ -107,7 +112,7 @@ export function priceChanges(candidates: Suggestion[]) {
     const [related] = item.related;
     const schedule = item.assumption, linked = related && item.related.length === 1 ? related.recurring_series_transactions ?? [] : null;
     const latest = item.evidence.at(-1);
-    if (item.status !== "confirmed" || !linked || !schedule?.confirmed || !schedule.enabled || schedule.removed_at || !latest) return [];
+    if (item.status !== "confirmed" || !related || !linked || (item.series && related.cadence && related.cadence !== item.series.cadence) || !schedule?.confirmed || !schedule.enabled || schedule.removed_at || !latest) return [];
     if (linked.some(link => link.transaction_id === latest.id) || latest.amount_minor === schedule.amount_minor) return [];
     return [{ ...item, schedule, latest }];
   });

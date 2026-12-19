@@ -18,13 +18,13 @@ const currency = z.string().regex(/^[A-Z]{3}$/);
 const receipt = z.object({id: uuid, version: z.number().int().min(0).max(2147483647)}).strict();
 const receiptPayload = z.string().max(128000).refine(value => Buffer.byteLength(value,"utf8") <= 128000,"Evidence payload too large");
 
-async function run(work: () => Promise<unknown>): Promise<ActionState> {
+async function run(work: () => Promise<unknown>, deferRefresh = false): Promise<ActionState> {
   try { await work(); }
   catch (cause) {
     if (cause instanceof z.ZodError) return { error: cause.issues[0]?.message ?? "Check the form" };
     return { error: readableError(cause) };
   }
-  revalidatePath("/", "layout");
+  if (!deferRefresh) revalidatePath("/", "layout");
   return { done: Date.now() };
 }
 
@@ -80,7 +80,7 @@ export async function confirmRecurringCard(_: ActionState, form: FormData) {
   return run(async () => {
     const [outcome] = await decideProposals(await requireWorkspace(), [uuid.parse(form.get("proposalId"))], "accept", { recurring: changesFrom(form, currency.parse(form.get("currencyCode"))) });
     if (outcome?.error) throw new Error(outcome.error);
-  });
+  }, form.get("deferRefresh") === "1");
 }
 
 export async function addSchedule(_: ActionState, form: FormData) {

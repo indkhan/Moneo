@@ -206,6 +206,7 @@ export const imports = pgTable("imports", {
   classificationReviewRows: integer("classification_review_rows").notNull().default(0),
   rejectedRows: integer("rejected_rows").notNull().default(0),
   error: text("error"),
+  attentionDismissedAt: timestamp("attention_dismissed_at", { withTimezone: true }),
   undoneAt: timestamp("undone_at", { withTimezone: true }),
   undoneBy: uuid("undone_by").references(() => authUsers.id),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -952,6 +953,7 @@ export const backgroundJobs = pgTable("background_jobs", {
   status: text("status").notNull().default("queued"),
   stage: text("stage").notNull().default("queued"),
   error: text("error"),
+  attentionDismissedAt: timestamp("attention_dismissed_at", { withTimezone: true }),
   cancelRequested: boolean("cancel_requested").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -1349,6 +1351,7 @@ export const chatRequests = pgTable("chat_requests", {
   toolCalls: jsonb("tool_calls"),
   answer: text("answer"),
   error: text("error"),
+  attentionDismissedAt: timestamp("attention_dismissed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [

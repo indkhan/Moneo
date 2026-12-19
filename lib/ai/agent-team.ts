@@ -99,7 +99,7 @@ export function anomalyFindings(rows: LedgerRow[], today: string, locale?: strin
       const [a, b] = [sorted[index - 1], sorted[index]];
       if (Date.parse(b.date) - Date.parse(a.date) > 86_400_000) continue;
       findings.push({ agent: "anomaly", kind: "finding", conflictKey: `duplicate:${a.id}:${b.id}`, title: `Possible duplicate: ${a.description.slice(0, 60)}`,
-        detail: `Two identical ${formatMoney(abs(a.amountMinor), a.currency, locale)} charges on ${a.date} and ${b.date} in the same account. Check with the merchant before disputing; split bills can look like this.`,
+        detail: `Same ${formatMoney(abs(a.amountMinor), a.currency, locale)} charge on ${a.date} and ${b.date}.`,
         evidence: { facts: [{ label: "Amount", value: formatMoney(abs(a.amountMinor), a.currency, locale) }], transactions: [a, b].map(evidenceRow), links: [a, b].map((row, n) => ({ label: `Charge ${n + 1}`, href: txLink(row.id) })) },
         payload: { severity: "high", transactionIds: [a.id, b.id] }, confidence: 70, notes: [] });
     }
@@ -108,8 +108,8 @@ export function anomalyFindings(rows: LedgerRow[], today: string, locale?: strin
   const fees = rows.filter(row => row.status === "posted" && row.amountMinor < 0n && row.date >= since && FEE.test(row.description));
   for (const currency of [...new Set(fees.map(row => row.currency))].sort()) {
     const items = fees.filter(row => row.currency === currency), total = items.reduce((sum, row) => sum - row.amountMinor, 0n);
-    findings.push({ agent: "anomaly", kind: "finding", conflictKey: `fees:${currency}`, title: `${items.length} fees and charges: ${formatMoney(total, currency, locale)} in 90 days`,
-      detail: "Descriptions mention fees, interest or ATM charges. Some may be avoidable by changing account plan or payment method.",
+    findings.push({ agent: "anomaly", kind: "finding", conflictKey: `fees:${currency}`, title: `${items.length === 1 ? "1 fee or charge" : `${items.length} fees and charges`}: ${formatMoney(total, currency, locale)} in 90 days`,
+      detail: "Fees, interest or ATM charges in the last 90 days.",
       evidence: { facts: [{ label: "Total", value: formatMoney(total, currency, locale) }, { label: "Count", value: String(items.length) }, { label: "Since", value: since }],
         transactions: items.slice(0, 8).map(evidenceRow), links: [{ label: "Search fees", href: "/money/transactions?q=fee" }] },
       payload: { severity: "medium", transactionIds: items.slice(0, 50).map(row => row.id) }, confidence: 75, notes: [] });
@@ -121,7 +121,7 @@ export function anomalyFindings(rows: LedgerRow[], today: string, locale?: strin
     const typical = median(peers), amount = -row.amountMinor;
     if (typical <= 0n || amount < typical * 4n || amount - typical < 50n * 10n ** BigInt(minorDigits(row.currency))) continue;
     findings.push({ agent: "anomaly", kind: "finding", conflictKey: `large:${row.id}`, title: `Unusually large: ${row.description.slice(0, 60)}`,
-      detail: `${formatMoney(amount, row.currency, locale)} on ${row.date}, ${amount / typical}× the median ${formatMoney(typical, row.currency, locale)} of ${peers.length} earlier expenses in this account. Size alone does not mean anything is wrong.`,
+      detail: `${formatMoney(amount, row.currency, locale)} on ${row.date} — ${amount / typical}× your usual ${formatMoney(typical, row.currency, locale)}.`,
       evidence: { facts: [{ label: "Amount", value: formatMoney(amount, row.currency, locale) }, { label: "Median", value: formatMoney(typical, row.currency, locale) }],
         transactions: [evidenceRow(row)], links: [{ label: "Transaction", href: txLink(row.id) }] },
       payload: { severity: "low", transactionIds: [row.id] }, confidence: 55, notes: [] });

@@ -9,6 +9,7 @@ const { activeItem } = await import("./app-shell");
 it("marks the most specific nav item active", () => {
   expect(activeItem("/")?.label).toBe("Overview");
   expect(activeItem("/ai/activity/123")?.label).toBe("Activity log");
+  expect(activeItem("/ai/activity", "attention")?.label).toBe("Needs attention");
   expect(activeItem("/ai/evidence/9")?.label).toBe("Ask");
   expect(activeItem("/ai/agents/run-1")?.label).toBe("Agents");
   expect(activeItem("/ai/artifacts/a1")?.label).toBe("Artifacts");

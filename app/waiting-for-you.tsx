@@ -14,9 +14,22 @@ export const loadWaitingForYou = cache((supabase: SupabaseClient, workspace: Wor
 export const loadReview = cache((supabase: SupabaseClient, workspace: Workspace): Promise<HomeReview | null> => loadHomeReview(supabase, workspace.id).catch(waitingCardsCouldNotBeLoaded));
 export const detectRecurring = cache((supabase: SupabaseClient, workspace: Workspace) => syncRecurringProposals({ supabase, workspace }).catch(() => false));
 
-export const WaitingForYou = ({ proposals, review, locale }: { proposals: OpenProposal[] | null; review?: HomeReview | null; locale?: string }) =>
-  !proposals || review === null ? <p role="alert" className="text-sm text-danger">Could not check what is waiting for you, so there may be cards to review. Reload the page to try again.</p>
-  : proposals.length || review?.uncategorized || review?.findings.length ? <WaitingForYouList proposals={proposals} review={review} locale={locale} /> : null;
+export function WaitingForYou({ proposals, review, locale }: { proposals: OpenProposal[] | null; review?: HomeReview | null; locale?: string }) {
+  const proposalsFailed = proposals === null;
+  const reviewFailed = review === null;
+  const openProposals = proposals ?? [];
+  const openReview = review ?? { uncategorized: 0, findings: [] };
+  const hasItems = openProposals.length > 0 || openReview.uncategorized > 0 || openReview.findings.length > 0;
+  if (!hasItems && !proposalsFailed && !reviewFailed) return null;
+  return <>
+    {(proposalsFailed || reviewFailed) && <p role="alert" className="text-sm text-danger">
+      {proposalsFailed && reviewFailed ? "Could not check what is waiting for you. Reload to try again."
+        : proposalsFailed ? "Could not load waiting cards. Reload to try again."
+        : "Could not check uncategorized transactions or findings. Reload to try again."}
+    </p>}
+    {hasItems && <WaitingForYouList proposals={openProposals} review={openReview} locale={locale} />}
+  </>;
+}
 
 export async function RecurringDetection({ supabase, workspace }: { supabase: SupabaseClient; workspace: Workspace }) {
   return await detectRecurring(supabase, workspace) ? <RefreshPage /> : null;

@@ -25,10 +25,13 @@ it("reads only this workspace's open cards outside agent runs, oldest first", as
     ["agent_proposals", "order", "created_at"]]));
 });
 
-it("gives expense cards their account choices and leaves other cards as stored", async () => {
-  const { db } = fakeDb({ agent_proposals: [expense, balance], accounts: [{ id: cash, name: "Wallet", type: "cash", currency_code: "EUR" }] });
+it("gives expense cards their account choices in one query and survives a malformed card", async () => {
+  const broken = { id: "bad", kind: "transaction_create", title: "Broken", detail: "", status: "proposed", payload: { invalid: true } };
+  const { calls, db } = fakeDb({ agent_proposals: [expense, broken, balance], accounts: [{ id: cash, name: "Wallet", type: "cash", currency_code: "EUR" }] });
   expect(await openStandaloneProposals(db, "w")).toEqual([
     { id: "t", kind: "transaction_create", title: expense.title, detail: "Today", status: "proposed", accounts: [{ id: cash, name: "Wallet" }], selected: cash, createsCash: false },
+    { id: "bad", kind: "transaction_create", title: "Broken", detail: "", status: "proposed" },
     { id: "b", kind: "balance_set", title: balance.title, detail: "", status: "failed" },
   ]);
+  expect(calls.filter(call => call[0] === "accounts" && call[1] === "select")).toHaveLength(1);
 });

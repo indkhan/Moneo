@@ -36,7 +36,7 @@ test("the Home review shows every uncategorized group at once, files them under 
     await page.goto("/");
     await page.getByRole("button", { name: /^Review: .* need a category$/ }).click();
     const sheet = page.getByRole("dialog");
-    await expect(sheet.getByRole("group", { name: "Everything left" })).toContainText(`${GROUPS * 2} transactions`);
+    await sheet.getByText(`Set one category for all ${GROUPS * 2} remaining`).click();
     await expect(sheet.getByRole("combobox", { name: /^Category for Shop/ })).toHaveCount(GROUPS);
 
     await sheet.getByRole("combobox", { name: "Category for everything left" }).fill("Everything else");

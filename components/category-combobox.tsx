@@ -65,7 +65,7 @@ export function CategoryCombobox({ label, options, value, onChange, allowCreate 
       onFocus={event => { event.target.select(); setOpen(true); }}
       onBlur={() => { setOpen(false); setActive(-1); }}
       onKeyDown={event => {
-        if (event.key === "Escape") setOpen(false);
+        if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); setActive(-1); }
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault(); setOpen(true);
           const step = event.key === "ArrowDown" ? 1 : -1;

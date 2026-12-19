@@ -25,7 +25,7 @@ export async function DetectedPatterns({ supabase, workspace, names, today, cate
     const amount = BigInt(latest?.amount_minor ?? series.amountMaxMinor);
     const next = latest ? expandSchedule({ account_id: series.accountId, amount_minor: amount.toString(), currency_code: series.currencyCode, cadence: series.cadence,
       starts_on: latest.posted_on, ends_on: null, schedule_anchor_on: series.anchorDate }, today, 400)[0]?.date : undefined;
-    const blocked = related.length > 1;
+    const blocked = related.length > 1 || (status === "confirmed" && related.some(item => item.cadence !== series.cadence));
     return <article key={seriesKey(series)} className="rounded-xl border border-border bg-card px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h3 className="min-w-0 flex-1 break-words text-sm font-semibold">{series.label}</h3>

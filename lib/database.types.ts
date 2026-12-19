@@ -261,14 +261,14 @@ isOneToOne: false
                   ]
                 },"background_jobs": {
                   Row: {
-                    "cancel_requested": boolean,"chat_request_id": string | null,"created_at": string,"dispatched_at": string | null,"error": string | null,"id": string,"kind": string,"request_id": string | null,"review_progress": Json | null,"review_request": Json | null,"stage": string,"status": string,"updated_at": string,"workflow_run_id": string | null,"workspace_id": string
+                    "attention_dismissed_at": string | null,"cancel_requested": boolean,"chat_request_id": string | null,"created_at": string,"dispatched_at": string | null,"error": string | null,"id": string,"kind": string,"request_id": string | null,"review_progress": Json | null,"review_request": Json | null,"stage": string,"status": string,"updated_at": string,"workflow_run_id": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_requested"?: boolean,"chat_request_id"?: string | null,"created_at"?: string,"dispatched_at"?: string | null,"error"?: string | null,"id"?: string,"kind": string,"request_id"?: string | null,"review_progress"?: Json | null,"review_request"?: Json | null,"stage"?: string,"status"?: string,"updated_at"?: string,"workflow_run_id"?: string | null,"workspace_id": string
+                    "attention_dismissed_at"?: string | null,"cancel_requested"?: boolean,"chat_request_id"?: string | null,"created_at"?: string,"dispatched_at"?: string | null,"error"?: string | null,"id"?: string,"kind": string,"request_id"?: string | null,"review_progress"?: Json | null,"review_request"?: Json | null,"stage"?: string,"status"?: string,"updated_at"?: string,"workflow_run_id"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "cancel_requested"?: boolean,"chat_request_id"?: string | null,"created_at"?: string,"dispatched_at"?: string | null,"error"?: string | null,"id"?: string,"kind"?: string,"request_id"?: string | null,"review_progress"?: Json | null,"review_request"?: Json | null,"stage"?: string,"status"?: string,"updated_at"?: string,"workflow_run_id"?: string | null,"workspace_id"?: string
+                    "attention_dismissed_at"?: string | null,"cancel_requested"?: boolean,"chat_request_id"?: string | null,"created_at"?: string,"dispatched_at"?: string | null,"error"?: string | null,"id"?: string,"kind"?: string,"request_id"?: string | null,"review_progress"?: Json | null,"review_request"?: Json | null,"stage"?: string,"status"?: string,"updated_at"?: string,"workflow_run_id"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -411,14 +411,14 @@ isOneToOne: false
                   ]
                 },"chat_requests": {
                   Row: {
-                    "action_result": Json | null,"allowed_category": string | null,"allowed_transaction_id": string | null,"answer": string | null,"context": NonNullable<Json>,"conversation_id": string,"created_at": string,"error": string | null,"id": string,"message": string,"parent_id": string | null,"regenerates": string | null,"status": string,"tool_calls": Json | null,"updated_at": string,"usage": Json | null,"workspace_id": string
+                    "action_result": Json | null,"allowed_category": string | null,"allowed_transaction_id": string | null,"answer": string | null,"attention_dismissed_at": string | null,"context": NonNullable<Json>,"conversation_id": string,"created_at": string,"error": string | null,"id": string,"message": string,"parent_id": string | null,"regenerates": string | null,"status": string,"tool_calls": Json | null,"updated_at": string,"usage": Json | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action_result"?: Json | null,"allowed_category"?: string | null,"allowed_transaction_id"?: string | null,"answer"?: string | null,"context"?: NonNullable<Json>,"conversation_id": string,"created_at"?: string,"error"?: string | null,"id": string,"message": string,"parent_id"?: string | null,"regenerates"?: string | null,"status"?: string,"tool_calls"?: Json | null,"updated_at"?: string,"usage"?: Json | null,"workspace_id": string
+                    "action_result"?: Json | null,"allowed_category"?: string | null,"allowed_transaction_id"?: string | null,"answer"?: string | null,"attention_dismissed_at"?: string | null,"context"?: NonNullable<Json>,"conversation_id": string,"created_at"?: string,"error"?: string | null,"id": string,"message": string,"parent_id"?: string | null,"regenerates"?: string | null,"status"?: string,"tool_calls"?: Json | null,"updated_at"?: string,"usage"?: Json | null,"workspace_id": string
                   }
                   Update: {
-                    "action_result"?: Json | null,"allowed_category"?: string | null,"allowed_transaction_id"?: string | null,"answer"?: string | null,"context"?: NonNullable<Json>,"conversation_id"?: string,"created_at"?: string,"error"?: string | null,"id"?: string,"message"?: string,"parent_id"?: string | null,"regenerates"?: string | null,"status"?: string,"tool_calls"?: Json | null,"updated_at"?: string,"usage"?: Json | null,"workspace_id"?: string
+                    "action_result"?: Json | null,"allowed_category"?: string | null,"allowed_transaction_id"?: string | null,"answer"?: string | null,"attention_dismissed_at"?: string | null,"context"?: NonNullable<Json>,"conversation_id"?: string,"created_at"?: string,"error"?: string | null,"id"?: string,"message"?: string,"parent_id"?: string | null,"regenerates"?: string | null,"status"?: string,"tool_calls"?: Json | null,"updated_at"?: string,"usage"?: Json | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -937,14 +937,14 @@ isOneToOne: false
                   ]
                 },"imports": {
                   Row: {
-                    "classification_review_rows": number,"created_at": string,"error": string | null,"file_hash": string,"filename": string,"id": string,"mapping": Json | null,"matched_rows": number,"new_rows": number,"rejected_rows": number,"review_rows": number,"route_accounts": NonNullable<Json>,"run_version": number,"source_id": string | null,"status": string,"storage_path": string,"total_rows": number,"undone_at": string | null,"undone_by": string | null,"workspace_id": string
+                    "attention_dismissed_at": string | null,"classification_review_rows": number,"created_at": string,"error": string | null,"file_hash": string,"filename": string,"id": string,"mapping": Json | null,"matched_rows": number,"new_rows": number,"rejected_rows": number,"review_rows": number,"route_accounts": NonNullable<Json>,"run_version": number,"source_id": string | null,"status": string,"storage_path": string,"total_rows": number,"undone_at": string | null,"undone_by": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "classification_review_rows"?: number,"created_at"?: string,"error"?: string | null,"file_hash": string,"filename": string,"id"?: string,"mapping"?: Json | null,"matched_rows"?: number,"new_rows"?: number,"rejected_rows"?: number,"review_rows"?: number,"route_accounts"?: NonNullable<Json>,"run_version"?: number,"source_id"?: string | null,"status"?: string,"storage_path": string,"total_rows"?: number,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id": string
+                    "attention_dismissed_at"?: string | null,"classification_review_rows"?: number,"created_at"?: string,"error"?: string | null,"file_hash": string,"filename": string,"id"?: string,"mapping"?: Json | null,"matched_rows"?: number,"new_rows"?: number,"rejected_rows"?: number,"review_rows"?: number,"route_accounts"?: NonNullable<Json>,"run_version"?: number,"source_id"?: string | null,"status"?: string,"storage_path": string,"total_rows"?: number,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "classification_review_rows"?: number,"created_at"?: string,"error"?: string | null,"file_hash"?: string,"filename"?: string,"id"?: string,"mapping"?: Json | null,"matched_rows"?: number,"new_rows"?: number,"rejected_rows"?: number,"review_rows"?: number,"route_accounts"?: NonNullable<Json>,"run_version"?: number,"source_id"?: string | null,"status"?: string,"storage_path"?: string,"total_rows"?: number,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id"?: string
+                    "attention_dismissed_at"?: string | null,"classification_review_rows"?: number,"created_at"?: string,"error"?: string | null,"file_hash"?: string,"filename"?: string,"id"?: string,"mapping"?: Json | null,"matched_rows"?: number,"new_rows"?: number,"rejected_rows"?: number,"review_rows"?: number,"route_accounts"?: NonNullable<Json>,"run_version"?: number,"source_id"?: string | null,"status"?: string,"storage_path"?: string,"total_rows"?: number,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2850,6 +2850,9 @@ isOneToOne: false
 "default_category_names":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
+"dismiss_attention_item":
+{ Args: { "p_id": string,"p_kind": string }; Returns: boolean
+                           },
 "dismiss_organization_review":
 { Args: { "p_review_id": string }; Returns: undefined
                            },
@@ -2929,7 +2932,8 @@ isOneToOne: false
                            },
 "lock_import_run":
 { Args: { "p_import_id": string,"p_run_version": number,"p_workspace_id": string }; Returns: {
-              "classification_review_rows": number,
+              "attention_dismissed_at": string | null,
+"classification_review_rows": number,
 "created_at": string,
 "error": string | null,
 "file_hash": string,
