@@ -23,9 +23,10 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
   try {
     await page.goto(`/money/transactions?transaction=${dinner.id}`);
     await drawer.getByRole("button", { name: "Split with people" }).click();
-    const someone = drawer.getByRole("combobox", { name: "Add someone" });
+    const someone = drawer.getByRole("textbox", { name: "Add someone" });
     await someone.fill(ali);
     await someone.press("Enter");
+    await drawer.getByRole("textbox", { name: `IBAN for ${ali}` }).fill("DE89 3704 0044 0532 0130 00");
     await someone.fill(sara);
     await someone.press("Enter");
     const split = drawer.getByRole("button", { name: "Split with 2 people" });
@@ -47,6 +48,7 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
     await expect(aliStatement).toContainText(/owes you/);
     await expect(aliStatement).toContainText(eur(30));
     await expect(saraStatement).toContainText(/owes you/);
+    await expect(aliStatement).toContainText("••3000");
     await aliStatement.getByRole("link", { name: "Find payback" }).click();
     await page.getByRole("link", { name: `${ali} dinner payback ${tag}`, exact: true }).click();
     const prepared = drawer.getByRole("region", { name: "Payback question" });
@@ -97,6 +99,7 @@ test("a booked dinner split with people is owed in Wealth, answered once in Need
         await tx`delete from public.transactions where workspace_id=${workspace} and id in (${dinner.id},${payment.id})`;
         await tx`delete from public.money_metadata_events where workspace_id=${workspace} and entity_id=${account.id}`;
         await tx`delete from public.accounts where workspace_id=${workspace} and id=${account.id}`;
+        await tx`delete from public.organize_identities where workspace_id=${workspace} and display_name=${ali}`;
         await tx`delete from public.expense_people where workspace_id=${workspace} and name in (${ali},${sara})`;
       });
     } finally { await db.end(); }

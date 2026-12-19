@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeIban } from "@/lib/iban";
 import { allPages } from "@/lib/all-pages";
 import type { Db, ReadonlyDb } from "@/lib/database";
 import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackDecision, SharedPaybackReview, SharedPaybackSuggestion, SharedPeopleMovement } from "./shared-expense-types";
@@ -39,6 +40,25 @@ async function rows<T>(query: PromiseLike<{ data: T[] | null; error: { message: 
 export async function listSharedExpensePeople(db: ReadonlyDb, workspaceId: string): Promise<ExpensePerson[]> {
   const data = await rows(db.from("expense_people").select("id, name").eq("workspace_id", workspaceId).order("name").limit(5000));
   return data.map(row => ({ id: row.id, name: row.name }));
+}
+
+export async function listExpensePersonAccounts(db: ReadonlyDb, workspaceId: string): Promise<Record<string, string>> {
+  const identities = await rows(db.from("organize_identities").select("id, person_id").eq("workspace_id", workspaceId).not("person_id", "is", null).limit(5000));
+  if (!identities.length) return {};
+  const aliases = await rows(db.from("organize_identity_aliases").select("identity_id, value").eq("workspace_id", workspaceId).eq("alias_type", "iban")
+    .in("identity_id", identities.map(identity => identity.id)).order("created_at").limit(5000));
+  const personByIdentity = new Map(identities.map(identity => [identity.id, identity.person_id]));
+  return Object.fromEntries(aliases.flatMap(alias => {
+    const personId = personByIdentity.get(alias.identity_id);
+    return personId ? [[personId, `••${alias.value.slice(-4)}`]] : [];
+  }));
+}
+
+export async function setExpensePersonAccount(db: Db, personId: string, iban: string | null): Promise<void> {
+  const value = iban === null ? null : normalizeIban(iban);
+  if (iban !== null && !value) throw new Error("Check the IBAN");
+  const { error } = await db.rpc("set_expense_person_account", { p_person: z.uuid().parse(personId), p_iban: value as string });
+  if (error) throw new Error(error.message);
 }
 
 export async function listSharedExpenseShares(db: ReadonlyDb, workspaceId: string, filter?: { personId?: string; transactionId?: string }): Promise<SharedExpenseShare[]> {

@@ -24,8 +24,8 @@ export function evenShareAmounts(totalAbsMinor: bigint, peopleCount: number): { 
   return { perPersonMinor, meMinor: totalAbsMinor - perPersonMinor * BigInt(peopleCount) };
 }
 
-export type PeopleParticipant = { name: string; personId: string | null; amount?: string };
-export type PeopleSplitChild = { amount: string; categoryId: string | null; note: string; personId?: string; personName?: string };
+export type PeopleParticipant = { name: string; personId: string | null; amount?: string; iban?: string };
+export type PeopleSplitChild = { amount: string; categoryId: string | null; note: string; personId?: string; personName?: string; iban?: string };
 export type PeopleSplitShare = { name: string; personId: string | null; amountMinor: bigint };
 
 export function buildPeopleSplit(input: {
@@ -47,7 +47,7 @@ export function buildPeopleSplit(input: {
     const key = participant.personId ?? name.toLowerCase();
     if (seen.has(key)) throw new Error("Name each person once");
     seen.add(key);
-    return { name: saved?.name ?? name, personId: participant.personId, amount: participant.amount ?? "" };
+    return { name: saved?.name ?? name, personId: participant.personId, amount: participant.amount ?? "", iban: participant.iban?.trim() ?? "" };
   });
   let meMinor: bigint;
   let shares: PeopleSplitShare[];
@@ -82,9 +82,10 @@ export function buildPeopleSplit(input: {
   const children: PeopleSplitChild[] = [
     { amount: signed(primaryMinor), categoryId: input.meCategoryId, note: "" },
     ...extraCategories.map(({ minor, categoryId }) => ({ amount: signed(minor), categoryId, note: "" })),
-    ...shares.map(share => ({
+    ...shares.map((share, index) => ({
       amount: signed(share.amountMinor), categoryId: null, note: "",
       ...(share.personId ? { personId: share.personId } : { personName: share.name }),
+      ...(resolved[index]?.iban ? { iban: resolved[index]?.iban } : {}),
     })),
   ];
   return { children, meMinor, shares };

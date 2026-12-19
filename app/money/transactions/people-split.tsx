@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { SafeForm } from "@/components/safe-form";
 import { splitTransactionSafely } from "./actions";
@@ -13,11 +13,10 @@ import { Avatar, ME_BAR, MeAvatar, ShareBar, personTone, primaryButton } from ".
 const field = "h-10 min-w-0 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand";
 const iconButton = "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand";
 
-export function PeopleSplit({ id, version, amountMinor, currency, categories, query, requestId, locale, people, currentCategoryId }: {
+export function PeopleSplit({ id, version, amountMinor, currency, categories, query, requestId, locale, people, accounts, currentCategoryId }: {
   id: string; version: number; amountMinor: string; currency: string; categories: { id: string; name: string }[]; query: string; requestId: string; locale?: string;
-  people: ExpensePerson[]; currentCategoryId: string | null;
+  people: ExpensePerson[]; accounts: Record<string, string>; currentCategoryId: string | null;
 }) {
-  const names = useId();
   const money = (minor: bigint) => formatCurrency(minor, currency, locale);
   const [participants, setParticipants] = useState<PeopleParticipant[]>([]);
   const [draft, setDraft] = useState("");
@@ -39,7 +38,7 @@ export function PeopleSplit({ id, version, amountMinor, currency, categories, qu
   const meMinor = built?.meMinor ?? total - othersMinor;
   const exactStarted = shareMode === "exact" && participants.some(participant => participant.amount?.trim());
   const showError = buildError !== null && (shareMode === "even" || exactStarted);
-  const available = people.filter(person => !participants.some(participant => participant.personId === person.id));
+  const available = people.filter(person => !participants.some(participant => participant.personId === person.id) && person.name.toLowerCase().includes(draft.trim().toLowerCase()));
   const canAddLine = participants.length + extraCategories.length < 19;
 
   const add = (name: string) => {
@@ -90,7 +89,12 @@ export function PeopleSplit({ id, version, amountMinor, currency, categories, qu
       </li>)}
       {participants.map((participant, index) => <li key={`${index}:${participant.name}`} className="flex min-h-10 items-center gap-3">
         <Avatar name={participant.name} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium">{participant.name}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{participant.name}</span>
+          {participant.personId && accounts[participant.personId]
+            ? <span className="block font-mono text-xs text-muted-foreground">{accounts[participant.personId]}</span>
+            : <input aria-label={`IBAN for ${participant.name}`} value={participant.iban ?? ""} maxLength={42} autoComplete="off" placeholder="IBAN (optional)" onChange={event => patch(index, { iban: event.target.value })} className="w-full max-w-64 rounded bg-transparent py-0.5 font-mono text-xs placeholder:font-sans focus-visible:outline-2 focus-visible:outline-brand" />}
+        </span>
         {shareMode === "exact"
           ? <input aria-label={`Amount for ${participant.name}`} value={participant.amount ?? ""} inputMode="decimal" placeholder="0.00" onChange={event => patch(index, { amount: event.target.value })} className={`${field} w-28 text-right font-mono`} />
           : <span className="font-mono text-sm tabular-nums">{money(sharesMinor(index))}</span>}
@@ -100,13 +104,12 @@ export function PeopleSplit({ id, version, amountMinor, currency, categories, qu
 
     <div className="space-y-2">
       <div className="flex gap-2">
-        <input value={draft} list={names} maxLength={100} aria-label="Add someone" placeholder="Add someone" onChange={event => setDraft(event.target.value)}
+        <input value={draft} autoComplete="off" maxLength={100} aria-label="Add someone" placeholder="Add someone" onChange={event => setDraft(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); add(draft); } }} className={`${field} flex-1`} />
-        <datalist id={names}>{available.map(person => <option key={person.id} value={person.name} />)}</datalist>
         <button type="button" aria-label="Add" disabled={!draft.trim() || !canAddLine} onClick={() => add(draft)} className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-input hover:bg-muted focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-40"><Plus className="size-4" aria-hidden="true" /></button>
       </div>
       {available.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label="Saved contacts">{available.slice(0, 8).map(person => <li key={person.id}>
-        <button type="button" onClick={() => add(person.name)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-input py-1 pl-1 pr-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-brand"><Avatar name={person.name} size="sm" />{person.name}</button>
+        <button type="button" onClick={() => add(person.name)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-input py-1 pl-1 pr-3 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-brand"><Avatar name={person.name} size="sm" />{person.name}{accounts[person.id] && <span className="font-mono text-xs text-muted-foreground">{accounts[person.id]}</span>}</button>
       </li>)}</ul>}
     </div>
 

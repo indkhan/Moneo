@@ -11,9 +11,9 @@ import { PeopleSplit } from "./people-split";
 
 const chip = (active: boolean) => `inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${active ? "border-foreground bg-foreground text-background" : "border-input hover:bg-muted"}`;
 
-export function SplitEditor({ id, version, amountMinor, currency, categories, query, requestId, locale, people = [], currentCategoryId = null }: {
+export function SplitEditor({ id, version, amountMinor, currency, categories, query, requestId, locale, people = [], accounts = {}, currentCategoryId = null }: {
   id: string; version: number; amountMinor: string; currency: string; categories: { id: string; name: string }[]; query: string; requestId: string; locale?: string;
-  people?: ExpensePerson[]; currentCategoryId?: string | null;
+  people?: ExpensePerson[]; accounts?: Record<string, string>; currentCategoryId?: string | null;
 }) {
   const formatMoney = (amount: Parameters<typeof formatCurrency>[0], shareCurrency: string) => formatCurrency(amount, shareCurrency, locale);
   const [mode, setMode] = useState<"people" | "categories" | null>(null);
@@ -42,7 +42,7 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
       <button type="button" aria-expanded={mode === "categories"} onClick={() => toggle("categories")} className={chip(mode === "categories")}><Layers className="size-4" aria-hidden="true" />Split by category</button>
     </div>
     {mode === "people" && <div className="rounded-xl border border-border p-4">
-      <PeopleSplit id={id} version={version} amountMinor={amountMinor} currency={currency} categories={categories} query={query} requestId={requestId} locale={locale} people={people} currentCategoryId={currentCategoryId} />
+      <PeopleSplit id={id} version={version} amountMinor={amountMinor} currency={currency} categories={categories} query={query} requestId={requestId} locale={locale} people={people} accounts={accounts} currentCategoryId={currentCategoryId} />
     </div>}
     {mode === "categories" && <div className="rounded-xl border border-border p-4">
       <p className="text-sm text-muted-foreground">Allocate {formatMoney(amountMinor, currency)} without changing the original amount, source or category. Balances count the original once; spending uses these allocations. Undo splits before linking transfers or refunds.</p>

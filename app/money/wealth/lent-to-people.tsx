@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { SafeForm } from "@/components/safe-form";
+import { forgetPersonAccountSafely } from "../shared-expenses/actions";
 import { formatMoney } from "@/lib/finance/format";
 import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
 import { PaybackReview } from "../shared-expenses/payback-review";
@@ -8,11 +10,12 @@ import { shareState, type PersonShareGroup } from "../shared-expenses/share-view
 const transactionHref = (id: string) => `/money/transactions?transaction=${id}`;
 const shortDate = (iso: string, locale?: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });
 
-export function LentToPeople({ groups, allocations, questions, people, shares, locale }: {
+export function LentToPeople({ groups, allocations, questions, people, accounts, shares, locale }: {
   groups: PersonShareGroup[];
   allocations: SharedPaybackAllocation[];
   questions: SharedPaybackReview[];
   people: ExpensePerson[];
+  accounts: Record<string, string>;
   shares: SharedExpenseShare[];
   locale?: string;
 }) {
@@ -23,7 +26,14 @@ export function LentToPeople({ groups, allocations, questions, people, shares, l
       return <article key={`${group.personId}|${group.currencyCode}`} className="rounded-xl border border-border bg-card">
         <header className="flex items-center gap-3 px-5 py-4">
           <Avatar name={group.personName} />
-          <h3 className="min-w-0 flex-1 truncate font-medium">{group.personName}</h3>
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate font-medium">{group.personName}</h3>
+            {accounts[group.personId] && <SafeForm action={forgetPersonAccountSafely} className="flex items-center gap-2 text-xs text-muted-foreground">
+              <input type="hidden" name="personId" value={group.personId} />
+              <span className="font-mono">{accounts[group.personId]}</span>
+              <button aria-label={`Forget ${group.personName}’s account`} className="underline-offset-2 hover:text-foreground hover:underline">Forget</button>
+            </SafeForm>}
+          </div>
           {group.openMinor > 0n ? <p className="text-right"><span className="block font-mono text-lg font-semibold tabular-nums">{money(group.openMinor)}</span><span className="block text-xs text-muted-foreground">owes you</span></p>
             : group.openMinor < 0n ? <p className="text-right"><span className="block font-mono text-lg font-semibold tabular-nums">{money(-group.openMinor)}</span><span className="block text-xs text-muted-foreground">you owe</span></p>
             : <Pill tone="paid">All settled</Pill>}

@@ -22,7 +22,7 @@ import { describeMonthSplit, loadNetWorthEvidence, netWorthModel } from "@/lib/f
 import { chartedIsins } from "@/lib/scalable/charts";
 import { scalableItemId } from "@/lib/scalable/portfolio";
 import { scalablePortfolioHistory } from "@/lib/scalable/portfolio-history";
-import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { listExpensePersonAccounts, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { LentToPeople } from "./lent-to-people";
 import { dedupePaybackReviews, groupSharesByPerson } from "../shared-expenses/share-view";
 import { PositionDrawer } from "./position-drawer";
@@ -58,7 +58,7 @@ async function WealthContent({ context, params }: { context: Awaited<ReturnType<
   const formatMoney = (amount: Parameters<typeof formatCurrency>[0], currency: string) => formatCurrency(amount, currency, workspace.locale);
   const today = calendarDate(new Date(), workspace.timezone);
   const itemsPromise = loadWealthItems(supabase, workspace.id, true), eventsPromise = loadWealthEvents(db, workspace.id), balancesPromise = loadBalanceEvidence(db, workspace.id, new Date().toISOString());
-  const [items, accounts, assumptions, pending, events, scalable, netWorthEvidence, imports, repayments, charted, sharedPeople, sharedShares, openPaybacks, sharedAllocations] = await Promise.all([
+  const [items, accounts, assumptions, pending, events, scalable, netWorthEvidence, imports, repayments, charted, sharedPeople, sharedShares, openPaybacks, sharedAllocations, personAccounts] = await Promise.all([
     itemsPromise,
     supabase.from("accounts").select("id, name, type, currency_code, archived_at").eq("workspace_id", workspace.id).order("name"),
     supabase.from("financial_assumptions").select("id, name, amount_minor::text, currency_code, starts_on").eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).eq("cadence", "monthly").is("removed_at", null).order("name"),
@@ -74,6 +74,7 @@ async function WealthContent({ context, params }: { context: Awaited<ReturnType<
     listSharedExpenseShares(supabase, workspace.id),
     listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }),
     listSharedPaybackAllocations(supabase, workspace.id),
+    listExpensePersonAccounts(supabase, workspace.id),
   ]);
   for (const result of [accounts, assumptions, pending]) if (result.error) throw result.error;
   const active = items.filter(item => !item.removed_at);
@@ -135,7 +136,7 @@ async function WealthContent({ context, params }: { context: Awaited<ReturnType<
       history={scalableHistory.points} calculatedBefore={scalableHistory.calculatedBefore}
       historyFailed={scalable.data?.history_status === "failed"} syncedAt={scalable.data?.last_synced_at ?? null} active={scalable.data?.status === "active"} locale={workspace.locale} timeZone={workspace.timezone} positionLinks={positionLinks} />}
 
-    {lentGroups.length > 0 && <LentToPeople groups={lentGroups} allocations={sharedAllocations} questions={paybackQuestions} people={sharedPeople} shares={sharedShares} locale={workspace.locale} />}
+    {lentGroups.length > 0 && <LentToPeople groups={lentGroups} allocations={sharedAllocations} questions={paybackQuestions} people={sharedPeople} accounts={personAccounts} shares={sharedShares} locale={workspace.locale} />}
 
     <section aria-label="Add wealth" className="flex flex-wrap gap-2">{sections.map(([kind, title]) => <details key={kind} className="group rounded-lg border border-border bg-card open:basis-full open:p-5"><summary className="cursor-pointer px-3 py-1.5 text-sm font-medium group-open:p-0">Add {kind === "holding" ? "investment" : kind}<span className="sr-only"> ({title})</span></summary><WealthForm kind={kind} {...choices} /></details>)}</section>
 

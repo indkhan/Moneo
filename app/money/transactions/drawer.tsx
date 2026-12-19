@@ -10,7 +10,7 @@ import { VerifiedLinkEditor, type LinkPosting } from "./verified-link-editor";
 import { PendingHoldPanel } from "./pending-hold-panel";
 import { similarRows } from "./similar";
 import { describeChanges, kindLabel, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
-import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { listExpensePersonAccounts, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { PaybackReview } from "../shared-expenses/payback-review";
 import { absMinor, dedupePaybackReviews } from "../shared-expenses/share-view";
 import { PeopleShares } from "./people-shares";
@@ -64,8 +64,9 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
   ]);
   for (const result of [splitRows, fees, transferCandidates, refundCandidates, untrackedOwn]) if (result.error) throw result.error;
   const similar = splitSet.data ? [] : (await similarRows(supabase, ws, selected)).rows;
-  const [sharedPeople, sharesForTransaction, paybackReviews] = await Promise.all([
+  const [sharedPeople, personAccounts, sharesForTransaction, paybackReviews] = await Promise.all([
     listSharedExpensePeople(supabase, ws),
+    listExpensePersonAccounts(supabase, ws),
     listSharedExpenseShares(supabase, ws, { transactionId: id }),
     listSharedPaybackReviews(supabase, ws, { paymentId: id }),
   ]);
@@ -133,7 +134,7 @@ export async function TransactionDrawer({ id, query, linkSearch, accountNames, c
         }} />
       </details>}
 
-      {canSplit && !splitSet.data && <SplitEditor locale={workspace.locale} id={selected.id} version={selected.version} amountMinor={selected.amount_minor} currency={selected.currency_code} categories={categories} query={query} requestId={crypto.randomUUID()} people={sharedPeople} currentCategoryId={selected.category_id ?? null} />}
+      {canSplit && !splitSet.data && <SplitEditor locale={workspace.locale} id={selected.id} version={selected.version} amountMinor={selected.amount_minor} currency={selected.currency_code} categories={categories} query={query} requestId={crypto.randomUUID()} people={sharedPeople} accounts={personAccounts} currentCategoryId={selected.category_id ?? null} />}
 
       {sharesForTransaction.length > 0 && <PeopleShares shares={sharesForTransaction} allocations={allocationsForShares} amountMinor={amount} currency={selected.currency_code} locale={workspace.locale} openTransaction={open}
         undo={splitSet.data && <SafeForm action={undoTransactionSplitsSafely}>{hidden("setId", splitSet.data.id)}{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Undo split</button></SafeForm>} />}
