@@ -2,7 +2,7 @@ import type { requireWorkspace } from "@/lib/auth";
 import { readableError } from "@/lib/readable-error";
 import { loadOrganizationSuggestions } from "@/lib/import/organization-loader";
 import { payloadSchemas, type ProposalKind } from "@/lib/ai/agent-team";
-import { iouCreateSchema, iouRecord, iouSettleSchema } from "@/lib/finance/iou";
+import { iouCreateSchema, iouRecord } from "@/lib/finance/iou";
 import { applyCashWithdrawal } from "@/lib/ai/cash-proposals";
 import { applyTransactionProposal } from "@/lib/ai/transaction-proposals";
 import { applyBalanceProposal } from "@/lib/ai/balance-proposals";
@@ -12,10 +12,11 @@ import type { ScheduleFields } from "@/lib/recurring/schedules";
 import { applyScalableProposal, OrderOutcomeUnknown, TRADE_KINDS } from "@/lib/scalable/orders";
 import { withScalable } from "@/lib/scalable/server";
 import { confirmOwnAccount, ownTransferPayloadSchema } from "@/lib/finance/own-transfers";
+import { refreshPaybacksAfterLoanChange } from "@/lib/organize/shared-payback-review";
 import { applySharedSplitProposal } from "@/lib/ai/shared-split";
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
-export type StoredProposal = { id: string; kind: ProposalKind | "iou_create" | "iou_settle" | "transaction_create" | "balance_set" | "recurring_edit" | "scalable_order" | "scalable_cancel" | "own_transfer" | "cash_withdrawal" | "organize_answer" | "shared_split"; payload: unknown };
+export type StoredProposal = { id: string; kind: ProposalKind | "iou_create" | "transaction_create" | "balance_set" | "recurring_edit" | "scalable_order" | "scalable_cancel" | "own_transfer" | "cash_withdrawal" | "organize_answer" | "shared_split"; payload: unknown };
 export type DecideOptions = { accountId?: string; recurring?: Partial<ScheduleFields> };
 export type Applied = { href: string; undo?: string; [key: string]: unknown };
 
@@ -56,12 +57,7 @@ export async function applyProposal(context: Context, proposal: StoredProposal, 
       const record = iouRecord(iouCreateSchema.parse(proposal.payload));
       const { error } = await supabase.rpc("edit_wealth_item", { p_id: proposal.id, p_expected_version: 0, p_record: record, p_remove: false, p_request_id: proposal.id });
       if (error) throw new Error(error.message);
-      return { href: "/money/wealth", undo: "Undo from the Wealth history" };
-    }
-    case "iou_settle": {
-      const payload = iouSettleSchema.parse(proposal.payload);
-      const { error } = await supabase.rpc("apply_iou_repayment", { p_item_id: payload.itemId, p_transaction_id: payload.transactionId, p_applied_minor: payload.appliedMinor, p_request_id: proposal.id });
-      if (error) throw new Error(error.message);
+      await refreshPaybacksAfterLoanChange(supabase, workspace.id, proposal.id);
       return { href: "/money/wealth", undo: "Undo from the Wealth history" };
     }
     case "transaction_create":

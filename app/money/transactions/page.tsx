@@ -129,7 +129,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
 
   return <main className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-4 text-foreground max-md:flex max-md:flex-col sm:px-8 md:py-6 lg:py-8">
     {header(count)}
-    {paybackShareId && <p className="text-sm text-muted-foreground">Open the booked payment to link it to the share you chose in Wealth. <Link className="underline" href="/money/wealth#lent-to-people">Back to Lent to people</Link></p>}
+    {paybackShareId && <p className="text-sm text-muted-foreground">Open the booked payment to link it. <Link className="underline" href="/money/wealth#lent-to-people">Back to People</Link></p>}
     {/^[0-9a-f-]{36}$/i.test(params.undone ?? "") ? <Suspense fallback={null}><RestoreManualEntry entryId={params.undone!} /></Suspense> : null}
     {viewId && !activeView ? <p role="alert" className="text-sm">Saved view not found. Showing normal filters.</p> : null}
     {/^\d+$/.test(params.applied ?? "") ? <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm">Updated {params.applied} {params.applied === "1" ? "transaction" : "transactions"}. Showing that category. Undo the batch under <a className="underline" href="#editing-history">Editing history</a>, or <Link className="underline" href="/ai">return to the conversation</Link>.</p> : null}

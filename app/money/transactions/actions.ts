@@ -123,7 +123,7 @@ export async function createManualTransaction(form: FormData) {
   });
   if (error) throw new Error(error.message);
   let refreshFailed = false;
-  if (amount > 0n && data.id) {
+  if (data.id) {
     try {
       await refreshSharedPaybacksAfterOwnerChange(workspace.id, { paymentId: data.id });
     } catch (error) {

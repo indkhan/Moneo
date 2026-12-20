@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { proposeIou, proposeRepayments } from "@/lib/ai/iou-proposals";
+import { proposeIou } from "@/lib/ai/iou-proposals";
 
 type Rows = Record<string, unknown[]>;
 function fakeDb(rows: Rows) {
@@ -40,22 +40,4 @@ it("rejects a future date and an unknown currency", async () => {
   const { context } = fakeDb({});
   await expect(proposeIou(context, { direction: "lent", person: "Sam", amount: "5", currency: "EUR", date: "2999-01-01" })).rejects.toThrow("future");
   await expect(proposeIou(context, { direction: "lent", person: "Sam", amount: "5", currency: "ZZZ" })).rejects.toThrow();
-});
-
-const item = { id: "i1", kind: "asset", name: "Lent to Mohammed", currency_code: "EUR", amount_minor: "50000", as_of: "2026-10-01", version: 1, removed_at: null, linked_account_id: null };
-const transaction = { id: "t1", description: "Mohammed Ali", amount_minor: "48000", currency_code: "EUR", posted_on: "2026-10-10" };
-
-it("proposes a found repayment once; a known match is not proposed again", async () => {
-  const fresh = fakeDb({ wealth_items: [item], transactions: [transaction], agent_proposals: [] });
-  await proposeRepayments(fresh.context);
-  expect(fresh.inserts[0].row).toEqual([expect.objectContaining({ kind: "iou_settle", conflict_key: "iou_settle:i1:t1", payload: { itemId: "i1", transactionId: "t1", appliedMinor: "48000" } })]);
-  const known = fakeDb({ wealth_items: [item], transactions: [transaction], agent_proposals: [{ conflict_key: "iou_settle:i1:t1" }] });
-  await proposeRepayments(known.context);
-  expect(known.inserts).toEqual([]);
-});
-
-it("does nothing without open loans", async () => {
-  const { inserts, context } = fakeDb({ wealth_items: [{ ...item, name: "Savings" }], transactions: [transaction] });
-  expect(await proposeRepayments(context)).toEqual([]);
-  expect(inserts).toEqual([]);
 });

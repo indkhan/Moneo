@@ -2,7 +2,7 @@ import { z } from "zod";
 import { checkedIban } from "@/lib/iban";
 import { allPages } from "@/lib/all-pages";
 import type { Db, ReadonlyDb } from "@/lib/database";
-import type { ExpensePerson, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackDecision, SharedPaybackReview, SharedPaybackSuggestion, SharedPeopleMovement } from "./shared-expense-types";
+import type { ExpensePerson, LoanRepayment, PersonLine, PersonLoan, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackDecision, SharedPaybackReview, SharedPaybackSuggestion, SharedPeopleMovement } from "./shared-expense-types";
 
 const personResult = z.object({ id: z.uuid(), name: z.string() }).strict();
 const minorText = z.string().regex(/^-?(0|[1-9][0-9]*)$/);
@@ -15,11 +15,13 @@ const decisionInput = z.object({
 }).and(z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("confirm"),
-    shares: z.array(z.object({ shareId: z.uuid(), transactionVersion: z.number().int().min(0).max(2147483647), amountMinor: positiveMinor }).strict()).min(1).max(50)
+    shares: z.array(z.object({ shareId: z.uuid(), transactionVersion: z.number().int().min(0).max(2147483647), amountMinor: positiveMinor }).strict()).max(50)
       .refine(rows => new Set(rows.map(row => row.shareId)).size === rows.length, "Add each share once"),
+    loans: z.array(z.object({ itemId: z.uuid(), amountMinor: positiveMinor }).strict()).max(50).default([])
+      .refine(rows => new Set(rows.map(row => row.itemId)).size === rows.length, "Add each loan once"),
     payerPersonId: z.uuid().optional(),
     rememberSenderAs: z.uuid().optional(),
-  }).strict(),
+  }).strict().refine(decision => decision.shares.length + decision.loans.length > 0, "Pick what this pays back"),
   z.object({ kind: z.literal("unrelated") }).strict(),
 ]));
 
@@ -82,6 +84,69 @@ export async function listSharedExpenseShares(db: ReadonlyDb, workspaceId: strin
   }] : []);
 }
 
+const loanRepayments = (db: ReadonlyDb, workspaceId: string) => db.from("iou_repayments")
+  .select("id, item_id, transaction_id, applied_minor::text, currency_code, transaction_posted_on, wealth_event_id, transactions(version, description), wealth_items!inner(version), wealth_events!inner(settled:after->>removed_at)")
+  .eq("workspace_id", workspaceId).is("undone_at", null);
+
+export async function listLoanRepayments(db: ReadonlyDb, workspaceId: string, filter?: { paymentId?: string }): Promise<LoanRepayment[]> {
+  let query = loanRepayments(db, workspaceId);
+  if (filter?.paymentId) query = query.eq("transaction_id", z.uuid().parse(filter.paymentId));
+  const data = await rows(query.order("transaction_posted_on").order("id").limit(5000));
+  return data.flatMap(row => row.transaction_id && row.transactions ? [{
+    id: row.id,
+    paymentId: row.transaction_id,
+    paymentVersion: row.transactions.version,
+    shareId: row.item_id,
+    amountMinor: minorText.parse(row.applied_minor),
+    currencyCode: row.currency_code,
+    description: row.transactions.description,
+    postedOn: row.transaction_posted_on,
+    wealthEventId: row.wealth_event_id,
+    loanVersion: row.wealth_items.version,
+  }] : []);
+}
+
+export async function listPersonLoans(db: ReadonlyDb, workspaceId: string, filter?: { personIds?: string[]; openOnly?: boolean }): Promise<PersonLoan[]> {
+  let query = db.from("wealth_items")
+    .select("id, version, person_id, amount_minor::text, currency_code, as_of, removed_at, expense_people!inner(name)")
+    .eq("workspace_id", workspaceId).not("person_id", "is", null).is("linked_account_id", null);
+  if (filter?.personIds) query = query.in("person_id", filter.personIds);
+  if (filter?.openOnly) query = query.is("removed_at", null);
+  const items = await rows(query.order("as_of").order("id").limit(5000));
+  if (!items.length) return [];
+  const [repaid, starts] = await Promise.all([
+    rows(loanRepayments(db, workspaceId).limit(5000)),
+    rows(db.from("wealth_events").select("item_id, started:after->>as_of").eq("workspace_id", workspaceId).is("before", null).in("item_id", items.map(item => item.id)).limit(5000)),
+  ]);
+  const paidBack = new Map<string, { minor: bigint; settled: boolean }>();
+  for (const row of repaid) {
+    const so = paidBack.get(row.item_id) ?? { minor: 0n, settled: false };
+    paidBack.set(row.item_id, { minor: so.minor + BigInt(row.applied_minor), settled: so.settled || row.wealth_events.settled !== null });
+  }
+  const startedOn = new Map(starts.map(row => [row.item_id, row.started]));
+  return items.flatMap(item => {
+    const paid = paidBack.get(item.id);
+    if (!item.person_id || (item.removed_at && !paid?.settled)) return [];
+    const open = item.removed_at ? 0n : BigInt(minorText.parse(item.amount_minor));
+    return [{
+      id: item.id,
+      personId: item.person_id,
+      personName: item.expense_people.name,
+      description: "Loan",
+      postedOn: startedOn.get(item.id) ?? item.as_of,
+      currencyCode: item.currency_code,
+      originalMinor: ((open < 0n ? -open : open) + (paid?.minor ?? 0n)).toString(),
+      openMinor: open.toString(),
+      loanVersion: item.version,
+      valuedOn: item.as_of,
+    }];
+  });
+}
+
+export async function listPersonLines(db: ReadonlyDb, workspaceId: string): Promise<PersonLine[]> {
+  return (await Promise.all([listSharedExpenseShares(db, workspaceId), listPersonLoans(db, workspaceId)])).flat();
+}
+
 export async function listSharedPaybackReviews(db: ReadonlyDb, workspaceId: string, filter?: { paymentId?: string; openOnly?: boolean }): Promise<SharedPaybackReview[]> {
   let query = db.from("shared_payback_review_rows")
     .select("payment_id, payment_version, person_id, candidate_person_ids, suggested_share_ids, description, posted_on, currency_code, amount_minor::text, remaining_minor::text, status")
@@ -136,6 +201,7 @@ export async function decideSharedPayback(db: Db, input: SharedPaybackDecision):
     ? {
         kind: "confirm" as const,
         shares: parsed.shares,
+        ...(parsed.loans.length ? { loans: parsed.loans } : {}),
         ...(parsed.payerPersonId ? { payerPersonId: parsed.payerPersonId } : {}),
         ...(parsed.rememberSenderAs ? { rememberSenderAs: parsed.rememberSenderAs } : {}),
       }

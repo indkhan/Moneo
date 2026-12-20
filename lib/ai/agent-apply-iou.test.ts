@@ -19,14 +19,3 @@ it("accepting a new loan saves a Wealth asset keyed by the proposal id", async (
   expect(rpcs).toEqual([{ name: "edit_wealth_item", args: expect.objectContaining({ p_id: id(5), p_request_id: id(5), p_expected_version: 0, p_remove: false,
     p_record: expect.objectContaining({ kind: "asset", name: "Lent to Mohammed", amount_minor: "50000" }) }) }]);
 });
-
-it("accepting a repayment links it to the bank payment in one audited step, keyed by the proposal", async () => {
-  const { rpcs, context } = fakeContext({});
-  await applyProposal(context, { id: id(6), kind: "iou_settle", payload: { itemId: id(20), transactionId: id(30), appliedMinor: "48000" } });
-  expect(rpcs).toEqual([{ name: "apply_iou_repayment", args: { p_item_id: id(20), p_transaction_id: id(30), p_applied_minor: "48000", p_request_id: id(6) } }]);
-});
-
-it("passes on the database refusing a repayment that no longer holds", async () => {
-  const supabase = { rpc: async () => ({ data: null, error: { message: "This payment has already been counted against a loan" } }) };
-  await expect(applyProposal({ supabase, workspace: { id: id(1), timezone: "Europe/Berlin" } } as never, { id: id(6), kind: "iou_settle", payload: { itemId: id(20), transactionId: id(30), appliedMinor: "48000" } })).rejects.toThrow("already been counted");
-});

@@ -102,15 +102,24 @@ export function wealthOverview(items: Pick<WealthItem, "id" | "name" | "kind" | 
     return { id: item.id, group, name: item.name, ...(iou && { person: iou.person }), amountMinor: item.amount_minor,
       amountFormatted: formatMoney(item.amount_minor, item.currency_code), currencyCode: item.currency_code, asOf: item.as_of };
   });
+  const net = new Map<string, { person: string; currencyCode: string; minor: bigint }>();
+  for (const part of [...listed.flatMap(item => item.person ? [{ person: item.person, currencyCode: item.currencyCode, minor: item.amountMinor }] : []),
+    ...people.map(person => ({ person: person.personName, currencyCode: person.currencyCode, minor: person.netMinor }))]) {
+    const key = `${part.person.trim().toLowerCase()}:${part.currencyCode}`;
+    const total = net.get(key) ?? { ...part, minor: 0n };
+    net.set(key, { ...total, minor: total.minor + BigInt(part.minor) });
+  }
   return {
     items: listed,
+    people: [...net.values()].filter(total => total.minor !== 0n).map(({ person, currencyCode, minor }) => ({ person, currencyCode, netMinor: minor.toString(),
+      amountFormatted: formatMoney(minor < 0n ? -minor : minor, currencyCode), direction: minor > 0n ? "they_owe_you" as const : "you_owe_them" as const })),
     totals: [...totals.values()].map(({ group, currencyCode, minor }) => ({ group, currencyCode, amountMinor: minor.toString(), amountFormatted: formatMoney(minor, currencyCode) })),
     lentToPeople: people.filter(person => BigInt(person.netMinor) !== 0n).map(person => ({
       personId: person.personId, personName: person.personName, currencyCode: person.currencyCode,
       netMinor: person.netMinor, amountFormatted: formatMoney(person.netMinor, person.currencyCode),
       direction: BigInt(person.netMinor) > 0n ? "they_owe_you" as const : "you_owe_them" as const,
     })),
-    groups: "lent: money the user lent to a person (an asset); borrowed: money the user owes a person (a debt); asset, holding, debt: other Wealth items. lentToPeople: shared-expense shares still open (positive means they owe you), derived from the shared ledger, separate from the legacy lent items above.",
+    groups: "lent: money the user lent to a person (an asset); borrowed: money the user owes a person (a debt); asset, holding, debt: other Wealth items. lentToPeople: shared-expense shares still open (positive means they owe you), not repeated in lent or borrowed. people: each person's total over loans and shares together; use it for what someone owes.",
     link: "/money/wealth",
   };
 }

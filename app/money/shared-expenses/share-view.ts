@@ -1,4 +1,4 @@
-import type { ExpensePerson, SharedExpenseShare, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
+import { isLoanLine, type ExpensePerson, type PersonLine, type SharedPaybackReview } from "@/lib/finance/shared-expense-types";
 import { formatInputAmount, parseManualAmount } from "@/lib/finance/format";
 
 export const absMinor = (value: string | bigint): bigint => {
@@ -8,7 +8,9 @@ export const absMinor = (value: string | bigint): bigint => {
 
 export type ShareState = { kind: "open" | "partial" | "paid" | "youOwe"; originalMinor: bigint; openMinor: bigint; paidBackMinor: bigint };
 
-export function shareState(share: SharedExpenseShare): ShareState {
+export const lineHref = (line: PersonLine) => isLoanLine(line) ? `/money/wealth#item-${line.id}` : `/money/transactions?transaction=${line.transactionId}`;
+
+export function shareState(share: Pick<PersonLine, "originalMinor" | "openMinor">): ShareState {
   const originalMinor = absMinor(share.originalMinor);
   const openMinor = BigInt(share.openMinor);
   if (openMinor < 0n) return { kind: "youOwe", originalMinor, openMinor, paidBackMinor: originalMinor - openMinor };
@@ -91,14 +93,19 @@ export function buildPeopleSplit(input: {
   return { children, meMinor, shares };
 }
 
-export function defaultAllocations(review: SharedPaybackReview, shares: SharedExpenseShare[]): { share: SharedExpenseShare; amountMinor: bigint }[] {
+export function settleableMinor(line: PersonLine, payment: Pick<SharedPaybackReview, "amountMinor" | "postedOn">): bigint {
+  if (isLoanLine(line) && line.valuedOn > payment.postedOn) return 0n;
+  return BigInt(line.openMinor) * (BigInt(payment.amountMinor) < 0n ? -1n : 1n);
+}
+
+export function defaultAllocations(review: SharedPaybackReview, shares: PersonLine[]): { share: PersonLine; amountMinor: bigint }[] {
   let left = absMinor(review.remainingMinor);
   const byId = new Map(shares.map(share => [share.id, share]));
-  const result: { share: SharedExpenseShare; amountMinor: bigint }[] = [];
+  const result: { share: PersonLine; amountMinor: bigint }[] = [];
   for (const shareId of review.suggestedShareIds) {
     const share = byId.get(shareId);
     if (!share || left <= 0n) continue;
-    const openMinor = BigInt(share.openMinor) * (BigInt(review.amountMinor) < 0n ? -1n : 1n);
+    const openMinor = settleableMinor(share, review);
     if (openMinor <= 0n || share.currencyCode !== review.currencyCode) continue;
     const amountMinor = openMinor < left ? openMinor : left;
     left -= amountMinor;
@@ -118,13 +125,13 @@ export function dedupePaybackReviews(reviews: SharedPaybackReview[]): SharedPayb
   return result;
 }
 
-export type PersonShareGroup = { personId: string; personName: string; currencyCode: string; shares: SharedExpenseShare[]; openMinor: bigint };
+export type PersonShareGroup = { personId: string; personName: string; currencyCode: string; shares: PersonLine[]; openMinor: bigint };
 
-export function groupSharesByPerson(shares: SharedExpenseShare[]): PersonShareGroup[] {
+export function groupSharesByPerson(shares: PersonLine[]): PersonShareGroup[] {
   const groups = new Map<string, PersonShareGroup>();
   for (const share of shares) {
     const key = `${share.personId}|${share.currencyCode}`;
-    const group = groups.get(key) ?? { personId: share.personId, personName: share.personName, currencyCode: share.currencyCode, shares: [] as SharedExpenseShare[], openMinor: 0n };
+    const group = groups.get(key) ?? { personId: share.personId, personName: share.personName, currencyCode: share.currencyCode, shares: [] as PersonLine[], openMinor: 0n };
     group.shares.push(share);
     group.openMinor += BigInt(share.openMinor);
     groups.set(key, group);

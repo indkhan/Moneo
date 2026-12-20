@@ -2359,14 +2359,14 @@ isOneToOne: false
                   ]
                 },"wealth_items": {
                   Row: {
-                    "amount_minor": number,"annual_rate_text": string | null,"as_of": string,"cost_basis_minor": number | null,"created_at": string,"currency_code": string,"id": string,"kind": string,"linked_account_id": string | null,"monthly_payment_minor": number | null,"name": string,"next_payment_on": string | null,"payment_account_id": string | null,"payment_assumption_id": string | null,"payment_transaction_id": string | null,"quantity_text": string | null,"removed_at": string | null,"unit_price_text": string | null,"updated_at": string,"version": number,"workspace_id": string,"wealth_record": Json | null
+                    "amount_minor": number,"annual_rate_text": string | null,"as_of": string,"cost_basis_minor": number | null,"created_at": string,"currency_code": string,"id": string,"kind": string,"linked_account_id": string | null,"monthly_payment_minor": number | null,"name": string,"next_payment_on": string | null,"payment_account_id": string | null,"payment_assumption_id": string | null,"payment_transaction_id": string | null,"person_id": string | null,"quantity_text": string | null,"removed_at": string | null,"unit_price_text": string | null,"updated_at": string,"version": number,"workspace_id": string,"wealth_record": Json | null
                   }
                   ComputedFields: "wealth_record"
                   Insert: {
-                    "amount_minor": number,"annual_rate_text"?: string | null,"as_of": string,"cost_basis_minor"?: number | null,"created_at"?: string,"currency_code": string,"id": string,"kind": string,"linked_account_id"?: string | null,"monthly_payment_minor"?: number | null,"name": string,"next_payment_on"?: string | null,"payment_account_id"?: string | null,"payment_assumption_id"?: string | null,"payment_transaction_id"?: string | null,"quantity_text"?: string | null,"removed_at"?: string | null,"unit_price_text"?: string | null,"updated_at"?: string,"version"?: number,"workspace_id": string
+                    "amount_minor": number,"annual_rate_text"?: string | null,"as_of": string,"cost_basis_minor"?: number | null,"created_at"?: string,"currency_code": string,"id": string,"kind": string,"linked_account_id"?: string | null,"monthly_payment_minor"?: number | null,"name": string,"next_payment_on"?: string | null,"payment_account_id"?: string | null,"payment_assumption_id"?: string | null,"payment_transaction_id"?: string | null,"person_id"?: string | null,"quantity_text"?: string | null,"removed_at"?: string | null,"unit_price_text"?: string | null,"updated_at"?: string,"version"?: number,"workspace_id": string
                   }
                   Update: {
-                    "amount_minor"?: number,"annual_rate_text"?: string | null,"as_of"?: string,"cost_basis_minor"?: number | null,"created_at"?: string,"currency_code"?: string,"id"?: string,"kind"?: string,"linked_account_id"?: string | null,"monthly_payment_minor"?: number | null,"name"?: string,"next_payment_on"?: string | null,"payment_account_id"?: string | null,"payment_assumption_id"?: string | null,"payment_transaction_id"?: string | null,"quantity_text"?: string | null,"removed_at"?: string | null,"unit_price_text"?: string | null,"updated_at"?: string,"version"?: number,"workspace_id"?: string
+                    "amount_minor"?: number,"annual_rate_text"?: string | null,"as_of"?: string,"cost_basis_minor"?: number | null,"created_at"?: string,"currency_code"?: string,"id"?: string,"kind"?: string,"linked_account_id"?: string | null,"monthly_payment_minor"?: number | null,"name"?: string,"next_payment_on"?: string | null,"payment_account_id"?: string | null,"payment_assumption_id"?: string | null,"payment_transaction_id"?: string | null,"person_id"?: string | null,"quantity_text"?: string | null,"removed_at"?: string | null,"unit_price_text"?: string | null,"updated_at"?: string,"version"?: number,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2399,6 +2399,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "transactions"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "wealth_items_person_id_fkey"
+      columns: ["person_id","workspace_id"]
+isOneToOne: false
+      referencedRelation: "expense_people"
+      referencedColumns: ["id","workspace_id"]
     },{
       foreignKeyName: "wealth_items_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -2929,6 +2935,9 @@ isOneToOne: false
                            },
 "link_transactions":
 { Args: { "p_expected_version": number,"p_fees": Json,"p_fx_rate_id": string,"p_operation": string,"p_other_id": string,"p_other_version": number,"p_primary_id": string,"p_request_id": string }; Returns: Json
+                           },
+"loan_person_name":
+{ Args: { "p_name": string }; Returns: string
                            },
 "lock_import_run":
 { Args: { "p_import_id": string,"p_run_version": number,"p_workspace_id": string }; Returns: {

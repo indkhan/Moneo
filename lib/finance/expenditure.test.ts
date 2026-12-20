@@ -85,6 +85,10 @@ describe("authoritative expenditure reporting", () => {
   it("rejects inconsistent parent date or currency instead of guessing split provenance", () => {
     expect(() => reportExpenditure([posting("a", -1n, "USD", { parentTransactionId: "parent" }), posting("b", -1n, "EUR", { parentTransactionId: "parent" })], [rate], options)).toThrow("Inconsistent canonical parent evidence");
   });
+  it("counts only what is left of a payment after its loan repayment", () => {
+    const report = reportExpenditure([posting("parent", 2000n, "EUR", { parentTransactionId: "parent" }), posting("repayment", 10000n, "EUR", { kind: "transfer", parentTransactionId: "parent", personId: null })], [], { ...options, currencyCode: "EUR" });
+    expect(report.postings.filter(row => row.kind !== "transfer").map(row => row.originalAmountMinor)).toEqual(["2000"]);
+  });
   it("rejects unsupported conflicting parent financial classifications", () => {
     expect(() => reportExpenditure([posting("parent", -1n, "USD", { parentTransactionId: "parent" }), posting("refund", 1n, "USD", { kind: "refund", parentTransactionId: "parent" })], [rate], options)).toThrow("Inconsistent canonical parent classification");
   });

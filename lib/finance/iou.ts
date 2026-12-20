@@ -7,7 +7,6 @@ const prefixes = { lent: "Lent to ", borrowed: "Owed to " } as const;
 
 export const iouCreateSchema = z.object({ direction: z.enum(["lent", "borrowed"]), person: z.string().trim().min(1).max(100),
   amountMinor: z.string().regex(/^[1-9]\d{0,17}$/), currencyCode: z.string().regex(/^[A-Z]{3}$/), date: z.iso.date() }).strict();
-export const iouSettleSchema = z.object({ itemId: z.uuid(), transactionId: z.uuid(), appliedMinor: z.string().regex(/^[1-9]\d{0,17}$/) }).strict();
 
 export const iouName = (direction: IouDirection, person: string) => `${prefixes[direction]}${person.trim()}`.slice(0, 120);
 export function parseIouName(name: string): { direction: IouDirection; person: string } | null {
@@ -23,11 +22,8 @@ export function iouRecord(input: z.infer<typeof iouCreateSchema>) {
     next_payment_on: null, payment_assumption_id: null, payment_transaction_id: null };
 }
 
-export type IouItem = { id: string; kind: string; name: string; currency_code: string; amount_minor: string; as_of: string; version: number; removed_at: string | null; linked_account_id: string | null };
 export type IouTransaction = { id: string; description: string; amount_minor: string; currency_code: string; posted_on: string };
-export type RepaymentMatch = { itemId: string; transactionId: string; appliedMinor: string; person: string; direction: IouDirection; owedMinor: string };
 
-const abs = (value: bigint) => value < 0n ? -value : value;
 const normalize = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 function mentions(description: string, person: string) {
   const name = normalize(person).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
@@ -49,41 +45,11 @@ export function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) 
   return ids;
 }
 
-export function repaymentMatches(items: IouItem[], transactions: IouTransaction[], counted: Map<string, bigint> = new Map()): RepaymentMatch[] {
-  const open = items.flatMap(item => {
-    const parsed = parseIouName(item.name);
-    const owed = BigInt(item.amount_minor);
-    const right = parsed && ((parsed.direction === "lent" && item.kind === "asset" && owed > 0n) || (parsed.direction === "borrowed" && item.kind === "debt" && owed < 0n));
-    return right && !item.removed_at && !item.linked_account_id ? [{ item, ...parsed, owed: abs(owed) }] : [];
-  });
-  const matches: RepaymentMatch[] = [];
-  for (const transaction of transactions) {
-    const amount = BigInt(transaction.amount_minor);
-    const left = abs(amount) - (counted.get(transaction.id) ?? 0n);
-    if (left <= 0n) continue;
-    const candidates = open.filter(entry => entry.item.currency_code === transaction.currency_code && transaction.posted_on >= entry.item.as_of
-      && (entry.direction === "lent" ? amount > 0n : amount < 0n) && mentions(transaction.description, entry.person));
-    if (!candidates.length) continue;
-    const gap = (owed: bigint) => abs(owed - left);
-    const best = candidates.reduce((a, b) => gap(b.owed) < gap(a.owed) ? b : a);
-    matches.push({ itemId: best.item.id, transactionId: transaction.id, person: best.person, direction: best.direction,
-      owedMinor: best.owed.toString(), appliedMinor: (left < best.owed ? left : best.owed).toString() });
-  }
-  return matches;
-}
-
-export async function loadCountedRepayments(supabase: Db, workspaceId: string) {
-  const { data, error } = await supabase.from("iou_repayments").select("transaction_id, applied_minor::text").eq("workspace_id", workspaceId).is("undone_at", null).not("transaction_id", "is", null).limit(2000);
-  if (error) throw new Error(error.message);
-  const counted = new Map<string, bigint>();
-  for (const row of data ?? []) counted.set(row.transaction_id, (counted.get(row.transaction_id) ?? 0n) + BigInt(row.applied_minor));
-  return counted;
-}
-
 export const loadLoanPayoutIds = cache(async (supabase: Db, workspaceId: string): Promise<Set<string>> => {
-  const [events, settled] = await Promise.all([
+  const [events, settled, links] = await Promise.all([
     supabase.from("wealth_events").select("item_id, after").eq("workspace_id", workspaceId).is("undone_at", null).order("created_at").limit(2000),
-    supabase.from("agent_proposals").select("payload").eq("workspace_id", workspaceId).eq("kind", "iou_settle").eq("status", "accepted").limit(1000),
+    supabase.from("agent_proposals").select("id, payload").eq("workspace_id", workspaceId).eq("kind", "iou_settle").eq("status", "accepted").limit(1000),
+    supabase.from("iou_repayments").select("request_id, transaction_id, applied_minor::text, transaction_amount_minor::text, undone_at").eq("workspace_id", workspaceId).limit(5000),
   ]);
   if (events.error) throw new Error(events.error.message);
   const loans = new Map<string, LoanStart>();
@@ -94,7 +60,17 @@ export const loadLoanPayoutIds = cache(async (supabase: Db, workspaceId: string)
     loans.set(item_id, { ...parsed, amountMinor: amount < 0n ? -amount : amount, currencyCode: after.currency_code, date: String(after.as_of).slice(0, 10) });
   }
   if (settled.error) throw new Error(settled.error.message);
-  const repaid = (settled.data ?? []).map(row => jsonObject.safeParse(row.payload).data?.transactionId).filter((id): id is string => typeof id === "string");
+  if (links.error) throw new Error(links.error.message);
+  const linkedRequests = new Set((links.data ?? []).map(row => row.request_id));
+  const repaidBeforeLinks = (settled.data ?? []).filter(row => !linkedRequests.has(row.id))
+    .map(row => jsonObject.safeParse(row.payload).data?.transactionId).filter((id): id is string => typeof id === "string");
+  const applied = new Map<string, { minor: bigint; received: bigint }>();
+  for (const row of links.data ?? []) {
+    if (!row.transaction_id || row.undone_at) continue;
+    const received = BigInt(row.transaction_amount_minor);
+    applied.set(row.transaction_id, { minor: (applied.get(row.transaction_id)?.minor ?? 0n) + BigInt(row.applied_minor), received: received < 0n ? -received : received });
+  }
+  const repaid = [...repaidBeforeLinks, ...[...applied].filter(([, { minor, received }]) => minor >= received).map(([id]) => id)];
   if (!loans.size) return new Set(repaid);
   const amounts = [...new Set([...loans.values()].map(loan => (loan.direction === "lent" ? -loan.amountMinor : loan.amountMinor).toString()))];
   const rows = await supabase.from("transactions").select("id, description, amount_minor::text, currency_code, posted_on").eq("workspace_id", workspaceId).neq("status", "voided")

@@ -2,10 +2,11 @@ import { expect, it, vi } from "vitest";
 import { renderToReadableStream } from "react-dom/server";
 
 vi.mock("@/components/safe-form", () => ({ SafeForm: ({ children }: { children: React.ReactNode }) => children }));
-const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
+const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[], repayments: [] as Record<string, unknown>[] }));
 vi.mock("@/lib/finance/shared-expenses", () => ({
   listSharedExpensePeople: async () => shared.people,
-  listSharedExpenseShares: async () => shared.shares,
+  listPersonLines: async () => shared.shares,
+  listLoanRepayments: async () => shared.repayments,
   listSharedPaybackReviews: async () => shared.reviews,
   listSharedPaybackAllocations: async () => shared.allocations,
   listExpensePersonAccounts: async () => ({}),
@@ -17,8 +18,8 @@ vi.mock("@/lib/finance/shared-expenses", () => ({
   decideSharedPayback: async () => {},
   undoSharedPayback: async () => {},
 }));
-vi.mock("../shared-expenses/actions", () => ({ decidePaybackSafely: async () => ({}), undoPaybackAllocationSafely: async () => ({}) }));
-vi.mock("./actions", () => ({ saveWealthItem: async () => {}, saveWealthItemSafely: async () => ({}), removeWealthItemSafely: async () => ({}), undoWealthEventSafely: async () => ({}) }));
+vi.mock("../shared-expenses/actions", () => ({ decidePaybackSafely: async () => ({}), undoPaybackAllocationSafely: async () => ({}), undoLoanRepaymentSafely: async () => ({}), addPersonAccountSafely: async () => ({}), forgetPersonAccountSafely: async () => ({}) }));
+vi.mock("./actions", () => ({ saveWealthItem: async () => {}, saveWealthItemSafely: async () => ({}), saveLoanSafely: async () => ({}), removeWealthItemSafely: async () => ({}), undoWealthEventSafely: async () => ({}) }));
 vi.mock("next/link", () => ({ default: "a" }));
 const item = (id: string, kind: string, name: string, amount_minor: string, as_of: string) => ({ id, kind, name, amount_minor, as_of, currency_code: "EUR", quantity_text: kind === "holding" ? "1" : null, unit_price_text: kind === "holding" ? "20.00" : null,
   cost_basis_minor: null, linked_account_id: null, payment_account_id: null, annual_rate_text: kind === "debt" ? "0" : null, monthly_payment_minor: null, next_payment_on: null,
@@ -75,21 +76,29 @@ it("shows the Scalable portfolio in its own panel, with today's move and each po
   expect(html).not.toContain('aria-label="Remove Tech ETF');
 });
 
-it("lists money lent to people with open amounts and the linked payback, keeping legacy items", async () => {
+it("totals each person over shares and loans both ways, with every one listed once", async () => {
   vi.useFakeTimers({ now: new Date("2026-10-16T12:00:00Z"), toFake: ["Date"] });
   const person = "00000000-0000-4000-8000-000000000081", dinner = "00000000-0000-4000-8000-000000000082", payment = "00000000-0000-4000-8000-000000000083";
   shared.people = [{ id: person, name: "Ali" }];
   shared.shares = [
     { id: "s1", personId: person, personName: "Ali", transactionId: dinner, transactionVersion: 2, description: "Dinner", postedOn: "2026-10-01", currencyCode: "EUR", originalMinor: "3000", openMinor: "1000" },
     { id: "s2", personId: person, personName: "Ali", transactionId: dinner, transactionVersion: 2, description: "Tickets", postedOn: "2026-09-20", currencyCode: "EUR", originalMinor: "1200", openMinor: "1200" },
+    { id: "lent", personId: person, personName: "Ali", description: "Loan", postedOn: "2026-08-01", currencyCode: "EUR", originalMinor: "9000", openMinor: "5000", loanVersion: 2, valuedOn: "2026-10-05" },
+    { id: "borrowed", personId: person, personName: "Ali", description: "Loan", postedOn: "2026-08-02", currencyCode: "EUR", originalMinor: "700", openMinor: "-700", loanVersion: 1, valuedOn: "2026-08-02" },
   ];
+  const items = tables.wealth_items;
+  tables.wealth_items = [...items, item("lent", "asset", "Lent to Ali", "5000", "2026-10-05"), item("borrowed", "debt", "Owed to Ali", "-700", "2026-08-02")];
+  shared.repayments = [{ id: "r1", paymentId: payment, paymentVersion: 1, shareId: "lent", amountMinor: "4000", currencyCode: "EUR", description: "Bank transfer from Ali", postedOn: "2026-10-05", wealthEventId: "w1", loanVersion: 2 }];
   shared.allocations = [{ id: "a1", paymentId: payment, paymentVersion: 1, shareId: "s1", amountMinor: "2000", currencyCode: "EUR", description: "Bank transfer from Ali", postedOn: "2026-10-05" }];
   try {
     const html = await render();
     vi.useRealTimers();
-    expect(html).toContain("Lent to people");
     const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    expect(text).toContain("Ali €22.00 owes you");
+    expect(text).toContain("€65.00 owes you");
+    expect(text).toContain("You owe €7.00");
+    expect(text).toContain("Bank transfer from Ali · €40.00");
+    expect(html.match(/id="item-lent"/g)).toHaveLength(1);
+    expect(html).not.toContain("Owed to Ali</h3>");
     expect(text).toContain("Bank transfer from Ali · €20.00");
     expect(text).toContain("€10.00 owed");
     expect(html).toContain(`transaction=${payment}`);
@@ -97,6 +106,6 @@ it("lists money lent to people with open amounts and the linked payback, keeping
     expect(html).toContain("Index fund");
   } finally {
     vi.useRealTimers();
-    shared.people = []; shared.shares = []; shared.allocations = [];
+    shared.people = []; shared.shares = []; shared.allocations = []; shared.repayments = []; tables.wealth_items = items;
   }
 });

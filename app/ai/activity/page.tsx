@@ -7,7 +7,7 @@ import { SkeletonTable } from "@/components/skeleton";
 import { usageLabel, type ReportedUsage } from "@/lib/ai/usage";
 import { answerCardIds, STANDALONE_KINDS } from "@/lib/ai/open-proposals";
 import { DismissAttention } from "./dismiss-button";
-import { listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { listSharedExpensePeople, listLoanRepayments, listPersonLines, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import type { ReadonlyDb } from "@/lib/database";
 import { PaybackReview } from "../../money/shared-expenses/payback-review";
 import { dedupePaybackReviews } from "../../money/shared-expenses/share-view";
@@ -32,8 +32,8 @@ async function loadPaybackActivity(db: ReadonlyDb, workspaceId: string, filter: 
     if (!reviews.length) return null;
     const [people, shares, allocations] = await Promise.all([
       listSharedExpensePeople(db, workspaceId),
-      listSharedExpenseShares(db, workspaceId),
-      reviews.some(review => review.status === "confirmed" || review.status === "needs_fix") ? listSharedPaybackAllocations(db, workspaceId) : [],
+      listPersonLines(db, workspaceId),
+      reviews.some(review => review.status === "confirmed" || review.status === "needs_fix") ? Promise.all([listSharedPaybackAllocations(db, workspaceId), listLoanRepayments(db, workspaceId)]).then(links => links.flat()) : [],
     ]);
     return { reviews, people, shares, allocations };
   } catch { return "unavailable" as const; }

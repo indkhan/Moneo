@@ -24,8 +24,13 @@ it("confirms a payback with the exact shares, versions and remembered sender the
   await decidePayback(decideForm());
   expect(fixture.decide).toHaveBeenCalledWith(expect.anything(), {
     paymentId: id(1), paymentVersion: 3, requestId: id(2), kind: "confirm",
-    shares: [{ shareId: id(3), transactionVersion: 5, amountMinor: "2000" }], payerPersonId: id(6), rememberSenderAs: id(6),
+    shares: [{ shareId: id(3), transactionVersion: 5, amountMinor: "2000" }], loans: [], payerPersonId: id(6), rememberSenderAs: id(6),
   });
+});
+
+it("sends loans next to shares in one decision", async () => {
+  await decidePayback(decideForm({ shares: "[]", loans: JSON.stringify([{ itemId: id(4), amountMinor: "700" }]) }));
+  expect(fixture.decide).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ shares: [], loans: [{ itemId: id(4), amountMinor: "700" }] }));
 });
 
 it("records Something else as unrelated for this payment only, without touching shares", async () => {
