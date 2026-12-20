@@ -124,6 +124,12 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
     setPickerOpen(Boolean(personId));
   };
 
+  const pick = (share: PersonLine) => {
+    const open = openForPayment(share);
+    setSelectedIds([...selectedIds, share.id]);
+    setAmounts({ ...amounts, [share.id]: formatInputAmount(remainderMinor > 0n && remainderMinor < open ? remainderMinor : open, share.currencyCode) });
+  };
+
   const senderQuestion = !manual && !senderName && candidateIds.length > 0;
   const heading = isReturn ? `You sent ${shownSenderName ?? "someone"} ${money(amountAbs)}` : `${shownSenderName ?? "Someone"} sent ${money(amountAbs)}`;
 
@@ -155,7 +161,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
         return <div key={share.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
           <label className="flex min-w-0 flex-1 items-center gap-3">
             <input type="checkbox" checked={checked} disabled={!sameCurrency} className="size-4 shrink-0 accent-[var(--color-brand)]"
-              onChange={event => setSelectedIds(event.target.checked ? [...selectedIds, share.id] : selectedIds.filter(id => id !== share.id))} />
+              onChange={event => event.target.checked ? pick(share) : setSelectedIds(selectedIds.filter(id => id !== share.id))} />
             <span className="min-w-0 flex-1 text-sm">
               <span className="block truncate font-medium">{share.description}</span>
               <span className="block text-xs text-muted-foreground">{shortDate(share.postedOn, locale)} · {sameCurrency ? `${money(openMinor, share.currencyCode)} owed` : `${share.currencyCode} · other currency`}</span>
@@ -168,8 +174,8 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
       {!personShares.length && <p className="text-sm text-muted-foreground">{sharePersonId ? `Nothing open for ${personName(sharePersonId)}.` : "Pick whose share."}</p>}
     </div>}
 
-    {remainderMinor !== 0n && (pickerOpen || activeProposal.length > 0) && <p className={`text-sm ${remainderMinor < 0n ? "text-danger" : "text-muted-foreground"}`}>
-      {remainderMinor < 0n ? `${money(-remainderMinor)} too much` : `${money(remainderMinor)} stays yours`}
+    {remainderMinor !== 0n && activeProposal.length > 0 && <p className={`text-sm ${remainderMinor < 0n ? "text-danger" : "text-muted-foreground"}`}>
+      {remainderMinor < 0n ? `${money(-remainderMinor)} too much` : `${money(remainderMinor)} ${isReturn ? "left over" : "stays yours"}`}
     </p>}
 
     <div className="flex flex-wrap items-center gap-2">
@@ -184,7 +190,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
         {!manual && remember && chosenPersonId && <input type="hidden" name="rememberSenderAs" value={chosenPersonId} />}
         {canConfirm && <button disabled={confirmBlocked} className={primaryButton}>{manual ? "Link payback" : "Confirm"}</button>}
       </SafeForm>
-      {!manual && <button type="button" aria-expanded={pickerOpen} aria-controls={pickerId} onClick={() => setPickerOpen(open => !open)} className={`${ghostButton} gap-1`}>{pickerOpen ? "Done" : "Change"}<ChevronDown className={`size-4 transition-transform ${pickerOpen ? "rotate-180" : ""}`} aria-hidden="true" /></button>}
+      {!manual && suggested.length > 0 && <button type="button" aria-expanded={pickerOpen} aria-controls={pickerId} onClick={() => setPickerOpen(open => !open)} className={`${ghostButton} gap-1`}>{pickerOpen ? "Done" : "Change"}<ChevronDown className={`size-4 transition-transform ${pickerOpen ? "rotate-180" : ""}`} aria-hidden="true" /></button>}
       {!manualPicker && <SafeForm action={decidePaybackSafely} className="contents">
         <input type="hidden" name="paymentId" value={review.paymentId} />
         <input type="hidden" name="paymentVersion" value={review.paymentVersion} />
@@ -193,7 +199,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
         <button className={`${ghostButton} ml-auto`}>Not a payback</button>
       </SafeForm>}
     </div>
-    {!manual && chosenPersonId && <label className="flex items-center gap-2 text-xs text-muted-foreground">
+    {!manual && chosenPersonId && !review.personId && canConfirm && <label className="flex items-center gap-2 text-xs text-muted-foreground">
       <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} className="accent-[var(--color-brand)]" />Remember {personName(chosenPersonId)}’s account
     </label>}
   </div>;

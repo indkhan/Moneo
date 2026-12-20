@@ -107,9 +107,9 @@ test("a split dinner and a loan to the same person are owed in Wealth, paid back
     await page.goto(`/money/transactions?transaction=${both.id}`);
     const question = drawer.getByRole("region", { name: "Payback question" });
     await question.getByRole("checkbox", { name: /Loan/ }).check();
-    await question.getByRole("textbox", { name: "Amount for Loan" }).fill("50");
+    await expect(question.getByRole("textbox", { name: "Amount for Loan" })).toHaveValue("50.00");
     await question.getByRole("checkbox", { name: new RegExp(`Team dinner ${tag}`) }).check();
-    await question.getByRole("textbox", { name: `Amount for Team dinner ${tag}` }).fill("30");
+    await expect(question.getByRole("textbox", { name: `Amount for Team dinner ${tag}` })).toHaveValue("30.00");
     await expect(question).toContainText(/€20(\.00)? stays yours/);
     await question.getByRole("button", { name: "Confirm", exact: true }).click();
     await expect(question).toContainText("paid back", { timeout: 30_000 });
