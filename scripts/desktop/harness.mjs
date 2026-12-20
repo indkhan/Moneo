@@ -133,7 +133,12 @@ export class Desktop {
   }
 
   async leftRunning(timeout = 30_000) {
-    const running = () => [...this.seen.values()].filter(row => alive(row.pid));
+    const running = () => {
+      const candidates = [...this.seen.values()].filter(row => alive(row.pid));
+      if (!candidates.length) return [];
+      const names = new Map(processTable().map(row => [row.pid, row.name]));
+      return candidates.filter(row => names.get(row.pid) === row.name);
+    };
     await until("every Moneo process to exit", async () => running().length === 0, timeout).catch(() => {});
     return running();
   }
