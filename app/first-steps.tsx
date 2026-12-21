@@ -26,9 +26,9 @@ export function FirstSteps({ steps }: { steps: FirstRun }) {
     <ol className={`grid gap-3 ${agents ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
       <Step n={1} done={ai !== "todo"} title={ai === "on" ? "AI is on" : ai === "skipped" ? "AI skipped" : "Turn on AI"}>
         {ai === "todo" ? <>
-          <p className="text-sm text-muted-foreground">Sign in with ChatGPT or Claude, or paste an API key. Chat, calls and the agent team use it.</p>
+          <p className="text-sm text-muted-foreground">Sign in with ChatGPT or Claude, or paste an API key. Voice calls require an OpenAI API key.</p>
           <div className="mt-auto flex flex-wrap items-center gap-2"><Link href="/settings#ai-access" className={primary}>Turn on AI</Link><SkipAiSetup /></div>
-        </> : <p className="text-sm text-muted-foreground">{ai === "on" ? "Chat, calls and the agent team are ready." : <>Turn it on any time in <Link href="/settings#ai-access" className={quiet}>Settings</Link>.</>}</p>}
+        </> : <p className="text-sm text-muted-foreground">{ai === "on" ? "Chat and the agent team are ready. Voice calls require an OpenAI API key." : <>Turn it on any time in <Link href="/settings#ai-access" className={quiet}>Settings</Link>.</>}</p>}
       </Step>
       <Step n={2} done={money} title={money ? "Money added" : "Add your money"}>
         {money ? <p className="text-sm text-muted-foreground">Your accounts are on <Link href="/money/accounts" className={quiet}>Accounts</Link>. Import more any time.</p> : <>
