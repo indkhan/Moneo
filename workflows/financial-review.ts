@@ -234,7 +234,7 @@ async function writeReview(jobId: string, workspaceId: string, evidence: NonNull
         }, generate: options => generateText({model, ...options})});
       if (monitoringError) throw monitoringError;
       if (!await enterStage(db, jobId, workspaceId, runId, "writing_review")) return null;
-      return reviewBody(result.text, [result.limitation], prioritizeReviewReceipts(receipts, priorityIds), workspaceId);
+      return reviewBody(result.text, [result.limitation, ...progress.limitations], prioritizeReviewReceipts(receipts, priorityIds), workspaceId);
     }
     const result = await generateText({ model, maxOutputTokens: 4000, maxRetries: 0, abortSignal: AbortSignal.any([stopped.signal, AbortSignal.timeout(90_000)]),
       system: `Write a personal-finance review of the supplied dated evidence. Cover cashflow, material changes, budgets, obligations, goals, wealth/debt and forecasts when measures are available. ${REVIEW_INSTRUCTIONS}`,
