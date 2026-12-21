@@ -2,10 +2,11 @@ import {cpSync, readFileSync} from "node:fs";
 import {resolve} from "node:path";
 
 export function prepareInvestigationRuntime(root, write) {
-  cpSync(resolve("lib"), resolve(root, "lib"), {recursive: true});
-  for (const path of ["app/api/analysis/route.ts", "app/api/analysis/[id]/route.ts", "components/analysis-panel.tsx", "components/ai-message.tsx", "components/review-verification.tsx"])
+  cpSync(resolve("components"), resolve(root, "components"), {recursive: true});
+  for (const path of ["app/api/analysis/route.ts", "app/api/analysis/[id]/route.ts"])
     write(path, readFileSync(path, "utf8"));
   write("app/page.tsx", `import {AnalysisPanel} from '@/components/analysis-panel'; export default function Page() {return <AnalysisPanel locale="en-GB" timezone="UTC"/>;}`);
+  write("lib/ai/configured.ts", `export async function aiConfigured() { return true; }`);
   write("lib/auth.ts", `import {cookies} from 'next/headers'; import {createClient} from '@supabase/supabase-js'; import {loadWorkspaceSettings} from './settings';
 export async function requireWorkspace() {
  const id=(await cookies()).get('qa-workspace')?.value; if(!id) throw new Error('Synthetic authentication required');
@@ -14,11 +15,11 @@ export async function requireWorkspace() {
  return {supabase,workspace:{id,display_currency:'EUR',timezone:'UTC'},settings,user:{id}};
 }`);
   write("lib/ai/provider.ts", `import {MockLanguageModelV3} from 'ai/test'; import {APICallError} from 'ai';
-export async function modelForSettings(settings: {openrouter_model:string|null}) {
+export async function modelForSettings(settings: {ai_models: { review: string }}) {
  return new MockLanguageModelV3({doGenerate:async ({abortSignal})=>{
-  const response=await fetch('http://127.0.0.1:3041/provider/'+settings.openrouter_model,{signal:abortSignal});
+  const response=await fetch('http://127.0.0.1:3041/provider/'+settings.ai_models.review,{signal:abortSignal});
   if(!response.ok)throw new APICallError({message:'Synthetic provider failure',url:response.url,requestBodyValues:{},statusCode:response.status});
-  return {content:[{type:'text',text:'{}'}],finishReason:{unified:'stop',raw:undefined},usage:{inputTokens:{total:1,noCache:1,cacheRead:0,cacheWrite:0},outputTokens:{total:1,text:1,reasoning:0}},warnings:[]};
+  return {content:[{type:'text',text:''}],finishReason:{unified:'stop',raw:undefined},usage:{inputTokens:{total:1,noCache:1,cacheRead:0,cacheWrite:0},outputTokens:{total:1,text:1,reasoning:0}},warnings:[]};
  }});
 }`);
 }
@@ -67,7 +68,7 @@ export async function handleInvestigationRuntime({request, response, body, url, 
   }
   if (url.pathname === "/rest/v1/workspace_settings") {
     if (!item) {fail("Unknown synthetic owner", "P0002"); return true;}
-    send({ai_data_scopes: item.scopes ?? ["accounts", "transactions", "planning"], timezone: "UTC", openrouter_model: item.workspace_id, summary_cadence: "none"}); return true;
+    send({ai_data_scopes: item.scopes ?? ["accounts", "transactions", "planning"], timezone: "UTC", ai_models: { review: item.workspace_id }, summary_cadence: "none"}); return true;
   }
   if (url.pathname === "/rest/v1/financial_evidence_receipts") {
     if (!item) {fail("Unknown receipt owner", "P0002"); return true;}

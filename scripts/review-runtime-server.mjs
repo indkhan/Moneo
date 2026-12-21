@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import {prepareInvestigationRuntime, handleInvestigationRuntime} from "./review-investigation-runtime.mjs";
@@ -9,26 +9,31 @@ const investigationRuntime = process.env.MNE019_RUNTIME === "1";
 const root = resolve(investigationRuntime ? ".qa/mne019-runtime" : ".qa/mne020-runtime");
 const runtimeData = resolve(root, `runtime-data-${randomUUID()}`);
 function write(path, value) { mkdirSync(resolve(root, path, ".."), { recursive: true }); writeFileSync(resolve(root, path), value); }
-for (const path of ["workflows/financial-review.ts", "workflows/import-file.ts", "lib/finance/start-review.ts", "lib/settings.ts", "app/api/cron/reviews/route.ts", "app/api/cron/summaries/route.ts", "lib/summary-schedule.ts", "lib/import/match.ts", "lib/import/row.ts", "lib/import/csv.ts", "lib/finance/calendar.ts", "lib/finance/fx.ts", "instrumentation.ts"]) {
+for (const folder of ["lib", "workflows"]) cpSync(resolve(folder), resolve(root, folder), { recursive: true });
+for (const path of ["workflows/financial-review.ts", "workflows/import-file.ts", "lib/finance/start-review.ts", "lib/settings.ts", "app/api/cron/reviews/route.ts", "app/api/cron/summaries/route.ts", "lib/summary-schedule.ts", "lib/import/match.ts", "lib/import/row.ts", "lib/import/csv.ts", "lib/finance/calendar.ts", "lib/finance/fx.ts"]) {
   const baseline = process.env.MNE020_RUNTIME_BASELINE;
   write(path, baseline && path !== "lib/settings.ts" ? execFileSync("git", ["show", `${baseline}:${path}`], {encoding: "utf8"}) : readFileSync(path, "utf8"));
 }
 write("package.json", JSON.stringify({ private: true, type: "module" }));
 write("next.config.mjs", `import { withWorkflow } from 'workflow/next'; export default withWorkflow({ turbopack: { root: ${JSON.stringify(resolve("."))} } });`);
 write("tsconfig.json", JSON.stringify({ compilerOptions: { target: "ES2022", lib: ["dom", "esnext"], strict: true, esModuleInterop: true, module: "esnext", moduleResolution: "bundler", jsx: "react-jsx", paths: { "@/*": ["./*"] } } }));
+write("instrumentation.ts", `export async function register() { if (process.env.NEXT_RUNTIME === "nodejs") { const { getWorld } = await import("workflow/runtime"); await getWorld().start?.(); } }`);
 write("app/layout.tsx", `export default function Layout({children}: {children: React.ReactNode}) { return <html><body>{children}</body></html>; }`);
 write("app/page.tsx", `export default function Page() { return <p>Synthetic Workflow acceptance</p>; }`);
-write("lib/finance/review-loader.ts", `import type { SupabaseClient } from '@supabase/supabase-js';
+if (!investigationRuntime) write("lib/ai/agent-dispatch.ts", `export async function startAgentRun(_db: unknown, workspace: string, { importId }: { importId: string }) {
+  await fetch("http://127.0.0.1:3041/agent-pass", { method: "POST", body: JSON.stringify({ workspace, importId }) });
+}`);
+if (!investigationRuntime) write("lib/finance/review-loader.ts", `import type { SupabaseClient } from '@supabase/supabase-js';
 export async function loadFinancialReviewEvidence(_db: SupabaseClient, workspace: {id: string}) {
  const response = await fetch('http://127.0.0.1:3041/evidence/' + workspace.id);
  if (!response.ok) throw new Error('Synthetic evidence failure');
  return response.json();
 }`);
-write("lib/ai/provider.ts", `import { MockLanguageModelV3 } from 'ai/test'; import { APICallError } from 'ai'; import { createOpenRouter } from '@openrouter/ai-sdk-provider';
-export async function modelForSettings(settings: {openrouter_model: string | null}) {
- if (settings.openrouter_model?.startsWith('stop-test:')) return createOpenRouter({apiKey: 'synthetic', baseURL: 'http://127.0.0.1:3041/provider/' + settings.openrouter_model.slice(10)}).chat('synthetic');
+if (!investigationRuntime) write("lib/ai/provider.ts", `import { MockLanguageModelV3 } from 'ai/test'; import { APICallError } from 'ai'; import { createOpenRouter } from '@openrouter/ai-sdk-provider';
+export async function modelForSettings(settings: {ai_models: { review: string }}) {
+ if (settings.ai_models.review?.startsWith('stop-test:')) return createOpenRouter({apiKey: 'synthetic', baseURL: 'http://127.0.0.1:3041/provider/' + settings.ai_models.review.slice(10)}).chat('synthetic');
  return new MockLanguageModelV3({doGenerate: async () => {
-  const response = await fetch('http://127.0.0.1:3041/provider/' + settings.openrouter_model);
+  const response = await fetch('http://127.0.0.1:3041/provider/' + settings.ai_models.review);
   if (!response.ok) throw new APICallError({message: 'Synthetic provider failure', url: 'http://127.0.0.1:3041/provider', requestBodyValues: {}, statusCode: response.status});
   return { content: [{type: 'text', text: 'Synthetic review'}], finishReason: {unified: 'stop', raw: undefined}, usage: {inputTokens: {total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0}, outputTokens: {total: 1, text: 1, reasoning: 0}}, warnings: [] };
  }});
@@ -64,7 +69,8 @@ const server = createServer(async (request, response) => {
   const body = raw ? JSON.parse(raw) : null;
   const url = new URL(request.url, "http://127.0.0.1:3041");
   const send = (value, code = 200) => { response.writeHead(code, { "Content-Type": "application/json" }); response.end(JSON.stringify(value)); };
-  if (investigationRuntime && await handleInvestigationRuntime({request, response, body, url, fixtures, send})) return;
+  const shared = url.pathname.startsWith("/rest/v1/rpc/") || url.pathname === "/rest/v1/financial_evidence_receipts" || ["accounts", "categories", "merchants", "transactions", "effective_transactions", "goals"].includes(url.pathname.split("/").at(-1));
+  if ((investigationRuntime || shared) && await handleInvestigationRuntime({request, response, body, url, fixtures, send})) return;
   if (url.pathname === "/runtime/kill" && request.method === "POST") {
     const interrupted = child; child = null;
     if (process.platform === "win32") execFileSync("taskkill", ["/PID", String(interrupted.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
@@ -72,6 +78,7 @@ const server = createServer(async (request, response) => {
     return send({ interrupted: true });
   }
   if (url.pathname === "/runtime/restart" && request.method === "POST") { child = launch(); return send({ restarted: true }); }
+  if (url.pathname === "/rest/v1/app_logs") return send(null, 201);
   if (url.pathname === "/fixture" && request.method === "POST") {
     const fixture = { ...body, kind: "financial_review", workspace_id: body.workspace, status: "queued", stage: "queued", workflow_run_id: null, dispatched_at: null, created_at: body.created_at ?? new Date().toISOString(), updated_at: new Date().toISOString(), cancel_requested: false,
       attempts: { evidence: 0, provider: 0, save: 0, write: 0, failure: 0, gathering_evidence: 0 }, saves: 0, runs: [] };
@@ -107,7 +114,7 @@ const server = createServer(async (request, response) => {
     if (name === "claim_scheduled_summary") {
       const item = byWorkspace(body.p_workspace_id);
       if (!item || item.claimed) return send(null);
-      item.claimed = true; item.scheduled = true; return send(item.id);
+      item.claimed = true; item.scheduled = true; item.period_start = body.p_period_start; return send(item.id);
     }
     if (name === "start_financial_review") {
       const item = [...fixtures.values()].find(item => item.request === body.p_request_id);
@@ -118,7 +125,6 @@ const server = createServer(async (request, response) => {
     if (!item || item.workspace_id !== body.p_workspace_id) return send({code: "P0002", message: "Synthetic missing job"}, 404);
     if (name === "register_financial_review_run") {
       item.register_attempts = (item.register_attempts ?? 0) + 1;
-      if (item.mode === "import-dispatch-once" && item.register_attempts === 1) return send({code: "XX000", message: "Synthetic dispatch receipt unavailable"}, 503);
       if (!item.runs.includes(body.p_run_id)) item.runs.push(body.p_run_id);
       if (!["queued", "running"].includes(item.status) || item.cancel_requested) return send(false);
       if (!item.workflow_run_id) { item.workflow_run_id = body.p_run_id; item.dispatched_at = new Date().toISOString(); }
@@ -150,11 +156,18 @@ const server = createServer(async (request, response) => {
     }
     const item = byWorkspace(url.searchParams.get("workspace_id")?.slice(3));
     item.settings_attempts = (item.settings_attempts ?? 0) + 1;
-    if (item.mode === "import-settings-once" && item.settings_attempts === 1) return send({code: "XX000", message: "Synthetic settings transport failure"}, 503);
-    return send({ai_data_scopes: item.mode === "permanent" ? [] : ["accounts", "transactions"], timezone: "UTC", openrouter_model: (item.mode === "provider-stop" ? "stop-test:" : "") + item.workspace_id, summary_cadence: item.scheduled ? "weekly" : "none"});
+    return send({ai_data_scopes: item.mode === "permanent" ? [] : ["accounts", "transactions"], timezone: "UTC", ai_models: { review: (item.mode === "provider-stop" ? "stop-test:" : "") + item.workspace_id }, summary_cadence: item.scheduled ? "weekly" : "none"});
   }
   if (url.pathname === "/rest/v1/workspaces") return send({id: url.searchParams.get("id")?.slice(3), display_currency: "EUR"});
-  if (url.pathname === "/rest/v1/imports") return send({ id: byWorkspace(url.searchParams.get("workspace_id")?.slice(3)).import });
+  if (url.pathname === "/rest/v1/imports") {
+    const item = byWorkspace(url.searchParams.get("workspace_id")?.slice(3));
+    return send({ id: item.import, new_rows: item.newRows });
+  }
+  if (url.pathname === "/agent-pass") {
+    const item = byWorkspace(body.workspace);
+    (item.passes ??= []).push(body.importId);
+    return send({});
+  }
   if (url.pathname === "/rest/v1/background_jobs") {
     if (request.method === "POST") return send(null, 201);
     if (!url.searchParams.has("id")) {
@@ -182,13 +195,13 @@ const server = createServer(async (request, response) => {
   }
   if (url.pathname === "/rest/v1/summary_runs") {
     const item = fixtures.get(url.searchParams.get("job_id")?.slice(3));
-    return send(item?.scheduled ? { cadence: "weekly" } : null);
+    return send(item?.scheduled ? { cadence: "weekly", period_start: item.period_start ?? "2026-10-05" } : null);
   }
   return send({error: "Unknown synthetic endpoint"}, 404);
 });
 await new Promise(resolve => server.listen(3041, "127.0.0.1", resolve));
 function launch() {
-const current = spawn(process.execPath, [resolve("node_modules/next/dist/bin/next"), "dev", root, "--webpack", "--port", "3040"], {
+const current = spawn(process.execPath, [resolve("node_modules/next/dist/bin/next"), "dev", root, "--webpack", "--hostname", "127.0.0.1", "--port", "3040"], {
   cwd: root, windowsHide: true, stdio: "inherit", env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:3041", SUPABASE_SERVICE_ROLE_KEY: "synthetic", OPENAI_API_KEY: "synthetic-not-used-by-mock-model", CRON_SECRET: "synthetic-cron", WORKFLOW_TARGET_WORLD: "local", WORKFLOW_LOCAL_DATA_DIR: runtimeData, WORKFLOW_LOCAL_BASE_URL: "http://localhost:3040", PORT: "3040" },
 });
 current.on("exit", code => { if (child === current) { server.close(); process.exitCode = code ?? 1; } });
