@@ -1,4 +1,5 @@
 import { SafeForm } from "@/components/safe-form";
+import { quietAction } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { undoPlanningEventSafely } from "./actions";
 import { planningChange, planningTitle } from "./ui";
@@ -15,25 +16,23 @@ export async function PlanningHistory({ entityType, destination, open, categorie
     .select("id, version").eq("workspace_id", workspace.id).in("id", ids) : { data: [], error: null };
   if (recordError) throw recordError;
   const versions = new Map((records ?? []).map(row => [row.id, row.version]));
-  return <details open={open} className="rounded-xl border border-border bg-card p-5 shadow-sm">
-    <summary className="cursor-pointer font-semibold">{entityType === "assumption" ? "Financial model" : "Spending plan"} history and undo</summary>
-    <p className="mt-2 text-sm text-muted-foreground">Latest 50 changes. Undo restores the previous values when the record still matches this change. Undo newer edits first; later inference or conflicting edits require review.</p>
-    <ul className="mt-3 space-y-3">{(events ?? []).map(event => {
+  if (!events?.length) return null;
+  return <details open={open} className="text-sm">
+    <summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">History</summary>
+    <ul className="mt-2 divide-y divide-border">{events.map(event => {
       const after = event.after as Record<string, string | boolean | null> | null;
       const before = event.before as Record<string, string | boolean | null> | null;
       const value = after ?? before;
       const title = planningTitle(value, categories);
       const change = planningChange(before, after, workspace.locale);
       const version = versions.get(event.entity_id);
-      return <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm">
-        <div><p className="font-medium">{title} · {after?.removed_at ? "Removed" : !before ? "Created" : "Changed"}</p>
-          <p className="text-muted-foreground">{change ? `${change} · ` : ""}{new Date(event.created_at).toLocaleString(workspace.locale, { timeZone: workspace.timezone })}{event.undone ? " · Undone" : ""}</p></div>
+      return <li key={event.id} className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-2">
+        <p>{title} <span className="text-muted-foreground">· {after?.removed_at ? "Removed" : !before ? "Added" : change || "Changed"} · {new Date(event.created_at).toLocaleString(workspace.locale, { timeZone: workspace.timezone, dateStyle: "medium", timeStyle: "short" })}{event.undone ? " · Undone" : ""}</span></p>
         {!event.undone && version !== undefined && <SafeForm action={undoPlanningEventSafely}>
           <input type="hidden" name="eventId" value={event.id} /><input type="hidden" name="version" value={version} /><input type="hidden" name="destination" value={destination} />
-          <button aria-label={`Undo ${title} change`} className="font-medium text-brand hover:underline">Undo</button>
+          <button aria-label={`Undo ${title} change`} className={quietAction}>Undo</button>
         </SafeForm>}
       </li>;
     })}</ul>
-    {!events?.length && <p className="mt-3 text-sm text-muted-foreground">No planning changes recorded yet.</p>}
   </details>;
 }

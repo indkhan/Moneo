@@ -10,9 +10,8 @@ import type { OpenProposal } from "@/lib/ai/open-proposals";
 import { displayFormat } from "@/lib/display-format";
 import { Amount } from "@/components/ui/amount";
 import { CategoryTile, hue } from "@/components/ui/category";
-import { Empty, quietAction, Section } from "@/components/ui/page";
+import { Empty, quietAction, Section, listRow } from "@/components/ui/page";
 
-const row = "-mx-2.5 flex min-h-12 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors hover:bg-muted/70";
 const more = (href: string, label: string) => <Link href={href} aria-label={label} className={quietAction}>All<ChevronRight className="size-3.5" aria-hidden="true" /></Link>;
 
 export function InboxStrip({ count, review, proposals }: { count: number; review: HomeReview | null; proposals: OpenProposal[] | null }) {
@@ -36,7 +35,7 @@ export async function MonthSpending({ data: pending, currency, locale }: { data:
     {data.categories.length ? <ul className="mt-4">{data.categories.map(category => {
       const name = category.id ? data.categoryNames.get(category.id) : null;
       const params = new URLSearchParams({ from: data.thisMonth.from, to: data.thisMonth.to, ...category.id ? { category: category.id } : { category: "none" } });
-      return <li key={category.id ?? "none"}><Link href={`/money/transactions?${params}`} className={row}>
+      return <li key={category.id ?? "none"}><Link href={`/money/transactions?${params}`} className={listRow}>
         <CategoryTile name={name} />
         <span className="min-w-0 flex-1"><span className="flex justify-between gap-3"><span className="truncate font-medium">{name ?? "Uncategorised"}</span><Amount minor={category.spendingMinor} currency={currency} locale={locale} plain /></span>
           <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span className={name ? "hue-fill block h-full rounded-full" : "block h-full rounded-full bg-subtle"} style={{ ...hue(name), width: `${largest > 0n ? Math.max(2, Number(category.spendingMinor * 100n / largest)) : 0}%` }} /></span></span>
@@ -69,7 +68,7 @@ export async function Latest({ db, workspaceId, locale, today }: { db: Db; works
   const rows = data as unknown as LatestRow[], { dayMonth } = displayFormat(locale);
   if (!rows.length) return null;
   return <Section title="Latest" action={more("/money/transactions", "All transactions")}>
-    <ul>{rows.map(item => <li key={item.id}><Link href={`/money/transactions?transaction=${item.id}`} className={row}>
+    <ul>{rows.map(item => <li key={item.id}><Link href={`/money/transactions?transaction=${item.id}`} className={listRow}>
       <CategoryTile name={item.kind === "transfer" ? "Transfer" : item.categories?.name} />
       <span className="min-w-0 flex-1"><span className="block truncate font-medium">{item.merchants?.name ?? item.description ?? "Transaction"}</span>
         <span className="block truncate text-xs text-muted-foreground">{item.posted_on === today ? "Today" : dayMonth(item.posted_on)}{item.status === "pending" ? " · Pending" : ""}</span></span>
@@ -93,7 +92,7 @@ export async function GoalsList({ db, workspaceId, locale }: { db: Db; workspace
       const mine = reservations.filter(item => item.goal_id === goal.id), target = BigInt(goal.target_minor);
       const comparable = mine.every(item => item.accounts?.currency_code === goal.currency_code), saved = mine.reduce((sum, item) => sum + BigInt(item.amount_minor), 0n);
       const share = comparable && target > 0n ? Math.min(100, Number(saved * 100n / target)) : 0;
-      return <li key={goal.id}><Link href="/plan/goals" className={row}>
+      return <li key={goal.id}><Link href="/plan/goals" className={listRow}>
         <GoalRing share={share} />
         <span className="min-w-0 flex-1"><span className="block truncate font-medium">{goal.name}</span>{goal.target_date && <span className="block text-xs text-muted-foreground">{monthYear(goal.target_date)}</span>}</span>
         <span className="text-right">{comparable ? money(saved, goal.currency_code) : "—"}<span className="block text-xs text-muted-foreground">of {money(goal.target_minor, goal.currency_code)}</span></span>
@@ -108,6 +107,3 @@ export function GoalRing({ share, className = "size-8" }: { share: number; class
     {share > 0 && <circle cx="18" cy="18" r="15" fill="none" strokeWidth="4.5" strokeLinecap="round" className="stroke-foreground" strokeDasharray={`${around * share / 100} ${around}`} />}</svg>;
 }
 
-export function Columns({ children }: { children: ReactNode }) {
-  return <div className="grid gap-x-14 gap-y-10 lg:grid-cols-2">{children}</div>;
-}

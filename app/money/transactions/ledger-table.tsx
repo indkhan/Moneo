@@ -89,7 +89,8 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
       <tbody ref={body}>
         {rows.map((row, index) => {
           const heading = headings[index], checked = selected.includes(row.id), category = categoryOf(row), merchant = row.merchant_id ? merchantNames[row.merchant_id] : undefined;
-          const status = [row.kind !== "ordinary" && kindLabel(row.kind), row.status !== "posted" && statusLabel(row.status)].filter(Boolean).join(" · ");
+          const uncategorized = row.kind === "transfer" ? "Transfer" : "Categorize";
+          const status = [row.kind !== "ordinary" && (row.kind !== "transfer" || category) && kindLabel(row.kind), row.status !== "posted" && statusLabel(row.status)].filter(Boolean).join(" · ");
           return <Fragment key={row.id}>
             {heading && <tr><th colSpan={5} scope="rowgroup" className={cn("px-2 pb-1.5 text-left font-normal", index ? "pt-5" : "pt-0")}>
               <span className="flex items-baseline justify-between gap-3 border-b border-border pb-2"><span className="text-[13px] font-medium">{heading.label}</span>{heading.detail && <span className="text-[13px] text-muted-foreground">{heading.detail}</span>}</span>
@@ -99,7 +100,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
               className={cn("group/row cursor-pointer [&>td]:h-14 [&>td]:transition-colors @2xl:[&>td]:h-11", checked || row.id === openId ? "[&>td]:bg-muted" : index === active ? "[&>td]:bg-muted/70" : "hover:[&>td]:bg-muted/60")}>
               <td className="rounded-l-lg pl-2"><label className="relative grid size-8 cursor-pointer place-items-center">
                 <input type="checkbox" aria-label={`Select ${row.description}`} checked={checked} onChange={() => toggle(row.id)} className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0" />
-                <CategoryTile name={category || null} className={cn("size-7 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-foreground [&_svg]:size-3.5", checked ? "hidden" : "[@media(hover:hover)]:group-hover/row:hidden")} />
+                <CategoryTile name={category || (row.kind === "transfer" ? "Transfer" : null)} className={cn("size-7 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-foreground [&_svg]:size-3.5", checked ? "hidden" : "[@media(hover:hover)]:group-hover/row:hidden")} />
                 <span aria-hidden="true" className={cn("size-[18px] place-items-center rounded-[5px] border", checked ? "grid border-foreground bg-foreground text-background" : "hidden border-muted-foreground/60 [@media(hover:hover)]:group-hover/row:grid")}>{checked && <Check className="size-3.5" strokeWidth={3} />}</span>
               </label></td>
               <td className="pr-3"><span className="flex min-w-0 items-baseline gap-2 @max-2xl:flex-wrap @max-2xl:gap-y-0">
@@ -107,7 +108,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
                   <span className={cn("truncate font-medium", merchant && "max-w-full shrink-0")}>{merchant ?? row.description}</span>
                   {merchant && merchant.toLowerCase() !== row.description.trim().toLowerCase() && <span className="hidden truncate text-[13px] text-muted-foreground @3xl:inline">{row.description}</span>}
                 </IntentLink>
-                <span className="truncate text-[12.5px] text-muted-foreground @2xl:hidden">{[dates?.[row.posted_on], category || "No category", status].filter(Boolean).join(" · ")}</span>
+                <span className="truncate text-[12.5px] text-muted-foreground @2xl:hidden">{[dates?.[row.posted_on], category || (row.kind === "transfer" ? "Transfer" : "No category"), status].filter(Boolean).join(" · ")}</span>
                 {dates && <span className="hidden shrink-0 text-[13px] text-muted-foreground @2xl:inline">{dates[row.posted_on]}</span>}
                 {status && <span className="hidden shrink-0 text-[13px] text-muted-foreground @2xl:inline">{status}</span>}
                 {row.review_reasons?.length ? <span className="shrink-0 text-[12.5px] font-medium text-warning">Check</span> : null}
@@ -115,7 +116,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
               </span></td>
               <td className="overflow-hidden"><CategoryPicker value={category || null} options={categories} label={`Category for ${row.description}: ${category || "none"}`} onPick={name => recategorize(row, row.version, name, category)}
                 className={cn("-ml-2 hidden h-8 max-w-full items-center gap-1 rounded-lg px-2 text-[13px] hover:bg-foreground/[0.07] @2xl:inline-flex", category ? "text-muted-foreground hover:text-foreground" : "text-subtle hover:text-foreground")}>
-                <span className="truncate">{category || "Categorize"}</span><ChevronDown className="size-3.5 shrink-0 opacity-0 group-hover/row:opacity-60" aria-hidden="true" /></CategoryPicker></td>
+                <span className="truncate">{category || uncategorized}</span><ChevronDown className="size-3.5 shrink-0 opacity-0 group-hover/row:opacity-60" aria-hidden="true" /></CategoryPicker></td>
               <td className="overflow-hidden"><span className="hidden truncate text-[13px] text-muted-foreground @4xl:block">{accountNames[row.account_id] ?? "Unknown"}</span></td>
               <td className="rounded-r-lg pr-2 text-right font-medium"><Amount minor={row.amount_minor} currency={row.currency_code} locale={locale} className={row.kind === "transfer" ? "text-muted-foreground" : undefined} /></td>
             </tr>

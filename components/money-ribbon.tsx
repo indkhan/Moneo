@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
+import { niceTicks } from "@/lib/chart-scale";
 import { cn } from "@/lib/utils";
 import { displayFormat } from "@/lib/display-format";
 import { formatWholeMoney } from "@/lib/finance/format";
@@ -12,14 +13,6 @@ const NAMES: Record<Key, string> = { cash: "Cash", worth: "Net worth", free: "Fr
 const RANGES = [["1M", 31], ["3M", 92], ["6M", 183], ["1Y", 366]] as const;
 const HEIGHT = 200, DAY = 86400000;
 const time = (date: string) => Date.parse(`${date}T00:00:00Z`);
-
-function niceTicks(low: number, high: number) {
-  const span = high - low || Math.abs(high) || 1, raw = span / 3, power = 10 ** Math.floor(Math.log10(raw));
-  const step = ([1, 2, 2.5, 5, 10].find(factor => factor * power >= raw) ?? 10) * power;
-  const ticks: number[] = [];
-  for (let tick = Math.ceil(low / step) * step; tick <= high; tick += step) ticks.push(tick);
-  return ticks;
-}
 
 function monthMarks(from: number, to: number) {
   const marks: string[] = [];

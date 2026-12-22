@@ -6,7 +6,7 @@ import { IntentLink } from "@/components/intent-link";
 import { RecurringDetection } from "@/components/recurring-detection";
 import { MoneyRibbon } from "@/components/money-ribbon";
 import { Skeleton } from "@/components/skeleton";
-import { Page, Section } from "@/components/ui/page";
+import { Columns, Page, Section } from "@/components/ui/page";
 import { aiConfigured } from "@/lib/ai/configured";
 import { loadReview, loadWaitingCards } from "@/lib/ai/inbox-cards";
 import type { QueryShared } from "@/lib/ai/artifact-data";
@@ -36,7 +36,7 @@ import { HomeGrid } from "./home-grid";
 import { HomeNotices } from "./home-notices";
 import { HomeOrganize } from "./home-organize";
 import { loadInsightEvidence, WeeklyBriefing } from "./insights/panel";
-import { Columns, GoalsList, InboxStrip, Latest, MonthSpending, NextBills } from "./today-sections";
+import { GoalsList, InboxStrip, Latest, MonthSpending, NextBills } from "./today-sections";
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
 const billsShowNoPriceChangeWhenLookupFails = (): Awaited<ReturnType<typeof loadPriceChanges>> => new Map();

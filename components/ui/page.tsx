@@ -31,6 +31,12 @@ export function Section({ title, action, children, className, id }: { title: str
 
 export const quietAction = "inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
 
+export const listRow = "-mx-2.5 flex min-h-12 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors hover:bg-muted/70";
+
+export function Columns({ children }: { children: ReactNode }) {
+  return <div className="grid gap-x-14 gap-y-10 lg:grid-cols-2">{children}</div>;
+}
+
 export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-input px-5 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><p>{children}</p>{action}</div>;
 }

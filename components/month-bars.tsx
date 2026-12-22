@@ -7,7 +7,7 @@ import { formatMoney } from "@/lib/finance/format";
 
 export type MonthBar = { key: string; label: string; name: string; inMinor: string; outMinor: string; href: string; selected: boolean };
 
-export function MonthBars({ months, totals, currency, locale }: { months: MonthBar[]; totals: { in: string; out: string; name: string }; currency: string; locale: string }) {
+export function MonthBars({ months, totals, currency, locale, note }: { months: MonthBar[]; totals: { in: string; out: string; name: string }; currency: string; locale: string; note?: string }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const most = Math.max(1, ...months.flatMap(month => [Number(month.inMinor), Number(month.outMinor)]));
   const month = months.find(item => item.key === hovered), any = months.some(item => item.selected);
@@ -16,7 +16,8 @@ export function MonthBars({ months, totals, currency, locale }: { months: MonthB
   return <section aria-label="Money in and out" className="@container">
     <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4"><div><p className="text-[13px] text-muted-foreground">{shown.name}</p>
       <dl className="mt-1.5 flex gap-8"><div><dt className="sr-only">Out</dt><dd className="display-figure text-2xl">−{formatMoney(shown.out, currency, locale)}</dd></div>
-        <div><dt className="sr-only">In</dt><dd className="display-figure text-2xl text-success">+{formatMoney(shown.in, currency, locale)}</dd></div></dl></div>
+        <div><dt className="sr-only">In</dt><dd className="display-figure text-2xl text-success">+{formatMoney(shown.in, currency, locale)}</dd></div></dl>
+      {note && <p className="mt-2 text-[13px] text-muted-foreground">{month ? "\u00a0" : note}</p>}</div>
     <ol className="flex min-w-0 flex-1 items-end justify-end gap-1" onPointerLeave={() => setHovered(null)}>{months.map(item => <li key={item.key} className="max-w-12 flex-1">
       <Link href={item.href} scroll={false} aria-label={`${item.name}: ${formatMoney(item.outMinor, currency, locale)} out, ${formatMoney(item.inMinor, currency, locale)} in`} aria-current={item.selected ? "true" : undefined}
         onPointerEnter={() => setHovered(item.key)} onFocus={() => setHovered(item.key)} onBlur={() => setHovered(null)}

@@ -118,7 +118,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
       return { label: groupLabel(key), ...(summary ? { detail: `${summary.count} ${summary.count === 1 ? "transaction" : "transactions"} · ${totalsText(summary.totals)}` } : {}) };
     }
     if (!byDay || previous?.posted_on === row.posted_on) return null;
-    const detail = cutDays.has(row.posted_on) ? "" : totalsText(dayTotals(row.posted_on));
+    const detail = cutDays.has(row.posted_on) || rows[index + 1]?.posted_on !== row.posted_on ? "" : totalsText(dayTotals(row.posted_on));
     return { label: row.posted_on === today ? "Today" : row.posted_on === yesterday ? "Yesterday" : `${date(row.posted_on, { weekday: "short" })} ${shortDate(row.posted_on)}`, ...(detail ? { detail } : {}) };
   });
   const partialGroups = Boolean(grouped?.data && count !== null && count > grouped.data.length);

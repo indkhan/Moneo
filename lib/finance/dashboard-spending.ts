@@ -13,7 +13,7 @@ const min = (a: string, b: string) => a < b ? a : b;
 const MONTHS = 6;
 const ROW_LIMIT = 50_000;
 
-function total(rows: SpendingRow[], rates: ExpenditureRate[], currencyCode: string, from: string, to: string): Total {
+export function periodTotal(rows: SpendingRow[], rates: ExpenditureRate[], currencyCode: string, from: string, to: string): Total {
   const report = reportExpenditure(rows.map(expenditurePosting), rates, { view: "base", currencyCode, from, to });
   return { incomeMinor: BigInt(report.availableTotals.incomeMinor), spendingMinor: BigInt(report.availableTotals.spendingMinor), partial: report.status === "incomplete" };
 }
@@ -22,13 +22,13 @@ export function summarizeSpending(rows: SpendingRow[], rates: ExpenditureRate[],
   const [year = NaN, month = NaN, date = NaN] = today.split("-").map(Number);
   const monthTotal = (offset: number) => {
     const from = day(year, month - 1 - offset, 1), to = min(day(year, month - offset, 0), today);
-    return { month: from.slice(0, 7), from, to, ...total(rows, rates, currencyCode, from, to) };
+    return { month: from.slice(0, 7), from, to, ...periodTotal(rows, rates, currencyCode, from, to) };
   };
   const earlier = Array.from({ length: MONTHS - 1 }, (_, index) => monthTotal(MONTHS - 1 - index));
   const thisMonth = monthTotal(0);
   const trend = [...earlier, thisMonth];
   const lastFrom = day(year, month - 2, 1), lastTo = min(day(year, month - 2, date), day(year, month - 1, 0));
-  const lastMonthToDate = { from: lastFrom, to: lastTo, ...total(rows, rates, currencyCode, lastFrom, lastTo) };
+  const lastMonthToDate = { from: lastFrom, to: lastTo, ...periodTotal(rows, rates, currencyCode, lastFrom, lastTo) };
   const top = (key: "category_id" | "merchant_id", from: string, to: string, metric: "spendingMinor" | "incomeMinor" = "spendingMinor") => {
     const current = rows.filter(row => row.posted_on >= from && row.posted_on <= to);
     const groups = new Map<string | null, SpendingRow[]>();
@@ -36,7 +36,7 @@ export function summarizeSpending(rows: SpendingRow[], rates: ExpenditureRate[],
       const group = groups.get(row[key]);
       if (group) group.push(row); else groups.set(row[key], [row]);
     }
-    return [...groups].map(([id, subset]) => ({ id, ...total(subset, rates, currencyCode, from, to) }))
+    return [...groups].map(([id, subset]) => ({ id, ...periodTotal(subset, rates, currencyCode, from, to) }))
       .filter(group => group[metric] > 0n)
       .sort((a, b) => a[metric] === b[metric] ? 0 : a[metric] < b[metric] ? 1 : -1)
       .slice(0, 5);
@@ -49,18 +49,22 @@ export function summarizeSpending(rows: SpendingRow[], rates: ExpenditureRate[],
   return { currencyCode, trend, thisMonth, lastMonthToDate, months, categories, merchants };
 }
 
-export const loadHomeSpending = cache(async (db: Db, workspaceId: string, currencyCode: string, today: string) => {
-  const [year = NaN, month = NaN] = today.split("-").map(Number);
-  const from = day(year, month - MONTHS, 1);
+export async function loadSpendingRows(db: Db, workspaceId: string, currencyCode: string, from: string, to: string) {
   async function loadRows() {
     const rows = await allPages<SpendingRow>((start, end, count) => db.from("effective_transactions")
       .select("id, parent_transaction_id, account_id, posted_on, version, amount_minor::text, currency_code, status, kind, review_reasons, category_id, merchant_id, person_id", count ? { count } : undefined)
-      .eq("workspace_id", workspaceId).gte("posted_on", from).lte("posted_on", today).order("id").range(start, end), 1000);
-    if (rows.length > ROW_LIMIT) throw new Error("Spending history exceeds the Home summary limit");
+      .eq("workspace_id", workspaceId).gte("posted_on", from).lte("posted_on", to).order("id").range(start, end), 1000);
+    if (rows.length > ROW_LIMIT) throw new Error("Spending history exceeds the summary limit");
     return rows;
   }
-  const [rows, rates, loans] = await Promise.all([loadRows(), loadExpenditureRates(db, workspaceId, { currencyCode, from, to: today }), loadLoanPayoutIds(db, workspaceId)]);
-  const summary = summarizeSpending(rows.map(row => loans.has(row.parent_transaction_id ?? row.id) ? { ...row, kind: "transfer" } : row), rates, currencyCode, today);
+  const [rows, rates, loans] = await Promise.all([loadRows(), loadExpenditureRates(db, workspaceId, { currencyCode, from, to }), loadLoanPayoutIds(db, workspaceId)]);
+  return { rows: rows.map(row => loans.has(row.parent_transaction_id ?? row.id) ? { ...row, kind: "transfer" } : row), rates };
+}
+
+export const loadHomeSpending = cache(async (db: Db, workspaceId: string, currencyCode: string, today: string) => {
+  const [year = NaN, month = NaN] = today.split("-").map(Number);
+  const { rows, rates } = await loadSpendingRows(db, workspaceId, currencyCode, day(year, month - MONTHS, 1), today);
+  const summary = summarizeSpending(rows, rates, currencyCode, today);
   async function names(table: "categories" | "merchants", groups: { id: string | null }[]) {
     const ids = groups.flatMap(group => group.id ? [group.id] : []);
     if (!ids.length) return new Map<string, string>();
