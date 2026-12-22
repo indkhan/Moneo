@@ -9,7 +9,7 @@ import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { decideProposals } from "@/lib/ai/agent-apply";
 import { readableError } from "@/lib/readable-error";
 import { decideCurrentSeries, recurringCardDetails } from "@/lib/ai/recurring-proposals";
-import { createSchedule, editSchedule, removeSchedule, scheduleFields, type ScheduleFields } from "@/lib/recurring/schedules";
+import { scheduleFields, type ScheduleFields } from "@/lib/recurring/schedules";
 
 export type ActionState = { error?: string; done?: number };
 
@@ -81,24 +81,6 @@ export async function confirmRecurringCard(_: ActionState, form: FormData) {
     const [outcome] = await decideProposals(await requireWorkspace(), [uuid.parse(form.get("proposalId"))], "accept", { recurring: changesFrom(form, currency.parse(form.get("currencyCode"))) });
     if (outcome?.error) throw new Error(outcome.error);
   }, form.get("deferRefresh") === "1");
-}
-
-export async function addSchedule(_: ActionState, form: FormData) {
-  return run(async () => {
-    const context = await requireWorkspace();
-    const accountId = uuid.parse(form.get("accountId"));
-    const { data: account } = await context.supabase.from("accounts").select("currency_code").eq("workspace_id", context.workspace.id).eq("id", accountId).maybeSingle();
-    if (!account) throw new Error("Account not found");
-    await createSchedule(context, accountId, fieldsFrom(form, account.currency_code));
-  });
-}
-export async function updateSchedule(_: ActionState, form: FormData) {
-  return run(async () => {
-    await editSchedule(await requireWorkspace(), uuid.parse(form.get("assumptionId")), changesFrom(form, currency.parse(form.get("currencyCode"))), crypto.randomUUID());
-  });
-}
-export async function deleteSchedule(_: ActionState, form: FormData) {
-  return run(async () => { await removeSchedule(await requireWorkspace(), uuid.parse(form.get("assumptionId")), crypto.randomUUID()); });
 }
 
 const versionedId = z.string().transform(value => {

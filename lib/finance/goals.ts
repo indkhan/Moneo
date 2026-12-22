@@ -16,3 +16,8 @@ export function goalContributionProjection(goal: { targetMinor: bigint; savedMin
   const completionDate = contributions <= 2400n ? monthDate(first + Number(contributions) - 1) : null;
   return { remainingMinor, completionDate, contributions };
 }
+
+export function goalProgress(goal: { target_minor: string; recorded_saved_minor: string | null }, reservedMinor: bigint | null) {
+  const target = BigInt(goal.target_minor), saved = goal.recorded_saved_minor !== null ? BigInt(goal.recorded_saved_minor) : reservedMinor;
+  return { savedMinor: saved, share: saved === null || saved <= 0n || target <= 0n ? 0 : saved >= target ? 100 : Number(saved * 100n / target) };
+}

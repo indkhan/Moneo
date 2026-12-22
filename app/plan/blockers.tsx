@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { outlineButton } from "@/components/form-styles";
 import { missingInputAccount } from "@/lib/finance/calculations";
 import { describeMissingInputs } from "@/lib/finance/format";
 
@@ -24,9 +25,9 @@ function generalFix(key: string) {
   if (key === "accounts") return { action: "Add account", href: "/money/accounts" };
   if (/^(rate|currency|fx):/.test(key)) return RATES;
   if (/^(valuation|debt):/.test(key)) return WEALTH;
-  if (key.startsWith("occurrence:")) return { action: "Review recurring", href: "/money/recurring" };
+  if (key.startsWith("occurrence:")) return { action: "Review bills", href: "/money/recurring" };
   if (key.includes("spending account")) return { action: "Open forecast settings", href: "#forecast-preferences" };
-  return { action: "Review inputs", href: "#financial-model" };
+  return { action: "Review bills", href: "/money/recurring" };
 }
 
 export function forecastBlockers(keys: string[], accounts: { id: string }[], names: Map<string, string>): Blocker[] {
@@ -48,10 +49,9 @@ export function forecastBlockers(keys: string[], accounts: { id: string }[], nam
 }
 
 export function ForecastBlockers({ blockers, unavailable }: { blockers: Blocker[]; unavailable: boolean }) {
-  return <div role={unavailable ? "alert" : undefined} className="space-y-2 rounded-lg bg-muted/60 p-4 text-sm">
-    <p className="font-medium">{unavailable ? "Forecast unavailable" : "Left out of this forecast"}</p>
-    <p className="text-muted-foreground">{unavailable ? "Fix these to see where your cash is heading. This is not a zero balance." : "Their balances and scheduled money are not counted until you fix these."}</p>
-    <ul className="divide-y divide-border">{blockers.map(blocker => <li key={blocker.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-      <span>{blocker.text}</span><Link href={blocker.href} className="inline-flex min-h-11 items-center font-medium text-brand underline">{blocker.action}</Link></li>)}</ul>
-  </div>;
+  return <section aria-label="Missing" role={unavailable ? "alert" : undefined} className="text-sm">
+    {unavailable && <h2 className="mb-1 text-[15px] font-semibold">The forecast needs a few things first</h2>}
+    <ul className="divide-y divide-border">{blockers.map(blocker => <li key={blocker.key} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+      <span>{blocker.text}</span><Link href={blocker.href} className={outlineButton}>{blocker.action}</Link></li>)}</ul>
+  </section>;
 }

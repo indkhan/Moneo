@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SafeForm } from "@/components/safe-form";
+import { DirectionToggle } from "@/components/ui/direction";
 import { createManualTransactionSafely } from "./actions";
 import { control, fieldLabel, primaryButton } from "@/components/form-styles";
 
@@ -14,9 +15,7 @@ export function ManualTransactionForm({ accounts, categories, today, requestId }
   const currency = accounts.find(account => account.id === accountId)?.currency_code;
   return <SafeForm action={createManualTransactionSafely} className="grid grid-cols-2 gap-x-3 gap-y-4">
     <input type="hidden" name="requestId" value={requestId} />
-    <fieldset className="col-span-2 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"><legend className="sr-only">Direction</legend>
-      {[["out", "Money out"], ["in", "Money in"]].map(([value, label]) => <label key={value} className="relative grid h-9 cursor-pointer place-items-center rounded-md text-sm text-muted-foreground has-checked:bg-card has-checked:font-medium has-checked:text-foreground has-checked:shadow-sm has-focus-visible:outline-2"><input type="radio" name="direction" value={value} defaultChecked={value === "out"} className="absolute inset-0 cursor-pointer opacity-0" />{label}</label>)}
-    </fieldset>
+    <DirectionToggle className="col-span-2" />
     <label className={`${fieldLabel} col-span-2`}>Amount ({currency})<input name="amount" required maxLength={30} inputMode="decimal" placeholder="0.00" autoFocus className="h-14 w-full rounded-lg border border-input bg-card px-3 text-2xl font-semibold text-foreground" /></label>
     <label className={`${fieldLabel} col-span-2`}>Description<input name="description" required maxLength={500} className={field} /></label>
     <label className={fieldLabel}>Category<select name="categoryId" className={field}><option value="">None</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>

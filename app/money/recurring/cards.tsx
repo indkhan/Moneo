@@ -9,7 +9,7 @@ import { decisionBody, decisionCard, evidenceLink, evidenceSummary } from "@/com
 import { decideAgentProposals } from "@/lib/ai/agent-actions";
 import { displayFormat } from "@/lib/display-format";
 import { confirmRecurringCard, loadRecurringCards } from "./actions";
-import { ScheduleDialog } from "./forms";
+import { ConfirmSchedule } from "./forms";
 
 type Card = { id: string; title: string; detail: string; conflict_key?: string };
 type Loaded = Awaited<ReturnType<typeof loadRecurringCards>>;
@@ -74,7 +74,7 @@ function RecurringCard({ card, loaded, locale, deferRefresh, onDecided, onNaviga
     {error && <p role="alert" className="order-last basis-full text-danger">{error}</p>}
     {outcome ? <p role="status" className="text-muted-foreground">{outcome === "saved" ? <>Saved. <Link href="/money/recurring" onClick={onNavigate} className="underline">Open bills</Link></> : price ? "Kept" : "Dismissed"}</p>
       : <div className="flex flex-wrap items-center gap-2">
-        {details ? <ScheduleDialog title={price ? `Update ${details.name}` : details.name} trigger={price ? "Update" : "Yes"} triggerClassName={primaryButton}
+        {details ? <ConfirmSchedule title={price ? `Update ${details.name}` : details.name} trigger={price ? "Update" : "Yes"} triggerClassName={primaryButton}
           submitLabel={price ? "Save" : "Confirm"} action={confirmRecurringCard} hidden={{ proposalId: card.id, ...(deferRefresh ? { deferRefresh: "1" } : {}) }} categories={loaded?.categories ?? []}
           defaults={details} onDone={() => { setOutcome("saved"); onDecided?.(card.id); }} />
           : <button type="button" disabled className={primaryButton}>{price ? "Update" : "Yes"}</button>}

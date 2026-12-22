@@ -10,6 +10,8 @@ import type { OpenProposal } from "@/lib/ai/open-proposals";
 import { displayFormat } from "@/lib/display-format";
 import { Amount } from "@/components/ui/amount";
 import { CategoryTile, hue } from "@/components/ui/category";
+import { Ring } from "@/components/ui/ring";
+import { goalProgress } from "@/lib/finance/goals";
 import { Empty, quietAction, Section, listRow } from "@/components/ui/page";
 
 const more = (href: string, label: string) => <Link href={href} aria-label={label} className={quietAction}>All<ChevronRight className="size-3.5" aria-hidden="true" /></Link>;
@@ -79,7 +81,7 @@ export async function Latest({ db, workspaceId, locale, today }: { db: Db; works
 
 export async function GoalsList({ db, workspaceId, locale }: { db: Db; workspaceId: string; locale: string }) {
   const [goals, allocations] = await Promise.all([
-    db.from("goals").select("id, name, target_minor::text, currency_code, target_date").eq("workspace_id", workspaceId).eq("status", "active").order("priority").limit(6),
+    db.from("goals").select("id, name, target_minor::text, currency_code, target_date, recorded_saved_minor::text").eq("workspace_id", workspaceId).eq("status", "active").order("priority").limit(6),
     db.from("goal_allocations").select("goal_id, amount_minor::text, accounts(currency_code)").eq("workspace_id", workspaceId),
   ]);
   if (goals.error) throw goals.error;
@@ -88,22 +90,14 @@ export async function GoalsList({ db, workspaceId, locale }: { db: Db; workspace
   const { money, monthYear } = displayFormat(locale);
   const reservations = allocations.data as unknown as { goal_id: string; amount_minor: string; accounts: { currency_code: string } | null }[];
   return <Section title="Goals" action={more("/plan/goals", "All goals")}>
-    <ul>{(goals.data as unknown as { id: string; name: string; target_minor: string; currency_code: string; target_date: string | null }[]).map(goal => {
-      const mine = reservations.filter(item => item.goal_id === goal.id), target = BigInt(goal.target_minor);
-      const comparable = mine.every(item => item.accounts?.currency_code === goal.currency_code), saved = mine.reduce((sum, item) => sum + BigInt(item.amount_minor), 0n);
-      const share = comparable && target > 0n ? Math.min(100, Number(saved * 100n / target)) : 0;
+    <ul>{(goals.data as unknown as { id: string; name: string; target_minor: string; currency_code: string; target_date: string | null; recorded_saved_minor: string | null }[]).map(goal => {
+      const mine = reservations.filter(item => item.goal_id === goal.id), comparable = mine.every(item => item.accounts?.currency_code === goal.currency_code);
+      const { savedMinor, share } = goalProgress(goal, comparable ? mine.reduce((sum, item) => sum + BigInt(item.amount_minor), 0n) : null);
       return <li key={goal.id}><Link href="/plan/goals" className={listRow}>
-        <GoalRing share={share} />
+        <Ring share={share} />
         <span className="min-w-0 flex-1"><span className="block truncate font-medium">{goal.name}</span>{goal.target_date && <span className="block text-xs text-muted-foreground">{monthYear(goal.target_date)}</span>}</span>
-        <span className="text-right">{comparable ? money(saved, goal.currency_code) : "—"}<span className="block text-xs text-muted-foreground">of {money(goal.target_minor, goal.currency_code)}</span></span>
+        <span className="text-right">{savedMinor === null ? "—" : money(savedMinor, goal.currency_code)}<span className="block text-xs text-muted-foreground">of {money(goal.target_minor, goal.currency_code)}</span></span>
       </Link></li>;
     })}</ul>
   </Section>;
 }
-
-export function GoalRing({ share, className = "size-8" }: { share: number; className?: string }) {
-  const around = 2 * Math.PI * 15;
-  return <svg aria-hidden="true" viewBox="0 0 36 36" className={`shrink-0 -rotate-90 ${className}`}><circle cx="18" cy="18" r="15" fill="none" strokeWidth="4.5" className="stroke-muted" />
-    {share > 0 && <circle cx="18" cy="18" r="15" fill="none" strokeWidth="4.5" strokeLinecap="round" className="stroke-foreground" strokeDasharray={`${around * share / 100} ${around}`} />}</svg>;
-}
-
