@@ -6,6 +6,8 @@ import Link from "next/link";
 import { decideAgentProposals } from "@/lib/ai/agent-actions";
 import { loadIouProposal, type ChatProposal } from "@/lib/ai/iou-actions";
 import { displayFormat } from "@/lib/display-format";
+import { control, outlineButton, primaryButton } from "@/components/form-styles";
+import { decisionBody, decisionCard, evidenceLink, evidenceSummary } from "@/components/ui/decision";
 import { TradeCard } from "@/components/trade-card";
 
 const cardKeepsItsAcceptedStateWhenReloadFails = () => undefined;
@@ -57,25 +59,26 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
     : shared ? <>Split. {proposal.result?.href && <Link href={proposal.result.href} className="underline">Open transaction</Link>}</>
     : organize ? <>Labelled. <Link href="/money/organize" className="underline">See it in the AI organizer</Link></>
     : <>Added. <Link href="/money/wealth" className="underline">See it in Wealth</Link></>;
-  return <section aria-label={transaction ? "Transaction proposal" : balance ? "Balance proposal" : recurring ? "Recurring proposal" : own ? "Own account proposal" : shared ? "Shared split proposal" : organize ? "Organize proposal" : cashWithdrawal ? "Cash withdrawal proposal" : "Loan proposal"} className="my-3 rounded-xl border border-ai-border bg-ai-soft p-4">
+  return <section aria-label={transaction ? "Transaction proposal" : balance ? "Balance proposal" : recurring ? "Recurring proposal" : own ? "Own account proposal" : shared ? "Shared split proposal" : organize ? "Organize proposal" : cashWithdrawal ? "Cash withdrawal proposal" : "Loan proposal"} className={decisionCard}>
+    <div className={decisionBody}><div className="min-w-56 flex-1">
     <p className="font-medium">{proposal.title}</p>
-    {proposal.detail && <p className="mt-1 text-sm text-muted-foreground">{proposal.detail}</p>}
-    {open && !!proposal.transactions?.length && <details className="mt-2 text-sm">
-      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Show the {proposal.transactions.length === 1 ? "transaction" : `${proposal.transactions.length} transactions`}</summary>
-      <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-background">{proposal.transactions.map(row => <li key={row.id}>
-        <Link href={`/money/transactions?transaction=${row.id}`} className="flex items-baseline gap-3 px-3 py-2 hover:bg-muted">
-          <span className="shrink-0 font-mono text-xs text-muted-foreground">{date(row.date)}</span><span className="min-w-0 flex-1 truncate">{row.description}</span>
-          <span className="shrink-0 font-mono">{money(row.amountMinor, row.currency)}</span></Link></li>)}</ul>
+    {proposal.detail && <p className="mt-0.5 text-pretty text-muted-foreground">{proposal.detail}</p>}
+    {open && !!proposal.transactions?.length && <details>
+      <summary className={evidenceSummary}>{proposal.transactions.length === 1 ? "Transaction" : `${proposal.transactions.length} transactions`}</summary>
+      <ul className="mt-1">{proposal.transactions.map(row => <li key={row.id}>
+        <Link href={`/money/transactions?transaction=${row.id}`} className={evidenceLink}><span className="w-24 shrink-0">{date(row.date)}</span><span className="min-w-0 flex-1 truncate">{row.description}</span><span>{money(row.amountMinor, row.currency)}</span></Link></li>)}</ul>
     </details>}
-    {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
-    {open ? <div className="mt-3 flex flex-wrap items-center gap-2">
+    </div>
+    {error && <p role="alert" className="order-last basis-full text-danger">{error}</p>}
+    {open ? <div className="flex flex-wrap items-center gap-2">
       {(transaction || (cashWithdrawal && (proposal.accounts?.length ?? 0) > 1)) && proposal.accounts && <label className="flex w-full min-w-0 items-center gap-2 text-sm sm:w-auto"><span className="text-muted-foreground">{cashWithdrawal ? "To" : "From"}</span>
-        <select value={chosen} onChange={event => { setAccount(event.target.value); onAccount?.(id, event.target.value || undefined); }} disabled={pending} className="min-h-9 w-full min-w-0 flex-1 truncate rounded-lg border border-border bg-background px-2 text-sm sm:w-auto sm:max-w-64">
+        <select value={chosen} onChange={event => { setAccount(event.target.value); onAccount?.(id, event.target.value || undefined); }} disabled={pending} className={`${control} w-full flex-1 truncate sm:w-auto sm:max-w-48`}>
           {!chosen && <option value="">{createsCash ? "New Cash account" : "Choose an account"}</option>}
           {proposal.accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>}
-      <button type="button" aria-label={named(own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add")} disabled={pending || needsChoice} onClick={() => decide("accept")} className="min-h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{proposal.conflict_key?.startsWith("recurring_new:") ? "Yes, recurring" : recurring ? "Confirm" : own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label rows" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add"}</button>
-      <button type="button" aria-label={named(own ? "Not mine" : "Dismiss")} disabled={pending} onClick={() => decide("reject")} className="min-h-9 rounded-lg border border-border px-4 text-sm hover:bg-muted disabled:opacity-50">{proposal.conflict_key?.startsWith("recurring_new:") ? "Not recurring" : proposal.conflict_key?.startsWith("recurring_price:") ? "Keep old amount" : own ? "Not mine" : "Dismiss"}</button>
-    </div> : <p role="status" className="mt-2 text-sm">{proposal.status === "accepted" ? done : recurring ? "Dismissed. It won’t be suggested again." : "Dismissed. Nothing was changed."}</p>}
+      <button type="button" aria-label={named(own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add")} disabled={pending || needsChoice} onClick={() => decide("accept")} className={primaryButton}>{proposal.conflict_key?.startsWith("recurring_new:") ? "Yes, recurring" : recurring ? "Confirm" : own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label rows" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add"}</button>
+      <button type="button" aria-label={named(own ? "Not mine" : "Dismiss")} disabled={pending} onClick={() => decide("reject")} className={outlineButton}>{proposal.conflict_key?.startsWith("recurring_new:") ? "Not recurring" : proposal.conflict_key?.startsWith("recurring_price:") ? "Keep old amount" : own ? "Not mine" : "Dismiss"}</button>
+    </div> : <p role="status" className="text-muted-foreground">{proposal.status === "accepted" ? done : "Dismissed"}</p>}
+    </div>
   </section>;
 }

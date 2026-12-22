@@ -1,29 +1,37 @@
+import { Bookmark, Check, ListFilter, Plus, X } from "lucide-react";
 import Link from "next/link";
-import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { z } from "zod";
+import { DetailsMenu } from "@/components/details-menu";
+import { primaryButton } from "@/components/form-styles";
+import { Drawer } from "@/components/ui/drawer";
+import { inspectorPanel } from "@/components/ui/inspector";
+import { Empty, Page, PageHeader } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
-import { formatMoney } from "@/lib/finance/format";
 import { calendarDate } from "@/lib/finance/calendar";
-import { EditingHistory, RestoreManualEntry } from "./editing-history";
-import { DEFAULT_SORT, SORT_ORDER, parseTransactionParams, toQueryParams, toggleSort, type ParsedTransactionParams, type TransactionGroup } from "./filters";
-import { invalidStoredViewScope, parseStoredFilters, parseViewId, savedViewToParams } from "../views/validate";
+import { formatMoney } from "@/lib/finance/format";
 import { SavedViewsPanel } from "../views/panel";
-import { PhoneCollapse } from "@/components/phone-collapse";
-import { FilterBar } from "./filter-bar";
-import { ManualTransactionForm } from "./manual-form";
-import { LedgerTable, type LedgerRow } from "./ledger-table";
+import { invalidStoredViewScope, parseStoredFilters, parseViewId, savedViewToParams } from "../views/validate";
 import { TransactionDrawer } from "./drawer";
+import { EditingHistory, RestoreManualEntry } from "./editing-history";
+import { barButton, FilterBar } from "./filter-bar";
+import { DEFAULT_SORT, SORT_ORDER, parseTransactionParams, toQueryParams, type ParsedTransactionParams, type TransactionGroup, type TransactionSort } from "./filters";
+import { LedgerFlow } from "./flow";
+import { groupKey, orderByGroup, summarizeGroups } from "./grouping";
 import { kindLabel, statusLabel } from "./labels";
-import { summarizeGroups, orderByGroup } from "./grouping";
-import { ledgerTable, scopeLedger } from "./scope";
+import { LedgerTable, type LedgerHeading, type LedgerRow } from "./ledger-table";
+import { ManualTransactionForm } from "./manual-form";
 import { LedgerPagination } from "./pagination";
+import { ledgerTable, scopeLedger } from "./scope";
 
 export const metadata = { title: "Transactions" };
 
 const PAGE_SIZE = 50;
 const GROUP_SCAN_LIMIT = 1000;
-const GROUPS: { value: TransactionGroup | ""; label: string }[] = [{ value: "", label: "None" }, { value: "category", label: "Category" }, { value: "merchant", label: "Merchant" }, { value: "month", label: "Month" }];
+const GROUPS: { value: TransactionGroup | ""; label: string }[] = [{ value: "", label: "Day" }, { value: "month", label: "Month" }, { value: "category", label: "Category" }, { value: "merchant", label: "Merchant" }];
+const SORTS: { value: TransactionSort; label: string }[] = [{ value: "date-desc", label: "Newest" }, { value: "date-asc", label: "Oldest" }, { value: "amount-desc", label: "Most in" }, { value: "amount-asc", label: "Most out" }];
+const menuItem = "flex h-9 items-center justify-between gap-6 rounded-lg px-2 text-[13.5px] hover:bg-muted lg:h-8";
 
 export default async function TransactionsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
@@ -36,7 +44,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const loadLedger = (filters: ParsedTransactionParams) => {
     const table = ledgerTable(filters);
     const { column, ascending } = SORT_ORDER[filters.sort];
-    const query = scopeLedger(supabase.from(table).select("id, version, posted_on, description, amount_minor::text, currency_code, status, kind, account_id, category_id, merchant_id, tags, event_name, review_reasons", { count: "exact" })
+    const query = scopeLedger(supabase.from(table).select("id, version, posted_on, description, amount_minor::text, currency_code, status, kind, note, account_id, category_id, merchant_id, tags, event_name, review_reasons", { count: "exact" })
       .eq("workspace_id", workspace.id), filters).order(column, { ascending }).order("id", { ascending });
     const offset = ((filters.page ?? 1) - 1) * PAGE_SIZE;
     return Promise.all([
@@ -55,26 +63,22 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   ]);
   const activeView = viewRow ? { id: viewRow.id as string, name: viewRow.name as string } : null;
   const viewRows = (savedViews ?? []).map(view => ({ id: view.id, name: view.name, created_at: view.created_at, version: view.version }));
-  const activeCount = (accounts ?? []).filter(account => !account.archived_at).length;
-  const header = (count?: number | null) => <header className="flex flex-wrap items-end justify-between gap-4">
-    <div className="flex flex-col gap-1"><p className="eyebrow">{count != null ? `${count.toLocaleString(workspace.locale)} ${count === 1 ? "transaction" : "transactions"} · ` : ""}{activeCount} {activeCount === 1 ? "account" : "accounts"}</p><h1 className="page-title">Transactions</h1></div>
-    <div className="flex flex-wrap gap-2 text-[13px]">
-      <Link href="/import" className="inline-flex h-11 items-center rounded-xl border border-input px-4 hover:bg-muted max-md:hidden">Import CSV / Excel</Link>
-      <a href="?add=1#add-transaction" className="inline-flex h-11 items-center rounded-xl bg-primary px-4 font-medium text-primary-foreground hover:opacity-90">Add transaction</a>
-    </div>
-  </header>;
+  const activeAccounts = (accounts ?? []).filter(account => !account.archived_at);
+  const today = calendarDate(new Date(), workspace.timezone);
+  const header = <PageHeader path="/money/transactions" actions={<Drawer trigger={<><Plus className="size-4" aria-hidden="true" />Add</>} triggerLabel="Add transaction" triggerClassName={primaryButton} title="Add transaction" hash="add-transaction" initiallyOpen={params.add === "1"}>
+    {activeAccounts.length ? <ManualTransactionForm accounts={activeAccounts} categories={categories ?? []} today={today} requestId={crypto.randomUUID()} /> : <Empty action={<Link className="underline" href="/money/accounts#add-account">Add an account</Link>}>A transaction needs an account.</Empty>}
+  </Drawer>} />;
 
   const scopeError = viewRow ? invalidStoredViewScope(viewRow.filters as unknown) : null;
   if (scopeError && activeView) {
-    return <main className="mx-auto w-full max-w-[1400px] space-y-6 px-4 py-6 text-foreground sm:px-8 lg:py-8">
-      {header()}
-      <section aria-label="Invalid saved view" className="rounded-xl border border-border bg-card p-6">
+    return <Page>
+      {header}
+      <section aria-label="Invalid saved view" className="max-w-xl space-y-4">
         <p role="alert" className="text-sm text-danger">{scopeError}</p>
-        <p className="mt-2 text-sm text-muted-foreground">Set the tag and spending group with normal filters, save a corrected view, then delete this broken view below.</p>
-        <Link className="mt-3 inline-block underline" href="/money/transactions">Back to normal filters</Link>
+        <p className="text-sm text-muted-foreground">Set the filters again, save a corrected view, then delete this broken view. <Link className="underline" href="/money/transactions">Open transactions</Link></p>
+        <SavedViewsPanel views={viewRows} activeViewId={activeView.id} saveDefaults={{}} disableSave />
       </section>
-      <SavedViewsPanel views={viewRows} activeViewId={activeView.id} activeViewName={activeView.name} saveDefaults={{}} disableSave />
-    </main>;
+    </Page>;
   }
 
   let filters: ParsedTransactionParams = urlFilters;
@@ -85,19 +89,39 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const [{ data, error, count }, grouped] = await (urlLedger ?? loadLedger(filters));
   if (grouped?.error) throw grouped.error;
   const pageRows = (data ?? []) as LedgerRow[];
-  const pageCount = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
+  const page = filters.page ?? 1, pageCount = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
 
   const accountNames = Object.fromEntries((accounts ?? []).map(account => [account.id, account.name]));
   const categoryNames = Object.fromEntries((categories ?? []).map(row => [row.id, row.name]));
   const merchantNames = Object.fromEntries((merchants ?? []).map(row => [row.id, row.name]));
-  const monthName = (key: string) => new Date(`${key}-01T00:00:00Z`).toLocaleString(workspace.locale, { month: "long", year: "numeric", timeZone: "UTC" });
-  const groups = filters.group && grouped?.data ? {
-    by: filters.group,
-    summaries: Object.fromEntries(summarizeGroups(grouped.data, filters.group)),
-    labels: Object.fromEntries([...new Set(grouped.data.map(row => filters.group === "month" ? row.posted_on.slice(0, 7) : (filters.group === "category" ? row.category_id : row.merchant_id) ?? "none"))]
-      .map(key => [key, filters.group === "month" ? monthName(key) : key === "none" ? (filters.group === "category" ? "Uncategorized" : "Unknown merchant") : (filters.group === "category" ? categoryNames : merchantNames)[key] ?? "Unknown"])),
-  } : null;
-  const rows = groups ? orderByGroup(pageRows, groups.by) : pageRows;
+  const date = (value: string, options: Intl.DateTimeFormatOptions) => new Date(`${value}T00:00:00Z`).toLocaleDateString(workspace.locale, { ...options, timeZone: "UTC" });
+  const shortDate = (value: string) => date(value, { day: "numeric", month: "short", ...(value.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }) });
+  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const totalsText = (totals: Record<string, string>) => Object.entries(totals).map(([currency, minor]) => `${BigInt(minor) > 0n ? "+" : ""}${formatMoney(minor, currency, workspace.locale)}`).join(" · ");
+  const by = filters.group;
+  const rows = by ? orderByGroup(pageRows, by) : pageRows;
+  const byDay = !by && filters.sort.startsWith("date");
+  const summaries = by && grouped?.data ? summarizeGroups(grouped.data, by) : new Map();
+  const groupLabel = (key: string) => by === "month" ? date(`${key}-01`, { month: "long", year: "numeric" }) : key === "none" ? (by === "category" ? "Uncategorized" : "Unknown merchant") : (by === "category" ? categoryNames : merchantNames)[key] ?? "Unknown";
+  const dayTotals = (day: string) => {
+    const totals: Record<string, string> = {};
+    for (const row of rows) if (row.posted_on === day && row.kind !== "transfer") totals[row.currency_code] = (BigInt(totals[row.currency_code] ?? "0") + BigInt(row.amount_minor)).toString();
+    return totals;
+  };
+  const cutDays = new Set([page > 1 ? rows[0]?.posted_on : undefined, page < pageCount ? rows.at(-1)?.posted_on : undefined]);
+  const headings = rows.map((row, index): LedgerHeading | null => {
+    const previous = rows[index - 1];
+    if (by) {
+      const key = groupKey(row, by);
+      if (previous && groupKey(previous, by) === key) return null;
+      const summary = summaries.get(key);
+      return { label: groupLabel(key), ...(summary ? { detail: `${summary.count} ${summary.count === 1 ? "transaction" : "transactions"} · ${totalsText(summary.totals)}` } : {}) };
+    }
+    if (!byDay || previous?.posted_on === row.posted_on) return null;
+    const detail = cutDays.has(row.posted_on) ? "" : totalsText(dayTotals(row.posted_on));
+    return { label: row.posted_on === today ? "Today" : row.posted_on === yesterday ? "Yesterday" : `${date(row.posted_on, { weekday: "short" })} ${shortDate(row.posted_on)}`, ...(detail ? { detail } : {}) };
+  });
+  const partialGroups = Boolean(grouped?.data && count !== null && count > grouped.data.length);
 
   const shareable = toQueryParams({ ...filters, page: undefined, transactionId: undefined });
   const withParams = (base: URLSearchParams, changes: Record<string, string | null>) => {
@@ -109,72 +133,58 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   if (paybackShareId) viewBase.set("paybackShare", paybackShareId);
   const current = new URLSearchParams(viewBase);
   if (filters.page) current.set("page", String(filters.page));
-  const sortHref = (columnName: "date" | "amount") => { const sort = toggleSort(filters.sort, columnName); return withParams(shareable, { sort: sort === DEFAULT_SORT ? null : sort }); };
   const saveDefaults = Object.fromEntries(toQueryParams({ ...filters, page: undefined, transactionId: undefined, group: undefined }));
 
   const amountCurrency = (accounts ?? []).find(row => row.id === filters.accountId)?.currency_code ?? workspace.display_currency;
+  const bound = (minor: string) => formatMoney(minor.replace(/^-/, ""), amountCurrency, workspace.locale);
+  const outflow = filters.direction === "outflow";
   const chips: [string, string][] = [
-    ["q", filters.q && `“${filters.q}”`], ["from", filters.from && `From ${filters.from}`], ["to", filters.to && `To ${filters.to}`],
+    ["q", filters.q && `“${filters.q}”`], ["from", filters.from && `From ${shortDate(filters.from)}`], ["to", filters.to && `To ${shortDate(filters.to)}`],
     ["account", filters.accountId && (accountNames[filters.accountId] ?? "Account")],
     ["category", filters.uncategorized ? "Uncategorized" : filters.categoryId && (categoryNames[filters.categoryId] ?? "Category")],
     ["merchant", filters.merchantUnknown ? "Unknown merchant" : filters.merchantId && (merchantNames[filters.merchantId] ?? "Merchant")],
-    ["minAmount", filters.minAmountMinor !== undefined && (filters.direction === "outflow" ? `Up to ${formatMoney(filters.minAmountMinor.replace(/^-/, ""), amountCurrency, workspace.locale)}` : `At least ${formatMoney(filters.minAmountMinor, amountCurrency, workspace.locale)}`)],
-    ["maxAmount", filters.maxAmountMinor !== undefined && (filters.direction === "outflow" ? `At least ${formatMoney(filters.maxAmountMinor.replace(/^-/, ""), amountCurrency, workspace.locale)}` : `At most ${formatMoney(filters.maxAmountMinor, amountCurrency, workspace.locale)}`)],
+    ["minAmount", filters.minAmountMinor !== undefined && (outflow ? `Up to ${bound(filters.minAmountMinor)}` : `At least ${formatMoney(filters.minAmountMinor, amountCurrency, workspace.locale)}`)],
+    ["maxAmount", filters.maxAmountMinor !== undefined && (outflow ? `At least ${bound(filters.maxAmountMinor)}` : `At most ${formatMoney(filters.maxAmountMinor, amountCurrency, workspace.locale)}`)],
     ["direction", filters.direction && (filters.direction === "income" ? "Money in" : "Money out")],
     ["status", filters.status && statusLabel(filters.status)], ["kind", filters.kind && kindLabel(filters.kind)],
-    ["tag", filters.tag && `Tag: ${filters.tag}`], ["event", filters.eventName && `Group: ${filters.eventName}`],
+    ["tag", filters.tag && `#${filters.tag}`], ["event", filters.eventName],
   ].filter((chip): chip is [string, string] => typeof chip[1] === "string" && chip[1] !== "");
-  const filterValues = Object.fromEntries(shareable);
-  const activeAccounts = (accounts ?? []).filter(account => !account.archived_at);
+  const closeHref = `/money/transactions${current.size ? `?${current}` : ""}`;
+  const menu = (options: { value: string; label: string; href: string; current: boolean }[]) => options.map(option => <Link key={option.label} href={option.href} scroll={false} aria-current={option.current ? "true" : undefined} className={menuItem}>{option.label}{option.current && <Check className="size-4" aria-hidden="true" />}</Link>);
 
-  return <main className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-4 text-foreground max-md:flex max-md:flex-col sm:px-8 md:py-6 lg:py-8">
-    {header(count)}
-    {paybackShareId && <p className="text-sm text-muted-foreground">Open the booked payment to link it. <Link className="underline" href="/money/wealth#lent-to-people">Back to People</Link></p>}
+  return <Page>
+    {header}
+    {paybackShareId && <p className="mb-5 text-sm text-muted-foreground">Open the payment that settles it. <Link className="underline" href="/money/wealth#lent-to-people">Cancel</Link></p>}
     {/^[0-9a-f-]{36}$/i.test(params.undone ?? "") ? <Suspense fallback={null}><RestoreManualEntry entryId={params.undone!} /></Suspense> : null}
-    {viewId && !activeView ? <p role="alert" className="text-sm">Saved view not found. Showing normal filters.</p> : null}
-    {/^\d+$/.test(params.applied ?? "") ? <p role="status" className="rounded-xl border border-border bg-card px-4 py-3 text-sm">Updated {params.applied} {params.applied === "1" ? "transaction" : "transactions"}. Showing that category. Undo the batch under <a className="underline" href="#editing-history">Editing history</a>, or <Link className="underline" href="/ai">return to the conversation</Link>.</p> : null}
-    <div className="max-md:order-last"><PhoneCollapse label="Saved views" open={!!activeView}><SavedViewsPanel views={viewRows} activeViewId={activeView?.id ?? null} activeViewName={activeView?.name ?? null} saveDefaults={saveDefaults} /></PhoneCollapse></div>
-    <div className="grid gap-6">
-      <div className="min-w-0 space-y-4">
-        <FilterBar key={shareable.toString()} values={filterValues} accounts={accounts ?? []} categories={categories ?? []} merchants={merchants ?? []} displayCurrency={workspace.display_currency} timezone={workspace.timezone} />
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <ul aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
-            {activeView ? <li className="rounded-full bg-brand/10 px-2.5 py-1 text-xs font-medium text-brand">View: {activeView.name}</li> : null}
-            {chips.map(([key, label]) => <li key={key}><Link href={withParams(shareable, { [key]: null })} scroll={false} aria-label={`Remove filter ${label}`} className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs hover:bg-muted">{label}<span aria-hidden>×</span></Link></li>)}
-            {chips.length ? <li><Link href="/money/transactions" className="px-1 text-xs text-muted-foreground underline">Clear all</Link></li> : null}
-          </ul>
-          <div className="flex items-center gap-3 max-md:hidden max-lg:w-full max-lg:flex-wrap max-lg:justify-between">
-            {count !== null ? <span className="font-mono text-xs text-muted-foreground max-lg:whitespace-nowrap">{`${count.toLocaleString(workspace.locale)} ${count === 1 ? "transaction" : "transactions"}`}</span> : null}
-            <nav aria-label="Group by" className="flex items-center gap-1 text-xs"><span className="text-muted-foreground">Group</span>
-              {GROUPS.map(option => <Link key={option.value} scroll={false} aria-current={(filters.group ?? "") === option.value ? "true" : undefined}
-                href={withParams(viewBase, { group: option.value || null, page: null })}
-                className={`inline-flex min-h-11 items-center rounded-md px-2 py-1 max-lg:whitespace-nowrap lg:min-h-0 ${(filters.group ?? "") === option.value ? "bg-muted font-medium" : "text-muted-foreground hover:bg-muted"}`}>{option.label}</Link>)}
-            </nav>
-          </div>
-        </div>
-        {groups ? <p className="text-xs text-muted-foreground">
-          {grouped?.data && count !== null && count > grouped.data.length ? `Subtotals cover the ${grouped.data.length.toLocaleString(workspace.locale)} most recent matches, not everything; narrow the dates for complete totals. ` : "Subtotals cover every match, including rows on other pages. "}
-          {groups.by === "category" ? "Split transactions are grouped under their original category, so these can differ from spending reports, which use the allocations." : ""}</p> : null}
-        {error ? <p role="alert">Could not load transactions: {error.message}</p> : <LedgerTable rows={rows} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []}
-          query={current.toString()} sort={filters.sort} sortHrefs={{ date: sortHref("date"), amount: sortHref("amount") }} groups={groups} openId={filters.transactionId ?? null}
-          closeHref={`/money/transactions${current.size ? `?${current}` : ""}`} locale={workspace.locale} requestId={crypto.randomUUID()} />}
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          <LedgerPagination page={filters.page ?? 1} pageCount={pageCount} href={page => withParams(viewBase, { page: page > 1 ? String(page) : null })} />
-          {count ? <span className="text-xs text-muted-foreground">Showing {(((filters.page ?? 1) - 1) * PAGE_SIZE + 1).toLocaleString(workspace.locale)}–{(((filters.page ?? 1) - 1) * PAGE_SIZE + pageRows.length).toLocaleString(workspace.locale)} of {count.toLocaleString(workspace.locale)}</span> : null}
-          <p className="ml-auto hidden text-xs text-muted-foreground sm:block"><kbd>j</kbd>/<kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>x</kbd> select · <kbd>/</kbd> search · <kbd>Esc</kbd> close</p>
-        </div>
-        <details id="add-transaction" open={params.add === "1"} className="scroll-mt-24 rounded-xl border border-border bg-card p-5">
-          <summary className="cursor-pointer text-sm font-medium">Add a manual transaction</summary>
-          {!activeAccounts.length ? <p className="mt-3 text-sm text-muted-foreground">A transaction needs an account. <Link className="underline" href="/money/accounts">Add or restore one in Accounts</Link>.</p> : <ManualTransactionForm accounts={activeAccounts} categories={categories ?? []} today={calendarDate(new Date(), workspace.timezone)} requestId={crypto.randomUUID()} />}
-        </details>
-        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading batch history…</p>}>
-          <div id="editing-history" className="scroll-mt-24" />
-          <EditingHistory query={current.toString()} names={{ categories: categoryNames, merchants: merchantNames }} />
-        </Suspense>
-      </div>
+    {viewId && !activeView ? <p role="alert" className="mb-5 text-sm">That saved view no longer exists.</p> : null}
+    {/^\d+$/.test(params.applied ?? "") ? <p role="status" className="mb-5 rounded-xl bg-muted px-4 py-3 text-sm">Updated {params.applied} {params.applied === "1" ? "transaction" : "transactions"}. <a className="underline" href="#editing-history">Undo</a> · <Link className="underline" href="/ai">Back to chat</Link></p> : null}
+    <Suspense fallback={<div className="h-[84px]" />}>
+      <LedgerFlow db={supabase} workspaceId={workspace.id} filters={filters} today={today} currency={amountCurrency} locale={workspace.locale} hrefFor={range => withParams(shareable, { from: range?.from ?? null, to: range?.to ?? null })} />
+    </Suspense>
+    <div className="mt-6 flex items-center gap-1">
+      <FilterBar key={shareable.toString()} values={Object.fromEntries(shareable)} accounts={accounts ?? []} categories={categories ?? []} merchants={merchants ?? []} displayCurrency={workspace.display_currency} timezone={workspace.timezone} />
+      <DetailsMenu label="View" summary={<><ListFilter className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">View</span></>} summaryClassName={barButton} panelClassName="absolute right-0 top-full z-30 mt-2 w-52 rounded-xl border border-border bg-card p-1.5 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.3)]">
+        <nav aria-label="Group by">{menu(GROUPS.map(option => ({ ...option, current: (filters.group ?? "") === option.value, href: withParams(viewBase, { group: option.value || null, page: null }) })))}</nav>
+        <nav aria-label="Sort by" className="mt-1.5 border-t border-border pt-1.5">{menu(SORTS.map(option => ({ ...option, current: filters.sort === option.value, href: withParams(shareable, { sort: option.value === DEFAULT_SORT ? null : option.value }) })))}</nav>
+      </DetailsMenu>
+      <details className="relative"><summary aria-label="Saved views" className={`${barButton} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}><Bookmark className={`size-4 ${activeView ? "fill-current" : ""}`} aria-hidden="true" /></summary>
+        <div className="absolute right-0 top-full z-30 mt-2 w-72 rounded-xl border border-border bg-card p-1.5 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.3)]"><SavedViewsPanel views={viewRows} activeViewId={activeView?.id ?? null} saveDefaults={saveDefaults} /></div></details>
     </div>
-    {filters.transactionId ? <Suspense key={filters.transactionId} fallback={<aside aria-label="Loading transaction" className="fixed inset-y-0 right-0 z-50 w-full max-w-lg border-l border-border bg-card p-6 shadow-2xl"><p className="text-sm text-muted-foreground">Loading…</p></aside>}>
+    {(activeView || chips.length > 0) && <ul aria-label="Active filters" className="mt-3 flex flex-wrap items-center gap-1.5">
+      {activeView ? <li className="inline-flex h-7 items-center gap-1.5 px-1 text-[13px] font-medium"><Bookmark className="size-3.5 fill-current" aria-hidden="true" />{activeView.name}</li> : null}
+      {chips.map(([key, label]) => <li key={key}><Link href={withParams(shareable, { [key]: null })} scroll={false} aria-label={`Remove filter ${label}`} className="inline-flex h-7 items-center gap-1 rounded-full bg-muted pl-3 pr-2 text-[13px] hover:bg-foreground/10">{label}<X className="size-3.5 text-muted-foreground" aria-hidden="true" /></Link></li>)}
+      <li className="ml-1 flex items-center gap-3 text-[13px] text-muted-foreground">{count !== null && <span>{count.toLocaleString(workspace.locale)}</span>}<Link href="/money/transactions" className="hover:text-foreground">Clear</Link></li>
+    </ul>}
+    <div className="mt-6 min-w-0">
+      {partialGroups && <p className="mb-3 text-[13px] text-muted-foreground">Totals cover the latest {grouped?.data?.length.toLocaleString(workspace.locale)} of {count?.toLocaleString(workspace.locale)}.</p>}
+      {error ? <p role="alert">Could not load transactions: {error.message}</p> : rows.length ? <LedgerTable rows={rows} headings={headings} dates={byDay ? null : Object.fromEntries(rows.map(row => [row.posted_on, shortDate(row.posted_on)]))} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []}
+        query={current.toString()} openId={filters.transactionId ?? null} closeHref={closeHref} locale={workspace.locale} requestId={crypto.randomUUID()} />
+        : <Empty action={<Link className="underline" href={shareable.size ? "/money/transactions" : "/import"}>{shareable.size ? "Clear filters" : "Import a statement"}</Link>}>{shareable.size ? "Nothing matches." : "No transactions yet."}</Empty>}
+      <div className="mt-6"><LedgerPagination page={page} pageCount={pageCount} href={to => withParams(viewBase, { page: to > 1 ? String(to) : null })} /></div>
+      <div id="editing-history" className="mt-10 scroll-mt-24"><Suspense fallback={null}><EditingHistory query={current.toString()} names={{ categories: categoryNames, merchants: merchantNames }} /></Suspense></div>
+    </div>
+    {filters.transactionId ? <Suspense key={filters.transactionId} fallback={<aside aria-label="Loading transaction" data-inspector className={inspectorPanel} />}>
       <TransactionDrawer id={filters.transactionId} query={current.toString()} linkSearch={params.linkSearch?.trim().slice(0, 200) ?? ""} linkPanel={params.linkPanel} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []} paybackRefreshFailed={params.paybackRefresh === "failed"} paybackShareId={paybackShareId} />
     </Suspense> : null}
-  </main>;
+  </Page>;
 }

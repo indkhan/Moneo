@@ -137,7 +137,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
     {!manual && title(shownSenderName, heading)}
     {allocationList}
 
-    {senderQuestion && <div role="group" aria-label={isReturn ? "Who got this?" : "Who sent this?"} className="flex flex-wrap items-center gap-1.5">
+    {senderQuestion && !(candidateIds.length === 1 && chosenPersonId === candidateIds[0]) && <div role="group" aria-label={isReturn ? "Who got this?" : "Who sent this?"} className="flex flex-wrap items-center gap-1.5">
       <span className="mr-1 text-sm text-muted-foreground">Who?</span>
       {candidateIds.map(id => <button key={id} type="button" aria-pressed={chosenPersonId === id} onClick={() => chooseSender(id)} className={chip(chosenPersonId === id)}><Avatar name={personName(id)} size="sm" />{personName(id)}</button>)}
     </div>}
@@ -158,7 +158,7 @@ export function PaybackReview({ review, people, shares, allocations, locale, man
         const openMinor = openForPayment(share);
         const sameCurrency = share.currencyCode === review.currencyCode;
         const checked = sameCurrency && selectedIds.includes(share.id);
-        return <div key={share.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
+        return <div key={share.id} className="flex items-center gap-3 rounded-lg bg-muted px-3 py-2">
           <label className="flex min-w-0 flex-1 items-center gap-3">
             <input type="checkbox" checked={checked} disabled={!sameCurrency} className="size-4 shrink-0 accent-[var(--color-brand)]"
               onChange={event => event.target.checked ? pick(share) : setSelectedIds(selectedIds.filter(id => id !== share.id))} />

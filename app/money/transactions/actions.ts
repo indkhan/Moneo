@@ -56,6 +56,21 @@ export async function quickEditTransaction(form: FormData) {
   redirect(`${returnPath(form)}&transaction=${input.id}`);
 }
 
+const categoryChange = z.object({
+  id: z.uuid(), version: z.number().int().min(0).max(2147483647), category: z.string().trim().max(100), note: z.string().max(2000),
+});
+
+export async function setTransactionCategory(change: z.input<typeof categoryChange>): Promise<{ version: number } | { error: string }> {
+  const { supabase } = await requireWorkspace();
+  const input = categoryChange.parse(change);
+  const { data, error } = await supabase.rpc("correct_transaction", {
+    p_transaction_id: input.id, p_expected_version: input.version, p_category_name: input.category, p_note: input.note,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/", "layout");
+  return z.object({ version: z.number().int() }).parse(data);
+}
+
 export async function undoCorrection(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const eventId = String(form.get("eventId") ?? "");

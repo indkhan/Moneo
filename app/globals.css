@@ -16,6 +16,8 @@
   /* The voice call orb: a slow turn while Moneo works and a calm breath otherwise. */
   --animate-orb-spin: orb-spin 5s linear infinite;
   --animate-orb-breathe: orb-breathe 4.5s ease-in-out infinite;
+  @keyframes toast-in { from { translate: 0 8px; opacity: 0; } }
+  @keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } }
   @keyframes orb-spin { to { transform: rotate(360deg); } }
   @keyframes orb-breathe { 50% { transform: scale(1.05); } }
   --color-ground: light-dark(#eceef0, #0b0c0d);
@@ -141,6 +143,16 @@ body {
 fieldset { min-width: 0; }
 main { overflow-wrap: anywhere; }
 main select { min-width: 0; max-width: 100%; }
+select:not([multiple], [size]) {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-muted-foreground) 50% 62%, transparent 62%), linear-gradient(-45deg, transparent 50%, var(--color-muted-foreground) 50% 62%, transparent 62%);
+  background-size: 6px 6px;
+  background-position: right 15px top calc(50% + 1px), right 10px top calc(50% + 1px);
+  background-repeat: no-repeat;
+  padding-right: 28px;
+  text-overflow: ellipsis;
+}
+summary::marker { font-size: 0.7em; color: var(--color-subtle); }
 
 .bg-brand.text-white { color: var(--color-primary-foreground); }
 

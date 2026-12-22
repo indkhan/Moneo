@@ -12,18 +12,17 @@ export async function EditingHistory({ query, names }: { query: string; names: P
   const { data: rows, error } = ids.length ? await supabase.from("transactions").select("id, version").eq("workspace_id", workspace.id).in("id", ids) : { data: [], error: null };
   if (error) throw error;
   const versions = new Map((rows ?? []).map(row => [row.id, row.version]));
-  return <details className="rounded-xl border border-border bg-card p-4">
-    <summary className="cursor-pointer text-sm font-semibold">Batch history</summary>
-    <p className="mt-2 text-sm text-muted-foreground">Last 10 bulk edits.</p>
-    <ul className="mt-3 space-y-3">{(batches ?? []).map(batch => {
+  if (!batches?.length) return null;
+  return <details className="text-sm">
+    <summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">Bulk edit history</summary>
+    <ul className="mt-2 divide-y divide-border">{batches.map(batch => {
       const selection = batch.selection as { id: string }[];
       const targets = selection.filter(row => versions.has(row.id)).map(row => ({ id: row.id, version: versions.get(row.id)! }));
-      return <li key={batch.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm">
-        <div><p>Bulk edit · {selection.length} transactions · {new Date(batch.created_at).toLocaleString(workspace.locale, { timeZone: workspace.timezone })}{batch.undone ? " · Undone" : ""}</p><p className="text-muted-foreground">{describePatch(batch.patch, names)}</p></div>
-        {!batch.undone && targets.length === selection.length && <SafeForm action={undoTransactionBatchSafely}><input type="hidden" name="batchId" value={batch.id} /><input type="hidden" name="rows" value={JSON.stringify(targets)} /><input type="hidden" name="query" value={query} /><button className={ghostButton}>Undo batch</button></SafeForm>}
+      return <li key={batch.id} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+        <p>{describePatch(batch.patch, names)} <span className="text-muted-foreground">· {selection.length} transactions · {new Date(batch.created_at).toLocaleString(workspace.locale, { timeZone: workspace.timezone, dateStyle: "medium", timeStyle: "short" })}</span></p>
+        {batch.undone ? <span className="text-muted-foreground">Undone</span> : targets.length === selection.length && <SafeForm action={undoTransactionBatchSafely}><input type="hidden" name="batchId" value={batch.id} /><input type="hidden" name="rows" value={JSON.stringify(targets)} /><input type="hidden" name="query" value={query} /><button className={ghostButton}>Undo batch</button></SafeForm>}
       </li>;
     })}</ul>
-    {!batches?.length && <p className="mt-3 text-sm text-muted-foreground">No bulk changes yet.</p>}
   </details>;
 }
 
@@ -32,9 +31,9 @@ export async function RestoreManualEntry({ entryId }: { entryId: string }) {
   const { data: entry } = await supabase.from("manual_transaction_entries").select("id, version, undone_at, original_record").eq("workspace_id", workspace.id).eq("id", entryId).maybeSingle();
   if (!entry?.undone_at) return null;
   const original = entry.original_record as { description: string };
-  return <SafeForm action={restoreManualTransactionSafely} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+  return <SafeForm action={restoreManualTransactionSafely} className="flex flex-wrap items-center gap-3 mb-5 rounded-xl bg-muted px-4 py-2 text-sm">
     <input type="hidden" name="entryId" value={entry.id} /><input type="hidden" name="entryVersion" value={entry.version} />
-    <p role="status">Removed the manual transaction “{original.description}”. Its evidence is kept.</p>
-    <button className={`${outlineButton} ml-auto`}>Restore manual entry</button>
+    <p role="status">Removed “{original.description}”.</p>
+    <button className={`${outlineButton} ml-auto`}>Restore</button>
   </SafeForm>;
 }

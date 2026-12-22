@@ -3,10 +3,12 @@ import { Suspense } from "react";
 import { Phone } from "lucide-react";
 import { CardSkeleton, HomeCard } from "@/components/cards/home-card";
 import { IntentLink } from "@/components/intent-link";
+import { RecurringDetection } from "@/components/recurring-detection";
 import { MoneyRibbon } from "@/components/money-ribbon";
 import { Skeleton } from "@/components/skeleton";
 import { Page, Section } from "@/components/ui/page";
 import { aiConfigured } from "@/lib/ai/configured";
+import { loadReview, loadWaitingCards } from "@/lib/ai/inbox-cards";
 import type { QueryShared } from "@/lib/ai/artifact-data";
 import { requireWorkspace } from "@/lib/auth";
 import { awaitedLater } from "@/lib/awaited-later";
@@ -35,7 +37,6 @@ import { HomeNotices } from "./home-notices";
 import { HomeOrganize } from "./home-organize";
 import { loadInsightEvidence, WeeklyBriefing } from "./insights/panel";
 import { Columns, GoalsList, InboxStrip, Latest, MonthSpending, NextBills } from "./today-sections";
-import { loadReview, loadWaitingForYou, RecurringDetection } from "./waiting-for-you";
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
 const billsShowNoPriceChangeWhenLookupFails = (): Awaited<ReturnType<typeof loadPriceChanges>> => new Map();
@@ -78,7 +79,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   const names = awaitedLater(balances.then(evidence => new Map(evidence.accounts.map(account => [account.id, account.name]))));
 
   async function waiting() {
-    const [count, review, proposals] = await Promise.all([loadInboxCount(supabase, workspace.id), loadReview(supabase, workspace), loadWaitingForYou(supabase, workspace)]);
+    const [count, review, proposals] = await Promise.all([loadInboxCount(supabase, workspace.id), loadReview(supabase, workspace.id), loadWaitingCards(supabase, workspace.id)]);
     return <InboxStrip count={count} review={review} proposals={proposals} />;
   }
   async function money() {

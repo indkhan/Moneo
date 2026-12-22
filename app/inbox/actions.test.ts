@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { categorizeGroups, skipUncategorized } from "./home-review-actions";
+import { categorizeGroups, skipUncategorized } from "./actions";
 
 const fixture = vi.hoisted(() => ({ rpc: vi.fn(), suggestions: vi.fn(), upsert: vi.fn(), update: vi.fn(), existingCategory: null as { id: string; name: string } | null }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));

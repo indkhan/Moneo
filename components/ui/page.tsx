@@ -4,7 +4,7 @@ import { IntentLink } from "@/components/intent-link";
 import { activeItem, sectionOf } from "@/components/nav-items";
 
 export function Page({ children, className, width = "max-w-[1180px]" }: { children: ReactNode; className?: string; width?: string }) {
-  return <main className={cn("mx-auto w-full px-5 pb-16 pt-3 sm:px-8 lg:px-10 lg:pt-9", width, className)}>{children}</main>;
+  return <main className={cn("mx-auto w-full px-5 pb-16 pt-3 sm:px-8 lg:px-10 lg:pt-9 lg:[html:not([data-ai-panel]):has([data-inspector])_&]:mr-112 lg:[html:not([data-ai-panel]):has([data-inspector])_&]:w-auto", width, className)}>{children}</main>;
 }
 
 export function PageHeader({ path, title, back, actions, meta }: { path: string; title?: string; back?: { label: string; href: string }; actions?: ReactNode; meta?: ReactNode }) {

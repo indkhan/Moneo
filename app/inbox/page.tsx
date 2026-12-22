@@ -1,0 +1,69 @@
+import { Check } from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { DismissAttention } from "@/app/ai/activity/dismiss-button";
+import { PaybackReview } from "@/app/money/shared-expenses/payback-review";
+import { dedupePaybackReviews } from "@/app/money/shared-expenses/share-view";
+import { outlineButton } from "@/components/form-styles";
+import { RecurringDetection } from "@/components/recurring-detection";
+import { SkeletonTable } from "@/components/skeleton";
+import { Page, PageHeader, Section } from "@/components/ui/page";
+import { loadReview, loadWaitingCards } from "@/lib/ai/inbox-cards";
+import { loadAttention } from "@/lib/attention";
+import { requireWorkspace } from "@/lib/auth";
+import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { loadUncategorizedGroups } from "./actions";
+import { Categorize } from "./categorize";
+import { Findings } from "./findings";
+import { Proposals } from "./proposals";
+
+export const metadata = { title: "Inbox" };
+
+type Context = Awaited<ReturnType<typeof requireWorkspace>>;
+const failed = () => "failed" as const;
+
+export default async function InboxPage() {
+  let context: Context;
+  try { context = await requireWorkspace(); } catch { redirect("/setup"); }
+  return <Page>
+    <PageHeader path="/inbox" />
+    <Suspense fallback={<div role="status"><span className="sr-only">Loading…</span><SkeletonTable rows={6} /></div>}><Inbox context={context} /></Suspense>
+    <Suspense fallback={null}><RecurringDetection supabase={context.supabase} workspace={context.workspace} /></Suspense>
+  </Page>;
+}
+
+async function loadPaybacks({ supabase, workspace }: Context) {
+  const reviews = dedupePaybackReviews(await listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }));
+  if (!reviews.length) return null;
+  const [people, shares, allocations] = await Promise.all([listSharedExpensePeople(supabase, workspace.id), listPersonLines(supabase, workspace.id),
+    reviews.some(review => review.status === "needs_fix") ? Promise.all([listSharedPaybackAllocations(supabase, workspace.id), listLoanRepayments(supabase, workspace.id)]).then(links => links.flat()) : []]);
+  return { reviews, people, shares, allocations };
+}
+
+async function Inbox({ context }: { context: Context }) {
+  const { supabase, workspace } = context, { id, locale } = workspace;
+  const [review, proposals, paybacks, attention, questions] = await Promise.all([
+    loadReview(supabase, id), loadWaitingCards(supabase, id), loadPaybacks(context).catch(failed), loadAttention(supabase, id).catch(failed),
+    supabase.from("organization_reviews").select("id, selection, rule_key, merchant_name").eq("workspace_id", id).eq("status", "pending").order("created_at", { ascending: false }).limit(20),
+  ]);
+  const groups = review?.uncategorized ? await loadUncategorizedGroups().catch(failed) : null;
+  const incomplete = !review || !proposals || groups === "failed" || paybacks === "failed" || attention === "failed" || questions.error;
+  const rules = questions.data ?? [];
+  const empty = !incomplete && !groups?.groups.length && !review.findings.length && !proposals.length && !paybacks && !attention.length && !rules.length;
+  if (empty) return <div className="grid place-items-center gap-4 pb-24 pt-[16vh] text-center"><span className="grid size-14 place-items-center rounded-full bg-lime text-[#14161a]"><Check className="size-6" strokeWidth={2.5} aria-hidden="true" /></span><p className="text-lg font-semibold tracking-[-0.02em]">All clear</p></div>;
+  return <div className="max-w-[860px] space-y-11">
+    {incomplete && <p role="alert" className="text-sm text-danger">Some of this could not load. <Link href="/inbox" className="underline">Try again</Link></p>}
+    {paybacks && paybacks !== "failed" && <Section title="Paid back?"><div className="divide-y divide-border">{paybacks.reviews.map(item => <div key={`${item.paymentId}:${item.paymentVersion}`} className="py-4">
+      <PaybackReview review={item} people={paybacks.people} shares={paybacks.shares} allocations={paybacks.allocations.filter(allocation => allocation.paymentId === item.paymentId)} locale={locale} /></div>)}</div></Section>}
+    {attention !== "failed" && (attention.length > 0 || rules.length > 0) && <Section title="Needs you"><ul className="divide-y divide-border">
+      {attention.map(item => <li key={item.key} className="flex min-h-14 items-center gap-2 py-2 text-sm"><p className="min-w-0 flex-1 truncate"><span className="font-medium">{item.title}</span>{item.detail && <span className="ml-2 text-muted-foreground">{item.detail}</span>}</p>
+        <Link href={item.href} className={`${outlineButton} lg:min-h-8`}>{item.action}</Link>{item.dismissible && <DismissAttention kind={item.kind} id={item.id} />}</li>)}
+      {rules.map(rule => <li key={rule.id} className="flex min-h-14 items-center gap-2 py-2 text-sm"><p className="min-w-0 flex-1 truncate"><span className="font-medium">{rule.merchant_name ?? rule.rule_key ?? "Prepared change"}</span><span className="ml-2 text-muted-foreground">{Array.isArray(rule.selection) ? rule.selection.length : 0} to relabel</span></p>
+        <Link href={`/money/organization?review=${rule.id}`} className={`${outlineButton} lg:min-h-8`}>Check</Link></li>)}
+    </ul></Section>}
+    {proposals && <Proposals proposals={proposals} locale={locale} />}
+    {review && <Findings findings={review.findings} locale={locale} />}
+    {groups && groups !== "failed" && groups.groups.length > 0 && <Categorize initial={groups} locale={locale} />}
+  </div>;
+}
