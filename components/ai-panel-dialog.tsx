@@ -152,7 +152,7 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
   }
   const { queue, enqueue, remove, steer, withSteers, canSteer } = useChatQueue(chat, conversationId ?? "", startQueued);
 
-  return <dialog ref={dialog} id="moneo-ai-panel" aria-label="AI assistant" onCancel={event => { event.preventDefault(); onClose(); }} className="fixed inset-y-0 right-0 left-auto z-40 m-0 h-dvh max-h-none w-full max-w-md border-l border-border bg-background p-0 text-foreground shadow-xl">
+  return <dialog ref={dialog} id="moneo-ai-panel" aria-label="AI assistant" onCancel={event => { event.preventDefault(); onClose(); }} className="fixed inset-y-0 right-0 left-auto z-40 m-0 h-dvh max-h-none w-full max-w-md bg-background p-0 text-foreground lg:inset-y-2 lg:right-2 lg:h-[calc(100dvh-1rem)] lg:w-110 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border">
     <div className="flex h-full flex-col">
       <header className="flex flex-row-reverse items-center gap-1 border-b border-border px-3 py-2.5 max-lg:pt-[calc(0.625rem+env(safe-area-inset-top))]">
         <button type="button" onClick={onClose} aria-label="Close AI assistant" className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" aria-hidden="true" /></button>

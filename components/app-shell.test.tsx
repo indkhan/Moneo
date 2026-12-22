@@ -4,7 +4,7 @@ import { filterCommands, type Command } from "@/components/command-palette";
 const path = vi.hoisted(() => ({ current: "/money/transactions" }));
 vi.mock("next/navigation", () => ({ usePathname: () => path.current, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/components/ai-panel", () => ({ AiPanel: () => <button>Ask Moneo</button> }));
-const { activeItem } = await import("./app-shell");
+const { activeItem } = await import("./nav-items");
 
 it("marks the most specific nav item active", () => {
   expect(activeItem("/")?.label).toBe("Overview");
