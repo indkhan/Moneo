@@ -43,7 +43,7 @@ export async function DetectedPatterns({ supabase, workspace, names, today, cate
   };
   const more = (label: string, items: Suggestion[]) => items.length > 0 && <details className="group mt-2"><summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"><ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />{label} ({items.length})</summary><ul className="divide-y divide-border">{items.map(row)}</ul></details>;
   if (!failed && !pending.length && !reviewed.length && !invalidated.length) return null;
-  return <Section title="Look like bills" id="suggestions">
+  return <Section title={pending.length ? "Look like bills" : "Suggestions"} id="suggestions">
     {failed && <p role="alert" className="text-sm text-danger">Your history could not be checked: {failed}</p>}
     {invalidated.map(series => <p key={series.id} className="py-2 text-sm text-warning">{series.label} was paused because one of its payments changed.{" "}
       {((series.evidence_baseline ?? []) as { id: string; posted_on: string }[]).slice(-1).map(source => <Link key={source.id} href={`/money/transactions?transaction=${source.id}`} className="underline">See it</Link>)}</p>)}

@@ -15,7 +15,7 @@ export async function OccurrenceReview({ supabase, workspace, accountNames, sche
   supabase: ReadonlyDb; workspace: { id: string; locale: string }; accountNames: Map<string, string>; schedules: Schedule[];
 }) {
   const [transactions, settlements] = await Promise.all([
-    schedules.length ? supabase.from("transactions").select("id, account_id, description, version, posted_on, status, amount_minor::text, currency_code").eq("workspace_id", workspace.id).eq("kind", "ordinary").eq("review_reasons", "{}").in("status", ["pending", "posted"]).order("posted_on", { ascending: false }).limit(500) : { data: [], error: null },
+    schedules.length ? supabase.from("transactions").select("id, account_id, description, version, posted_on, status, amount_minor::text, currency_code").eq("workspace_id", workspace.id).eq("kind", "ordinary").filter("review_reasons", "eq", "{}").in("status", ["pending", "posted"]).order("posted_on", { ascending: false }).limit(500) : { data: [], error: null },
     supabase.from("recurring_occurrence_settlements").select("id, assumption_id, transaction_id, scheduled_on, completes_occurrence, undone_at, version, receipt").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(500),
   ]);
   if (transactions.error) throw transactions.error;
