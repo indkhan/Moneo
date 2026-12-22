@@ -24,7 +24,7 @@ export function PageHeader({ path, title, back, actions, meta }: { path: string;
 
 export function Section({ title, action, children, className, id }: { title: string; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return <section aria-label={title} id={id} className={cn("min-w-0 scroll-mt-6", className)}>
-    <div className="mb-2 flex min-h-8 items-center justify-between gap-3"><h2 className="text-[15px] font-semibold tracking-[-0.015em]">{title}</h2>{action}</div>
+    <div className="mb-2 flex min-h-8 items-center justify-between gap-3"><h2 className="text-[15px] font-semibold tracking-[-0.015em]">{title}</h2>{action && <div className="-mr-2">{action}</div>}</div>
     {children}
   </section>;
 }

@@ -6,7 +6,7 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSe
 import { SortableContext, arrayMove, useSortable } from "@dnd-kit/sortable";
 import { GripHorizontal, MoreHorizontal, Plus, X } from "lucide-react";
 import { WidgetSlotContext, type WidgetFit, type WidgetSlot } from "@/components/widget-frame";
-import { defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
+import { HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 import { distanceToBox, dropSide, moveWidget, type Point } from "@/lib/home-grid-drop";
 import { GRID_GAP, GRID_ROW, packHome, type Packed } from "@/lib/home-pack";
 import { useTimeout } from "@/lib/use-timeout";
@@ -244,10 +244,6 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     const before = layout;
     setSelected(null);
     const cells = { ...layout.cells }, custom = { ...layout.custom };
-    if (!key.startsWith(CARD_KEY)) {
-      delete cells[key];
-      delete custom[key];
-    }
     change({ items: layout.items.filter(item => item !== key), cells, custom });
     undoable(`${labels[key] ?? "Widget"} hidden`, current => ({ ...putBack(key, before)(current), cells: { ...current.cells, [key]: savedCells(key, before) }, custom: { ...current.custom, [key]: before.custom[key] } }), true);
   }
@@ -260,12 +256,10 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
   function reset() {
     setMenu(null);
     const before = currentLayout.current;
-    const builtins = defaultHomeItems(), at = builtins.indexOf("overview") + 1;
-    const cards = [...new Set([...before.items.filter(key => key.startsWith(CARD_KEY)), ...published])];
-    const next = { items: [...builtins.slice(0, at), ...cards, ...builtins.slice(at)], cells: { ...defaults }, custom: {} };
+    const next = { items: [...new Set([...before.items, ...published])], cells: { ...defaults }, custom: {} };
     setAdding(current => [...new Set([...current, ...next.items.filter(key => !Object.hasOwn(widgets, key))])]);
     change(next, true);
-    undoable("Home layout reset", () => before, true);
+    undoable("Layout reset", () => before, true);
   }
   function customize(key: string, next: WidgetCustom | undefined, text: string) {
     const before = currentLayout.current, custom = { ...before.custom };
@@ -293,25 +287,25 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     onDragEnd: ({ active }) => `${name(active.id)} dropped at position ${order.indexOf(String(active.id)) + 1}.`,
     onDragCancel: ({ active }) => `Moving ${name(active.id)} was cancelled.`,
   };
-  const toolbar = "flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground lg:min-h-9";
+  const toolbar = "flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground lg:min-h-8";
 
   return <DndContext id="home-grid" sensors={sensors} autoScroll={autoScroll} collisionDetection={nearestWidget} onDragStart={dragStart} onDragMove={dragMove} onDragEnd={dragEnd} onDragCancel={() => dragEnd(null)}
     accessibility={{ announcements, screenReaderInstructions: { draggable: "Use the arrow keys to move this widget one place at a time." } }}>
-    {editable && <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
-      {customizing && <p className="mr-auto text-sm text-muted-foreground">Drag a widget by its title, resize it from its corner, or focus a handle and use the arrow keys. On a phone, hold a widget to drag it.</p>}
+    {editable && <div className="mb-3 flex min-h-8 flex-wrap items-center gap-1">
+      <h2 className="mr-auto text-[15px] font-semibold tracking-[-0.015em]">Pinned</h2>
       {hidden.length > 0 && <div className="relative">
-        <button type="button" aria-expanded={menu === "add"} onClick={() => setMenu(open => open === "add" ? null : "add")} className={`${toolbar} border border-input`}>
-          <Plus className="size-4" aria-hidden="true" />Add widget</button>
+        <button type="button" aria-expanded={menu === "add"} onClick={() => setMenu(open => open === "add" ? null : "add")} className={toolbar}>
+          <Plus className="size-4" aria-hidden="true" />Add</button>
         {menu === "add" && <ul aria-label="Hidden widgets" className="absolute top-full right-0 z-20 mt-2 w-max min-w-56 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
           {hidden.map(key => <li key={key}><button type="button" onClick={() => add(key)} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-muted">{labels[key]}</button></li>)}
         </ul>}
       </div>}
-      <button type="button" aria-pressed={customizing} onClick={() => { setCustomizing(on => !on); setMenu(null); }} className={toolbar}>{customizing ? "Done" : "Customize"}</button>
+      <button type="button" aria-pressed={customizing} onClick={() => { setCustomizing(on => !on); setMenu(null); }} className={toolbar}>{customizing ? "Done" : "Arrange"}</button>
       <div className="relative">
         <button type="button" aria-label="Home options" aria-haspopup="menu" aria-expanded={menu === "more"} onClick={() => setMenu(open => open === "more" ? null : "more")} className={toolbar}>
           <MoreHorizontal className="size-4" aria-hidden="true" /></button>
         {menu === "more" && <div role="menu" aria-label="Home options" className="absolute top-full right-0 z-20 mt-2 w-max min-w-48 rounded-xl border border-border bg-card p-1 shadow-lg">
-          <button role="menuitem" type="button" onClick={reset} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted">Reset Home layout</button>
+          <button role="menuitem" type="button" onClick={reset} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted">Reset layout</button>
         </div>}
       </div>
     </div>}

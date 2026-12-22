@@ -1,52 +1,33 @@
 import { z } from "zod";
-import { CARD_SMALLEST, DEFAULT_WIDGETS, HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
+import { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
 import { ACCENT_NAMES, CHART_TYPES, PART_CHOICES, type HomeCustom, type WidgetCustom } from "@/lib/widget-custom";
 
-export { CARD_SMALLEST, defaultHomeItems, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
+export { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 
-export const BUILTIN_WIDGETS = { overview: "Net worth", insights: "Weekly briefing", upcoming: "Coming up", spending: "Cash flow over six months, with where money came from and went",
-  budgets: "Budgets", accounts: "Accounts", agents: "Agent team", history: "History of recent changes", recent: "Recent transactions", planning: "Available funds by account", goals: "Goals" };
 const CARD_KEY = /^card:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
-const isWidgetKey = (key: string) => Object.hasOwn(BUILTIN_WIDGETS, key) || CARD_KEY.test(key);
+const isWidgetKey = (key: string) => CARD_KEY.test(key);
+const RETIRED_KEY = /^(artifact:[0-9a-f-]{36}|overview|insights|upcoming|spending|budgets|accounts|agents|history|recent|planning|goals)$/i;
 export const dashboardLayoutSchema = z.array(z.string()).max(50)
-  .transform(items => items.filter(key => !/^artifact:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)))
+  .transform(items => items.filter(key => !RETIRED_KEY.test(key)))
   .pipe(z.array(z.string().refine(isWidgetKey)).refine(items => new Set(items).size === items.length, "Widgets must be unique"));
 
 export const cardWidgetKey = (id: string) => `card:${id.toLowerCase()}`;
 export const cardIdFromKey = (key: string) => CARD_KEY.exec(key)?.[1] ?? null;
 
 export function dashboardItems(saved: string[] | null) {
-  return [...new Set(saved ?? DEFAULT_WIDGETS)].filter(isWidgetKey);
+  return [...new Set(saved ?? [])].filter(isWidgetKey);
 }
 
 export function setWidget(items: string[], key: string, on: boolean) {
   if (!on) return items.filter(item => item !== key);
   if (items.includes(key)) return items;
-  const at = items.indexOf("overview") + 1;
-  return [...items.slice(0, at), key, ...items.slice(at)];
+  return [key, ...items];
 }
 
 export const cellsSchema = z.object({ w: z.number().int().min(1).max(HOME_COLUMNS), h: z.number().int().min(1).max(HOME_ROWS) });
 
-type BuiltinWidget = keyof typeof BUILTIN_WIDGETS;
-export const isBuiltinWidget = (key: string): key is BuiltinWidget => Object.hasOwn(BUILTIN_WIDGETS, key);
-const BUILTIN_CELLS: Record<BuiltinWidget, { cells: Cells; smallest: Cells }> = {
-  overview: { cells: { w: 8, h: 7 }, smallest: { w: 6, h: 3 } },
-  insights: { cells: { w: 8, h: 6 }, smallest: { w: 6, h: 3 } },
-  upcoming: { cells: { w: 4, h: 7 }, smallest: { w: 3, h: 3 } },
-  spending: { cells: { w: 8, h: 6 }, smallest: { w: 6, h: 5 } },
-  budgets: { cells: { w: 4, h: 6 }, smallest: { w: 3, h: 3 } },
-  accounts: { cells: { w: 4, h: 6 }, smallest: { w: 3, h: 3 } },
-  agents: { cells: { w: 12, h: 4 }, smallest: { w: 4, h: 3 } },
-  history: { cells: { w: 12, h: 4 }, smallest: { w: 4, h: 3 } },
-  recent: { cells: { w: 6, h: 5 }, smallest: { w: 4, h: 3 } },
-  planning: { cells: { w: 4, h: 5 }, smallest: { w: 3, h: 3 } },
-  goals: { cells: { w: 4, h: 4 }, smallest: { w: 3, h: 3 } },
-};
 export const LEGACY_CARD_ROWS = 5;
 
-export const builtinCells = (key: BuiltinWidget) => BUILTIN_CELLS[key].cells;
-export const smallestCells = (key: string): Cells => isBuiltinWidget(key) ? BUILTIN_CELLS[key].smallest : CARD_SMALLEST;
 export function suggestedCells(version: { suggested_w: number | null; suggested_h: number | null } | null): Cells {
   const saved = cellsSchema.safeParse({ w: version?.suggested_w, h: version?.suggested_h });
   return saved.success ? saved.data : { w: 6, h: LEGACY_CARD_ROWS };
@@ -70,8 +51,6 @@ export const homeCustomSchema = z.record(z.string(), z.unknown()).transform((sav
     return cardIdFromKey(key) && custom.success ? [[key, custom.data satisfies WidgetCustom] as const] : [];
   })));
 
-export const widgetLabel = (key: BuiltinWidget) => BUILTIN_WIDGETS[key].split(",")[0];
-
 export function homeLayout(row: { items: unknown; cells?: unknown; custom?: unknown; version?: number } | null) {
   const items = row ? dashboardLayoutSchema.safeParse(row.items) : null;
   if (items && !items.success) return null;
@@ -82,5 +61,5 @@ export function homeLayout(row: { items: unknown; cells?: unknown; custom?: unkn
 }
 
 export function widgetCells(key: string, cells: Partial<Record<string, Cells>>, fallback?: Cells): Cells {
-  return cells[key] ?? (isBuiltinWidget(key) ? builtinCells(key) : fallback ?? { w: 6, h: LEGACY_CARD_ROWS });
+  return cells[key] ?? fallback ?? { w: 6, h: LEGACY_CARD_ROWS };
 }

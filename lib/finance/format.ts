@@ -116,6 +116,11 @@ export function formatInputAmount(amountMinor: bigint | string | number, currenc
   return `${value < 0n ? "-" : ""}${whole}.${fraction}`;
 }
 
+export function formatWholeMoney(amountMinor: bigint | string | number, currencyCode: string, locale?: string): string {
+  const digits = minorDigits(currencyCode), text = formatMoney(amountMinor, currencyCode, locale);
+  return digits === 0 ? text : text.replace(new RegExp(`[.,]\\d{${digits}}(?=\\D*$)`), "");
+}
+
 export function formatCompactMoney(amountMinor: bigint | string | number, currencyCode: string, locale?: string): string {
   const format = new Intl.NumberFormat(locale, { style: "currency", currency: currencyCode, currencyDisplay: "symbol", notation: "compact", maximumFractionDigits: 1 });
   return format.format(formatInputAmount(amountMinor, currencyCode) as `${number}`).replace(/\s/g, " ");

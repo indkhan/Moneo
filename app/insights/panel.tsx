@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
-import { Sparkle } from "lucide-react";
+import { EllipsisVertical, X } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allPages } from "@/lib/all-pages";
 import { awaitedLater } from "@/lib/awaited-later";
@@ -15,7 +15,8 @@ import { budgetProgress, type MonthlyLimit } from "@/lib/finance/spending-plans"
 import { requireAiScope, type WorkspaceSettings } from "@/lib/settings";
 import type { evaluatePlanForWorkspace } from "@/lib/finance/model";
 import { dismissInsight, dismissInsights, muteInsightType } from "./actions";
-import { WidgetFrame } from "@/components/widget-frame";
+import { DetailsMenu } from "@/components/details-menu";
+import { quietAction, Section } from "@/components/ui/page";
 import { buildSourceCoverage, loadSourceCoverageMetadata, sourceCoverageNeedsReview } from "@/lib/finance/source-coverage";
 
 type Projection = Awaited<ReturnType<typeof evaluatePlanForWorkspace>>;
@@ -126,8 +127,7 @@ async function loadInsights({ db, workspaceId, currency, today, settings, projec
     return insights;
 }
 
-const LABELS: Partial<Record<Insight["type"], [label: string, evidence: string]>> = { cash_shortfall: ["Shortfall", "forecast"], budget_pressure: ["Budget", "budget"],
-  unusual_activity: ["Unusual", "transaction"], spending_changes: ["Spending", "transactions"], recurring_changes: ["Recurring", "evidence"] };
+const LABELS: Partial<Record<Insight["type"], string>> = { cash_shortfall: "Shortfalls", budget_pressure: "Budgets", unusual_activity: "Unusual payments", spending_changes: "Spending changes", recurring_changes: "Bill changes" };
 
 const cachedWording = unstable_cache(async (workspaceId: string, modelId: string, findings: Pick<Insight, "key" | "type" | "title" | "detail">[]) =>
   Object.fromEntries(await rephraseFindings(await getModel(modelId, { workspaceId: workspaceId, task: "insights" }), findings)), ["weekly-briefing-wording", "v2"], { revalidate: 7 * 86400 });
@@ -146,26 +146,18 @@ export async function WeeklyBriefing(props: InsightPanelProps) {
   if (!findings.length) return null;
   const sentences = await wording(props, findings);
   const types = [...new Set(findings.map(finding => finding.type))];
-  const action = "rounded-lg border border-input px-2.5 py-1 text-xs hover:bg-muted";
-  return <WidgetFrame title="Weekly briefing" icon={<Sparkle className="size-3.5 fill-current text-ai" aria-hidden="true" />}
-    actions={<>
-      <details className="relative"><summary className={`${action} cursor-pointer list-none`}>Mute type</summary>
-        <div className="absolute right-0 z-10 mt-1 flex min-w-40 flex-col rounded-lg border border-border bg-card p-1 shadow-lg">{types.map(type => <form key={type} action={muteInsightType}><input type="hidden" name="type" value={type} /><button className="w-full rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted">{LABELS[type]?.[0] ?? type}</button></form>)}</div></details>
-      <form action={dismissInsights}>{findings.map(finding => <span key={finding.key}><input type="hidden" name="key" value={finding.key} /><input type="hidden" name="type" value={finding.type} /></span>)}<button className={action}>Dismiss all</button></form>
-    </>}>
-    <p className="mt-0.5 text-xs text-muted-foreground">{sentences.size ? "Insight writer · " : ""}from {findings.length} verified finding{findings.length === 1 ? "" : "s"}</p>
-    <ul data-feed className="mt-4 divide-y divide-border border-t border-border">{findings.map((finding, index) => <li key={finding.key} className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[8rem_1fr]">
-      <p className={`font-mono text-[11px] uppercase tracking-wide ${finding.type === "cash_shortfall" ? "text-warning" : "text-muted-foreground"}`}>{LABELS[finding.type]?.[0] ?? finding.type}</p>
-      <div className="min-w-0">
-        <p className="text-[15px] leading-relaxed text-pretty" title={finding.detail}>{sentences.get(finding.key) ?? plainWording(finding, props.settings.locale)}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <Link href={finding.href} className="ai-chip font-mono">E{index + 1} · {LABELS[finding.type]?.[1] ?? "evidence"}</Link>
-          {finding.move && <Link href={`/plan?${new URLSearchParams({ account: finding.move.toAccountId, fundingFrom: finding.move.fromAccountId, fundingDate: finding.move.date, funding: formatInputAmount(finding.move.amountMinor, props.currency) })}#account-headroom`}
-            className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:opacity-90">Preview move</Link>}
-          {sourceCoverageNeedsReview(finding.sourceCoverage) && <span className="text-xs text-muted-foreground">Sources incomplete</span>}
-          <form action={dismissInsight}><input type="hidden" name="key" value={finding.key} /><input type="hidden" name="type" value={finding.type} /><button className="text-xs text-muted-foreground hover:text-foreground hover:underline" aria-label={`Dismiss ${finding.title}`}>Dismiss</button></form>
-        </div>
-      </div>
+  return <Section title="Worth knowing" action={<div className="flex items-center gap-1">
+      <DetailsMenu label="Hide a kind" summary={<EllipsisVertical className="size-4" aria-hidden="true" />} summaryClassName={quietAction} panelClassName="absolute right-0 top-full z-10 mt-1 min-w-44 rounded-lg border border-border bg-card p-1 shadow-lg">
+        {types.map(type => <form key={type} action={muteInsightType}><input type="hidden" name="type" value={type} /><button className="w-full rounded-md px-2.5 py-1.5 text-left text-[13px] hover:bg-muted">Never show {(LABELS[type] ?? type).toLowerCase()}</button></form>)}
+      </DetailsMenu>
+      <form action={dismissInsights}>{findings.map(finding => <span key={finding.key}><input type="hidden" name="key" value={finding.key} /><input type="hidden" name="type" value={finding.type} /></span>)}<button className={quietAction}>Clear</button></form>
+    </div>}>
+    <ul>{findings.map(finding => <li key={finding.key} className="group -mx-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2.5 py-2.5 text-sm transition-colors hover:bg-muted/70">
+      <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${finding.type === "cash_shortfall" ? "bg-danger" : "bg-warning"}`} />
+      <Link href={finding.href} title={finding.detail} className="min-w-0 flex-1 basis-64 text-pretty">{sentences.get(finding.key) ?? plainWording(finding, props.settings.locale)}{sourceCoverageNeedsReview(finding.sourceCoverage) && <span className="text-muted-foreground"> · sources incomplete</span>}</Link>
+      {finding.move && <Link href={`/plan?${new URLSearchParams({ account: finding.move.toAccountId, fundingFrom: finding.move.fromAccountId, fundingDate: finding.move.date, funding: formatInputAmount(finding.move.amountMinor, props.currency) })}#account-headroom`}
+        className="inline-flex min-h-8 items-center rounded-md bg-primary px-2.5 text-[13px] font-medium text-primary-foreground hover:opacity-90">Preview move</Link>}
+      <form action={dismissInsight}><input type="hidden" name="key" value={finding.key} /><input type="hidden" name="type" value={finding.type} /><button className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-foreground" aria-label={`Dismiss ${finding.title}`}><X className="size-4" aria-hidden="true" /></button></form>
     </li>)}</ul>
-  </WidgetFrame>;
+  </Section>;
 }

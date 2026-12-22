@@ -33,7 +33,6 @@
   --color-accent-foreground: light-dark(#14161a, #ececee);
   --color-brand: light-dark(#14161a, #ececee);
   --color-lime: #c8f542;
-  --color-highlight: light-dark(#d4f95f, #5c7317);
   --color-ai: light-dark(#14161a, #ececee);
   --color-ai-soft: light-dark(#f5f6f7, #1b1c1f);
   --color-ai-border: light-dark(#e6e8eb, #2b2d32);
@@ -104,7 +103,9 @@ body {
 }
 /* A stroke of highlighter behind the one figure that matters. */
 @utility highlighter {
-  background: linear-gradient(to top, transparent 6%, var(--color-highlight) 6% 52%, transparent 52%);
+  background:
+    linear-gradient(to top, transparent 4%, light-dark(#d4f95f, transparent) 4% 50%, transparent 50%),
+    linear-gradient(to top, light-dark(transparent, #c8f542) 0 9%, transparent 9%);
   border-radius: 3px;
   padding-inline: 0.12em;
   margin-inline: -0.12em;

@@ -3,7 +3,7 @@
 import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { cardIdFromKey, cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeCustomSchema, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
+import { cardIdFromKey, cellsSchema, dashboardLayoutSchema, homeCustomSchema, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
 import type { HomeCustom } from "@/lib/widget-custom";
 import { safely, type SafeState } from "@/lib/safe-action";
 
@@ -71,7 +71,7 @@ export async function publishCard(id: string, version: number, shown: number | n
   const context = await requireWorkspace();
   const { supabase, workspace } = context;
   const artifactId = await cardArtifact(context, cardId);
-  const created = await supabase.from("dashboard_layouts").upsert({ workspace_id: workspace.id, items: defaultHomeItems() }, { onConflict: "workspace_id", ignoreDuplicates: true });
+  const created = await supabase.from("dashboard_layouts").upsert({ workspace_id: workspace.id, items: [] }, { onConflict: "workspace_id", ignoreDuplicates: true });
   if (created.error) throw new Error("Card could not be published; try again");
   const { error } = await supabase.rpc("publish_home_card", { p_card_id: cardId, p_target_version: target, ...previous !== null && { p_expected_published: previous } });
   if (error) throw homeError(error, "Card could not be published; try again");
