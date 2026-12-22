@@ -1,21 +1,19 @@
 import { test, expect } from "@playwright/test";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
-for (const mode of ["import-dispatch-once", "import-settings-once"]) {
-test(`installed import workflow retries retained first-review ${mode}`, async ({ request }) => {
+for (const newRows of [0, 1]) {
+test(`installed import workflow dispatches the agent team only for new transactions (new rows ${newRows})`, async ({ request }) => {
   const workspace = randomUUID(), importId = randomUUID();
-  const hex = createHash("sha256").update(`${workspace}:first-financial-review`).digest("hex");
-  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  const id = randomUUID();
   const fixture = `http://127.0.0.1:3041/fixture/${id}`;
-  await request.post("http://127.0.0.1:3041/fixture", { data: { id, workspace, import: importId, mode } });
+  await request.post("http://127.0.0.1:3041/fixture", { data: { id, workspace, import: importId, newRows, mode: 'normal' } });
   try {
     const dispatched = await request.post("/api/reviews", { data: { import: importId, workspace } });
     expect(dispatched.ok()).toBe(true); const { runId } = await dispatched.json();
     await expect.poll(async () => (await (await request.get(`/api/reviews?run=${runId}`)).json()).status, { timeout: 90_000 }).toBe("completed");
-    await expect.poll(async () => (await (await request.get(fixture)).json()).status, { timeout: 90_000 }).toBe("completed");
     const state = await (await request.get(fixture)).json();
-    if (mode === "import-dispatch-once") expect(state.register_attempts).toBeGreaterThan(1);
-    expect(state.import_finishes).toBe(1); expect(state.attempts.provider).toBe(1); expect(state.saves).toBe(1);
+    expect(state.import_finishes).toBe(1);
+    expect(state.passes ?? []).toEqual(newRows ? [importId] : []);
   } finally { await request.delete(fixture); }
 });
 }

@@ -39,6 +39,7 @@ export function SettingsAutosave({ children }: { children: React.ReactNode }) {
   const saver = useRef<(() => Promise<void>) | null>(null);
   const request = useCallback(() => (saver.current ??= serialSave(() => snapshot.current, async ({ data, section }) => {
     const result: SaveSettingsState = await saveSettings({}, data).catch(() => ({ error: "Preferences could not be saved. Check that Moneo is running, then try again." }));
+    if (pending.current || snapshot.current.data !== data) return;
     startTransition(() => setStatus(result.error ? { section, state: "failed", error: result.error, field: result.field } : { section, state: "saved" }));
   }))(), []);
   useEffect(() => { if (status?.field) focusField(forms.current, status.field); }, [status]);
