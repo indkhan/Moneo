@@ -5,13 +5,14 @@ import { addAssumptionSafely, deleteAssumptionSafely, toggleAssumptionSafely, up
 import { PlanningHistory } from "@/app/plan/history";
 import { cadenceLabels } from "@/app/plan/ui";
 import { ghostButton, primaryButton } from "@/components/form-styles";
+import { PageSections } from "@/components/customize/page-sections";
 import { SafeForm } from "@/components/safe-form";
 import { Skeleton } from "@/components/skeleton";
 import { Amount } from "@/components/ui/amount";
 import { CategoryTile } from "@/components/ui/category";
 import { Drawer } from "@/components/ui/drawer";
 import { Figure, Figures } from "@/components/ui/figure";
-import { Columns, Empty, listRow, Page, PageHeader, Section } from "@/components/ui/page";
+import { Empty, listRow, Page, PageHeader, Section } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { recurringCadences } from "@/lib/finance/cadences";
@@ -88,18 +89,17 @@ export default async function BillsPage({ searchParams }: { searchParams?: Promi
   return <Page>
     <PageHeader path="/money/recurring" actions={accounts.length > 0 && <Drawer trigger={<><Plus className="size-4" aria-hidden="true" />Bill</>} triggerLabel="Add a bill or income" triggerClassName={primaryButton} title="New bill or income" initiallyOpen={params?.add === "1"}>
       <SafeForm action={addAssumptionSafely} className="grid grid-cols-2 gap-x-3 gap-y-4"><ScheduleFields ends accounts={accounts} categories={categories} defaults={{ name: "", amount: "", direction: "out", cadence: "monthly", startsOn: today, category: "" }} /><button className={`${primaryButton} col-span-2 mt-2`}>Add</button></SafeForm></Drawer>} />
-    {perMonth.length > 0 && <div className="mb-10"><Figures>{perMonth.flatMap(([code, total], index) => [
+    <PageSections page="bills" context={context} sections={{
+    totals: perMonth.length > 0 && <Figures>{perMonth.flatMap(([code, total], index) => [
       total.out > 0n && <Figure key={`${code}out`} size={index ? "small" : "large"} label="Out per month" value={money(-total.out, code)} note={code === currency ? `${money(total.out * 12n, code)} a year` : undefined} />,
-      total.in > 0n && <Figure key={`${code}in`} size={index ? "small" : "large"} label="In per month" value={`+${money(total.in, code)}`} tone="text-success" />])}</Figures></div>}
-    <Suspense fallback={null}><RecurringReview supabase={supabase} workspace={workspace} prices /></Suspense>
-    <Columns>
-      {out.length ? list("Bills", out, match) : <Section title="Bills" action={match}><Empty>{accounts.length ? "No bills yet." : "Bills need an account first."}</Empty></Section>}
-      <div className="space-y-10">
-        {list("Income", income)}{list("One-off", once)}
-        <Suspense fallback={<Skeleton className="h-64" />}><DetectedPatterns supabase={supabase} workspace={workspace} names={names} today={today} categories={categories} /></Suspense>
-        {list("Paused and ended", rest)}
-      </div>
-    </Columns>
-    <div className="mt-10"><Suspense fallback={null}><PlanningHistory entityType="assumption" destination="/money/recurring" /></Suspense></div>
+      total.in > 0n && <Figure key={`${code}in`} size={index ? "small" : "large"} label="In per month" value={`+${money(total.in, code)}`} tone="text-success" />])}</Figures>,
+    review: <Suspense fallback={null}><RecurringReview supabase={supabase} workspace={workspace} prices /></Suspense>,
+    bills: out.length ? list("Bills", out, match) : <Section title="Bills" action={match}><Empty>{accounts.length ? "No bills yet." : "Bills need an account first."}</Empty></Section>,
+    income: list("Income", income),
+    once: list("One-off", once),
+    detected: <Suspense fallback={<Skeleton className="h-64" />}><DetectedPatterns supabase={supabase} workspace={workspace} names={names} today={today} categories={categories} /></Suspense>,
+    ended: list("Paused and ended", rest),
+    edits: <Suspense fallback={null}><PlanningHistory entityType="assumption" destination="/money/recurring" /></Suspense>,
+    }} />
   </Page>;
 }

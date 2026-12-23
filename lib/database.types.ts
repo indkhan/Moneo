@@ -531,6 +531,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"customization_versions": {
+                  Row: {
+                    "created_at": string,"document": NonNullable<Json>,"name": string | null,"source": string,"summary": string,"version": number,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"document": NonNullable<Json>,"name"?: string | null,"source": string,"summary": string,"version": number,"workspace_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"document"?: NonNullable<Json>,"name"?: string | null,"source"?: string,"summary"?: string,"version"?: number,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customization_versions_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "customizations"
+      referencedColumns: ["workspace_id"]
+    }
+                  ]
+                },"customizations": {
+                  Row: {
+                    "document": NonNullable<Json>,"updated_at": string,"version": number,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "document": NonNullable<Json>,"updated_at"?: string,"version"?: number,"workspace_id": string
+                  }
+                  Update: {
+                    "document"?: NonNullable<Json>,"updated_at"?: string,"version"?: number,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "customizations_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: true
+      referencedRelation: "workspace_settings"
+      referencedColumns: ["workspace_id"]
+    }
+                  ]
                 },"dashboard_layouts": {
                   Row: {
                     "cells": NonNullable<Json>,"custom": NonNullable<Json>,"items": (string)[],"updated_at": string,"version": number,"workspace_id": string
@@ -3409,6 +3449,9 @@ isOneToOne: false
       } },
 "reviewed_import_source_row":
 { Args: { "p_source_id": string }; Returns: Json
+                           },
+"save_customization":
+{ Args: { "p_document": Json,"p_expected_version": number,"p_source": string,"p_summary": string }; Returns: number
                            },
 "save_organization_rule":
 { Args: { "p_category": string,"p_enabled": boolean,"p_expected_version": number,"p_key": string,"p_merchant": string,"p_workspace": string }; Returns: Json

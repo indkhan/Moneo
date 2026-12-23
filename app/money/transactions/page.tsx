@@ -3,12 +3,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
+import { PageSections } from "@/components/customize/page-sections";
 import { DetailsMenu } from "@/components/details-menu";
 import { primaryButton } from "@/components/form-styles";
 import { Drawer } from "@/components/ui/drawer";
 import { inspectorPanel } from "@/components/ui/inspector";
 import { Empty, Page, PageHeader } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
+import { optionsOf } from "@/lib/customize/layout";
+import { loadCustomization } from "@/lib/customize/store";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
 import { SavedViewsPanel } from "../views/panel";
@@ -37,10 +40,11 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
   const { supabase, workspace } = context;
-  const params = await searchParams;
+  const [params, { document }] = await Promise.all([searchParams, loadCustomization()]);
+  const ledgerOptions = optionsOf(document, "transactions", "ledger"), usualGroup = ledgerOptions.text("group"), daysAskedFor = params.group === "day" && usualGroup !== "day";
   const paybackShareId = z.uuid().safeParse(params.paybackShare).data;
   const viewId = parseViewId(params.view);
-  const urlFilters = parseTransactionParams(params);
+  const urlFilters = parseTransactionParams({ ...params, group: params.group ?? usualGroup });
   const loadLedger = (filters: ParsedTransactionParams) => {
     const table = ledgerTable(filters);
     const { column, ascending } = SORT_ORDER[filters.sort];
@@ -124,12 +128,13 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const partialGroups = Boolean(grouped?.data && count !== null && count > grouped.data.length);
 
   const shareable = toQueryParams({ ...filters, page: undefined, transactionId: undefined });
+  if (daysAskedFor) shareable.set("group", "day");
   const withParams = (base: URLSearchParams, changes: Record<string, string | null>) => {
     const out = new URLSearchParams(base);
     for (const [key, value] of Object.entries(changes)) if (value === null) out.delete(key); else out.set(key, value);
     return `/money/transactions${out.size ? `?${out}` : ""}`;
   };
-  const viewBase = new URLSearchParams(activeView ? { view: activeView.id, ...(filters.group ? { group: filters.group } : {}) } : shareable);
+  const viewBase = new URLSearchParams(activeView ? { view: activeView.id, ...(filters.group ? { group: filters.group } : daysAskedFor ? { group: "day" } : {}) } : shareable);
   if (paybackShareId) viewBase.set("paybackShare", paybackShareId);
   const current = new URLSearchParams(viewBase);
   if (filters.page) current.set("page", String(filters.page));
@@ -158,13 +163,14 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     {/^[0-9a-f-]{36}$/i.test(params.undone ?? "") ? <Suspense fallback={null}><RestoreManualEntry entryId={params.undone!} /></Suspense> : null}
     {viewId && !activeView ? <p role="alert" className="mb-5 text-sm">That saved view no longer exists.</p> : null}
     {/^\d+$/.test(params.applied ?? "") ? <p role="status" className="mb-5 rounded-xl bg-muted px-4 py-3 text-sm">Updated {params.applied} {params.applied === "1" ? "transaction" : "transactions"}. <a className="underline" href="#editing-history">Undo</a> · <Link className="underline" href="/ai">Back to chat</Link></p> : null}
-    <Suspense fallback={<div className="h-[84px]" />}>
+    <PageSections page="transactions" context={context} sections={{
+    flow: <Suspense fallback={<div className="h-[84px]" />}>
       <LedgerFlow db={supabase} workspaceId={workspace.id} filters={filters} today={today} currency={amountCurrency} locale={workspace.locale} hrefFor={range => withParams(shareable, { from: range?.from ?? null, to: range?.to ?? null })} />
-    </Suspense>
-    <div className="mt-6 flex items-center gap-1">
+    </Suspense>,
+    ledger: <div><div className="flex items-center gap-1">
       <FilterBar key={shareable.toString()} values={Object.fromEntries(shareable)} accounts={accounts ?? []} categories={categories ?? []} merchants={merchants ?? []} displayCurrency={workspace.display_currency} timezone={workspace.timezone} />
       <DetailsMenu label="View" summary={<><ListFilter className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">View</span></>} summaryClassName={barButton} panelClassName="absolute right-0 top-full z-30 mt-2 w-52 rounded-xl border border-border bg-card p-1.5 shadow-[0_16px_48px_-12px_rgb(0_0_0/0.3)]">
-        <nav aria-label="Group by">{menu(GROUPS.map(option => ({ ...option, current: (filters.group ?? "") === option.value, href: withParams(viewBase, { group: option.value || null, page: null }) })))}</nav>
+        <nav aria-label="Group by">{menu(GROUPS.map(option => ({ ...option, current: (filters.group ?? "") === option.value, href: withParams(viewBase, { group: option.value || (usualGroup === "day" ? null : "day"), page: null }) })))}</nav>
         <nav aria-label="Sort by" className="mt-1.5 border-t border-border pt-1.5">{menu(SORTS.map(option => ({ ...option, current: filters.sort === option.value, href: withParams(shareable, { sort: option.value === DEFAULT_SORT ? null : option.value }) })))}</nav>
       </DetailsMenu>
       <details className="relative"><summary aria-label="Saved views" className={`${barButton} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}><Bookmark className={`size-4 ${activeView ? "fill-current" : ""}`} aria-hidden="true" /></summary>
@@ -178,11 +184,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     <div className="mt-6 min-w-0">
       {partialGroups && <p className="mb-3 text-[13px] text-muted-foreground">Totals cover the latest {grouped?.data?.length.toLocaleString(workspace.locale)} of {count?.toLocaleString(workspace.locale)}.</p>}
       {error ? <p role="alert">Could not load transactions: {error.message}</p> : rows.length ? <LedgerTable rows={rows} headings={headings} dates={byDay ? null : Object.fromEntries(rows.map(row => [row.posted_on, shortDate(row.posted_on)]))} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []}
-        query={current.toString()} openId={filters.transactionId ?? null} closeHref={closeHref} locale={workspace.locale} requestId={crypto.randomUUID()} />
-        : <Empty action={<Link className="underline" href={shareable.size ? "/money/transactions" : "/import"}>{shareable.size ? "Clear filters" : "Import a statement"}</Link>}>{shareable.size ? "Nothing matches." : "No transactions yet."}</Empty>}
+        query={current.toString()} openId={filters.transactionId ?? null} closeHref={closeHref} locale={workspace.locale} requestId={crypto.randomUUID()} columns={ledgerOptions.list("columns")} />
+        : <Empty action={<Link className="underline" href={chips.length ? "/money/transactions" : "/import"}>{chips.length ? "Clear filters" : "Import a statement"}</Link>}>{chips.length ? "Nothing matches." : "No transactions yet."}</Empty>}
       <div className="mt-6"><LedgerPagination page={page} pageCount={pageCount} href={to => withParams(viewBase, { page: to > 1 ? String(to) : null })} /></div>
-      <div id="editing-history" className="mt-10 scroll-mt-24"><Suspense fallback={null}><EditingHistory query={current.toString()} names={{ categories: categoryNames, merchants: merchantNames }} /></Suspense></div>
-    </div>
+    </div></div>,
+    edits: <div id="editing-history" className="scroll-mt-24 empty:hidden"><Suspense fallback={null}><EditingHistory query={current.toString()} names={{ categories: categoryNames, merchants: merchantNames }} /></Suspense></div>,
+    }} />
     {filters.transactionId ? <Suspense key={filters.transactionId} fallback={<aside aria-label="Loading transaction" data-inspector className={inspectorPanel} />}>
       <TransactionDrawer id={filters.transactionId} query={current.toString()} linkSearch={params.linkSearch?.trim().slice(0, 200) ?? ""} linkPanel={params.linkPanel} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []} paybackRefreshFailed={params.paybackRefresh === "failed"} paybackShareId={paybackShareId} />
     </Suspense> : null}

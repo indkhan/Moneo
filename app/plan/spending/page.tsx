@@ -8,12 +8,13 @@ import { CurrencySelect } from "@/components/currency-select";
 import { control, fieldLabel, ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
 import { MonthBars } from "@/components/month-bars";
 import { PaceChart } from "@/components/pace-chart";
+import { PageSections } from "@/components/customize/page-sections";
 import { SafeForm } from "@/components/safe-form";
 import { Skeleton } from "@/components/skeleton";
 import { CategoryTile, hue } from "@/components/ui/category";
 import { Drawer } from "@/components/ui/drawer";
 import { iconButton } from "@/components/ui/inspector";
-import { Columns, Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
+import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { allPages } from "@/lib/all-pages";
 import { requireWorkspace } from "@/lib/auth";
 import { calendarDate } from "@/lib/finance/calendar";
@@ -21,6 +22,8 @@ import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { loadMonthSpending, monthStart } from "@/lib/finance/month-spending";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "@/lib/finance/source-coverage";
 import { budgetProgress, monthPrefix, nextMonthStart, type MonthlyLimit, type SpendingPlanTransaction } from "@/lib/finance/spending-plans";
+import { optionsOf } from "@/lib/customize/layout";
+import { loadCustomization } from "@/lib/customize/store";
 import { cn } from "@/lib/utils";
 import { PlanningHistory } from "../history";
 import { percentOf } from "../ui";
@@ -124,20 +127,20 @@ async function Month({ context, month, thisMonth, name }: { context: Context; mo
   const difference = data.total.spendingMinor - data.beforeSoFarMinor;
   const compared = data.beforeSoFarMinor > 0n && difference !== 0n ? `${money(difference < 0n ? -difference : difference)} ${difference < 0n ? "less" : "more"} than ${month === thisMonth ? "this time last month" : label(data.previous, "long")}` : undefined;
   const largest = data.categories[0]?.minor ?? 0n;
+  const merchantRowsShown = optionsOf((await loadCustomization()).document, "spending", "merchants").number("rows");
   const limited = new Set(limits.map(limit => limit.category_id));
   const rows = [...limits.map(limit => ({ key: limit.id, id: limit.category_id, minor: limit.result.spentMinor, limit })), ...data.categories.filter(category => !category.id || !limited.has(category.id)).map(category => ({ key: category.id ?? "none", id: category.id, minor: category.minor, limit: undefined }))]
     .sort((a, b) => a.minor < b.minor ? 1 : a.minor > b.minor ? -1 : 0);
   const ledger = (params: Record<string, string>) => `/money/transactions?${new URLSearchParams({ from: data.from, to: data.to, ...params })}`;
-  const list = (items: typeof data.merchants, direction: "income" | "outflow") => <ul>{[...items.filter(item => item.id), ...items.filter(item => !item.id)].slice(0, 8).map(item => <li key={item.id ?? "none"}><Link href={ledger({ merchant: item.id ?? "none", direction })} className={listRow}>
+  const list = (items: typeof data.merchants, direction: "income" | "outflow") => <ul>{[...items.filter(item => item.id), ...items.filter(item => !item.id)].slice(0, direction === "outflow" ? merchantRowsShown : 8).map(item => <li key={item.id ?? "none"}><Link href={ledger({ merchant: item.id ?? "none", direction })} className={listRow}>
     <span className="min-w-0 flex-1 truncate font-medium">{item.id ? merchants.get(item.id) ?? "Unknown" : "Everyone else"}</span>{item.count > 1 && <span className="text-[13px] text-muted-foreground">{item.count}×</span>}<span className={cn("w-24 text-right", direction === "income" && "text-success")}>{money(item.minor)}</span></Link></li>)}</ul>;
 
-  return <>
-    <MonthBars currency={currency} locale={locale} note={compared} totals={{ in: data.total.incomeMinor.toString(), out: data.total.spendingMinor.toString(), name }} months={data.months.map(item => ({ key: item.month, label: label(item.month, "short"), name: label(item.month, "long"),
+  return <PageSections page="spending" context={context} sections={{
+    months: <><MonthBars currency={currency} locale={locale} note={compared} totals={{ in: data.total.incomeMinor.toString(), out: data.total.spendingMinor.toString(), name }} months={data.months.map(item => ({ key: item.month, label: label(item.month, "short"), name: label(item.month, "long"),
       inMinor: item.incomeMinor.toString(), outMinor: item.spendingMinor.toString(), href: monthHref(item.month), selected: item.month === month }))} />
-    {data.total.partial && <p role="status" className="mt-3 text-[13px] text-warning">Some amounts have no exchange rate or need checking. <Link href="/plan/currency" className="underline">Rates</Link> · <Link href="/inbox" className="underline">Inbox</Link></p>}
-    <div className="mt-10"><PaceChart now={data.pace} before={data.before} nowName={label(month, "short")} beforeName={label(data.previous, "short")} currency={currency} locale={locale} /></div>
-    <div className="mt-12"><Columns>
-      <Section title="Categories" action={categories.length > 0 && <Drawer trigger={<><Plus className="size-3.5" aria-hidden="true" />Limit</>} triggerLabel="Add a limit" triggerClassName={quietAction} title="Monthly limit"><NewLimit categories={categories} currency={currency} locale={locale} /></Drawer>}>
+    {data.total.partial && <p role="status" className="mt-3 text-[13px] text-warning">Some amounts have no exchange rate or need checking. <Link href="/plan/currency" className="underline">Rates</Link> · <Link href="/inbox" className="underline">Inbox</Link></p>}</>,
+    pace: <PaceChart now={data.pace} before={data.before} nowName={label(month, "short")} beforeName={label(data.previous, "short")} currency={currency} locale={locale} />,
+    categories: <Section title="Categories" action={categories.length > 0 && <Drawer trigger={<><Plus className="size-3.5" aria-hidden="true" />Limit</>} triggerLabel="Add a limit" triggerClassName={quietAction} title="Monthly limit"><NewLimit categories={categories} currency={currency} locale={locale} /></Drawer>}>
         {rows.length ? <ul>{rows.map(({ key, id, minor, limit }) => {
           const category = id ? names.get(id) : null, title = category ?? "Uncategorized", code = limit?.currency_code ?? currency;
           const cap = limit?.active ? limit.cap : null, left = cap !== null ? cap - minor : null, sure = limit?.result.remainingMinor !== null, over = cap !== null && minor > cap;
@@ -154,14 +157,11 @@ async function Month({ context, month, thisMonth, name }: { context: Context; mo
             {limit ? <EditLimit limit={limit} name={title} locale={locale} /> : <NewLimit categories={[{ id, name: title }]} currency={currency} locale={locale} />}</Drawer></span>}
           </li>;
         })}</ul> : <Empty>Nothing spent in {name}.</Empty>}
-      </Section>
-      <div className="space-y-10">
-        {data.merchants.length > 0 && <Section title="Where it went">{list(data.merchants, "outflow")}</Section>}
-        {data.sources.length > 0 && <Section title="Where it came from">{list(data.sources, "income")}</Section>}
-      </div>
-    </Columns></div>
-    <div className="mt-10"><Suspense fallback={null}><PlanningHistory entityType="spending_plan" destination="/plan/spending" categories={names} /></Suspense></div>
-  </>;
+      </Section>,
+    merchants: data.merchants.length > 0 && <Section title="Where it went">{list(data.merchants, "outflow")}</Section>,
+    sources: data.sources.length > 0 && <Section title="Where it came from">{list(data.sources, "income")}</Section>,
+    edits: <Suspense fallback={null}><PlanningHistory entityType="spending_plan" destination="/plan/spending" categories={names} /></Suspense>,
+  }} />;
 }
 
 function NewLimit({ categories, currency, locale }: { categories: Named[]; currency: string; locale: string }) {

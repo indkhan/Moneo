@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { primaryButton } from "@/components/form-styles";
+import { PageSections } from "@/components/customize/page-sections";
 import { Skeleton } from "@/components/skeleton";
 import { Drawer } from "@/components/ui/drawer";
 import { Empty, Page, PageHeader, Section } from "@/components/ui/page";
@@ -30,7 +31,8 @@ export default async function GoalsPage() {
   </Page>;
 }
 
-async function Goals({ context: { supabase, workspace } }: { context: Context }) {
+async function Goals({ context }: { context: Context }) {
+  const { supabase, workspace } = context;
   const [goalRows, allocationRows, accountRows] = await Promise.all([
     supabase.from("goals").select("id, name, target_minor::text, currency_code, target_date, priority, status, notes, version, planned_monthly_minor::text, contribution_starts_on, recorded_saved_minor::text, saved_as_of").eq("workspace_id", workspace.id).order("priority").order("created_at", { ascending: false }),
     supabase.from("goal_allocations").select("id, goal_id, account_id, amount_minor::text, version").eq("workspace_id", workspace.id),
@@ -41,11 +43,11 @@ async function Goals({ context: { supabase, workspace } }: { context: Context })
   const goals = goalRows.data as Goal[], allocations = allocationRows.data as Allocation[], accounts = accountRows.data as Account[], today = calendarDate(new Date(), workspace.timezone);
   const card = (goal: Goal) => <GoalCard key={goal.id} goal={goal} allocations={allocations.filter(item => item.goal_id === goal.id)} accounts={accounts} locale={workspace.locale} today={today} />;
   const active = goals.filter(goal => goal.status === "active"), rest = goals.filter(goal => goal.status !== "active");
-  return <>
-    {active.length ? <ul className="grid gap-4 sm:grid-cols-2">{active.map(card)}</ul> : <Empty>Nothing to save for yet.</Empty>}
-    {rest.length > 0 && <Section title="Not active" className="mt-12"><ul className="grid gap-4 opacity-75 sm:grid-cols-2">{rest.map(card)}</ul></Section>}
-    <div className="mt-10"><Suspense fallback={null}><GoalHistory goals={goals} allocations={allocations} /></Suspense></div>
-  </>;
+  return <PageSections page="goals" context={context} sections={{
+    active: active.length ? <ul className="grid gap-4 sm:grid-cols-2">{active.map(card)}</ul> : <Empty>Nothing to save for yet.</Empty>,
+    inactive: rest.length > 0 && <Section title="Not active"><ul className="grid gap-4 opacity-75 sm:grid-cols-2">{rest.map(card)}</ul></Section>,
+    edits: <Suspense fallback={null}><GoalHistory goals={goals} allocations={allocations} /></Suspense>,
+  }} />;
 }
 
 function GoalCard({ goal, allocations, accounts, locale, today }: { goal: Goal; allocations: Allocation[]; accounts: Account[]; locale: string; today: string }) {

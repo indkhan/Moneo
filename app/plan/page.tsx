@@ -7,15 +7,18 @@ import { ForecastChart } from "@/components/forecast-chart";
 import { segment, segmentedGroup } from "@/components/segmented";
 import { Skeleton } from "@/components/skeleton";
 import { CoverageNote } from "@/components/coverage-note";
+import { PageSections } from "@/components/customize/page-sections";
 import { Amount } from "@/components/ui/amount";
 import { Figure, Figures } from "@/components/ui/figure";
-import { Columns, Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
+import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { resolveBalances } from "@/lib/finance/balances";
 import { calendarDate } from "@/lib/finance/calendar";
 import { accountLiquidity, availableToSpend, forecastDaily, usableForecastInput } from "@/lib/finance/calculations";
 import { evaluatePlanForWorkspace } from "@/lib/finance/model";
+import { optionsOf } from "@/lib/customize/layout";
+import { loadCustomization } from "@/lib/customize/store";
 import { cn } from "@/lib/utils";
 import { AccountPanel, planLiquidity, type LiquidityParams } from "./account-headroom";
 import { forecastBlockers, ForecastBlockers } from "./blockers";
@@ -34,7 +37,6 @@ function fromUsableAccounts(plan: Plan): Plan {
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
 const HORIZONS = [[7, "1W"], [30, "1M"], [90, "3M"], [180, "6M"], [365, "1Y"]] as const;
-const SHOWN = 12;
 
 const planHref = (params: LiquidityParams, change: LiquidityParams = {}) => {
   const query = new URLSearchParams(Object.entries({ ...params, ...change }).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
@@ -63,7 +65,8 @@ async function Settings({ context: { supabase, workspace }, horizon }: { context
   return <ForecastPreferenceEditor preferences={plan.preferences} version={plan.preferencesVersion} accounts={accounts.data} today={calendarDate(new Date(), workspace.timezone)} coverage={plan.sourceCoverage} />;
 }
 
-async function Forecast({ context: { supabase, workspace }, params: given, horizon }: { context: Context; params: LiquidityParams; horizon: number }) {
+async function Forecast({ context, params: given, horizon }: { context: Context; params: LiquidityParams; horizon: number }) {
+  const { supabase, workspace } = context, shown = optionsOf((await loadCustomization()).document, "forecast", "upcoming").number("rows");
   const [realPlan, accountRows, scenarioRows] = await Promise.all([
     evaluatePlanForWorkspace(supabase, workspace, horizon),
     supabase.from("accounts").select("id, name, currency_code, type, archived_at").eq("workspace_id", workspace.id).order("name"),
@@ -97,38 +100,32 @@ async function Forecast({ context: { supabase, workspace }, params: given, horiz
   return <>
     <ScenarioTabs scenarios={scenarioRows.data} selected={scenario} href={id => planHref(params, { scenario: id })} />
     {given.scenario && !scenario && <p role="status" className="mb-6 text-sm text-muted-foreground">That what-if was removed.</p>}
-    {liquidity.status === "available" && last && <><Figures>
+    <PageSections page="forecast" context={context} sections={{
+    outlook: liquidity.status === "available" && last && <><Figures>
       <Figure label="Free to spend" value={money(liquidity.aggregate.amountMinor, code)} highlight note={baseline && baseline.spare !== null ? `${signed(liquidity.aggregate.amountMinor - baseline.spare)} against your plan` : `Tightest on ${dayMonth(liquidity.aggregate.limitingDate)}`} />
       <Figure label={longDate(last.date)} value={money(last.expectedMinor, code)} note={baseline?.days.at(-1) ? `${signed(last.expectedMinor - baseline.days.at(-1)!.expectedMinor)} against your plan` : last.conservativeMinor !== last.optimisticMinor ? `${money(last.conservativeMinor, code)} to ${money(last.optimisticMinor, code)}` : undefined} />
     </Figures>
       {liquidity.workspaceBufferPressureMinor > 0n && <p role="alert" className="mt-4 text-sm text-warning">{money(liquidity.workspaceBufferPressureMinor, code)} of your safety buffer is used by {dayMonth(liquidity.aggregate.limitingDate)}.</p>}
       <div className="mt-7"><ForecastChart currency={code} locale={locale} lowest={liquidity.aggregate.limitingDate} days={days.map(day => ({ date: day.date, expected: day.expectedMinor.toString(), low: day.conservativeMinor.toString(), high: day.optimisticMinor.toString() }))}
-        movements={planned.map(event => ({ date: event.date, name: event.name ?? "Planned", minor: event.expectedMinor.toString() }))} compare={baseline && { name: "As planned", values: baseline.days.map(day => day.expectedMinor.toString()) }} /></div></>}
-    {(leftOut.length > 0 || blockers.length > 0) && <div className="mt-6 space-y-3">{leftOut.length > 0 && <CoverageNote counted={input.accounts.length} total={full.input.accounts.length} />}
-      {blockers.length > 0 && <ForecastBlockers blockers={blockers} unavailable={liquidity.status === "unavailable"} />}</div>}
-    <div className="mt-12"><Columns>
-      <div className="space-y-10">
-        {scenario && <ScenarioChanges scenario={scenario} accounts={activeAccounts} today={today} />}
-        <Section title="Coming up" action={<Link href="/money/recurring" className={quietAction}>Bills<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>
-          {planned.length ? <ul>{planned.slice(0, SHOWN).map(row)}</ul> : <Empty action={<Link href="/money/recurring?add=1" className="font-medium text-foreground underline underline-offset-4">Add a bill</Link>}>Nothing planned.</Empty>}
-          {planned.length > SHOWN && <details className="group"><summary className={cn(quietAction, "-ml-2 mt-1 cursor-pointer list-none group-open:hidden")}>{planned.length - SHOWN} more</summary><ul>{planned.slice(SHOWN).map(row)}</ul></details>}
-        </Section>
-      </div>
-      <div className="space-y-10">
-        {liquidity.status === "available" && <Section title="Free by account" id="accounts"><ul>{liquidity.accounts.map(account => <li key={account.accountId}><Link href={planHref(params, { ...noAccount, account: account.accountId })} scroll={false} aria-current={account.accountId === params.account ? "true" : undefined} className={cn(listRow, account.accountId === params.account && "bg-muted")}>
+        movements={planned.map(event => ({ date: event.date, name: event.name ?? "Planned", minor: event.expectedMinor.toString() }))} compare={baseline && { name: "As planned", values: baseline.days.map(day => day.expectedMinor.toString()) }} /></div></>,
+    problems: (leftOut.length > 0 || blockers.length > 0) && <div className="space-y-3">{leftOut.length > 0 && <CoverageNote counted={input.accounts.length} total={full.input.accounts.length} />}
+      {blockers.length > 0 && <ForecastBlockers blockers={blockers} unavailable={liquidity.status === "unavailable"} />}</div>,
+    changes: scenario && <ScenarioChanges scenario={scenario} accounts={activeAccounts} today={today} />,
+    upcoming: <Section title="Coming up" action={<Link href="/money/recurring" className={quietAction}>Bills<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>
+          {planned.length ? <ul>{planned.slice(0, shown).map(row)}</ul> : <Empty action={<Link href="/money/recurring?add=1" className="font-medium text-foreground underline underline-offset-4">Add a bill</Link>}>Nothing planned.</Empty>}
+          {planned.length > shown && <details className="group"><summary className={cn(quietAction, "-ml-2 mt-1 cursor-pointer list-none group-open:hidden")}>{planned.length - shown} more</summary><ul>{planned.slice(shown).map(row)}</ul></details>}
+        </Section>,
+    accounts: liquidity.status === "available" && <Section title="Free by account" id="accounts"><ul>{liquidity.accounts.map(account => <li key={account.accountId}><Link href={planHref(params, { ...noAccount, account: account.accountId })} scroll={false} aria-current={account.accountId === params.account ? "true" : undefined} className={cn(listRow, account.accountId === params.account && "bg-muted")}>
           <span className="min-w-0 flex-1"><span className="block truncate font-medium">{names.get(account.accountId) ?? "Account"}</span><span className={cn("block text-xs", account.shortfallMinor > 0n ? "font-medium text-danger" : "text-muted-foreground")}>{account.shortfallMinor > 0n ? `Short ${money(account.shortfallMinor, code)} from ${dayMonth(account.firstShortfallDate ?? account.limitingDate)}` : `Tightest on ${dayMonth(account.limitingDate)}`}</span></span>
-          <span className={cn(account.amountMinor < 0n && "text-danger")}>{money(account.amountMinor, code)}</span><ChevronRight className="size-4 text-subtle" aria-hidden="true" /></Link></li>)}</ul></Section>}
-        {realPlan.peopleOwed.byCurrency.length > 0 && <Section title="Not counted"><ul>{realPlan.peopleOwed.byCurrency.flatMap(row => ([["Owed to you", row.owedToYouMinor], ["You owe", row.youOweMinor]] as const).filter(([, minor]) => BigInt(minor) > 0n).map(([label, minor]) =>
-          <li key={`${label}${row.currencyCode}`}><Link href="/money/wealth#lent-to-people" className={listRow}><span className="flex-1 font-medium">{label}</span><span>{money(minor, row.currencyCode)}</span><ChevronRight className="size-4 text-subtle" aria-hidden="true" /></Link></li>))}</ul></Section>}
-      </div>
-    </Columns></div>
-    <div className="mt-10 space-y-3">
-      {days.length > 0 && <details className="text-sm"><summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">Every day</summary>
+          <span className={cn(account.amountMinor < 0n && "text-danger")}>{money(account.amountMinor, code)}</span><ChevronRight className="size-4 text-subtle" aria-hidden="true" /></Link></li>)}</ul></Section>,
+    people: realPlan.peopleOwed.byCurrency.length > 0 && <Section title="Not counted"><ul>{realPlan.peopleOwed.byCurrency.flatMap(row => ([["Owed to you", row.owedToYouMinor], ["You owe", row.youOweMinor]] as const).filter(([, minor]) => BigInt(minor) > 0n).map(([label, minor]) =>
+          <li key={`${label}${row.currencyCode}`}><Link href="/money/wealth#lent-to-people" className={listRow}><span className="flex-1 font-medium">{label}</span><span>{money(minor, row.currencyCode)}</span><ChevronRight className="size-4 text-subtle" aria-hidden="true" /></Link></li>))}</ul></Section>,
+    days: days.length > 0 && <details className="text-sm"><summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">Every day</summary>
         <div className="mt-2 max-h-96 overflow-auto"><table className="w-full max-w-2xl text-right"><caption className="sr-only">Expected, lowest and highest cash for each day</caption>
           <thead className="sticky top-0 bg-background text-[13px] text-muted-foreground"><tr><th scope="col" className="py-2 text-left font-normal">Day</th><th scope="col" className="font-normal">Expected</th><th scope="col" className="font-normal">Low</th><th scope="col" className="pr-2 font-normal">High</th></tr></thead>
-          <tbody className="divide-y divide-border">{days.map(day => <tr key={day.date}><th scope="row" className="py-1.5 text-left font-normal">{dayMonth(day.date)}</th><td>{money(day.expectedMinor, code)}</td><td>{money(day.conservativeMinor, code)}</td><td className="pr-2">{money(day.optimisticMinor, code)}</td></tr>)}</tbody></table></div></details>}
-      <Suspense fallback={null}><ScenarioHistory /></Suspense>
-    </div>
+          <tbody className="divide-y divide-border">{days.map(day => <tr key={day.date}><th scope="row" className="py-1.5 text-left font-normal">{dayMonth(day.date)}</th><td>{money(day.expectedMinor, code)}</td><td>{money(day.conservativeMinor, code)}</td><td className="pr-2">{money(day.optimisticMinor, code)}</td></tr>)}</tbody></table></div></details>,
+    edits: <Suspense fallback={null}><ScenarioHistory /></Suspense>,
+    }} />
     {params.account && <AccountPanel key={params.account} input={input} params={{ ...params, account: params.account }} names={names} locale={locale} today={today} result={result} closeHref={planHref(params, noAccount)}
       balance={chosen?.balance.amount_minor != null ? `${money(chosen.balance.amount_minor, chosen.currency_code)} now${chosen.balance.as_of ? ` · ${dateTime(chosen.balance.as_of)}` : ""}` : undefined} />}
   </>;

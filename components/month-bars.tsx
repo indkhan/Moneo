@@ -23,8 +23,8 @@ export function MonthBars({ months, totals, currency, locale, note }: { months: 
         onPointerEnter={() => setHovered(item.key)} onFocus={() => setHovered(item.key)} onBlur={() => setHovered(null)}
         className={cn("block rounded-lg px-1 pb-1 pt-1.5 text-center transition-colors hover:bg-muted", item.selected && "bg-muted")}>
         <span className="flex h-[52px] items-end justify-center gap-[3px]">
-          <span className={cn("w-2 rounded-t-[3px] transition-colors", any && !item.selected ? "bg-foreground/25" : "bg-foreground")} style={{ height: height(item.outMinor) }} />
-          <span className={cn("w-2 rounded-t-[3px]", any && !item.selected ? "bg-success/30" : "bg-success")} style={{ height: height(item.inMinor) }} /></span>
+          <span data-part="chart-bar" className={cn("w-2 rounded-t-[3px] transition-colors", any && !item.selected ? "bg-foreground/25" : "bg-foreground")} style={{ height: height(item.outMinor) }} />
+          <span data-part="chart-bar" className={cn("w-2 rounded-t-[3px]", any && !item.selected ? "bg-success/30" : "bg-success")} style={{ height: height(item.inMinor) }} /></span>
         <span className={cn("mt-1 block whitespace-nowrap text-[11px] in-[li:nth-child(even)]:@max-xl:invisible", item.selected ? "font-medium text-foreground" : "text-subtle")}>{item.label}</span>
       </Link></li>)}</ol></div>
   </section>;

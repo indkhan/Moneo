@@ -1571,3 +1571,30 @@ export const agentProposals = pgTable("agent_proposals", {
   check("agent_proposals_confidence_check", sql`${table.confidence} between 0 and 100`),
   check("agent_proposals_title_check", sql`char_length(${table.title}) between 1 and 200`),
 ]);
+
+export const customizations = pgTable("customizations", {
+  workspaceId: uuid("workspace_id").primaryKey().references(() => workspaceSettings.workspaceId, { onDelete: "cascade" }),
+  document: jsonb("document").notNull(),
+  version: integer("version").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  check("customizations_document_check", sql`jsonb_typeof(${table.document}) = 'object' and octet_length(${table.document}::text) <= 100000`),
+  check("customizations_version_check", sql`${table.version} > 0`),
+]);
+
+export const customizationVersions = pgTable("customization_versions", {
+  workspaceId: uuid("workspace_id").notNull().references(() => customizations.workspaceId, { onDelete: "cascade" }),
+  version: integer("version").notNull(),
+  document: jsonb("document").notNull(),
+  summary: text("summary").notNull(),
+  source: text("source").notNull(),
+  name: text("name"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  primaryKey({ columns: [table.workspaceId, table.version] }),
+  check("customization_versions_document_check", sql`jsonb_typeof(${table.document}) = 'object' and octet_length(${table.document}::text) <= 100000`),
+  check("customization_versions_version_check", sql`${table.version} > 0`),
+  check("customization_versions_summary_check", sql`char_length(${table.summary}) between 1 and 300`),
+  check("customization_versions_source_check", sql`${table.source} in ('owner', 'ai')`),
+  check("customization_versions_name_check", sql`char_length(${table.name}) between 1 and 60`),
+]);

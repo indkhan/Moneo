@@ -27,9 +27,9 @@ type Named = { id: string; name: string };
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 const floating = () => document.querySelector(":popover-open, dialog:modal") !== null;
 
-export function LedgerTable({ rows, headings, dates, accountNames, categories, merchants, query, openId, closeHref, locale, requestId }: {
+export function LedgerTable({ rows, headings, dates, accountNames, categories, merchants, query, openId, closeHref, locale, requestId, columns }: {
   rows: LedgerRow[]; headings: (LedgerHeading | null)[]; dates: Record<string, string> | null; accountNames: Record<string, string>; categories: Named[]; merchants: Named[];
-  query: string; openId: string | null; closeHref: string; locale: string; requestId: string;
+  query: string; openId: string | null; closeHref: string; locale: string; requestId: string; columns: string[];
 }) {
   const router = useRouter();
   const [selected, setSelected] = useState<string[]>([]);
@@ -41,6 +41,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
   const href = (id: string) => `/money/transactions?${query}${query ? "&" : ""}transaction=${id}`;
   const categoryNames = useMemo(() => Object.fromEntries(categories.map(row => [row.id, row.name])), [categories]);
   const merchantNames = useMemo(() => Object.fromEntries(merchants.map(row => [row.id, row.name])), [merchants]);
+  const showsCategory = columns.includes("category"), showsAccount = columns.includes("account");
   const toggle = (id: string) => setSelected(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
   const allSelected = rows.length > 0 && selected.length === rows.length;
   const categoryOf = (row: LedgerRow) => changed[row.id] ?? (row.category_id ? categoryNames[row.category_id] ?? "Unknown" : "");
@@ -85,7 +86,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
   return <div className="@container">
     <table className="-mx-2 w-[calc(100%+1rem)] table-fixed border-separate border-spacing-0 text-left text-sm">
       <thead className="sr-only"><tr><th scope="col">Select</th><th scope="col">Transaction</th><th scope="col">Category</th><th scope="col">Account</th><th scope="col">Amount</th></tr></thead>
-      <colgroup><col className="w-13" /><col /><col className="w-0 @2xl:w-44" /><col className="w-0 @4xl:w-40" /><col className="w-28 @2xl:w-34" /></colgroup>
+      <colgroup><col className="w-13" /><col /><col className={cn("w-0", showsCategory && "@2xl:w-44")} /><col className={cn("w-0", showsAccount && "@4xl:w-40")} /><col className="w-28 @2xl:w-34" /></colgroup>
       <tbody ref={body}>
         {rows.map((row, index) => {
           const heading = headings[index], checked = selected.includes(row.id), category = categoryOf(row), merchant = row.merchant_id ? merchantNames[row.merchant_id] : undefined;
@@ -108,16 +109,16 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
                   <span className={cn("truncate font-medium", merchant && "max-w-full shrink-0")}>{merchant ?? row.description}</span>
                   {merchant && merchant.toLowerCase() !== row.description.trim().toLowerCase() && <span className="hidden truncate text-[13px] text-muted-foreground @3xl:inline">{row.description}</span>}
                 </IntentLink>
-                <span className="truncate text-[12.5px] text-muted-foreground @2xl:hidden">{[dates?.[row.posted_on], category || (row.kind === "transfer" ? "Transfer" : "No category"), status].filter(Boolean).join(" · ")}</span>
+                <span className="truncate text-[12.5px] text-muted-foreground @2xl:hidden">{[dates?.[row.posted_on], showsCategory && (category || (row.kind === "transfer" ? "Transfer" : "No category")), status].filter(Boolean).join(" · ")}</span>
                 {dates && <span className="hidden shrink-0 text-[13px] text-muted-foreground @2xl:inline">{dates[row.posted_on]}</span>}
                 {status && <span className="hidden shrink-0 text-[13px] text-muted-foreground @2xl:inline">{status}</span>}
                 {row.review_reasons?.length ? <span className="shrink-0 text-[12.5px] font-medium text-warning">Check</span> : null}
                 {row.tags?.map(tag => <span key={tag} className="hidden shrink-0 rounded-md bg-muted px-1.5 py-px text-xs text-muted-foreground @4xl:inline">{tag}</span>)}
               </span></td>
               <td className="overflow-hidden"><CategoryPicker value={category || null} options={categories} label={`Category for ${row.description}: ${category || "none"}`} onPick={name => recategorize(row, row.version, name, category)}
-                className={cn("-ml-2 hidden h-8 max-w-full items-center gap-1 rounded-lg px-2 text-[13px] hover:bg-foreground/[0.07] @2xl:inline-flex", category ? "text-muted-foreground hover:text-foreground" : "text-subtle hover:text-foreground")}>
+                className={cn("-ml-2 hidden h-8 max-w-full items-center gap-1 rounded-lg px-2 text-[13px] hover:bg-foreground/[0.07]", showsCategory && "@2xl:inline-flex", category ? "text-muted-foreground hover:text-foreground" : "text-subtle hover:text-foreground")}>
                 <span className="truncate">{category || uncategorized}</span><ChevronDown className="size-3.5 shrink-0 opacity-0 group-hover/row:opacity-60" aria-hidden="true" /></CategoryPicker></td>
-              <td className="overflow-hidden"><span className="hidden truncate text-[13px] text-muted-foreground @4xl:block">{accountNames[row.account_id] ?? "Unknown"}</span></td>
+              <td className="overflow-hidden"><span className={cn("hidden truncate text-[13px] text-muted-foreground", showsAccount && "@4xl:block")}>{accountNames[row.account_id] ?? "Unknown"}</span></td>
               <td className="rounded-r-lg pr-2 text-right font-medium"><Amount minor={row.amount_minor} currency={row.currency_code} locale={locale} className={row.kind === "transfer" ? "text-muted-foreground" : undefined} /></td>
             </tr>
           </Fragment>;
