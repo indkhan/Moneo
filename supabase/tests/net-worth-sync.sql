@@ -7,15 +7,18 @@ begin
   insert into public.workspace_settings(workspace_id,timezone) values(workspace,'Europe/Berlin');
   insert into public.bank_connections(id,workspace_id,aspsp_name,aspsp_country,status,session_id_encrypted,valid_until) values(bank,workspace,'Test Bank','DE','active','sealed',now()+interval '30 days');
 
+  insert into public.bank_connection_accounts(connection_id,workspace_id,provider_account_uid,currency_code,account_name) values(bank,workspace,'one','EUR','Test Bank ••1');
+
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   -- A balance lands even for an account no import has created yet, and repeats aren't saved twice.
-  perform public.record_bank_balance(bank,'Test Bank ••1','EUR',12345,'2026-10-01T22:00:00Z','CLBD');
-  select id into strict account from public.accounts where workspace_id=workspace and name='Test Bank ••1';
-  perform public.record_bank_balance(bank,'Test Bank ••1','EUR',12345,'2026-10-01T22:00:00Z','CLBD');
+  account:=public.settle_bank_account(bank,'one');
+  perform public.record_bank_balance(bank,'one',12345,'2026-10-01T22:00:00Z','CLBD');
+  perform public.record_bank_balance(bank,'one',12345,'2026-10-01T22:00:00Z','CLBD');
   if (select count(*) from public.balance_snapshots where account_id=account)<>1 then raise exception 'Repeated bank balance saved twice'; end if;
   if not exists(select 1 from public.balance_snapshots where account_id=account and balance_type='CLBD' and boundary_kind='date_only' and provenance='bank:CLBD' and amount_minor=12345 and actor_id is null) then raise exception 'Bank balance saved wrongly'; end if;
-  perform public.record_bank_balance(bank,'Test Bank ••1','EUR',12000,'2026-10-02T09:00:00Z','ITBD');
+  perform public.record_bank_balance(bank,'one',12000,'2026-10-02T09:00:00Z','ITBD');
   if (select count(*) from public.balance_snapshots where account_id=account)<>2 then raise exception 'A new bank balance was not saved'; end if;
-  if has_function_privilege('authenticated','public.record_bank_balance(uuid,text,text,bigint,timestamp with time zone,text)','execute') then raise exception 'Owners must not write bank observations directly'; end if;
+  if has_function_privilege('authenticated','public.record_bank_balance(uuid,text,bigint,timestamp with time zone,text)','execute') then raise exception 'Owners must not write bank observations directly'; end if;
 
   insert into public.scalable_connections(id,workspace_id,client_id,redirect_uri,status,tokens_encrypted) values(scalable,workspace,'client','http://localhost/callback','active','one');
   -- Only one request at a time may spend the refresh token, and saving tokens moves the version and ends the claim.

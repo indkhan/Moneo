@@ -93,6 +93,7 @@ begin
     insert into public.organize_identity_aliases(workspace_id,identity_id,alias_type,value) values(seed_ws,md5('organize_identities'||seed_ws)::uuid,'description_key','synthetic foreign');
     insert into public.organize_questions(id,workspace_id,identity_key,question,created_by) values(md5('organize_questions'||seed_ws)::uuid,seed_ws,'internal:synthetic','Synthetic question?','system');
     insert into public.organize_memory(workspace_id,identity_id,category_id,source,confirmed_at) values(seed_ws,md5('organize_identities'||seed_ws)::uuid,md5('categories'||seed_ws)::uuid,'owner',now());
+    insert into public.payee_answers(workspace_id,identity_id,incoming) values(seed_ws,md5('organize_identities'||seed_ws)::uuid,'back');
   end if;
   insert into public.bank_connections(id,workspace_id,aspsp_name,aspsp_country) values(md5('bank_connections'||seed_ws)::uuid,seed_ws,'Synthetic Bank','DE');
   insert into public.bank_connection_accounts(connection_id,workspace_id,provider_account_uid,currency_code,account_name)

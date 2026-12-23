@@ -314,7 +314,7 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
     const rawIban = context?.counterparty_iban ? normalizeIban(context.counterparty_iban) : null;
     const originalIbans = payment.originalRows.flatMap(sourceIbans);
     const allIbans = [...new Set([rawIban, ...originalIbans].filter((iban): iban is string => !!iban))].sort();
-    if (allIbans.some(iban => own.untracked.has(iban) || (own.tracked.has(iban) && own.tracked.get(iban) !== payment.accountId))) continue;
+    if (allIbans.some(iban => own.untracked.has(iban) || (own.tracked.has(iban) && !own.tracked.get(iban)?.has(payment.accountId)))) continue;
     const senderIbans = allIbans.filter(iban => !ownIbans.has(iban));
     const senderNames = [context?.counterparty_name, ...counterpartyNames(payment.originalRows),
       payment.merchantId ? merchants.get(payment.merchantId) : null, identity?.displayName].filter((name): name is string => !!name);

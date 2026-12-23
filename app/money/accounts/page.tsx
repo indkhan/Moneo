@@ -35,7 +35,6 @@ export const metadata = { title: "Accounts" };
 const TREND_DAYS = 90;
 type Params = { account?: string; transfers?: string; saved?: string; bank?: string; scalable?: string; connect?: string };
 type MetaEvent = { id: string; entity_type: string; entity_id: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null; created_at: string; undone_at: string | null; undo_of: string | null };
-const key = (name: string, currency: string) => JSON.stringify([name, currency]);
 
 function describeEvent(event: MetaEvent) {
   const before = event.before ?? {}, after = event.after ?? {};
@@ -52,7 +51,7 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
   const params = (await searchParams) ?? {}, context = await requireWorkspace(), { supabase, workspace, settings } = context, { id, timezone: timeZone, locale, display_currency: base } = workspace;
   const [evidence, { data: bankAccounts, error: bankError }, { data: identifiers, error: identifierError }, { data: scalable }, { data: fileSources, error: sourceError }, connections] = await Promise.all([
     loadBalanceEvidence(supabase, id, new Date().toISOString()),
-    supabase.from("bank_connection_accounts").select("connection_id,account_name,currency_code,iban,last_booked_on,bank_connections(status)").eq("workspace_id", id),
+    supabase.from("bank_connection_accounts").select("connection_id,provider_account_uid,account_id,account_name,currency_code,iban,last_booked_on,bank_connections(status)").eq("workspace_id", id),
     supabase.from("own_account_identifiers").select("id,account_id,iban,label").eq("workspace_id", id).order("created_at"),
     supabase.from("scalable_connections").select("portfolio").eq("workspace_id", id).in("status", ["active", "expired", "error"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("data_sources").select("account_id").eq("workspace_id", id).eq("kind", "file").not("account_id", "is", null),
@@ -63,8 +62,8 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
   const accounts = resolveBalances(evidence.accounts, evidence.snapshots, evidence.ledger, evidence.asOf, timeZone).sort((a, b) => a.name.localeCompare(b.name, locale));
   const active = accounts.filter(account => !account.archived_at), archived = accounts.filter(account => account.archived_at);
   const live = (bankAccounts ?? []).filter(connected => connected.bank_connections?.status !== "revoked");
-  const synced = new Set((bankAccounts ?? []).map(connected => key(connected.account_name, connected.currency_code))), stillFed = new Set(live.map(connected => key(connected.account_name, connected.currency_code)));
-  const isSynced = (account: { name: string; currency_code: string }) => synced.has(key(account.name, account.currency_code)), isFed = (account: { name: string; currency_code: string }) => stillFed.has(key(account.name, account.currency_code));
+  const synced = new Set((bankAccounts ?? []).map(connected => connected.account_id)), stillFed = new Set(live.map(connected => connected.account_id));
+  const isSynced = (account: { id: string }) => synced.has(account.id), isFed = (account: { id: string }) => stillFed.has(account.id);
   const imported = new Set([...(fileSources ?? []).map(source => source.account_id), ...evidence.snapshots.filter(snapshot => snapshot.provenance === "import").map(snapshot => snapshot.account_id)]);
   const sourceOf = (account: Resolved) => isFed(account) ? "Synced" : isSynced(account) ? "Bank disconnected" : imported.has(account.id) ? "Imported" : "Entered by hand";
 
@@ -91,8 +90,8 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
   };
   const fedIds = new Set<string>();
   const feeds = Object.fromEntries([...new Set(live.map(connected => connected.connection_id))].map(connectionId => [connectionId, <ul key={connectionId}>{live.filter(connected => connected.connection_id === connectionId).map(connected => {
-    const account = accounts.find(item => item.name === connected.account_name && item.currency_code === connected.currency_code), number = connected.iban ? maskAccountNumber(connected.iban) : "";
-    if (!account) return <li key={key(connected.account_name, connected.currency_code)} className="flex min-h-12 items-center justify-between gap-3 text-sm"><span className="truncate font-medium">{connected.account_name}</span><span className="text-muted-foreground">Waiting for the first sync</span></li>;
+    const account = accounts.find(item => item.id === connected.account_id), number = connected.iban ? maskAccountNumber(connected.iban) : "";
+    if (!account) return <li key={connected.provider_account_uid} className="flex min-h-12 items-center justify-between gap-3 text-sm"><span className="truncate font-medium">{connected.account_name}</span><span className="text-muted-foreground">Waiting for the first sync</span></li>;
     fedIds.add(account.id);
     return row(account, account.name.includes(number) ? "" : number);
   })}</ul>]));
@@ -116,7 +115,7 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
         <Link href="/money/wealth" className={listRow}><span className="flex-1 font-medium">Investments</span>{portfolio && <span>{money(portfolio.totalMinor, portfolio.currency)}</span>}<ChevronRight className="size-4 text-subtle" aria-hidden="true" /></Link></ScalableCard> : null} />,
     kept: others.length > 0 && <Section title={fedIds.size || scalable ? "Kept by you" : "Accounts"} id="needs-balance"><ul>{others.map(account => row(account, imported.has(account.id) || isSynced(account) ? sourceOf(account) : ""))}</ul></Section>,
     more: <div className="space-y-2">
-      <OwnAccounts key={params.transfers ?? ""} identifiers={identifiers ?? []} accounts={active.map(account => ({ id: account.id, name: account.name }))} transfers={params.transfers} banked={(bankAccounts ?? []).flatMap(item => item.iban ? [{ iban: item.iban, name: item.account_name }] : [])} />
+      <OwnAccounts key={params.transfers ?? ""} identifiers={identifiers ?? []} accounts={active.map(account => ({ id: account.id, name: account.name }))} transfers={params.transfers} banked={(bankAccounts ?? []).flatMap(item => item.iban ? [{ iban: item.iban, name: accounts.find(account => account.id === item.account_id)?.name ?? item.account_name }] : [])} />
       {archived.length > 0 && <details open={archived.some(account => params.saved === `account:${account.id}`)} className="text-sm"><summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">Archived {archived.length}</summary><ul className="mt-2">{archived.map(account => row(account))}</ul></details>}
       <AccountHistory accounts={accounts} />
     </div>,

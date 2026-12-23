@@ -44,8 +44,8 @@ export async function cashflow(input: unknown, context: FinanceContext, canReadI
   function loadRows() {
     return allPages<{ id: string; parent_transaction_id: string; account_id: string; posted_on: string; version: number; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons: string[]; person_id: string | null }>((start, end, count) => {
       const query = supabase.from("effective_transactions")
-        .select("id, parent_transaction_id, account_id, posted_on, version, amount_minor::text, currency_code, status, kind, review_reasons, person_id", count ? { count } : undefined)
-        .eq("workspace_id", workspace.id).gte("posted_on", from).lte("posted_on", to);
+        .select("id, parent_transaction_id, account_id, posted_on:counts_on, version, amount_minor::text, currency_code, status, kind, review_reasons, person_id", count ? { count } : undefined)
+        .eq("workspace_id", workspace.id).gte("counts_on", from).lte("counts_on", to);
       return (accountIds ? query.in("account_id", accountIds) : query).order("id").range(start, end);
     });
   }
@@ -121,7 +121,7 @@ export async function searchTransactions(input: unknown, context: FinanceContext
     const confirmedSpending = !unresolved && (personal.length
       ? personal.some(component => component.status === "posted" && component.kind === "ordinary" && BigInt(component.amount_minor) < 0n)
       : row.status === "posted" && row.kind === "ordinary" && BigInt(row.amount_minor) < 0n);
-    const financialKind = unresolved ? null : components.length && components.every(component => component.kind === "transfer") ? "transfer" : row.kind;
+    const financialKind = unresolved ? null : components.length && components.every(component => component.kind === "transfer") ? "transfer" : components.find(component => component.id === row.id)?.kind ?? row.kind;
     return { ...row, review_reasons: row.review_reasons ?? [], classificationStatus: unresolved ? "unresolved" : "resolved",
       financialKind, confirmedSpending,
       amountBasis: "canonical_parent", effectiveRows: components,

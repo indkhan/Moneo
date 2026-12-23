@@ -10,7 +10,7 @@ export type InvestigationRow = {
   id: string; parentId: string; accountId: string; categoryId: string | null; merchantId: string | null;
   date: string; amountMinor: string; currency: string; status: "posted" | "pending"; kind: "ordinary" | "refund" | "transfer";
   tags: string[]; event: string | null; reviewReasons: string[]; version: number; description: string;
-  sourceVersions?: unknown; refundOfId?: string | null; personId?: string | null;
+  sourceVersions?: unknown; personId?: string | null;
 };
 export type InvestigationEntities = Record<"accounts" | "categories" | "merchants", { id: string; name: string }[]> & { labels?: { tags: string[]; events: string[] } };
 const entityKeys = ["accounts", "categories", "merchants"] as const;

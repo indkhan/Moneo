@@ -10,8 +10,6 @@ export type SpendingPlanTransaction = {
   reviewReasons?: string[];
   categoryId: string | null;
   postedOn: string;
-  refundOfCategoryId?: string | null;
-  refundOfCurrencyCode?: string | null;
 };
 
 export function monthPrefix(today: Date, timeZone: string): string {
@@ -34,7 +32,7 @@ export function inPlanCurrency<Row extends SpendingPlanTransaction>(transactions
 
 function withoutRate(transactions: SpendingPlanTransaction[], categoryId: string, currency: string, month: string) {
   return transactions.find(row => row.status === "posted" && row.kind !== "transfer" && row.currencyCode !== currency && row.postedOn.startsWith(month)
-    && (row.kind === "refund" && row.refundOfCategoryId !== undefined ? row.refundOfCategoryId : row.categoryId) === categoryId)?.currencyCode;
+    && row.categoryId === categoryId)?.currencyCode;
 }
 
 export function spendingForCategory(
@@ -49,19 +47,8 @@ export function spendingForCategory(
     if (transaction.reviewReasons?.length) continue;
     if (transaction.kind === "transfer") continue;
     if (!transaction.postedOn.startsWith(month)) continue;
-    if (transaction.kind === "refund") {
-      const linked = transaction.refundOfCategoryId !== undefined;
-      const effectiveCategory = linked ? transaction.refundOfCategoryId : transaction.categoryId;
-      const effectiveCurrency = transaction.currencyCode;
-      if (effectiveCategory !== categoryId || effectiveCurrency !== currencyCode) continue;
-      if (transaction.amountMinor <= 0n) continue;
-      spent -= transaction.amountMinor;
-    } else {
-      if (transaction.categoryId !== categoryId) continue;
-      if (transaction.currencyCode !== currencyCode) continue;
-      if (transaction.amountMinor >= 0n) continue;
-      spent += -transaction.amountMinor;
-    }
+    if (transaction.categoryId !== categoryId || transaction.currencyCode !== currencyCode) continue;
+    if (transaction.kind === "refund" || transaction.amountMinor < 0n) spent -= transaction.amountMinor;
   }
   return spent;
 }
@@ -69,8 +56,7 @@ export function spendingForCategory(
 function classificationNeedsReview(transactions: SpendingPlanTransaction[], categoryId: string, currency: string, month: string): boolean {
   return transactions.some(item => {
     if (item.status !== "posted" || !item.reviewReasons?.length || item.currencyCode !== currency || !item.postedOn.startsWith(month)) return false;
-    const category = item.kind === "refund" && item.refundOfCategoryId !== undefined ? item.refundOfCategoryId : item.categoryId;
-    return category === null || category === categoryId;
+    return item.categoryId === null || item.categoryId === categoryId;
   });
 }
 

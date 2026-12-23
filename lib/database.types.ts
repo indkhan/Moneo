@@ -319,17 +319,29 @@ isOneToOne: false
                   ]
                 },"bank_connection_accounts": {
                   Row: {
-                    "account_name": string,"connection_id": string,"currency_code": string,"iban": string | null,"last_attempted_at": string | null,"last_booked_on": string | null,"last_error": string | null,"next_allowed_at": string | null,"provider_account_uid": string,"workspace_id": string
+                    "account_id": string | null,"account_name": string,"asks_account_id": string | null,"asks_matches": number | null,"connection_id": string,"currency_code": string,"iban": string | null,"last_attempted_at": string | null,"last_booked_on": string | null,"last_error": string | null,"next_allowed_at": string | null,"provider_account_uid": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_name": string,"connection_id": string,"currency_code": string,"iban"?: string | null,"last_attempted_at"?: string | null,"last_booked_on"?: string | null,"last_error"?: string | null,"next_allowed_at"?: string | null,"provider_account_uid": string,"workspace_id": string
+                    "account_id"?: string | null,"account_name": string,"asks_account_id"?: string | null,"asks_matches"?: number | null,"connection_id": string,"currency_code": string,"iban"?: string | null,"last_attempted_at"?: string | null,"last_booked_on"?: string | null,"last_error"?: string | null,"next_allowed_at"?: string | null,"provider_account_uid": string,"workspace_id": string
                   }
                   Update: {
-                    "account_name"?: string,"connection_id"?: string,"currency_code"?: string,"iban"?: string | null,"last_attempted_at"?: string | null,"last_booked_on"?: string | null,"last_error"?: string | null,"next_allowed_at"?: string | null,"provider_account_uid"?: string,"workspace_id"?: string
+                    "account_id"?: string | null,"account_name"?: string,"asks_account_id"?: string | null,"asks_matches"?: number | null,"connection_id"?: string,"currency_code"?: string,"iban"?: string | null,"last_attempted_at"?: string | null,"last_booked_on"?: string | null,"last_error"?: string | null,"next_allowed_at"?: string | null,"provider_account_uid"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "bank_connection_accounts_account_id_fkey"
+      columns: ["account_id"]
+isOneToOne: false
+      referencedRelation: "accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bank_connection_accounts_asks_account_id_fkey"
+      columns: ["asks_account_id"]
+isOneToOne: false
+      referencedRelation: "accounts"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "bank_connection_accounts_connection_id_fkey"
       columns: ["connection_id"]
 isOneToOne: false
@@ -501,9 +513,9 @@ isOneToOne: false
                   ]
                 },"correction_events": {
                   Row: {
-                    "actor_id": string,"after": NonNullable<Json>,"before": NonNullable<Json>,"created_at": string,"id": string,"origin": string,"transaction_id": string,"undone": boolean,"workspace_id": string
+                    "actor_id": string,"after": NonNullable<Json>,"before": NonNullable<Json>,"created_at": string,"id": string,"origin": string,"transaction_id": string,"undone": boolean,"workspace_id": string,"rederived_event": boolean | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "rederived_event"
                   Insert: {
                     "actor_id": string,"after": NonNullable<Json>,"before": NonNullable<Json>,"created_at"?: string,"id"?: string,"origin"?: string,"transaction_id": string,"undone"?: boolean,"workspace_id": string
                   }
@@ -1419,14 +1431,14 @@ isOneToOne: false
                   ]
                 },"organize_memory": {
                   Row: {
-                    "category_id": string | null,"confirmed_at": string | null,"created_at": string,"id": string,"identity_id": string,"merchant_id": string | null,"purpose": string | null,"source": string,"suppressed": NonNullable<Json>,"updated_at": string,"workspace_id": string
+                    "category_id": string | null,"confirmed_at": string | null,"created_at": string,"id": string,"identity_id": string,"incoming": string | null,"merchant_id": string | null,"purpose": string | null,"source": string,"suppressed": NonNullable<Json>,"updated_at": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_id"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"id"?: string,"identity_id": string,"merchant_id"?: string | null,"purpose"?: string | null,"source": string,"suppressed"?: NonNullable<Json>,"updated_at"?: string,"workspace_id": string
+                    "category_id"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"id"?: string,"identity_id": string,"incoming"?: string | null,"merchant_id"?: string | null,"purpose"?: string | null,"source": string,"suppressed"?: NonNullable<Json>,"updated_at"?: string,"workspace_id": string
                   }
                   Update: {
-                    "category_id"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"id"?: string,"identity_id"?: string,"merchant_id"?: string | null,"purpose"?: string | null,"source"?: string,"suppressed"?: NonNullable<Json>,"updated_at"?: string,"workspace_id"?: string
+                    "category_id"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"id"?: string,"identity_id"?: string,"incoming"?: string | null,"merchant_id"?: string | null,"purpose"?: string | null,"source"?: string,"suppressed"?: NonNullable<Json>,"updated_at"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -1545,6 +1557,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "own_account_identifiers_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"payee_answers": {
+                  Row: {
+                    "before": string | null,"created_at": string,"id": string,"identity_id": string,"incoming": string,"undone_at": string | null,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "before"?: string | null,"created_at"?: string,"id"?: string,"identity_id": string,"incoming": string,"undone_at"?: string | null,"workspace_id": string
+                  }
+                  Update: {
+                    "before"?: string | null,"created_at"?: string,"id"?: string,"identity_id"?: string,"incoming"?: string,"undone_at"?: string | null,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "payee_answers_identity_id_fkey"
+      columns: ["identity_id"]
+isOneToOne: false
+      referencedRelation: "organize_identities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payee_answers_workspace_id_fkey"
       columns: ["workspace_id"]
 isOneToOne: false
       referencedRelation: "workspaces"
@@ -2207,14 +2245,14 @@ isOneToOne: false
                   ]
                 },"transaction_links": {
                   Row: {
-                    "actor_id": string,"after_rows": NonNullable<Json>,"before_rows": NonNullable<Json>,"counterpart_transaction_id": string,"created_at": string,"fx_evidence": Json | null,"id": string,"input": NonNullable<Json>,"operation": string,"original_equivalent_minor": number | null,"primary_transaction_id": string,"request_id": string,"undone_at": string | null,"undone_by": string | null,"workspace_id": string
+                    "actor_id": string,"after_rows": NonNullable<Json>,"automatic": boolean,"before_rows": NonNullable<Json>,"counterpart_transaction_id": string,"created_at": string,"fx_evidence": Json | null,"id": string,"input": NonNullable<Json>,"operation": string,"original_equivalent_minor": number | null,"primary_transaction_id": string,"request_id": string,"undone_at": string | null,"undone_by": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id": string,"after_rows": NonNullable<Json>,"before_rows": NonNullable<Json>,"counterpart_transaction_id": string,"created_at"?: string,"fx_evidence"?: Json | null,"id"?: string,"input": NonNullable<Json>,"operation": string,"original_equivalent_minor"?: number | null,"primary_transaction_id": string,"request_id": string,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id": string
+                    "actor_id": string,"after_rows": NonNullable<Json>,"automatic"?: boolean,"before_rows": NonNullable<Json>,"counterpart_transaction_id": string,"created_at"?: string,"fx_evidence"?: Json | null,"id"?: string,"input": NonNullable<Json>,"operation": string,"original_equivalent_minor"?: number | null,"primary_transaction_id": string,"request_id": string,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "actor_id"?: string,"after_rows"?: NonNullable<Json>,"before_rows"?: NonNullable<Json>,"counterpart_transaction_id"?: string,"created_at"?: string,"fx_evidence"?: Json | null,"id"?: string,"input"?: NonNullable<Json>,"operation"?: string,"original_equivalent_minor"?: number | null,"primary_transaction_id"?: string,"request_id"?: string,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id"?: string
+                    "actor_id"?: string,"after_rows"?: NonNullable<Json>,"automatic"?: boolean,"before_rows"?: NonNullable<Json>,"counterpart_transaction_id"?: string,"created_at"?: string,"fx_evidence"?: Json | null,"id"?: string,"input"?: NonNullable<Json>,"operation"?: string,"original_equivalent_minor"?: number | null,"primary_transaction_id"?: string,"request_id"?: string,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2385,14 +2423,14 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "account_id": string,"ai_confidence": string | null,"ai_reason": string | null,"amount_minor": number,"category_id": string | null,"created_at": string,"currency_code": string,"description": string,"event_name": string | null,"id": string,"identity_id": string | null,"kind": string,"merchant_id": string | null,"note": string | null,"organize_op_id": string | null,"organized_by": string | null,"posted_at": string | null,"posted_on": string,"refund_of_id": string | null,"review_reasons": (string)[],"status": string,"tags": (string)[],"transfer_id": string | null,"version": number,"workspace_id": string,"balance_review_record": Json | null,"link_money_snapshot": Json | null,"recurring_evidence_snapshot": Json | null,"recurring_merchant_identity": string | null
+                    "account_id": string,"ai_confidence": string | null,"ai_reason": string | null,"amount_minor": number,"category_id": string | null,"created_at": string,"currency_code": string,"description": string,"event_name": string | null,"id": string,"identity_id": string | null,"kind": string,"meaning": string | null,"meaning_by": string | null,"merchant_id": string | null,"note": string | null,"organize_op_id": string | null,"organized_by": string | null,"posted_at": string | null,"posted_on": string,"refund_of_id": string | null,"review_reasons": (string)[],"status": string,"tags": (string)[],"transfer_id": string | null,"version": number,"workspace_id": string,"balance_review_record": Json | null,"link_money_snapshot": Json | null,"recurring_evidence_snapshot": Json | null,"recurring_merchant_identity": string | null
                   }
                   ComputedFields: "balance_review_record" | "link_money_snapshot" | "recurring_evidence_snapshot" | "recurring_merchant_identity"
                   Insert: {
-                    "account_id": string,"ai_confidence"?: string | null,"ai_reason"?: string | null,"amount_minor": number,"category_id"?: string | null,"created_at"?: string,"currency_code": string,"description": string,"event_name"?: string | null,"id"?: string,"identity_id"?: string | null,"kind"?: string,"merchant_id"?: string | null,"note"?: string | null,"organize_op_id"?: string | null,"organized_by"?: string | null,"posted_at"?: string | null,"posted_on": string,"refund_of_id"?: string | null,"review_reasons"?: (string)[],"status"?: string,"tags"?: (string)[],"transfer_id"?: string | null,"version"?: number,"workspace_id": string
+                    "account_id": string,"ai_confidence"?: string | null,"ai_reason"?: string | null,"amount_minor": number,"category_id"?: string | null,"created_at"?: string,"currency_code": string,"description": string,"event_name"?: string | null,"id"?: string,"identity_id"?: string | null,"kind"?: string,"meaning"?: string | null,"meaning_by"?: string | null,"merchant_id"?: string | null,"note"?: string | null,"organize_op_id"?: string | null,"organized_by"?: string | null,"posted_at"?: string | null,"posted_on": string,"refund_of_id"?: string | null,"review_reasons"?: (string)[],"status"?: string,"tags"?: (string)[],"transfer_id"?: string | null,"version"?: number,"workspace_id": string
                   }
                   Update: {
-                    "account_id"?: string,"ai_confidence"?: string | null,"ai_reason"?: string | null,"amount_minor"?: number,"category_id"?: string | null,"created_at"?: string,"currency_code"?: string,"description"?: string,"event_name"?: string | null,"id"?: string,"identity_id"?: string | null,"kind"?: string,"merchant_id"?: string | null,"note"?: string | null,"organize_op_id"?: string | null,"organized_by"?: string | null,"posted_at"?: string | null,"posted_on"?: string,"refund_of_id"?: string | null,"review_reasons"?: (string)[],"status"?: string,"tags"?: (string)[],"transfer_id"?: string | null,"version"?: number,"workspace_id"?: string
+                    "account_id"?: string,"ai_confidence"?: string | null,"ai_reason"?: string | null,"amount_minor"?: number,"category_id"?: string | null,"created_at"?: string,"currency_code"?: string,"description"?: string,"event_name"?: string | null,"id"?: string,"identity_id"?: string | null,"kind"?: string,"meaning"?: string | null,"meaning_by"?: string | null,"merchant_id"?: string | null,"note"?: string | null,"organize_op_id"?: string | null,"organized_by"?: string | null,"posted_at"?: string | null,"posted_on"?: string,"refund_of_id"?: string | null,"review_reasons"?: (string)[],"status"?: string,"tags"?: (string)[],"transfer_id"?: string | null,"version"?: number,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2598,7 +2636,7 @@ isOneToOne: true
           Views: {
             "effective_transactions": {
                   Row: {
-                    "account_id": string | null,"amount_minor": number | null,"category_id": string | null,"created_at": string | null,"currency_code": string | null,"description": string | null,"event_name": string | null,"id": string | null,"kind": string | null,"merchant_id": string | null,"note": string | null,"parent_transaction_id": string | null,"person_id": string | null,"posted_at": string | null,"posted_on": string | null,"refund_of_id": string | null,"review_reasons": (string)[] | null,"status": string | null,"tags": (string)[] | null,"transfer_id": string | null,"version": number | null,"workspace_id": string | null
+                    "account_id": string | null,"amount_minor": number | null,"category_id": string | null,"counts_on": string | null,"created_at": string | null,"currency_code": string | null,"description": string | null,"event_name": string | null,"id": string | null,"kind": string | null,"meaning": string | null,"merchant_id": string | null,"note": string | null,"parent_transaction_id": string | null,"person_id": string | null,"posted_at": string | null,"posted_on": string | null,"refund_of_id": string | null,"review_reasons": (string)[] | null,"status": string | null,"tags": (string)[] | null,"transfer_id": string | null,"version": number | null,"workspace_id": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -2801,6 +2839,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"answer_payee":
+{ Args: { "p_identity": string,"p_incoming": string }; Returns: string
+                           },
 "apply_ai_organization":
 { Args: { "p_items": Json,"p_proposal"?: string,"p_run": string,"p_workspace": string }; Returns: Json
                            },
@@ -2809,6 +2850,9 @@ isOneToOne: false
                            },
 "apply_organization_review":
 { Args: { "p_review_id": string,"p_save_rule": boolean }; Returns: Json
+                           },
+"automatically_linked":
+{ Args: { "p_transaction_id": string }; Returns: boolean
                            },
 "balance_review_record":
 { Args: { "p_row": Omit<Database["public"]['Tables']["transactions"]['Row'], Database["public"]['Tables']["transactions"]['ComputedFields']> }; Returns: Json
@@ -2857,6 +2901,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,
@@ -2932,6 +2978,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,
@@ -3007,6 +3055,9 @@ isOneToOne: false
 "default_category_names":
 { Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
+"derive_payment_meanings":
+{ Args: { "p_items": Json,"p_workspace_id": string }; Returns: number
+                           },
 "dismiss_attention_item":
 { Args: { "p_id": string,"p_kind": string }; Returns: boolean
                            },
@@ -3080,6 +3131,9 @@ isOneToOne: false
 "ingest_import_row_internal":
 { Args: { "p_account_id": string,"p_import_id": string,"p_review": boolean,"p_row": Json,"p_run_version": number,"p_workspace_id": string }; Returns: Json
                            },
+"know_own_iban":
+{ Args: { "p_iban": string,"p_workspace_id": string }; Returns: undefined
+                           },
 "link_actor":
 { Args: { "p_workspace_id": string }; Returns: string
                            },
@@ -3088,6 +3142,9 @@ isOneToOne: false
                            },
 "link_money_snapshot":
 { Args: { "p": Omit<Database["public"]['Tables']["transactions"]['Row'], Database["public"]['Tables']["transactions"]['ComputedFields']> }; Returns: Json
+                           },
+"link_money_snapshot_fields":
+{ Args: Record<PropertyKey, never>; Returns: (string)[]
                            },
 "link_transactions":
 { Args: { "p_expected_version": number,"p_fees": Json,"p_fx_rate_id": string,"p_operation": string,"p_other_id": string,"p_other_version": number,"p_primary_id": string,"p_request_id": string }; Returns: Json
@@ -3139,6 +3196,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,
@@ -3173,6 +3232,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,
@@ -3207,6 +3268,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,
@@ -3227,6 +3290,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"mark_own_iban_transfer_label":
+{ Args: { "p_iban": string,"p_workspace_id": string }; Returns: string
+                           },
 "mark_own_named_transfer":
 { Args: { "p_expected_version": number,"p_kind": string,"p_label"?: string,"p_transaction_id": string }; Returns: {
               "account_id": string,
@@ -3241,6 +3307,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,
@@ -3275,6 +3343,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,
@@ -3309,6 +3379,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,
@@ -3360,7 +3432,7 @@ isOneToOne: false
 { Args: { "p_import_id": string,"p_run_version": number,"p_workspace_id": string }; Returns: number
                            },
 "record_bank_balance":
-{ Args: { "p_account_name": string,"p_amount_minor": number,"p_as_of": string,"p_balance_type": string,"p_connection_id": string,"p_currency_code": string }; Returns: undefined
+{ Args: { "p_amount_minor": number,"p_as_of": string,"p_balance_type": string,"p_connection_id": string,"p_provider_account_uid": string }; Returns: undefined
                            },
 "record_import_exclusion":
 { Args: { "p_import_id": string,"p_row": Json,"p_run_version": number,"p_workspace_id": string }; Returns: undefined
@@ -3406,6 +3478,9 @@ isOneToOne: false
 "recurring_scheduled_date":
 { Args: { "p_anchor": string,"p_cadence": string,"p_index": number }; Returns: string
                            },
+"rederived_event":
+{ Args: { "e": Omit<Database["public"]['Tables']["correction_events"]['Row'], Database["public"]['Tables']["correction_events"]['ComputedFields']> }; Returns: boolean
+                           },
 "refresh_import_statistics":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -3420,6 +3495,9 @@ isOneToOne: false
                            },
 "replace_scalable_value_history":
 { Args: { "p_checked_on": string,"p_connection_id": string,"p_rows": Json }; Returns: number
+                           },
+"reporting_kind":
+{ Args: { "p_amount": number,"p_kind": string,"p_meaning": string }; Returns: string
                            },
 "reservation_balance_evidence":
 { Args: { "p_account_id": string,"p_as_of": string,"p_timezone": string }; Returns: Json
@@ -3602,6 +3680,45 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"set_payment_meaning":
+{ Args: { "p_expected_version": number,"p_meaning": string,"p_transaction_id": string }; Returns: {
+              "account_id": string,
+"ai_confidence": string | null,
+"ai_reason": string | null,
+"amount_minor": number,
+"category_id": string | null,
+"created_at": string,
+"currency_code": string,
+"description": string,
+"event_name": string | null,
+"id": string,
+"identity_id": string | null,
+"kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
+"merchant_id": string | null,
+"note": string | null,
+"organize_op_id": string | null,
+"organized_by": string | null,
+"posted_at": string | null,
+"posted_on": string,
+"refund_of_id": string | null,
+"review_reasons": (string)[],
+"status": string,
+"tags": (string)[],
+"transfer_id": string | null,
+"version": number,
+"workspace_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "transactions"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"settle_bank_account":
+{ Args: { "p_account_id"?: string,"p_connection_id": string,"p_provider_account_uid": string }; Returns: string
+                           },
 "settle_import_review":
 { Args: { "p_account_id"?: string,"p_expected_account_version"?: number,"p_expected_released_minor": number,"p_expected_route_id"?: string,"p_note": string,"p_pending_id": string,"p_pending_version": number,"p_released_minor": number,"p_request_id": string,"p_source_id": string }; Returns: {
               "external_id": string | null,
@@ -3667,6 +3784,9 @@ isOneToOne: false
 "undo_ai_organization":
 { Args: { "p_op_ids": (string)[] }; Returns: Json
                            },
+"undo_automatic_marks":
+{ Args: { "p_import_id": string }; Returns: undefined
+                           },
 "undo_forecast_preferences":
 { Args: { "p_event_id": string,"p_expected_version": number }; Returns: Json
                            },
@@ -3727,6 +3847,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,
@@ -3747,6 +3869,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"undo_payee_answer":
+{ Args: { "p_answer": string }; Returns: undefined
+                           },
 "undo_pending_hold_resolution":
 { Args: { "p_resolution_id": string }; Returns: Json
                            },
@@ -3799,6 +3924,8 @@ isOneToOne: false
 "id": string,
 "identity_id": string | null,
 "kind": string,
+"meaning": string | null,
+"meaning_by": string | null,
 "merchant_id": string | null,
 "note": string | null,
 "organize_op_id": string | null,

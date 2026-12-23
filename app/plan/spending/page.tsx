@@ -46,33 +46,12 @@ async function loadLimitHistory(supabase: Db, workspaceId: string, from: string)
 }
 
 async function loadSpending(supabase: Db, workspaceId: string, from: string, before: string) {
-  type Row = { account_id: string; amount_minor: string; currency_code: string; status: string; kind: string; category_id: string | null; posted_on: string; refund_of_id: string | null; review_reasons: string[] };
+  type Row = { account_id: string; amount_minor: string; currency_code: string; status: string; kind: string; category_id: string | null; posted_on: string; review_reasons: string[] };
   const coverageRows = await allPages<Row>((start, end, count) => supabase.from("effective_transactions")
-    .select("account_id, amount_minor::text, currency_code, status, kind, category_id, posted_on, refund_of_id, review_reasons", count ? { count } : undefined)
-    .eq("workspace_id", workspaceId).gte("posted_on", from).lt("posted_on", before).order("id").range(start, end), 1000);
-  const rows: (SpendingPlanTransaction & { refundOfId: string | null })[] = coverageRows.map(item => ({ amountMinor: BigInt(item.amount_minor), currencyCode: item.currency_code, status: item.status, kind: item.kind, reviewReasons: item.review_reasons,
-    categoryId: item.category_id, postedOn: String(item.posted_on).slice(0, 10), refundOfId: item.refund_of_id ?? null }));
-  const refundIds = [...new Set(rows.flatMap(row => row.kind === "refund" && row.refundOfId ? [row.refundOfId] : []))];
-  const batches = await Promise.all(Array.from({ length: Math.ceil(refundIds.length / 100) }, (_, index) =>
-    supabase.from("transactions").select("id, category_id, currency_code").eq("workspace_id", workspaceId).in("id", refundIds.slice(index * 100, index * 100 + 100))));
-  const originals = new Map<string, { category_id: string | null; currency_code: string }>();
-  for (const { data, error } of batches) { if (error) throw error; for (const item of data ?? []) originals.set(item.id, item); }
-  const sharedOriginals = new Set<string>();
-  for (let index = 0; index < refundIds.length; index += 100) {
-    const { data, error } = await supabase.from("transaction_splits").select("parent_transaction_id").eq("workspace_id", workspaceId)
-      .not("person_id", "is", null).in("parent_transaction_id", refundIds.slice(index, index + 100));
-    if (error) throw error;
-    for (const item of data ?? []) sharedOriginals.add(item.parent_transaction_id);
-  }
-  for (const row of rows) if (row.kind === "refund" && row.refundOfId) {
-    const original = originals.get(row.refundOfId);
-    if (sharedOriginals.has(row.refundOfId) && row.categoryId) {
-      row.refundOfCurrencyCode = original?.currency_code ?? null;
-      continue;
-    }
-    row.refundOfCategoryId = original?.category_id ?? null;
-    row.refundOfCurrencyCode = original?.currency_code ?? null;
-  }
+    .select("account_id, amount_minor::text, currency_code, status, kind, category_id, posted_on:counts_on, review_reasons", count ? { count } : undefined)
+    .eq("workspace_id", workspaceId).gte("counts_on", from).lt("counts_on", before).order("id").range(start, end), 1000);
+  const rows: SpendingPlanTransaction[] = coverageRows.map(item => ({ amountMinor: BigInt(item.amount_minor), currencyCode: item.currency_code, status: item.status, kind: item.kind, reviewReasons: item.review_reasons,
+    categoryId: item.category_id, postedOn: item.posted_on }));
   return { rows, coverageRows };
 }
 

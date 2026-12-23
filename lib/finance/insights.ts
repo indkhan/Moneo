@@ -80,7 +80,7 @@ export function buildInsights(input: InsightInput, preferences: InsightPreferenc
   for (const group of investigation.categories) {
     const previous = BigInt(group.previousSpendingMinor), change = BigInt(group.changeMinor);
     const uncertain = input.transactions.some(row => row.status === "posted" && row.review_reasons?.length && row.currency_code === group.currency
-      && row.posted_on >= investigation.comparisonPeriod.from && row.posted_on <= input.today && (row.category_id === null || row.category_id === group.id || row.refund_category_id === group.id));
+      && row.posted_on >= investigation.comparisonPeriod.from && row.posted_on <= input.today && (row.category_id === null || row.category_id === group.id));
     if (group.currency !== preferences.currency_code || previous <= 0n || change < BigInt(preferences.minimum_change_minor) || change * 5n < previous || uncertain) continue;
     add("spending_changes", group.id ?? "uncategorized", [from, input.today, group.currency, group.spendingMinor, group.previousSpendingMinor], `${group.name} is up`,
       `${money(group.spendingMinor, group.currency)} in ${from}–${input.today}, ${money(group.previousSpendingMinor, group.currency)} in ${investigation.comparisonPeriod.from}–${investigation.comparisonPeriod.to}.`, group.sourceLinks[0] ?? "/money/transactions");

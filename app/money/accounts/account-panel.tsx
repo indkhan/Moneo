@@ -19,7 +19,7 @@ export type Resolved = ReturnType<typeof resolveBalances>[number];
 const heading = "mb-3 mt-9 text-[15px] font-semibold tracking-[-0.015em]";
 
 export function AccountPanel({ account, accounts, evidence, source, synced, bankSynced, locale, timeZone }: {
-  account: Resolved; accounts: Resolved[]; evidence: Awaited<ReturnType<typeof loadBalanceEvidence>>; source: string; synced: boolean; bankSynced: (account: { name: string; currency_code: string }) => boolean; locale: string; timeZone: string;
+  account: Resolved; accounts: Resolved[]; evidence: Awaited<ReturnType<typeof loadBalanceEvidence>>; source: string; synced: boolean; bankSynced: (account: { id: string }) => boolean; locale: string; timeZone: string;
 }) {
   const { money, date, dayMonth } = displayFormat(locale, timeZone), { balance, currency_code: currency } = account, { amount, label } = shownBalance(balance);
   const today = calendarDate(evidence.asOf, timeZone), yearAgo = calendarDate(new Date(Date.parse(evidence.asOf) - 365 * 86400000), timeZone);

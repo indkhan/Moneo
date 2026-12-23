@@ -36,8 +36,8 @@ export function summarizeSpending(rows: SpendingRow[], rates: StoredRate[], curr
 export async function loadSpendingRows(db: Db, workspaceId: string, currencyCode: string, from: string, to: string) {
   async function loadRows() {
     const rows = await allPages<SpendingRow>((start, end, count) => db.from("effective_transactions")
-      .select("id, parent_transaction_id, account_id, posted_on, version, amount_minor::text, currency_code, status, kind, review_reasons, category_id, merchant_id, person_id", count ? { count } : undefined)
-      .eq("workspace_id", workspaceId).gte("posted_on", from).lte("posted_on", to).order("id").range(start, end), 1000);
+      .select("id, parent_transaction_id, account_id, posted_on:counts_on, version, amount_minor::text, currency_code, status, kind, review_reasons, category_id, merchant_id, person_id", count ? { count } : undefined)
+      .eq("workspace_id", workspaceId).gte("counts_on", from).lte("counts_on", to).order("id").range(start, end), 1000);
     if (rows.length > ROW_LIMIT) throw new Error("Spending history exceeds the summary limit");
     return rows;
   }

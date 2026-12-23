@@ -14,11 +14,14 @@ export const DATA_QUERY_TABLES = {
     status: "posted or pending; most totals use posted", kind: "ordinary, transfer (between own accounts, transfer_id is the other side) or refund (refund_of_id)",
     category_id: "", merchant_id: "", tags: "text[]", event_name: "", note: "", transfer_id: "", refund_of_id: "", created_at: "",
     review_reasons: "text[]; non-empty means the classification is not settled, and those rows stay out of spending and income totals" } },
-  effective_transactions: { scope: "transactions", about: "Use for category or merchant totals: like transactions, but a split transaction appears as its parts (parent_transaction_id is the original) and fees of linked transfers are added as their own rows. A part with person_id set is money lent to that person or paid back by them (kind transfer): never count it as your spending or income. A row whose review_reasons contain shared_payback is money whose purpose is not decided yet: leave it out of income and spending until it is classified.", columns: {
-    id: "", parent_transaction_id: "", account_id: "", posted_on: "", description: "", amount_minor: "", currency_code: "", status: "", kind: "",
+  effective_transactions: { scope: "transactions", about: "Use for every total of money earned or spent: like transactions, but a split transaction appears as its parts (parent_transaction_id is the original) and fees of linked transfers are added as their own rows. A part with person_id set is money lent to that person or paid back by them (kind transfer): never count it as your spending or income. A row whose review_reasons contain shared_payback is money whose purpose is not decided yet: leave it out of income and spending until it is classified.", columns: {
+    id: "", parent_transaction_id: "", account_id: "", posted_on: "date the bank booked it", description: "", amount_minor: "", currency_code: "", status: "",
+    kind: "ordinary: income when positive, spending when negative; refund: money back, subtract it from the spending of its category; transfer: neither",
     category_id: "", merchant_id: "", note: "", transfer_id: "", refund_of_id: "", tags: "", event_name: "",
     person_id: "set on a person's part of a split purchase, a linked payback, or their part of a merchant refund",
-    review_reasons: "text[]; non-empty means the classification is not settled, and those rows stay out of spending and income totals" } },
+    review_reasons: "text[]; non-empty means the classification is not settled, and those rows stay out of spending and income totals",
+    counts_on: "date the amount counts for; money back counts on the day of its purchase, so group and filter totals by this",
+    meaning: "what a payment is: earned, back, neither, or unsure (Moneo does not know yet and counts it nowhere)" } },
   categories: { scope: "transactions", about: "Spending and income categories.", columns: { id: "", name: "" } },
   merchants: { scope: "transactions", about: "Merchants recognised in transactions.", columns: { id: "", name: "" } },
   fx_rates: { scope: "transactions", about: "Stored exchange rates: 1 from_currency = rate_text to_currency on rate_date.", columns: {

@@ -259,8 +259,13 @@ export const bankConnectionAccounts = pgTable("bank_connection_accounts", {
   lastAttemptedAt: timestamp("last_attempted_at", { withTimezone: true }),
   nextAllowedAt: timestamp("next_allowed_at", { withTimezone: true }),
   lastError: text("last_error"),
+  accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
+  asksAccountId: uuid("asks_account_id").references(() => accounts.id, { onDelete: "set null" }),
+  asksMatches: integer("asks_matches"),
 }, (table) => [
   index("bank_connection_accounts_workspace").on(table.workspaceId),
+  index("bank_connection_accounts_account").on(table.accountId).where(sql`${table.accountId} is not null`),
+  check("bank_connection_accounts_asks_matches_check", sql`${table.asksMatches} > 0`),
   primaryKey({ columns: [table.connectionId, table.providerAccountUid] }),
   check("bank_connection_accounts_provider_account_uid_check", sql`char_length(${table.providerAccountUid}) between 1 and 200`),
   check("bank_connection_accounts_iban_check", sql`char_length(${table.iban}) <= 34`),
@@ -562,7 +567,13 @@ export const transactions = pgTable("transactions", {
   aiReason: text("ai_reason"),
   organizeOpId: uuid("organize_op_id"),
   identityId: uuid("identity_id").references((): AnyPgColumn => organizeIdentities.id, { onDelete: "set null" }),
+  meaning: text("meaning"),
+  meaningBy: text("meaning_by"),
 }, (table) => [
+  index("transactions_unsure").on(table.workspaceId).where(sql`${table.meaning} = 'unsure'`),
+  check("transactions_meaning_check", sql`${table.meaning} in ('earned','back','neither','unsure')`),
+  check("transactions_meaning_by_check", sql`${table.meaningBy} in ('system','ai','owner')`),
+  check("transactions_meaning_by", sql`(${table.meaning} is null) = (${table.meaningBy} is null)`),
   index("transactions_workspace_id").on(table.workspaceId, table.id),
   index("transactions_workspace_posted").on(table.workspaceId, table.postedOn.desc(), table.id.desc()),
   index("transactions_import_description_idx").using("hash", table.description),
@@ -748,12 +759,29 @@ export const organizeMemory = pgTable("organize_memory", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   suppressed: jsonb("suppressed").notNull().default(sql`'[]'::jsonb`),
+  incoming: text("incoming"),
 }, table => [
   unique("organize_memory_workspace_id_identity_id_key").on(table.workspaceId, table.identityId),
+  check("organize_memory_incoming_check", sql`${table.incoming} in ('earned','back','neither')`),
   check("organize_memory_purpose_check", sql`char_length(btrim(${table.purpose})) between 1 and 200`),
   check("organize_memory_source_check", sql`${table.source} in ('owner','ai')`),
   check("organize_memory_suppressed_check", sql`jsonb_typeof(${table.suppressed}) = 'array' and jsonb_array_length(${table.suppressed}) <= 200`),
   check("organize_memory_check", sql`${table.source} <> 'owner' or ${table.confirmedAt} is not null`),
+]);
+
+export const payeeAnswers = pgTable("payee_answers", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  identityId: uuid("identity_id").notNull().references(() => organizeIdentities.id, { onDelete: "cascade" }),
+  incoming: text("incoming").notNull(),
+  before: text("before"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  undoneAt: timestamp("undone_at", { withTimezone: true }),
+}, table => [
+  index("payee_answers_workspace").on(table.workspaceId, table.createdAt.desc()),
+  index("payee_answers_identity").on(table.identityId),
+  check("payee_answers_incoming_check", sql`${table.incoming} in ('earned','back','neither')`),
+  check("payee_answers_before_check", sql`${table.before} in ('earned','back','neither')`),
 ]);
 
 export const goals = pgTable("goals", {
@@ -1231,6 +1259,7 @@ export const transactionLinks = pgTable("transaction_links", {
   beforeRows: jsonb("before_rows").notNull(), afterRows: jsonb("after_rows").notNull(), fxEvidence: jsonb("fx_evidence"), originalEquivalentMinor: bigint("original_equivalent_minor", { mode: "bigint" }),
   actorId: uuid("actor_id").notNull().references(() => authUsers.id), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   undoneAt: timestamp("undone_at", { withTimezone: true }), undoneBy: uuid("undone_by").references(() => authUsers.id),
+  automatic: boolean("automatic").notNull().default(false),
 }, table => [unique("transaction_links_workspace_id_request_id_key").on(table.workspaceId,table.requestId),
   uniqueIndex("transaction_links_active_primary").on(table.primaryTransactionId).where(sql`${table.undoneAt} is null`),check("transaction_links_operation_check",sql`${table.operation} in ('transfer','refund')`)]);
 

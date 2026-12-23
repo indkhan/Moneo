@@ -85,7 +85,7 @@ export function identityCandidate(description: string, raw: IdentityContext | nu
   const card = raw?.payment_type === "card";
   const ownAccount = !!raw?.own_account || (!!iban && ownIbans.has(iban));
   const kind: IdentityKind = ownAccount ? "own_account" : isInternalMove(raw) ? "internal"
-    : name && raw?.payment_type === "transfer" && !card && !raw.own_side_ids?.length && looksLikePerson(name) ? "person" : "merchant";
+    : name && (raw?.payment_type === "transfer" || (raw?.payment_type === "unknown" && !!iban)) && !card && !raw.own_side_ids?.length && looksLikePerson(name) ? "person" : "merchant";
   const normalizedName = name ? normalizeName(name) : "";
   const aliases: Alias[] = [];
   if (raw?.creditor_id) aliases.push({ type: "creditor_id", value: raw.creditor_id.toUpperCase() });

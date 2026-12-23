@@ -8,7 +8,7 @@ import { dayTime } from "./calendar";
 
 type Account = { id: string; name: string; currency_code: string };
 type Transaction = { amount_minor: string; currency_code: string; status: string; kind: string; review_reasons?: string[] };
-export type ReviewTransaction = Transaction & { id: string; account_id?: string; parent_transaction_id?: string; posted_on: string; category_id: string | null; merchant_id: string | null; refund_of_id?: string | null; refund_category_id?: string | null; person_id?: string | null };
+export type ReviewTransaction = Transaction & { id: string; account_id?: string; parent_transaction_id?: string; posted_on: string; category_id: string | null; merchant_id: string | null; person_id?: string | null };
 
 export function buildPlanningReview(input: {
   today: string;
@@ -34,7 +34,7 @@ export function buildPlanningReview(input: {
         targetConflict: projection.completionDate && goal.target_date ? projection.completionDate > goal.target_date : null, link: "/plan/goals" };
     }),
     budgets: input.budgets.filter(budget => budget.enabled).map(budget => {
-      const rows = input.transactions.map(row => ({ amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, postedOn: row.posted_on, categoryId: row.category_id, ...(row.refund_of_id ? { refundOfCategoryId: row.refund_category_id ?? null } : {}) }));
+      const rows = input.transactions.map(row => ({ amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, postedOn: row.posted_on, categoryId: row.category_id }));
       const month = input.today.slice(0, 7);
       const progress = budgetProgress(inPlanCurrency(rows, rateBook(input.rates ?? [], budget.currency_code)), budget.category_id, budget.currency_code, month, BigInt(budget.limit_minor), budget.rollover ? { startsMonth: budget.rollover_from?.slice(0, 7) ?? null, history: (input.budgetHistory ?? []).filter(item => item.plan_id === budget.id) } : undefined, input.budgetCoverage?.[budget.id]);
       return { id: budget.id, category: input.categories.find(category => category.id === budget.category_id)?.name ?? "Unknown", currency: budget.currency_code,
@@ -60,7 +60,7 @@ export function buildReviewInvestigation(rows: ReviewTransaction[], period: { fr
       if (row.status !== "posted" || row.kind === "transfer" || row.review_reasons?.length || row.posted_on < comparisonPeriod.from || row.posted_on > period.to) continue;
       const amount = BigInt(row.amount_minor), spending = amount < 0n ? -amount : row.kind === "refund" ? -amount : 0n;
       if (spending === 0n) continue;
-      const id = column === "category_id" && row.kind === "refund" && row.refund_of_id ? row.refund_category_id ?? null : row[column], key = JSON.stringify([id, row.currency_code]);
+      const id = row[column], key = JSON.stringify([id, row.currency_code]);
       const group = result.get(key) ?? { id, name: id ? labels.get(id) ?? "Unknown" : column === "category_id" ? "Uncategorized" : "Unknown merchant", currency: row.currency_code, current: 0n, previous: 0n, sources: new Set<string>() };
       if (row.posted_on >= period.from) { group.current += spending; if (group.sources.size < 5) group.sources.add(`/money/transactions?transaction=${row.parent_transaction_id ?? row.id}`); }
       else group.previous += spending;

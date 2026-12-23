@@ -25,7 +25,7 @@ export async function loadFinancialReviewEvidence(db: ReadonlyDb, workspace: { i
     const result: T[] = [];
     for (let offset = 0; offset <= 10000; offset += 500) {
       let query = db.from(table).select(columns).eq("workspace_id", workspace.id);
-      if (periodFrom) query = query.gte("posted_on", periodFrom).lte("posted_on", to);
+      if (periodFrom) query = query.gte("counts_on", periodFrom).lte("counts_on", to);
       const page = await query.order("id").range(offset, offset + 499);
       if (page.error) throw page.error;
       if (offset === 10000 && page.data.length) throw new Error("Review evidence exceeds the current 10,000-row limit");
@@ -37,20 +37,8 @@ export async function loadFinancialReviewEvidence(db: ReadonlyDb, workspace: { i
   const budgets = input.scopes.includes("planning") ? await rows<Parameters<typeof buildPlanningReview>[0]["budgets"][number]>("spending_plans", "id, category_id, currency_code, limit_minor::text, enabled, rollover, rollover_from, version") : [];
   const historyStart = budgets.flatMap(budget => budget.enabled && budget.rollover && budget.rollover_from &&
     dayTime(`${to.slice(0, 7)}-01`) - dayTime(budget.rollover_from) <= 3660 * 86400000 ? [budget.rollover_from] : []).sort()[0];
-  const transactions = await rows<ReviewTransaction & { tags: string[]; event_name: string | null; version: number; description: string }>("effective_transactions", "id, account_id, parent_transaction_id, amount_minor::text, currency_code, status, kind, review_reasons, posted_on, category_id, merchant_id, refund_of_id, person_id, tags, event_name, version, description", historyStart && historyStart < comparisonFrom ? historyStart : comparisonFrom);
+  const transactions = await rows<ReviewTransaction & { tags: string[]; event_name: string | null; version: number; description: string }>("effective_transactions", "id, account_id, parent_transaction_id, amount_minor::text, currency_code, status, kind, review_reasons, posted_on:counts_on, category_id, merchant_id, person_id, tags, event_name, version, description", historyStart && historyStart < comparisonFrom ? historyStart : comparisonFrom);
   const [categories, merchants] = await Promise.all([rows<{ id: string; name: string }>("categories", "id, name"), rows<{ id: string; name: string }>("merchants", "id, name")]);
-  const refunds = [...new Set(transactions.flatMap(row => row.refund_of_id ? [row.refund_of_id] : []))];
-  const sharedRefunds = new Set<string>();
-  for (let offset = 0; offset < refunds.length; offset += 100) {
-    const shared = await db.from("transaction_splits").select("parent_transaction_id").eq("workspace_id", workspace.id).not("person_id", "is", null).in("parent_transaction_id", refunds.slice(offset, offset + 100));
-    if (shared.error) throw shared.error;
-    for (const item of shared.data ?? []) sharedRefunds.add(item.parent_transaction_id);
-  }
-  for (let offset = 0; offset < refunds.length; offset += 100) {
-    const originals = await db.from("transactions").select("id, category_id").eq("workspace_id", workspace.id).in("id", refunds.slice(offset, offset + 100));
-    if (originals.error) throw originals.error;
-    for (const row of transactions) if (row.refund_of_id) row.refund_category_id = sharedRefunds.has(row.refund_of_id) && row.category_id ? row.category_id : originals.data?.find(original => original.id === row.refund_of_id)?.category_id ?? row.refund_category_id;
-  }
   const current = transactions.filter(row => row.posted_on >= from);
   const sourceMetadata = await loadSourceCoverageMetadata(db, workspace.id, input.scopes.includes("imports"));
   const coverage = (scope: Parameters<typeof buildSourceCoverage>[0]) => buildSourceCoverage(scope, transactions, sourceMetadata?.imports, sourceMetadata?.sources);

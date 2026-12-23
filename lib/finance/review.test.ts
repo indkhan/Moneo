@@ -69,11 +69,6 @@ it("compares equal calendar periods and grouped source evidence without counting
   expect(report.merchants[0]).toMatchObject({ name: "Shop", spendingMinor: "9007199254740000" });
 });
 
-it("attributes a linked refund to the original purchase category in its own posting period", () => {
-  const report = buildReviewInvestigation([{ id: "refund", posted_on: "2026-10-01", amount_minor: "500", currency_code: "EUR", status: "posted", kind: "refund", category_id: "other", merchant_id: null, refund_of_id: "purchase", refund_category_id: "food" }], { from: "2026-10-01", to: "2026-10-02" }, [{ id: "food", name: "Food" }], []);
-  expect(report.categories[0]).toMatchObject({ id: "food", spendingMinor: "-500" });
-});
-
 it("keeps unrelated category uncertainty out of an otherwise complete budget", () => {
   const input = { today: "2026-10-02", goals: [], allocations: [], categories: [],
     budgets: [{ id: "b", category_id: "food", currency_code: "EUR", limit_minor: "10000", enabled: true }],

@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({
   workspace: { id: "w", locale: "en-US", timezone: "UTC", display_currency: "EUR" }, settings: { artifact_scalable_data: "snapshot" },
   supabase: { rpc: async () => ({ data: [], error: null }), from: (table: string) => query(table === "money_metadata_events" ? [
     { id: "e1", entity_type: "account", entity_id: "imported", before: { name: "Old", version: 1 }, after: { name: "Checking", version: 2 }, created_at: "2026-10-01T00:00:00Z", undone_at: null, undo_of: null },
-  ] : table === "bank_connection_accounts" ? [{ connection_id: "c1", account_name: "Cash jar", currency_code: "EUR", iban: "DE89370400440532013000", last_booked_on: "2026-10-15", bank_connections: { status: "active" } }]
+  ] : table === "bank_connection_accounts" ? [{ connection_id: "c1", provider_account_uid: "u1", account_id: "empty", account_name: "Bank ••3000", currency_code: "EUR", iban: "DE89370400440532013000", last_booked_on: "2026-10-15", bank_connections: { status: "active" } }]
     : table === "own_account_identifiers" ? [{ id: "i1", account_id: null, iban: "DE02120300000000202051", label: "Savings at DKB" }]
     : table === "scalable_connections" ? { portfolio } : []) },
 }) }));

@@ -11,7 +11,7 @@ import { applyRecurringProposal, dismissRecurringProposal } from "@/lib/ai/recur
 import type { ScheduleFields } from "@/lib/recurring/schedules";
 import { applyScalableProposal, OrderOutcomeUnknown, TRADE_KINDS } from "@/lib/scalable/orders";
 import { withScalable } from "@/lib/scalable/server";
-import { confirmOwnAccount, ownTransferPayloadSchema } from "@/lib/finance/own-transfers";
+import { confirmOwnAccount, confirmOwnMoves, readOwnTransferPayload } from "@/lib/finance/own-transfers";
 import { refreshPaybacksAfterLoanChange } from "@/lib/organize/shared-payback-review";
 import { applySharedSplitProposal } from "@/lib/ai/shared-split";
 
@@ -80,19 +80,10 @@ export async function applyProposal(context: Context, proposal: StoredProposal, 
     case "scalable_cancel":
       return applyScalableProposal(proposal.kind, proposal.payload, connectionId => work => withScalable(connectionId, workspace.id, work));
     case "own_transfer": {
-      const payload = ownTransferPayloadSchema.parse(proposal.payload);
-      if ("pairWith" in payload) {
-        const rows = await supabase.from("transactions").select("id, version").eq("workspace_id", workspace.id).in("id", [payload.transactionId, payload.pairWith]);
-        const version = (id: string) => rows.data?.find(row => row.id === id)?.version;
-        const primaryVersion = version(payload.transactionId), otherVersion = version(payload.pairWith);
-        if (rows.error || primaryVersion === undefined || otherVersion === undefined) throw new Error("This transaction was removed");
-        const { error } = await supabase.rpc("link_transactions", { p_operation: "transfer", p_primary_id: payload.transactionId, p_expected_version: primaryVersion,
-          p_other_id: payload.pairWith, p_other_version: otherVersion, p_fx_rate_id: null, p_fees: [], p_request_id: proposal.id });
-        if (error) throw new Error(error.message);
-        return { href: `/money/transactions?transaction=${payload.transactionId}`, undo: "Undo from the transaction" };
-      }
-      await confirmOwnAccount(supabase, workspace.id, payload.transactionId, payload.name, { locale: workspace.locale, timezone: workspace.timezone, now: new Date() });
-      return { href: `/money/transactions?transaction=${payload.transactionId}`, undo: "Undo from the transaction" };
+      const payload = readOwnTransferPayload(proposal.payload);
+      if ("pairs" in payload) await confirmOwnMoves(supabase, workspace.id, payload.pairs);
+      else for (const [first] of [payload.transactionIds]) if (first) await confirmOwnAccount(supabase, workspace.id, first, payload.name, { locale: workspace.locale, timezone: workspace.timezone, now: new Date() });
+      return { href: "/money/transactions?kind=transfer", undo: "Undo from the transaction" };
     }
     case "finding":
       payloadSchemas.finding.parse(proposal.payload);

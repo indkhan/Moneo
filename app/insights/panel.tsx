@@ -38,7 +38,8 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
     async function rows<T>(table: string, columns: string, start?: string): Promise<T[]> {
       const collected = await allPages<T>((from, to, count) => {
         let query = db.from(table).select(columns, count ? { count } : undefined).eq("workspace_id", workspaceId);
-        if (start) query = query.gte("posted_on", start).lte("posted_on", today);
+        const counted = table === "effective_transactions" ? "counts_on" : "posted_on";
+        if (start) query = query.gte(counted, start).lte(counted, today);
         return query.order(table === "insight_dismissals" ? "evidence_key" : "id").range(from, to);
       });
       if (collected.length > 10000) throw new Error("Insight evidence exceeds the supported 10,000-row limit");
@@ -53,8 +54,8 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
       return pages.flat();
     }
     const recentStart = daysBefore(today, 90);
-    const columns = "id,parent_transaction_id,account_id,description,amount_minor::text,currency_code,status,kind,review_reasons,posted_on,category_id,merchant_id,refund_of_id";
-    const canonicalColumns = columns.replace("parent_transaction_id,", "");
+    const canonicalColumns = "id,account_id,description,amount_minor::text,currency_code,status,kind,review_reasons,posted_on,category_id,merchant_id";
+    const columns = canonicalColumns.replace("id,", "id,parent_transaction_id,").replace("posted_on", "posted_on:counts_on");
     const loanPayouts = awaitedLater(loadLoanPayoutIds(db, workspaceId));
     const [pref, budgets, categories, goals, recurring, limits, dismissals, canonical, sourceMetadata] = await Promise.all([
       db.from("insight_preferences").select("important_only,minimum_change_minor::text,currency_code,upcoming_days,max_items").eq("workspace_id", workspaceId).maybeSingle(),
@@ -80,23 +81,12 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
     ]);
     const transactions = effective.map(row => loans.has(row.parent_transaction_id ?? row.id) ? { ...row, kind: "transfer" as const } : row);
     for (const row of older) recurringEvidence.set(row.id, row);
-    const refundIds = [...new Set(transactions.flatMap(row => row.refund_of_id ? [row.refund_of_id] : []))];
-    const originals = await byIds<{ id: string; category_id: string | null }>("id,category_id", refundIds);
-    const sharedRefunds = new Set<string>();
-    for (let index = 0; index < refundIds.length; index += 100) {
-      const { data, error } = await db.from("transaction_splits").select("parent_transaction_id, person_id").eq("workspace_id", workspaceId)
-        .in("parent_transaction_id", refundIds.slice(index, index + 100));
-      if (error) throw error;
-      for (const item of data ?? []) if (item.person_id) sharedRefunds.add(item.parent_transaction_id);
-    }
-    for (const row of transactions) if (row.refund_of_id) row.refund_category_id = sharedRefunds.has(row.refund_of_id) && row.category_id ? row.category_id : originals.find(original => original.id === row.refund_of_id)?.category_id ?? row.refund_category_id;
     return { preferences, budgets, categories, goals, recurring, limits, dismissals, canonical, sourceMetadata, first, transactions, recurringEvidence, rates };
 });
 
 type InsightEvidence = Awaited<ReturnType<typeof loadInsightEvidence>>;
 const budgetsThisMonth = cache(({ budgets, categories, limits, transactions, sourceMetadata, rates }: InsightEvidence, today: string) => {
-  const spendingRows = transactions.map(row => ({ amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, postedOn: row.posted_on, categoryId: row.category_id,
-    ...(row.refund_of_id ? { refundOfCategoryId: row.refund_category_id ?? null } : {}) }));
+  const spendingRows = transactions.map(row => ({ amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, postedOn: row.posted_on, categoryId: row.category_id }));
   return budgets.filter(budget => budget.enabled).map(budget => {
     const sourceCoverage = buildSourceCoverage({ from: budget.rollover ? budget.rollover_from : `${today.slice(0, 7)}-01`, to: today, currencyCode: budget.currency_code }, transactions, sourceMetadata?.imports, sourceMetadata?.sources);
     const progress = budgetProgress(inPlanCurrency(spendingRows, rateBook(rates, budget.currency_code)), budget.category_id, budget.currency_code, today.slice(0, 7), BigInt(budget.limit_minor), budget.rollover ? { startsMonth: budget.rollover_from.slice(0, 7), history: limits.filter(limit => limit.plan_id === budget.id) } : undefined, sourceCoverage);

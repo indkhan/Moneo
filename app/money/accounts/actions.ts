@@ -57,7 +57,7 @@ export async function archiveWithAnswer(_state: { error?: string }, form: FormDa
     if (!account || account.archived_at) throw new Error("Account not found");
     if (account.balance.amount_minor === null) throw new Error("Settle this account's balance before archiving it");
     const synced = await syncedAccounts(supabase, workspace.id);
-    const plan = closingPlan(account, BigInt(account.balance.amount_minor), answer, evidence.accounts, target => synced(target.name, target.currency_code));
+    const plan = closingPlan(account, BigInt(account.balance.amount_minor), answer, evidence.accounts, target => synced(target.id));
     const today = calendarDate(new Date(evidence.asOf), workspace.timezone);
     let targetId = plan.target?.id ?? null;
     if (plan.createCash) {

@@ -7,6 +7,7 @@ import { stableId } from "@/lib/import/row";
 import { linkOwnTransfers } from "@/lib/finance/own-transfers";
 import { loadWorkspaceSettings } from "@/lib/settings";
 import { resolveNewIdentities } from "@/lib/organize/resolve";
+import { readMeanings } from "@/lib/organize/meanings";
 import { refreshSharedPaybackReviews } from "@/lib/organize/shared-payback-review";
 import { batchDecisions, candidateRowsSchema, stageImportRows } from "@/lib/import/batch";
 import { startAgentRun } from "@/lib/ai/agent-dispatch";
@@ -41,6 +42,7 @@ async function linkOwnTransfersStep(workspaceId: string, importId: string) {
   const db = serviceDb();
   try { await resolveNewIdentities(db, workspaceId); } catch (error) { logError("import", "identities_were_not_resolved", "Identities were not resolved", error); }
   try { const { locale, timezone } = await loadWorkspaceSettings(db, workspaceId); await linkOwnTransfers(db, workspaceId, { locale, timezone, now: new Date() }); } catch (error) { logError("import", "own_account_transfers_were_not_linked", "Own-account transfers were not linked", error); }
+  try { await readMeanings(db, workspaceId); } catch (error) { logError("import", "meanings_were_not_read", "Incoming money was not read", error); }
   try { await refreshSharedPaybackReviews(db, workspaceId, { importId }); } catch (error) { logError("import", "shared_payback_reviews_were_not_refreshed", "Shared payback reviews were not refreshed", error); }
 }
 

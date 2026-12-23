@@ -8,7 +8,7 @@ import { defined } from "@/lib/testing";
 const CURRENT = "DE89370400440532013000", SAVINGS = "DE02120300000000202051", ELSEWHERE = "DE75512108001245126199";
 const row = (id: string, accountId: string, amount: bigint, postedOn = "2026-10-01", extra: Partial<TransferCandidate> = {}): TransferCandidate =>
   ({ id, version: 1, accountId, postedOn, amountMinor: amount, currencyCode: "EUR", reviewReasons: [], ibans: [], ...extra });
-const own = { tracked: new Map([[CURRENT, "current"], [SAVINGS, "savings"]]), untracked: new Map([[ELSEWHERE, "elsewhere-id"]]) };
+const own = { tracked: new Map([[CURRENT, new Set(["current"])], [SAVINGS, new Set(["savings"])]]), untracked: new Map([[ELSEWHERE, "elsewhere-id"]]) };
 
 describe("findOwnTransfers", () => {
   it("pairs legs when a source row names the other own account's IBAN", () => {
@@ -47,11 +47,27 @@ describe("findOwnTransfers", () => {
     expect(findOwnTransfers([row("out", "current", -100n, "2026-10-01", { ibans: [SAVINGS] })], own).single).toEqual([{ transactionId: "out", iban: SAVINGS }]);
   });
 
-  it("leaves a leg alone when its counterpart account holds the opposite amount nearby", () => {
-    const out = row("out", "current", -100n, "2026-10-01", { ibans: [SAVINGS] });
-    const legs = [out, row("in", "savings", 100n, "2026-10-03")];
-    expect(findOwnTransfers([out], own, legs).single).toEqual([]);
-    expect(findOwnTransfers([out], own, [out, row("late", "savings", 100n, "2026-10-09")]).single).toEqual([{ transactionId: "out", iban: SAVINGS }]);
+  it("never leaves own money as spending or income: proven legs without a free other side are marked", () => {
+    const out = (id: string) => row(id, "current", -100n, "2026-10-01", { ibans: [SAVINGS] });
+    const result = findOwnTransfers([out("a"), out("b"), row("in", "savings", 100n, "2026-10-01")], own);
+    expect(result).toMatchObject({ pairs: [{ outId: "a", inId: "in" }], single: [{ transactionId: "b", iban: SAVINGS }] });
+  });
+
+  it("gives a leg marked earlier its other side once that bank is connected, and marks nothing twice", () => {
+    const early = row("out", "current", -100n, "2026-10-01", { ibans: [SAVINGS], marked: true });
+    expect(findOwnTransfers([early, row("in", "savings", 100n, "2026-10-02")], own)).toEqual({ pairs: [{ outId: "out", inId: "in" }], single: [], named: [] });
+    expect(findOwnTransfers([early], own)).toEqual({ pairs: [], single: [], named: [] });
+  });
+
+  it("does not redo what the owner undid", () => {
+    const out = row("out", "current", -100n, "2026-10-01", { ibans: [SAVINGS] }), into = row("in", "savings", 100n);
+    expect(findOwnTransfers([out, into], { ...own, refused: { pairs: new Set(["out:in"]), marks: new Set(["out", "in"]) } })).toEqual({ pairs: [], single: [], named: [] });
+  });
+
+  it("tells one IBAN with several currencies apart by account", () => {
+    const shared = { ...own, tracked: new Map([[CURRENT, new Set(["current", "current-usd"])], [SAVINGS, new Set(["savings"])]]) };
+    const legs = [row("out", "savings", -100n, "2026-10-01", { ibans: [CURRENT], currencyCode: "USD" }), row("in", "current-usd", 100n, "2026-10-01", { currencyCode: "USD" })];
+    expect(findOwnTransfers(legs, shared).pairs).toEqual([{ outId: "out", inId: "in" }]);
   });
 });
 
@@ -66,18 +82,18 @@ describe("own money without an IBAN", () => {
 
   it("treats Scalable Capital as an own account only once Scalable has synced", () => {
     expect(findOwnTransfers([broker], own).named).toEqual([]);
-    expect(findOwnTransfers([broker], own, [broker], { scalable: true }).named).toEqual([{ transactionId: "broker", account: "scalable" }]);
+    expect(findOwnTransfers([broker], own, { scalable: true }).named).toEqual([{ transactionId: "broker", account: "scalable" }]);
   });
 
   it("leaves ordinary spending and refunds of cash-back shops alone", () => {
     const shop = row("shop", "current", -2000n, "2026-10-01", { text: "AUFLADUNG MENSA UNI SAAR", counterparty: "Mensa" });
     const credit = row("credit", "current", 2707n, "2026-10-01", { text: "Strom AUSZAHLUNG GUTHABEN", counterparty: "VATTENFALL EUROPE SALES" });
-    expect(findOwnTransfers([shop, credit], own, undefined, { scalable: true }).named).toEqual([]);
+    expect(findOwnTransfers([shop, credit], own, { scalable: true }).named).toEqual([]);
   });
 
   it("prefers IBAN evidence over a name rule", () => {
     const deposit = row("in", "current", -80000n, "2026-10-01", { ibans: [ELSEWHERE], text: "stocks", counterparty: "Scalable Capital GmbH" });
-    const result = findOwnTransfers([deposit], own, undefined, { scalable: true });
+    const result = findOwnTransfers([deposit], own, { scalable: true });
     expect(result.single).toEqual([{ transactionId: "in", identifierId: "elsewhere-id" }]);
     expect(result.named).toEqual([]);
   });
@@ -109,7 +125,7 @@ describe("ownNameSuggestions", () => {
   });
 
   it("suggests payments from a name already seen on a transfer to an own IBAN", () => {
-    expect(ownNameSuggestions([old], [proven], own)).toEqual([{ transactionId: "old", name: "Usman Khan" }]);
+    expect(ownNameSuggestions([old], [proven], own)).toEqual([{ transactionIds: ["old"], name: "Usman Khan" }]);
   });
 
   it("never learns a name from a payment to someone else's IBAN, or suggests without a learned name", () => {
@@ -169,9 +185,9 @@ describe("bank context", () => {
     expect(findOwnTransfers([out, row("in", "savings", 100n, "2026-10-01")], ownWithIds).pairs).toEqual([{ outId: "out", inId: "in" }]);
   });
 
-  it("leaves a proven leg alone when two other sides are equally close", () => {
+  it("takes the side that arrived later when two are equally close", () => {
     const out = row("out", "current", -100n, "2026-10-02", { ibans: [SAVINGS] });
-    expect(findOwnTransfers([out, row("a", "savings", 100n, "2026-10-01"), row("b", "savings", 100n, "2026-10-03")], own).pairs).toEqual([]);
+    expect(findOwnTransfers([out, row("a", "savings", 100n, "2026-10-01"), row("b", "savings", 100n, "2026-10-03")], own).pairs).toEqual([{ outId: "out", inId: "b" }]);
   });
 
   it("keeps a card paid in a foreign currency as spending", () => {

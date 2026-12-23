@@ -26,8 +26,8 @@ describe("monthly category spending", () => {
   it("does not treat unresolved source transfers as category spending", () => {
     expect(spendingForCategory([row({ amountMinor: -4000n }), row({ amountMinor: -10000n, reviewReasons: ["source_transfer"] })], CATEGORY, EUR, MONTH)).toBe(4000n);
   });
-  it("attributes linked refunds to the purchase category while retaining their posting currency", () => {
-    const transactions = [row({ amountMinor: -4000n }), row({ amountMinor: 1000n, kind: "refund", currencyCode: "USD", categoryId: null, refundOfCategoryId: CATEGORY, refundOfCurrencyCode: EUR })];
+  it("takes money back off its category in the currency it came in", () => {
+    const transactions = [row({ amountMinor: -4000n }), row({ amountMinor: 1000n, kind: "refund", currencyCode: "USD" })];
     expect(spendingForCategory(transactions, CATEGORY, EUR, MONTH)).toBe(4000n);
     expect(spendingForCategory(transactions, CATEGORY, "USD", MONTH)).toBe(-1000n);
   });
@@ -45,14 +45,14 @@ describe("monthly category spending", () => {
       row({ amountMinor: -99999n, kind: "transfer" }),
       row({ amountMinor: -99999n, postedOn: "2026-08-31" }),
       row({ amountMinor: -99999n, currencyCode: "USD" }),
-      row({ amountMinor: 1000n, kind: "refund", categoryId: null, refundOfCategoryId: CATEGORY, refundOfCurrencyCode: EUR }),
-      row({ amountMinor: 5000n, kind: "refund", categoryId: null, refundOfCategoryId: "other", refundOfCurrencyCode: EUR }),
+      row({ amountMinor: 1000n, kind: "refund" }),
+      row({ amountMinor: 5000n, kind: "refund", categoryId: "other" }),
     ];
     expect(spendingForCategory(transactions, CATEGORY, EUR, MONTH)).toBe(3000n);
   });
 
   it("keeps large minor-unit totals exact without floats", () => {
-    const transactions = [row({ amountMinor: -9007199254740993n }), row({ amountMinor: 7n, kind: "refund", categoryId: null, refundOfCategoryId: CATEGORY, refundOfCurrencyCode: EUR })];
+    const transactions = [row({ amountMinor: -9007199254740993n }), row({ amountMinor: 7n, kind: "refund" })];
     expect(spendingForCategory(transactions, CATEGORY, EUR, MONTH)).toBe(9007199254740986n);
   });
 });

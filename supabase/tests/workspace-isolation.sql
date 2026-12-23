@@ -98,6 +98,7 @@ begin
     insert into public.organize_identity_aliases(workspace_id,identity_id,alias_type,value) values(workspace_b,md5('organize_identities'||workspace_b)::uuid,'description_key','synthetic foreign');
     insert into public.organize_questions(id,workspace_id,identity_key,question,created_by) values(md5('organize_questions'||workspace_b)::uuid,workspace_b,'internal:synthetic','Synthetic question?','system');
     insert into public.organize_memory(workspace_id,identity_id,category_id,source,confirmed_at) values(workspace_b,md5('organize_identities'||workspace_b)::uuid,md5('categories'||workspace_b)::uuid,'owner',now());
+    insert into public.payee_answers(workspace_id,identity_id,incoming) values(workspace_b,md5('organize_identities'||workspace_b)::uuid,'back');
   end if;
   insert into public.bank_connections(id,workspace_id,aspsp_name,aspsp_country) values(md5('bank_connections'||workspace_b)::uuid,workspace_b,'Synthetic Bank','DE');
   insert into public.bank_connection_accounts(connection_id,workspace_id,provider_account_uid,currency_code,account_name)
@@ -220,6 +221,7 @@ begin
     format('select public.undo_transaction_splits(%L,0)',md5('transaction_split_sets'||workspace_b)::uuid),
     format('select public.undo_ai_organization(array[%L]::uuid[])',md5('organizer_ops'||workspace_b)::uuid),
     format('select public.confirm_organize_memory(%L,null,null,true,%L)',md5('organize_identities'||workspace_b)::uuid,'Synthetic'),
+    format('select public.answer_payee(%L,%L)',md5('organize_identities'||workspace_b)::uuid,'back'),
     format('select public.answer_organize_question(%L,%L)',md5('organize_questions'||workspace_b)::uuid,'dismissed'),
     format('select public.mark_own_exchange(%L,0)',foreign_transaction),
     format('select public.claim_scheduled_summary(%L,%L,%L)',workspace_b,'weekly','2026-10-01'),

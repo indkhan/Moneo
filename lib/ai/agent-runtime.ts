@@ -81,9 +81,10 @@ const toLedger = (row: RawRow): LedgerRow => ({ id: row.id, version: row.version
 
 async function loadLedger(db: Db, workspaceId: string, since: string, table: "transactions" | "effective_transactions" = "transactions", limit = 10_000) {
   const rows: LedgerRow[] = [];
+  const date = table === "transactions" ? "posted_on" : "counts_on";
   for (let offset = 0; rows.length < limit; offset += 1000) {
-    const page = checked(await db.from(table).select(ledgerColumns).eq("workspace_id", workspaceId).neq("status", "voided").gte("posted_on", since)
-      .order("posted_on", { ascending: false }).order("id", { ascending: false }).range(offset, Math.min(offset + 999, limit - 1))) as RawRow[];
+    const page = checked(await db.from(table).select(ledgerColumns.replace("posted_on", `posted_on:${date}`)).eq("workspace_id", workspaceId).neq("status", "voided").gte(date, since)
+      .order(date, { ascending: false }).order("id", { ascending: false }).range(offset, Math.min(offset + 999, limit - 1))) as unknown as RawRow[];
     rows.push(...page.map(toLedger));
     if (page.length < 1000) break;
   }

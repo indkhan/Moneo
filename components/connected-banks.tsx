@@ -18,7 +18,7 @@ type SyncImport = { id: string; status: string; total_rows: number; new_rows: nu
 type Connection = {
   id: string; aspsp_name: string; aspsp_country: string; status: "active" | "expired" | "error";
   valid_until: string | null; last_synced_at: string | null; sync_started_at: string | null; last_error: string | null;
-  accounts: { provider_account_uid: string; account_name: string; currency_code: string; last_booked_on: string | null }[];
+  accounts: { provider_account_uid: string; account_name: string; account_id: string | null; asks_account_id: string | null; currency_code: string; last_booked_on: string | null }[];
   problem: string | null; next_sync_at: string | null;
   sync: { running: boolean; imports: SyncImport[] };
 };
