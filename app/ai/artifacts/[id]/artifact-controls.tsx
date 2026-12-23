@@ -25,7 +25,7 @@ export function RenameArtifact({ id, title }: { id: string; title: string }) {
     <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden"><Pencil className="size-3" aria-hidden="true" />Rename</summary>
     <SafeForm action={renameArtifactSafely} className="mt-1 flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
-      <label className="sr-only" htmlFor="artifact-title">Artifact title</label>
+      <label className="sr-only" htmlFor="artifact-title">Page title</label>
       <input id="artifact-title" name="title" defaultValue={title} required maxLength={120} className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
       <button type="submit" className="min-h-8 rounded-lg border border-border px-3 hover:bg-muted">Save</button>
     </SafeForm>

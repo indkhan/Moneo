@@ -21,7 +21,7 @@ import { ExitFullScreen, PendingSubmit, RenameArtifact } from "./artifact-contro
 const menuItem = "flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left hover:bg-muted aria-[current=true]:font-medium";
 const primary = "inline-flex min-h-8 items-center gap-1 rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground hover:opacity-90";
 
-export const metadata = { title: "Artifact" };
+export const metadata = { title: "Library" };
 
 type Search = { v?: string; full?: string; tab?: string; card?: string; cv?: string; branch?: string };
 type CardRow = { id: string; title: string; published_version: number | null; artifact_card_versions: { version: number; title: string; prompt: string; request_id: string | null; suggested_w: number | null; suggested_h: number | null }[] };
@@ -139,7 +139,7 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
       </div>
       <ArtifactChat conversationId={conversationId} initial={history.messages} requests={requests} end={end} model={history.selected.model ?? null} messagesCursor={history.messagesCursor} running={history.running ?? null} artifactId={start ? id : undefined} artifact={id} home={home} />
     </aside>
-    <section aria-label="Artifact" className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border max-lg:h-[85dvh] lg:min-h-0">
+    <section aria-label="Page" className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border max-lg:h-[85dvh] lg:min-h-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-card px-3 py-1.5 text-xs">
         <nav aria-label="View" className="flex gap-1">{tabLink("page", "Page")}{tabLink("cards", allCards.length > 1 ? `Cards · ${allCards.length}` : "Card")}</nav>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1">

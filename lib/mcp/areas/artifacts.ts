@@ -47,25 +47,25 @@ async function saveCardVersion({ supabase, workspace }: McpContext, card: { id: 
 }
 
 export const artifacts: McpArea = {
-  artifacts_list: listTool({ description: "Saved interactive pages about the owner's money", input: listInput, scopes: [],
+  artifacts_list: listTool({ description: "The Library: saved interactive pages about the owner's money", input: listInput, scopes: [],
     run: async (input, { supabase, workspace }) => {
       const { rows, nextCursor } = await page(input, (from, to) => supabase.from("artifacts").select("id, title, created_at, updated_at").eq("workspace_id", workspace.id).is("deleted_at", null).order("updated_at", { ascending: false }).order("id").range(from, to));
       return { artifacts: rows, nextCursor };
     } }),
-  artifacts_read: listTool({ description: "One artifact: its page with HTML and queries, its cards with their code, and, with with_data, what the page's queries return now", input: z.object({ artifact_id: id, with_data: z.boolean().default(false) }).strict(), scopes: ["accounts", "transactions", "planning"],
+  artifacts_read: listTool({ description: "One Library page: its content with HTML and queries, its cards with their code, and, with with_data, what the page's queries return now", input: z.object({ artifact_id: id, with_data: z.boolean().default(false) }).strict(), scopes: ["accounts", "transactions", "planning"],
     run: async (input, context) => {
       const { supabase, workspace } = context, [artifact, saved, cards] = await Promise.all([artifactOf(context, input.artifact_id), pageOf(context, input.artifact_id),
         supabase.from("artifact_cards").select("id, title, artifact_card_versions(version, kind, preset, source, queries, params)").eq("workspace_id", workspace.id).eq("artifact_id", input.artifact_id).is("deleted_at", null)
           .order("created_at").order("version", { referencedTable: "artifact_card_versions", ascending: false }).limit(1, { referencedTable: "artifact_card_versions" })]);
       return { title: artifact.title, page: saved, cards: checked(cards).map(({ artifact_card_versions: [latest], ...card }) => ({ ...card, section: cardSection(card.id), ...latest })), ...(saved && input.with_data ? { data: await runArtifactQueries(artifactQueriesSchema.parse(saved.queries), context, today(context)) } : {}) };
     } }),
-  artifacts_save_page: writeTool({ description: "Create an artifact, or save a new version of one. The HTML is one self-contained page that reads its numbers from window.MONEO_DATA, keyed by query name, and must not hard-code amounts. No network, storage or links; /artifact-lib/echarts.min.js is available. Dates in queries take tokens such as @month_start or @days_ago:30",
+  artifacts_save_page: writeTool({ description: "Create a Library page, or save a new version of one. The HTML is one self-contained page that reads its numbers from window.MONEO_DATA, keyed by query name, and must not hard-code amounts. No network, storage or links; /artifact-lib/echarts.min.js is available. Dates in queries take tokens such as @month_start or @days_ago:30",
     input: z.object({ artifact_id: id.optional().describe("Leave out to create one"), page_version: z.number().int().min(0).default(0).describe("The page version you read, or 0 when it has none"), title, html: z.string().min(1).max(200_000), queries: artifactQueriesSchema }).strict(), scopes: ["accounts", "transactions", "planning"],
     plan: async (input, context) => {
       const errors = [...checkQueries(input.queries, today(context)), ...pageScriptErrors(input.html)];
       if (errors.length) throw new Error(errors.join("; "));
       if (input.artifact_id) await artifactOf(context, input.artifact_id);
-      return { title: `${input.artifact_id ? "Change" : "Create"} the artifact ${input.title}`,
+      return { title: `${input.artifact_id ? "Change" : "Create"} the page ${input.title}`,
         run: async requestId => {
           const artifactId = input.artifact_id ?? requestId, content = { html: input.html, queries: input.queries as Json, prompt: `Saved by ${context.connection.name}` };
           if (!input.artifact_id) {
@@ -120,7 +120,7 @@ export const artifacts: McpArea = {
           return { undo: [{ tool: "artifacts_edit_card", input: { card_id: card.id, deleted: card.deleted_at !== null } }] };
         } };
     } }),
-  artifacts_edit: writeTool({ description: "Rename an artifact, delete it, bring it back, or go back to an earlier version of its page", input: z.object({ artifact_id: id, title: title.optional(), deleted: z.boolean().optional(), restore_page_version: z.number().int().min(1).optional().describe("On its own, without title or deleted") }).strict(), scopes: ["accounts", "transactions", "planning"], destructive: true,
+  artifacts_edit: writeTool({ description: "Rename a Library page, delete it, bring it back, or go back to an earlier version", input: z.object({ artifact_id: id, title: title.optional(), deleted: z.boolean().optional(), restore_page_version: z.number().int().min(1).optional().describe("On its own, without title or deleted") }).strict(), scopes: ["accounts", "transactions", "planning"], destructive: true,
     plan: async (input, context) => {
       const { supabase, workspace } = context, before = await artifactOf(context, input.artifact_id);
       if (input.restore_page_version !== undefined) {
@@ -130,7 +130,7 @@ export const artifacts: McpArea = {
         return { title: `Restore version ${version} of ${before.title}`, href: link(before.id), run: requestId => savePage(context, before.id, current.version, { html: old.html, queries: old.queries, prompt: `Restored version ${version}` }, requestId) };
       }
       if (input.title === undefined && input.deleted === undefined) throw new Error("Say what to change");
-      return { title: input.deleted === undefined ? `Rename ${before.title} to ${input.title}` : `${input.deleted ? "Delete" : "Bring back"} the artifact ${before.title}`, href: input.deleted ? "/ai/artifacts" : link(before.id),
+      return { title: input.deleted === undefined ? `Rename ${before.title} to ${input.title}` : `${input.deleted ? "Delete" : "Bring back"} the page ${before.title}`, href: input.deleted ? "/ai/artifacts" : link(before.id),
         run: async () => {
           checked(await supabase.from("artifacts").update({ ...(input.title === undefined ? {} : { title: input.title }), ...(input.deleted === undefined ? {} : { deleted_at: input.deleted ? new Date().toISOString() : null }) }).eq("workspace_id", workspace.id).eq("id", before.id).select("id").single());
           return { undo: [{ tool: "artifacts_edit", input: { artifact_id: before.id, ...(input.title === undefined ? {} : { title: before.title }), ...(input.deleted === undefined ? {} : { deleted: before.deleted_at !== null }) } }] };

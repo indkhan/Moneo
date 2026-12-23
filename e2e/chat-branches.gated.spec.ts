@@ -97,8 +97,8 @@ test("an artifact's page follows the reply on screen, and the next request conti
       sent.push(route.request().postDataJSON() as Record<string, unknown>);
       await route.fulfill({ json: { conversationId, answer: "Noted", parent: first } });
     });
-    const shown = page.getByRole("region", { name: "Artifact" }).frameLocator("iframe").frameLocator("iframe");
-    const chat = page.getByLabel("Artifact chat messages");
+    const shown = page.getByRole("region", { name: "Page", exact: true }).frameLocator("iframe").frameLocator("iframe");
+    const chat = page.getByLabel("Page chat messages");
 
     await page.goto(`/ai/artifacts/${artifactId}`);
     await expect(shown.getByText("Weekly page")).toBeVisible({ timeout: 30_000 });

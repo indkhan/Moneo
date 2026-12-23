@@ -68,7 +68,7 @@ Go to **Settings → AI** and choose one:
 - **Sign in with Claude** to use your Claude Pro, Max, Team or Enterprise plan (see [Use your Claude plan](#use-your-claude-plan-optional)), or
 - **Paste an OpenAI API key** ([create one here](https://platform.openai.com/api-keys)) and click **Save**. Usage is billed to that key.
 
-In **Settings → AI**, type or choose one default model for all AI tasks (GPT-6 Luna by default with OpenAI). Open **Model per task** for individual overrides; clearing a field goes back to the default. Model IDs are saved without a provider call, so unavailable models report an error when used. Claude-only installs use a Claude default. A chat or artifact can use its own model: pick it under the message box, and it stays with that chat. Regenerate a reply with the same model or choose another from the arrow beside it, edit an earlier message to branch the conversation, and switch between versions with the arrows; whatever you write next continues from the version on screen.
+In **Settings → AI**, type or choose one default model for all AI tasks (GPT-6 Luna by default with OpenAI). Open **Model per task** for individual overrides; clearing a field goes back to the default. Model IDs are saved without a provider call, so unavailable models report an error when used. Claude-only installs use a Claude default. A chat or Library page can use its own model: pick it under the message box, and it stays with that chat. Regenerate a reply with the same model or choose another from the arrow beside it, edit an earlier message to branch the conversation, and switch between versions with the arrows; whatever you write next continues from the version on screen.
 
 Talking to Moneo (calls, dictation and spoken replies) needs an OpenAI API key; without one the microphone is hidden and **Call** asks for the key. An OpenRouter key is optional (for other models).
 
@@ -116,7 +116,7 @@ Moneo can run on your Claude subscription instead of an API key. It uses Claude 
 1. In **Settings → AI**, click **Sign in with Claude** on this computer. A Claude sign-in page opens in your browser.
 2. Sign in. If the page shows a code, paste it into Moneo and click **Continue**. If you're already signed in to Claude Code, clicking **Sign in with Claude** connects that account. Moneo never connects it automatically.
 
-Chat, artifacts, briefings, imports and the agents then run on Claude (Opus 5.5 for the chat, Haiku 5.5 for lighter tasks; change them under **Settings → AI**). Requests count toward your plan's usage limits, shown at [claude.ai/settings/usage](https://claude.ai/settings/usage).
+Chat, Library pages, briefings, imports and the agents then run on Claude (Opus 5.5 for the chat, Haiku 5.5 for lighter tasks; change them under **Settings → AI**). Requests count toward your plan's usage limits, shown at [claude.ai/settings/usage](https://claude.ai/settings/usage).
 
 - **Never billed to an API key.** Moneo removes `ANTHROPIC_API_KEY` and similar settings before it starts Claude Code, and only runs Claude when Claude Code is signed in with a Claude plan. If you sign out of Claude Code, AI stays off until you sign in again or pick another option.
 - **Only Moneo's tools.** Claude gets Moneo's finance tools and nothing else: no files, no shell, no other MCP servers, and no chat history saved by Claude Code. Changes still go through cards you accept.
@@ -149,7 +149,7 @@ Moneo then reads your holdings, totals and cash every day and shows the portfoli
 
 Soon after the first sync, a background job works out your portfolio's past value from your Scalable transactions and past prices, so its chart reaches back to your first trade and connecting a portfolio doesn't look like a gain in net worth. Those days are an estimate, saved apart from your real records: prices further than a year back are monthly. Moneo only saves them if replaying your transactions lands on the shares and cash you hold today; otherwise the chart simply starts at your first sync, and it tries again the next day. Disconnecting keeps them, like your synced values, and resetting all data clears them.
 
-Artifact Pages and Today cards can show your Scalable portfolio, recent activity and watchlist. By default they use the last sync, the same figures as Wealth. Turn on **Live Scalable data in artifacts** on the Scalable card on Accounts to read Scalable each time one opens; that also allows quotes, charts and news for any security, but loads slower and needs Scalable to be reachable.
+Library pages and Today cards can show your Scalable portfolio, recent activity and watchlist. By default they use the last sync, the same figures as Wealth. Turn on **Live prices on your pages and cards** on the Scalable card on Accounts to read Scalable each time one opens; that also allows quotes, charts and news for any security, but loads slower and needs Scalable to be reachable.
 
 ### Connect your own agent (optional)
 

@@ -106,7 +106,7 @@ export function ArtifactChat({ conversationId, initial, requests: initialRequest
   }
 
   return <div className="flex min-h-0 flex-1 flex-col">
-    <div ref={scroll} aria-label="Artifact chat messages" className="relative min-h-0 flex-1 overflow-y-auto pr-1">
+    <div ref={scroll} aria-label="Page chat messages" className="relative min-h-0 flex-1 overflow-y-auto pr-1">
       {older && <button type="button" disabled={loadingOlder} onClick={() => void loadOlder()} className="mb-4 min-h-9 rounded-lg border border-border px-3 text-xs text-muted-foreground disabled:opacity-50">{loadingOlder ? "Loading older messages…" : "Older messages"}</button>}
       {historyError && <p role="alert" className="mb-3 text-sm text-danger">{historyError}</p>}
       {messages.length || pending || resuming ? <ChatMessages compact messages={messages} path={branch.path} onPick={branch.pick} editable models={access?.models} pending={pending ?? (resuming ? RESUMED_RUN : undefined)} toolResult={(step, key, regenerate) => <SavedVersion key={key} step={step} artifactId={artifact} home={home} regenerate={regenerate} models={access?.models ?? []} />} />

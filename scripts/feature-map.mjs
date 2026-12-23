@@ -85,7 +85,7 @@ walk(parse(sectionsFile), node => {
 
 const toolSources = [
   { file: "app/api/chat/route.ts", surface: "chat" },
-  ...sourceFiles("lib/ai", isSource).filter(file => file !== "app/api/chat/route.ts").map(file => ({ file, surface: file === "lib/ai/artifact-agent.ts" ? "artifact builder" : "chat" })),
+  ...sourceFiles("lib/ai", isSource).filter(file => file !== "app/api/chat/route.ts").map(file => ({ file, surface: file === "lib/ai/artifact-agent.ts" ? "page builder" : "chat" })),
   { file: "lib/organize/organizer.ts", surface: "organizer (internal)" },
 ];
 const tools = [];

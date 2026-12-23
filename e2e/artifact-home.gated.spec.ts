@@ -212,11 +212,11 @@ test("an unfinished artifact shows progress on return and keeps scrolling inside
     await expect(tile.getByRole('status')).toHaveText('Building…');
     await expect(tile.locator('iframe')).toHaveCount(0);
     await page.getByRole('link', { name: title, exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Artifact', exact: true }).getByRole('status')).toContainText('Building…');
+    await expect(page.getByRole('region', { name: 'Page', exact: true }).getByRole('status')).toContainText('Building…');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() => {
-        const chat = document.querySelector('[aria-label="Artifact chat messages"]')!;
+        const chat = document.querySelector('[aria-label="Page chat messages"]')!;
         return { pageFits: document.documentElement.scrollHeight <= innerHeight + 1, chatScrolls: chat.scrollHeight > chat.clientHeight };
       })).toEqual({ pageFits: true, chatScrolls: true });
     }

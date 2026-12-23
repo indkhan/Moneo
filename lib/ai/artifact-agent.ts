@@ -36,7 +36,7 @@ Card params: a month switch is ONE query with params [{ kind: "month", name: "mo
 Card sliders and switches, for what-ifs on a Today card: { kind: "number", name, label, min, max, step, default, format?: "number" | "money" | "percent", currency? } (money values are minor units, e.g. 50000 for EUR 500, and need currency) and { kind: "toggle", name, label, default: true | false }. They never go into a query (no "@param:" for them); the card's code reads them, and the card recalculates instantly as they move. Use them when the user asks to try values on a card ("what if I saved more each month").
 Pages and cards may calculate from their query results as the user requests: totals, averages, ratios, cadence conversions and what-ifs belong in the generated code. Prefer an existing query total when it matches. Use exact integer minor units (BigInt) for money, keep currencies separate, round explicitly, and label projections and cadence equivalents as estimates. Never invent missing inputs or parse formatted money strings.`;
 
-export const artifactModePrompt = (scalable: ScalableArtifactAccess) => `This chat builds one artifact for the user: a full interactive Page, plus any number of Today cards made from it.
+export const artifactModePrompt = (scalable: ScalableArtifactAccess) => `This chat builds one Library page for the user: a full interactive Page, plus any number of Today cards made from it.
 - Read the data you need with the finance tools first; never invent amounts.
 - write_page builds or changes the Page (a designer model writes the HTML from your brief).
 - For a Today card, use a card_preset when one of its shapes fits exactly; otherwise write_card for custom design or calculations. When the user asks for a derived value that is not already a query field, use write_card and describe the calculation to implement. A preset card the user wants to look different becomes a write_card.
@@ -228,7 +228,7 @@ async function saveCard(run: Run, card: { cardId?: string; title: string; kind: 
   if (cardId) {
     const updated = await supabase.from("artifact_cards").update({ updated_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("artifact_id", run.artifactId).eq("id", cardId).is("deleted_at", null).select("id").maybeSingle();
     if (updated.error) throw updated.error;
-    if (!updated.data) return { saved: false, errors: [`Card ${cardId} is not one of this artifact's cards`] };
+    if (!updated.data) return { saved: false, errors: [`Card ${cardId} is not one of this page's cards`] };
   } else {
     const created = await supabase.from("artifact_cards").insert({ workspace_id: workspace.id, artifact_id: run.artifactId, title: card.title }).select("id").single();
     if (created.error) throw created.error;
@@ -271,7 +271,7 @@ export function artifactTools(run: Run) {
   const branchSource = (cardId: string | undefined) => cardId ? cardOnBranch(run.context.supabase, run.context.workspace.id, cardId, run.branch) : Promise.resolve(null);
   return {
     write_page: tool({
-      description: "Build or change the artifact's full interactive Page. A designer model writes the HTML from your brief and the queries' live data.",
+      description: "Build or change the full interactive Page. A designer model writes the HTML from your brief and the queries' live data.",
       inputSchema: z.object({ title: z.string().trim().min(1).max(120), brief: z.string().trim().min(1).max(4000), queries, fixedDates }).strict(),
       execute: input => writePage(run, input),
     }),
@@ -331,7 +331,7 @@ export function artifactTools(run: Run) {
         const { supabase, workspace } = run.context;
         const card = await supabase.from("artifact_cards").select("id").eq("workspace_id", workspace.id).eq("artifact_id", run.artifactId).eq("id", cardId).is("deleted_at", null).maybeSingle();
         if (card.error) throw card.error;
-        if (!card.data) return { saved: false, errors: [`Card ${cardId} is not one of this artifact's cards`] };
+        if (!card.data) return { saved: false, errors: [`Card ${cardId} is not one of this page's cards`] };
         const source = await branchSource(cardId);
         if (!source) return { saved: false, errors: ["This card has no version in this chat yet"] };
         if (source.suggested_w === suggested.w && source.suggested_h === suggested.h) return { saved: false, errors: [`It already suggests ${cellsLabel(suggested)}`] };
@@ -341,14 +341,14 @@ export function artifactTools(run: Run) {
       },
     }),
     remove_card: tool({
-      description: "Delete one of this artifact's Today cards (it also leaves Today). Only when the user asks.",
+      description: "Delete one of this page's Today cards (it also leaves Today). Only when the user asks.",
       inputSchema: z.object({ cardId: z.uuid() }).strict(),
       execute: async ({ cardId }) => {
         const { supabase, workspace } = run.context;
         await run.ensureActive();
         const { data, error } = await supabase.from("artifact_cards").update({ deleted_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("artifact_id", run.artifactId).eq("id", cardId).select("id").maybeSingle();
         if (error) throw error;
-        return data ? { removed: true } : { removed: false, error: "Not one of this artifact's cards" };
+        return data ? { removed: true } : { removed: false, error: "Not one of this page's cards" };
       },
     }),
   };
@@ -377,7 +377,7 @@ export async function artifactBriefing(supabase: SupabaseClient, workspaceId: st
     supabase.from("artifact_cards").select("id, title, published_version, artifact_card_versions(version, kind, preset, queries, params, request_id, suggested_w, suggested_h)").eq("workspace_id", workspaceId).eq("artifact_id", artifactId).is("deleted_at", null).order("created_at"),
   ]);
   if (artifact.error || cards.error) throw artifact.error ?? cards.error;
-  const lines = [`Artifact: ${artifact.data?.title ?? "(new)"}`,
+  const lines = [`Library page: ${artifact.data?.title ?? "(new)"}`,
     page ? `Page: version ${page.version}, queries ${JSON.stringify(page.queries)}` : "Page: not built yet",
     ...(cards.data ?? []).map(card => {
       const latest = newestOnBranch(card.artifact_card_versions, branch);

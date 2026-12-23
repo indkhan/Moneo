@@ -31,7 +31,7 @@ export default async function ArtifactsPage({ searchParams }: { searchParams: Pr
   const { dayMonth } = displayFormat(workspace.locale, workspace.timezone);
   return <Page>
     <PageHeader path="/ai/artifacts" actions={(q || (data?.length ?? 0) > 6) && <form role="search" action="/ai/artifacts"><input type="search" name="q" aria-label="Search the library" defaultValue={q} maxLength={100} placeholder="Search" className={`${control} w-52`} /></form>} />
-    <section aria-label="New artifact" className="max-w-[780px]"><ArtifactPrompt key={prompt} defaultValue={prompt?.slice(0, 4000)} placeholder="Build a page, report or tool from your money" examples={artifactExamples} /></section>
+    <section aria-label="New page" className="max-w-[780px]"><ArtifactPrompt key={prompt} defaultValue={prompt?.slice(0, 4000)} placeholder="Build a page, report or tool from your money" examples={artifactExamples} /></section>
     <section aria-label="Your library" className="mt-10">
       {data?.some(building) && <AutoRefresh everyMs={3000} />}
       {error ? <Empty action={<Link href="/ai/artifacts" className={outlineButton}>Try again</Link>}><span role="alert">Your library could not be loaded.</span></Empty>

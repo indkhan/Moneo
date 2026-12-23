@@ -17,7 +17,7 @@ describe("artifact data", () => {
 
   it("puts the CSP and escaped data before the generated page, inside a sandboxed inner frame", () => {
     const doc = artifactDocument("<html><head><title>x</title></head><body></body></html>", { note: "</script><b>" }, { origin });
-    expect(doc).toContain('<iframe title="Artifact page" sandbox="allow-scripts" srcdoc="');
+    expect(doc).toContain('<iframe title="Page" sandbox="allow-scripts" srcdoc="');
     const page = inner(doc);
     expect(page.indexOf("Content-Security-Policy")).toBeLessThan(page.indexOf("<title>"));
     expect(page).not.toContain("</script><b>");

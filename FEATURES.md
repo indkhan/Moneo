@@ -43,11 +43,6 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 
 | Tool | Surface | Does | File |
 | --- | --- | --- | --- |
-| `card_preset` | artifact builder | Make or change a Today card from one of our preset shapes, when one fits exactly. config paths po… | `lib/ai/artifact-agent.ts` |
-| `remove_card` | artifact builder | Delete one of this artifact's Today cards (it also leaves Today). | `lib/ai/artifact-agent.ts` |
-| `resize_card` | artifact builder | Change the Today size a card suggests ("make it 8×4", "wider"), with the same content. | `lib/ai/artifact-agent.ts` |
-| `write_card` | artifact builder | Make or change a Today card with its own design: a designer model writes the card's React from yo… | `lib/ai/artifact-agent.ts` |
-| `write_page` | artifact builder | Build or change the artifact's full interactive Page. | `lib/ai/artifact-agent.ts` |
 | `accounts_getBalances` | chat | Get dated balances, provenance and source coverage | `lib/ai/read-tools.ts` |
 | `accounts_list` | chat | List the user's accounts | `lib/ai/read-tools.ts` |
 | `agents_decide` | chat | The user asks to accept, approve, mark as seen/watched, or dismiss agent-team findings. | `app/api/chat/route.ts` |
@@ -90,7 +85,7 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 | `shared_expenses` | chat | Read shared-expense people and what each person owes by currency from the underlying purchases, e… | `lib/ai/read-tools.ts` |
 | `shared_split` | chat | Split one booked ordinary payment out with people, giving each person their exact amount in the t… | `app/api/chat/route.ts` |
 | `shared_split_confirm` | chat | Confirm or cancel the shared split draft that was just read back on this call. | `app/api/chat/route.ts` |
-| `suggest_artifact` | chat | When the user asks for an interactive page, calculator, simulator, dashboard or what-if view, cal… | `app/api/chat/route.ts` |
+| `suggest_page` | chat | When the user asks for an interactive page, calculator, simulator, dashboard or what-if view, cal… | `app/api/chat/route.ts` |
 | `transaction_propose` | chat | The user says they spent, paid, bought, earned or received money (or an attached receipt or invoi… | `app/api/chat/route.ts` |
 | `transactions_previewCategory` | chat | Read-only impact preview for exact selected transaction UUIDs and an existing category UUID. | `lib/ai/read-tools.ts` |
 | `transactions_search` | chat | Find transactions, newest first within each kind of match. | `lib/ai/read-tools.ts` |
@@ -99,6 +94,11 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 | `identity_history` | organizer (internal) | The owner's own labelled payments with the same payee as an item, newest first. | `lib/organize/organizer.ts` |
 | `owner_examples` | organizer (internal) | Payments the owner labelled with one category, to see what they put there. | `lib/organize/organizer.ts` |
 | `related_rows` | organizer (internal) | Other payments whose description shares words with an item's payee, labelled by the owner or not… | `lib/organize/organizer.ts` |
+| `card_preset` | page builder | Make or change a Today card from one of our preset shapes, when one fits exactly. config paths po… | `lib/ai/artifact-agent.ts` |
+| `remove_card` | page builder | Delete one of this page's Today cards (it also leaves Today). | `lib/ai/artifact-agent.ts` |
+| `resize_card` | page builder | Change the Today size a card suggests ("make it 8×4", "wider"), with the same content. | `lib/ai/artifact-agent.ts` |
+| `write_card` | page builder | Make or change a Today card with its own design: a designer model writes the card's React from yo… | `lib/ai/artifact-agent.ts` |
+| `write_page` | page builder | Build or change the full interactive Page. | `lib/ai/artifact-agent.ts` |
 
 ## Agent tools (MCP)
 Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-tools.ts` under its snake_case name.
@@ -114,12 +114,12 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `accounts_remove_own_iban` | write | Forget a saved IBAN of the owner's. | `lib/mcp/areas/accounts.ts` |
 | `accounts_set_balance` | write | Record what an account held on a date. | `lib/mcp/areas/accounts.ts` |
 | `artifacts_card_guide` | read | How to make a card with artifacts_save_card: the ready shapes, the queries a card can read, and h… | `lib/mcp/areas/artifacts.ts` |
-| `artifacts_edit` | write | Rename an artifact, delete it, bring it back, or go back to an earlier version of its page | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_edit` | write | Rename a Library page, delete it, bring it back, or go back to an earlier version | `lib/mcp/areas/artifacts.ts` |
 | `artifacts_edit_card` | write | Delete a card, bring it back, or go back to an earlier version of it | `lib/mcp/areas/artifacts.ts` |
-| `artifacts_list` | read | Saved interactive pages about the owner's money | `lib/mcp/areas/artifacts.ts` |
-| `artifacts_read` | read | One artifact: its page with HTML and queries, its cards with their code, and, with with_data, wha… | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_list` | read | The Library: saved interactive pages about the owner's money | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_read` | read | One Library page: its content with HTML and queries, its cards with their code, and, with with_da… | `lib/mcp/areas/artifacts.ts` |
 | `artifacts_save_card` | write | Make a small live card, or change one, from a ready shape (preset and config) or your own code (s… | `lib/mcp/areas/artifacts.ts` |
-| `artifacts_save_page` | write | Create an artifact, or save a new version of one. | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_save_page` | write | Create a Library page, or save a new version of one. | `lib/mcp/areas/artifacts.ts` |
 | `categories_create` | write | Add a category | `lib/mcp/areas/organize.ts` |
 | `categories_list` | read | All categories | `lib/mcp/areas/organize.ts` |
 | `customize_change` | write | Change how Moneo looks or what is on screen: theme, colors, fonts, spacing, the sidebar, a page's… | `lib/mcp/areas/customize.ts` |

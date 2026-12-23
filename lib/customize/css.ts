@@ -2,7 +2,7 @@ import { LIMITS } from "./document";
 
 export const CSS_PARTS = {
   page: "the page area", "page-title": "the page's heading", sidebar: "the sidebar", "nav-item": "one sidebar row", section: "one block on a page", "section-title": "a block's heading",
-  card: "an artifact card's frame", figure: "a big amount", tile: "a category's icon tile", "chart-line": "a chart's main line", "chart-bar": "a chart bar",
+  card: "a card's frame", figure: "a big amount", tile: "a category's icon tile", "chart-line": "a chart's main line", "chart-bar": "a chart bar",
 } as const;
 const STATES = ["hover", "first-child", "last-child", "nth-child(odd)", "nth-child(even)"];
 const SURFACE_TOKENS = ["background", "card", "ground", "muted", "accent", "ai-soft"];
