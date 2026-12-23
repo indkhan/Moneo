@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, session, shell, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, screen, session, shell, type WebContents } from "electron";
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { trustBankCertificate } from "./certificate";
@@ -55,14 +55,39 @@ function guardNavigation(contents: WebContents) {
   contents.on("will-redirect", event => { if (event.isMainFrame) leave(event, event.url); });
 }
 
-export function createAppWindow(port: number, hooks: { onClose(event: Electron.Event): void; onSessionEnd(): void }) {
-  appPort = port;
+const isDark = (color: string) => {
+  const [red = 0, green = 0, blue = 0] = color.match(/[\da-f]{2}/gi)?.map(part => parseInt(part, 16)) ?? [];
+  return red * 0.3 + green * 0.59 + blue * 0.11 < 128;
+};
+const BAR_HEIGHT = 36;
+const windowButtons = (background: string) => ({ color: background, symbolColor: isDark(background) ? "#ececee" : "#14161a", height: BAR_HEIGHT });
+
+function lastFrame() {
+  const { bounds, maximized } = readSettings().frame ?? {};
+  const area = bounds && screen.getDisplayMatching(bounds).workArea;
+  const onScreen = bounds && area && bounds.x < area.x + area.width - 80 && bounds.x + bounds.width > area.x + 80 && bounds.y >= area.y - 10 && bounds.y < area.y + area.height - 80;
+  return { bounds: onScreen ? bounds : undefined, maximized: maximized === true };
+}
+
+export function createAppWindow(hooks: { onClose(event: Electron.Event): void; onSessionEnd(): void }) {
+  const frame = lastFrame();
+  const background = readSettings().background ?? (nativeTheme.shouldUseDarkColors ? "#0b0c0d" : "#eceef0");
   const window = new BrowserWindow({
-    width: 1280, height: 860, minWidth: 380, minHeight: 500, show: false, title: "Moneo", icon: iconPath(),
-    backgroundColor: "#0f1011", autoHideMenuBar: true,
+    width: 1280, height: 860, ...frame.bounds, minWidth: 380, minHeight: 500, show: false, title: "Moneo", icon: iconPath(),
+    backgroundColor: background, autoHideMenuBar: true, titleBarStyle: "hidden", titleBarOverlay: windowButtons(background),
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, devTools: devToolsAllowed(), spellcheck: false },
   });
+  if (frame.maximized) window.maximize();
   guardNavigation(window.webContents);
+  window.webContents.on("did-change-theme-color", (_event, color) => {
+    if (!color) return;
+    window.setBackgroundColor(color);
+    if (process.platform !== "darwin") window.setTitleBarOverlay(windowButtons(color));
+    updateSettings({ background: color });
+  });
+  const rememberFrame = () => updateSettings({ frame: { bounds: window.getNormalBounds(), maximized: window.isMaximized() } });
+  window.on("hide", rememberFrame);
+  window.on("close", rememberFrame);
   window.on("close", hooks.onClose);
   window.on("session-end", hooks.onSessionEnd);
   window.on("focus", () => {
@@ -71,6 +96,11 @@ export function createAppWindow(port: number, hooks: { onClose(event: Electron.E
     window.webContents.reload();
   });
   return window;
+}
+
+export async function showStart(window: BrowserWindow, firstRun: boolean) {
+  await window.loadFile(path.join(__dirname, "..", "setup", "start.html"), { hash: firstRun ? "new" : "" });
+  window.show();
 }
 
 export const setAppPort = (port: number) => { appPort = port; };

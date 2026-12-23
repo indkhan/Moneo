@@ -265,7 +265,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
     <ConversationSelection selectionKey={selectionKey} id={selectedId ?? "new"} />
     {calling && !callBlocked ? <VoiceCall key={activeId} conversationId={activeId} onAnswer={(question, answer) => onDone(activeId, question, answer, [], VOICE_CALL_TITLE)} onEnded={() => void callEnded(activeId)} onClose={() => setCalling(false)} /> : <>
     <div className="hidden px-10 pt-9 lg:block"><PageHeader path="/ai" actions={<>{review(quietAction, "Deep review")}{call(quietAction, "Call")}</>} /></div>
-    <div className="relative flex items-center border-b border-border px-1 pb-1 pt-[calc(env(safe-area-inset-top)+0.25rem)] lg:hidden">
+    <div className="relative flex items-center border-b border-border px-1 pb-1 pt-[calc(var(--top-inset)+0.25rem)] lg:hidden">
       <button type="button" onClick={() => { if (window.history.length > 1) router.back(); else router.push("/"); }} aria-label="Back" className={barButton}><ChevronLeft className="size-6" aria-hidden="true" /></button>
       <h1 title={title} className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight">{title}</h1>
       <details ref={menu}><summary className={barButton} aria-label="Show conversations"><Menu className="size-5" aria-hidden="true" /></summary><div className="absolute inset-x-2 top-full z-20 mt-1 max-h-[75dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-3 shadow-lg">{sidebar("mobile")}</div></details>

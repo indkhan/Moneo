@@ -34,7 +34,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   return <Page>
     <PageHeader path="/settings" />
     <div className="grid gap-x-14 gap-y-6 lg:grid-cols-[9rem_minmax(0,46rem)]">
-      <nav aria-label="Settings sections" className="min-w-0 max-lg:-mx-5 max-lg:overflow-x-auto max-lg:px-5 lg:sticky lg:top-8 lg:self-start">
+      <nav aria-label="Settings sections" className="min-w-0 max-lg:-mx-5 max-lg:overflow-x-auto max-lg:px-5 lg:sticky lg:top-[calc(var(--sheet-top)+1.5rem)] lg:self-start">
         <ul className="flex gap-1 max-lg:w-max lg:-ml-2.5 lg:flex-col">{SETTINGS_SECTIONS.map(([id, label]) => <li key={id}><a href={`#${id}`} className="flex min-h-9 items-center rounded-lg px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground lg:min-h-8">{label}</a></li>)}</ul>
       </nav>
       <div className="min-w-0 space-y-12">

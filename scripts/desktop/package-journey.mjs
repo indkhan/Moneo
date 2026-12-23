@@ -66,9 +66,7 @@ const app = new Desktop(exe, "journey");
 
 try {
   await app.launch();
-  const setup = await app.setupPage();
-  await recorder.attach(setup);
-  check("first run: setup window explains the private database", /private database/i.test(await setup.locator("#intro").innerText()));
+  await recorder.attach(await app.startPage());
   let page = await app.appPage();
   await recorder.attach(page);
   const port = Number(new URL(page.url()).port), origin = `http://localhost:${port}`;

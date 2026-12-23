@@ -153,10 +153,11 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
   const tab = "flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-medium";
   return <div className={cn("min-h-screen", fullHeight && "h-dvh overflow-hidden")}>
     <a href="#main-content" className="sr-only z-50 rounded bg-card p-3 text-sm underline focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
-    <div aria-hidden="true" className="fixed inset-0 -z-10 bg-background lg:inset-y-2 lg:left-59 lg:right-2 lg:rounded-2xl" />
-    <div aria-hidden="true" className="sheet-frame pointer-events-none fixed inset-y-2 left-59 right-2 z-[25] hidden rounded-2xl border border-border lg:block lg:[html[data-ai-panel]_&]:right-114" />
-    <nav aria-label="Main" data-part="sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-59 flex-col bg-ground px-3 pb-3 pt-4 lg:flex">
-      <div className="mb-3 flex items-center gap-1.5 pl-2.5">
+    <div aria-hidden="true" className="fixed inset-0 -z-10 bg-background lg:bottom-2 lg:top-(--sheet-top) lg:left-59 lg:right-2 lg:rounded-2xl" />
+    <div aria-hidden="true" className="sheet-frame pointer-events-none fixed bottom-2 left-59 right-2 top-(--sheet-top) z-[25] hidden rounded-2xl border border-border lg:block lg:[html[data-ai-panel]_&]:right-114" />
+    <div aria-hidden="true" className="drag-window fixed inset-x-0 top-0 z-[26] h-(--titlebar)" />
+    <nav aria-label="Main" data-part="sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-59 flex-col bg-ground px-3 pb-3 pt-[max(1rem,min(env(titlebar-area-x,0px),2.5rem))] lg:flex">
+      <div className="drag-window mb-3 flex h-8 items-center gap-1.5 pl-2.5">
         <Link href="/" aria-label="Moneo home" className="mr-auto flex items-center gap-2 text-[15px] font-bold tracking-[-0.03em]"><span className="grid size-6 place-items-center rounded-[7px] bg-lime text-[14px] font-extrabold leading-none" aria-hidden="true">m</span>Moneo</Link>
         <span className={cn(chat && "hidden")}><AiPanel /></span>
       </div>
@@ -174,8 +175,8 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
       {!safe && <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)} className={cn("mb-0.5 flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors", editing ? "bg-foreground text-background" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}><Paintbrush className="size-[17px] shrink-0" strokeWidth={1.8} aria-hidden="true" />Customize</button>}
       <SideLink item={settings} active={section === settings} shell={shell} />
     </nav>
-    <div className={cn("min-w-0", !chat && "max-lg:pb-[calc(3.5rem+env(safe-area-inset-bottom))]", "lg:pl-59 lg:pr-2 lg:py-2 lg:[html[data-ai-panel]_&]:pr-114", fullHeight && "flex h-full flex-col")}>
-      {!chat && <header className={cn("sticky top-0 z-20 shrink-0 border-b pt-[env(safe-area-inset-top)] transition-colors lg:hidden", scrolled ? "border-border bg-background/85 backdrop-blur-xl" : "border-transparent bg-background")}>
+    <div className={cn("min-w-0", !chat && "max-lg:pb-[calc(3.5rem+env(safe-area-inset-bottom))]", "lg:pl-59 lg:pr-2 lg:pb-2 lg:pt-(--sheet-top) lg:[html[data-ai-panel]_&]:pr-114", fullHeight && "flex h-full flex-col")}>
+      {!chat && <header className={cn("sticky top-0 z-20 shrink-0 border-b pt-[var(--top-inset)] transition-colors lg:hidden", scrolled ? "border-border bg-background/85 backdrop-blur-xl" : "border-transparent bg-background")}>
         <div className="flex h-12 items-center gap-1 pl-5 pr-2">
           <p aria-hidden="true" className={cn("min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight transition-opacity", scrolled ? "opacity-100" : "opacity-0")}>{scrolledTitle.trim() || (current && nameOf(current))}</p>
           <UpdatePill update={update} onClick={() => setUpdateOpen(true)} />

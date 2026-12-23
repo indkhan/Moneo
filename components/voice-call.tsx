@@ -67,7 +67,7 @@ export function VoiceCallView({ call, onClose }: { call: ReturnType<typeof useVo
   const toggle = (on: boolean) => `${round} ${on ? "bg-foreground text-background" : "bg-muted hover:bg-input"}`;
   const icon = "size-6 lg:size-5";
 
-  return <section role="dialog" aria-modal="true" aria-label="Voice call with Moneo" className="fixed inset-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)] lg:static lg:z-auto lg:min-h-0 lg:flex-1">
+  return <section role="dialog" aria-modal="true" aria-label="Voice call with Moneo" className="fixed inset-0 z-50 flex flex-col bg-background pt-[var(--top-inset)] lg:static lg:z-auto lg:min-h-0 lg:flex-1">
     <div ref={body} className="mx-auto flex min-h-0 w-full max-w-[640px] flex-1 flex-col overflow-y-auto px-5 sm:px-8">
       <div className={`flex flex-col items-center ${busy ? "pt-8" : "my-auto py-10"}`}>
         <CallDisc levels={call.levels} state={state} small={busy} />

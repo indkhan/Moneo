@@ -158,9 +158,9 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
     if (busy) { enqueue(seed.question); setQuestion(""); } else void sendMessage(seed.question);
   }, open && seed?.send && seed.nonce !== sentSeed && selectionKey && !loading && !historyError ? 60 : null, seed?.nonce);
 
-  return <dialog ref={dialog} id="moneo-ai-panel" aria-label="AI assistant" onCancel={event => { event.preventDefault(); onClose(); }} className="fixed inset-y-0 right-0 left-auto z-40 m-0 h-dvh max-h-none w-full max-w-md bg-background p-0 text-foreground lg:inset-y-2 lg:right-2 lg:h-[calc(100dvh-1rem)] lg:w-110 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border">
+  return <dialog ref={dialog} id="moneo-ai-panel" aria-label="AI assistant" onCancel={event => { event.preventDefault(); onClose(); }} className="fixed inset-y-0 right-0 left-auto z-40 m-0 h-dvh max-h-none w-full max-w-md bg-background p-0 text-foreground lg:bottom-2 lg:right-2 lg:top-(--sheet-top) lg:h-[calc(100dvh-0.5rem-var(--sheet-top))] lg:w-110 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border">
     <div className="flex h-full flex-col">
-      <header className="flex flex-row-reverse items-center gap-1 border-b border-border px-3 py-2.5 max-lg:pt-[calc(0.625rem+env(safe-area-inset-top))]">
+      <header className="flex flex-row-reverse items-center gap-1 border-b border-border px-3 py-2.5 max-lg:pt-[calc(0.625rem+var(--top-inset))]">
         <button type="button" onClick={onClose} aria-label="Close AI assistant" className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" aria-hidden="true" /></button>
         <button type="button" disabled={busy || !selectionKey} onClick={() => { selectConversation(selectionKey, "new"); setQuestion(""); if (pathname === "/ai") { router.push("/ai?conversation=new"); router.refresh(); } }} className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"><SquarePen className="size-4" aria-hidden="true" />New chat</button>
         <h2 className="mr-auto pl-2 text-base font-semibold">Ask Moneo</h2>

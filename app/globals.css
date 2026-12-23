@@ -63,6 +63,18 @@
   --color-slate-700: var(--color-foreground);
 }
 
+/* In the desktop app the page runs up to the window's top edge, next to the system's window buttons. */
+:root {
+  --titlebar: env(titlebar-area-height, 0px);
+  --top-inset: max(env(safe-area-inset-top, 0px), var(--titlebar));
+  --sheet-top: max(0.5rem, var(--titlebar));
+}
+@media (min-width: 64rem) { :root { --top-inset: env(safe-area-inset-top, 0px); } }
+@utility drag-window {
+  -webkit-app-region: drag;
+  & :is(a, button) { -webkit-app-region: no-drag; }
+}
+
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -209,7 +221,7 @@ summary::marker { font-size: 0.7em; color: var(--color-subtle); }
 
 /* Phones and tablets: behave like an installed app rather than a web page. */
 @media (max-width: 1023px) {
-  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; scroll-padding-top: calc(3.5rem + var(--top-inset)); }
   /* iOS Safari zooms the page into any field smaller than 16px when it gets focus. */
   input, select, textarea { font-size: 16px; }
 }

@@ -37,11 +37,9 @@ try {
   check("registered as 0.1.0 at the temporary folder", installedByUs()[0]?.DisplayVersion === "0.1.0");
 
   await app.launch();
-  const setup = await app.setupPage();
-  const firstVersion = await until("the version on the setup window", async () => (await setup.locator("#version").innerText()) || null, 30_000).catch(() => "");
   let page = await app.appPage();
   await importCsv(page, { filename: "before-upgrade.csv", accountName: "Upgrade checking", csv: statement([["2026-10-01", "Before upgrade rent", "-900.00"]]) });
-  check("0.1.0 runs and shows its version", firstVersion === "Moneo 0.1.0" && /Moneo 0\.1\.0 starting/.test(app.log()), firstVersion);
+  check("0.1.0 runs", /Moneo 0\.1\.0 starting/.test(app.log()));
   const beforeUpgrade = backups();
   app.snapshot();
 
@@ -53,10 +51,8 @@ try {
   check("registered as 0.1.1", installedByUs()[0]?.DisplayVersion === "0.1.1");
 
   await app.launch();
-  const upgraded = await app.setupPage();
-  const secondVersion = await until("the version on the setup window", async () => (await upgraded.locator("#version").innerText()) || null, 30_000).catch(() => "");
   page = await app.appPage(240_000);
-  check("0.1.1 starts and shows its version", secondVersion === "Moneo 0.1.1" && /Moneo 0\.1\.1 starting/.test(app.log()), secondVersion);
+  check("0.1.1 starts", /Moneo 0\.1\.1 starting/.test(app.log()));
   check("data from 0.1.0 is kept", (await transactionsText(page)).includes("Before upgrade rent"));
   const config = JSON.parse(readFileSync(path.join(app.home, "config.json"), "utf8"));
   check("the backend records the new app version", config.appVersion === "0.1.1", config.appVersion);

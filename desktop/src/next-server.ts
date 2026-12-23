@@ -1,7 +1,7 @@
 import { utilityProcess, type UtilityProcess } from "electron";
 import { createWriteStream } from "node:fs";
 import path from "node:path";
-import { log, logsDir } from "./paths";
+import { home, log, logsDir } from "./paths";
 
 const HOST_VARS = ["PATH", "Path", "PATHEXT", "SystemRoot", "SYSTEMROOT", "windir", "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "ProgramData", "LANG", "LC_ALL", "TZ"];
 
@@ -56,6 +56,7 @@ export class NextServer {
       ...(process.env.MONEO_DESKTOP_PREVIEW === "1" ? { MONEO_DESKTOP_PREVIEW: "1" } : {}),
       NODE_ENV: "production",
       NEXT_TELEMETRY_DISABLED: "1",
+      NODE_COMPILE_CACHE: path.join(home(), "compile-cache"),
     };
     const child = utilityProcess.fork(path.join(this.options.appDir, "server.js"), [], {
       cwd: this.options.appDir, env, stdio: "pipe", serviceName: "Moneo server",

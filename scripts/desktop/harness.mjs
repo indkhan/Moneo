@@ -113,6 +113,7 @@ export class Desktop {
   }
 
   appPage(timeout) { return this.page(/^http:\/\/localhost:\d+\//, timeout); }
+  startPage(timeout = 30_000) { return this.page(/\/setup\/start\.html/, timeout); }
   setupPage(timeout = 30_000) { return this.page(/\/setup\/index\.html$/, timeout); }
 
   snapshot() {
@@ -162,7 +163,7 @@ export class Desktop {
     const current = new Map(processTable().map(row => [row.pid, row]));
     for (const row of this.snapshotSafe()) if (current.get(row.pid)?.command === row.command && alive(row.pid)) try { process.kill(row.pid); } catch {}
     if (results.some(result => !result.ok)) {
-      for (const name of ["main.log", "next.log", "backend.log", "rest.log", "auth.log"]) {
+      for (const name of ["main.log", "next.log", "backend.log"]) {
         const text = this.log(name);
         if (text) console.log(`--- ${name} (${this.home}) ---\n${text.slice(-3000)}`);
       }
