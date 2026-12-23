@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "desktop/src/{main,preload}.ts",
+    "desktop/setup/*.js",
+    "desktop/*.config.cjs",
+    "scripts/**/*.{mjs,mts}",
+    "supabase/tests/*.mjs",
+    "e2e/**/*.{ts,mjs}",
+    "public/sw.js",
+    "workflows/*.ts"
+  ],
+  "project": ["**/*.{ts,tsx,mts,mjs,cjs,js}"],
+  "ignore": ["promo/**", "lib/database.types.ts"],
+  "ignoreDependencies": ["tailwindcss"],
+  "ignoreExportsUsedInFile": false,
+  "include": ["files", "exports", "types", "dependencies"]
+}

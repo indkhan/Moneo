@@ -10,7 +10,7 @@ import { ACCESS_HINT, ACCESS_LABEL, ACCESS_LEVELS, TOKEN_LIFETIMES, type Access 
 import { changeAccess, createToken, revoke } from "./connection-actions";
 import { Row } from "./rows";
 
-export function Copyable({ label, value }: { label: string; value: string }) {
+function Copyable({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return <div className="flex min-w-0 items-start gap-2 rounded-lg bg-muted/60 py-1.5 pl-3 pr-1.5">
     <pre aria-label={label} tabIndex={0} className="min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-xs">{value}</pre>
@@ -28,7 +28,7 @@ const SETUPS: { label: string; text: (url: string, token?: string) => string }[]
   { label: "Address", text: url => url },
 ];
 
-export function SetupSnippets({ url, token }: { url: string; token?: string }) {
+function SetupSnippets({ url, token }: { url: string; token?: string }) {
   const [chosen, setChosen] = useState("Claude Code");
   const setup = SETUPS.find(item => item.label === chosen);
   return <div className="grid min-w-0 gap-2">

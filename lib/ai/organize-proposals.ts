@@ -30,7 +30,7 @@ export const organizeInputSchema = z.object({
   merchant: z.string().trim().min(1).max(100).optional().describe("An existing merchant's name"),
 }).strict().refine(input => input.category || input.merchant, "Give a category or a merchant");
 
-export const organizeAnswerSchema = z.object({ identityId: z.uuid(), categoryId: z.uuid().nullable(), merchantId: z.uuid().nullable() }).strict();
+const organizeAnswerSchema = z.object({ identityId: z.uuid(), categoryId: z.uuid().nullable(), merchantId: z.uuid().nullable() }).strict();
 
 const named = <T extends { id: string; name: string }>(list: T[], text: string | undefined, what: string) => {
   if (!text) return null;

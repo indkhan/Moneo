@@ -45,7 +45,7 @@ export const DATA_QUERY_TABLES = {
     id: "", filename: "", status: "", total_rows: "", new_rows: "", matched_rows: "", review_rows: "", rejected_rows: "", error: "", created_at: "" } },
 } satisfies Record<string, Table>;
 
-export const MAX_ROWS = 500;
+const MAX_ROWS = 500;
 
 export const dataQueryInput = z.object({
   sql: z.string().trim().min(1).max(8000).describe("One PostgreSQL SELECT (or WITH … SELECT) statement over the tables listed in the description."),

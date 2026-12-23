@@ -1,5 +1,6 @@
 import type { RateBook } from "./fx";
 import { isLoanLine, type PersonLine } from "./shared-expense-types";
+import { absMinor } from "./minor";
 
 export type Payback = { amountMinor: bigint; currencyCode: string; postedOn: string };
 export type PaybackPart = { share: PersonLine; amountMinor: bigint; shareMinor: bigint };
@@ -7,8 +8,7 @@ export type PaybackPart = { share: PersonLine; amountMinor: bigint; shareMinor: 
 const ROUNDING_PERCENT = 5n;
 const MOST_LINES_TO_COMBINE = 12;
 
-const size = (minor: bigint) => minor < 0n ? -minor : minor;
-const near = (paid: bigint, value: bigint) => size(paid - value) * 100n <= value * ROUNDING_PERCENT;
+const near = (paid: bigint, value: bigint) => absMinor(paid - value) * 100n <= value * ROUNDING_PERCENT;
 
 export function paybackValue(line: PersonLine, payment: Payback, book: RateBook): bigint {
   const open = BigInt(line.openMinor) * (payment.amountMinor < 0n ? -1n : 1n);
@@ -19,7 +19,7 @@ export function paybackValue(line: PersonLine, payment: Payback, book: RateBook)
 
 export function settledBy(line: PersonLine, payment: Payback, amountMinor: bigint, book: RateBook): bigint {
   if (line.currencyCode === payment.currencyCode) return amountMinor;
-  const open = size(BigInt(line.openMinor)), value = paybackValue(line, payment, book);
+  const open = absMinor(BigInt(line.openMinor)), value = paybackValue(line, payment, book);
   if (value <= 0n) return 0n;
   if (amountMinor >= value || near(amountMinor, value)) return open;
   const part = (amountMinor * open * 2n + value) / (value * 2n);
@@ -29,7 +29,7 @@ export function settledBy(line: PersonLine, payment: Payback, amountMinor: bigin
 export function linesPaidBack(lines: PersonLine[], payment: Payback, book: RateBook): PersonLine[] {
   const open = lines.map(line => ({ line, value: paybackValue(line, payment, book) })).filter(item => item.value > 0n)
     .sort((a, b) => a.line.postedOn.localeCompare(b.line.postedOn) || a.line.id.localeCompare(b.line.id));
-  const paid = size(payment.amountMinor), sum = (items: typeof open) => items.reduce((total, item) => total + item.value, 0n);
+  const paid = absMinor(payment.amountMinor), sum = (items: typeof open) => items.reduce((total, item) => total + item.value, 0n);
   const same = open.filter(item => item.line.currencyCode === payment.currencyCode);
   const exact = same.find(item => item.value === paid) ?? (sum(open) === paid ? null : open.find(item => !same.includes(item) && near(paid, item.value)));
   if (exact) return [exact.line];
@@ -57,7 +57,7 @@ function combination<Item extends { value: bigint }>(items: Item[], wanted: bigi
 }
 
 export function paybackParts(lines: PersonLine[], payment: Payback, remainingMinor: bigint, book: RateBook): PaybackPart[] {
-  let left = size(remainingMinor);
+  let left = absMinor(remainingMinor);
   return lines.flatMap(share => {
     const value = paybackValue(share, payment, book);
     if (value <= 0n || left <= 0n) return [];

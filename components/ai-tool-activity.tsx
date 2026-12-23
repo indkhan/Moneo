@@ -19,7 +19,7 @@ const labels: Record<string, string> = {
 
 export type ToolStep = { id?: string; name: string; state: "running" | "done" | "failed"; input?: unknown; output?: string };
 
-export function toolSummary(input: unknown): string {
+function toolSummary(input: unknown): string {
   const values: string[] = [];
   const walk = (value: unknown) => {
     if (values.length >= 4 || value === null || value === undefined) return;

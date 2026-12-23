@@ -3,6 +3,7 @@ import { checkedIban } from "@/lib/iban";
 import { allPages } from "@/lib/all-pages";
 import type { Db, ReadonlyDb } from "@/lib/database";
 import type { ExpensePerson, LoanRepayment, PersonLine, PersonLoan, SharedExpenseShare, SharedPaybackAllocation, SharedPaybackDecision, SharedPaybackReview, SharedPaybackSuggestion, SharedPeopleMovement } from "./shared-expense-types";
+import { absMinor } from "./minor";
 
 const personResult = z.object({ id: z.uuid(), name: z.string() }).strict();
 const minorText = z.string().regex(/^-?(0|[1-9][0-9]*)$/);
@@ -123,7 +124,7 @@ export async function listLoanRepayments(db: ReadonlyDb, workspaceId: string, fi
   }] : []);
 }
 
-export async function listPersonLoans(db: ReadonlyDb, workspaceId: string, filter?: { personIds?: string[]; openOnly?: boolean }): Promise<PersonLoan[]> {
+async function listPersonLoans(db: ReadonlyDb, workspaceId: string, filter?: { personIds?: string[]; openOnly?: boolean }): Promise<PersonLoan[]> {
   let query = db.from("wealth_items")
     .select("id, version, person_id, amount_minor::text, currency_code, as_of, removed_at, expense_people!inner(name)")
     .eq("workspace_id", workspaceId).not("person_id", "is", null).is("linked_account_id", null);
@@ -152,7 +153,7 @@ export async function listPersonLoans(db: ReadonlyDb, workspaceId: string, filte
       description: "Loan",
       postedOn: startedOn.get(item.id) ?? item.as_of,
       currencyCode: item.currency_code,
-      originalMinor: ((open < 0n ? -open : open) + (paid?.minor ?? 0n)).toString(),
+      originalMinor: (absMinor(open) + (paid?.minor ?? 0n)).toString(),
       openMinor: open.toString(),
       loanVersion: item.version,
       valuedOn: item.as_of,
@@ -268,7 +269,7 @@ export function sharedPeopleMovementsFromRows(rows: SharedEffectivePersonRow[], 
     if (allocation) {
       movements.push({ personId, currencyCode: allocation.settledCurrency, postedOn: row.posted_on, deltaMinor: (-BigInt(allocation.settledMinor)).toString(), source: "payback", sourceTransactionId: row.parent_transaction_id, shareId: allocation.shareId });
     } else if (row.refund_of_id) {
-      movements.push({ personId, currencyCode: row.currency_code, postedOn: row.posted_on, deltaMinor: (-(amount < 0n ? -amount : amount)).toString(), source: "refund", sourceTransactionId: row.parent_transaction_id, shareId: null });
+      movements.push({ personId, currencyCode: row.currency_code, postedOn: row.posted_on, deltaMinor: (-absMinor(amount)).toString(), source: "refund", sourceTransactionId: row.parent_transaction_id, shareId: null });
     } else {
       movements.push({ personId, currencyCode: row.currency_code, postedOn: row.posted_on, deltaMinor: (-amount).toString(), source: "purchase", sourceTransactionId: row.parent_transaction_id, shareId: row.id });
     }

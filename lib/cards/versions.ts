@@ -5,7 +5,7 @@ const COPIED = "title, kind, preset, source, compiled, queries, params, model, l
 type Copied = { title: string; kind: string; preset: string | null; source: string; compiled: string; queries: unknown; params: unknown; model: string | null; legacy_size: string | null };
 export type Resized = { saved: true; cardId: string; version: number; title: string; suggested: string } | { saved: false; errors: string[] };
 
-export const resizedLabel = (cells: Cells) => `Resized to ${cellsLabel(cells)}`;
+const resizedLabel = (cells: Cells) => `Resized to ${cellsLabel(cells)}`;
 export const isResized = (prompt: string) => /^Resized to \d+×\d+$/.test(prompt);
 
 export async function saveResizedVersion(supabase: SupabaseClient, { workspaceId, cardId, source, cells, requestId }: { workspaceId: string; cardId: string; source: number; cells: Cells; requestId: string | null }): Promise<Resized> {

@@ -95,7 +95,7 @@ async function fetchConnections(): Promise<ConnectionsData> {
   return response.json();
 }
 
-export function connectionStatus(connection: Pick<Connection, "status" | "valid_until">, now = Date.now()): { label: string; tone: "ok" | "warn" | "bad" } {
+function connectionStatus(connection: Pick<Connection, "status" | "valid_until">, now = Date.now()): { label: string; tone: "ok" | "warn" | "bad" } {
   const consent = consentState(connection, now);
   if (consent === "expired") return { label: "Signed out", tone: "bad" };
   if (connection.status === "error") return { label: "Error", tone: "bad" };

@@ -15,7 +15,7 @@ export function defaultInsightPreferences(currency: string): InsightPreferences 
 }
 export type InsightPreferences = z.infer<typeof insightPreferencesSchema>;
 const SEVERITY: readonly (typeof INSIGHT_TYPES[number])[] = ["cash_shortfall", "upcoming_obligations", "budget_pressure", "unusual_activity", "spending_changes", "recurring_changes", "data_quality", "goal_progress", "asset_debt"];
-export type Move = { fromAccountId: string; toAccountId: string; amountMinor: string; date: string };
+type Move = { fromAccountId: string; toAccountId: string; amountMinor: string; date: string };
 export type Insight = { key: string; type: typeof INSIGHT_TYPES[number]; priority: "important" | "context"; title: string; detail: string; href: string; asOf: string; sourceCoverage: SourceCoverage; move?: Move };
 export type AccountShortfall = { accountId: string; name: string; shortfallMinor: string; date: string; donor: { accountId: string; name: string; spareMinor: string } | null };
 

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 
 export type FirstRunState = { ai: boolean; aiSkipped: boolean; money: boolean; transactions: boolean; agentRan: boolean };
-export type AiStep = "on" | "skipped" | "todo";
+type AiStep = "on" | "skipped" | "todo";
 export type FirstRun = { show: boolean; ai: AiStep; money: boolean; agents: { done: boolean } | null; canCustomize: boolean };
 
 export function firstRun({ ai, aiSkipped, money, transactions, agentRan }: FirstRunState): FirstRun {

@@ -29,6 +29,7 @@ import { DetectedPatterns } from "./detected";
 import { OccurrenceReview } from "./occurrences";
 import { RecurringReview } from "./review";
 import { ScheduleFields } from "./schedule-fields";
+import { absMinor } from "@/lib/finance/minor";
 
 export const metadata = { title: "Bills" };
 
@@ -78,7 +79,7 @@ export default async function BillsPage({ searchParams }: { searchParams?: Promi
       <span className="text-right"><Amount minor={bill.amount} currency={bill.currency_code} locale={locale} />
         {change ? <span className={cn("block text-xs", change.changeMinor > 0n ? "text-warning" : "text-success")}>{change.changeMinor > 0n ? "Up" : "Down"} {money(change.changeMinor > 0n ? change.changeMinor : -change.changeMinor, change.currencyCode)}</span> : bill.next && !state && <span className="block text-xs text-muted-foreground">{dayMonth(bill.next)}</span>}</span></>}>
       <SafeForm action={updateAssumptionSafely} className="grid grid-cols-2 gap-x-3 gap-y-4">{identity()}
-        <ScheduleFields ends categories={categories} defaults={{ name: bill.name, amount: formatInputAmount(bill.amount < 0n ? -bill.amount : bill.amount, bill.currency_code), direction: bill.amount < 0n ? "out" : "in", cadence: bill.cadence, startsOn: bill.next ?? bill.starts_on, endsOn: bill.ends_on ?? "", category: bill.category?.name ?? "", currencyCode: bill.currency_code }} />
+        <ScheduleFields ends categories={categories} defaults={{ name: bill.name, amount: formatInputAmount(absMinor(bill.amount), bill.currency_code), direction: bill.amount < 0n ? "out" : "in", cadence: bill.cadence, startsOn: bill.next ?? bill.starts_on, endsOn: bill.ends_on ?? "", category: bill.category?.name ?? "", currencyCode: bill.currency_code }} />
         <button className={`${primaryButton} col-span-2 mt-2`}>Save</button></SafeForm>
       <div className="mt-4 flex gap-1"><SafeForm action={toggleAssumptionSafely}>{identity()}<input type="hidden" name="enabled" value={bill.enabled ? "false" : "true"} /><button className={`${ghostButton} -ml-3`}>{bill.enabled ? "Pause" : "Resume"}</button></SafeForm>
         <SafeForm action={deleteAssumptionSafely}>{identity()}<button className={`${ghostButton} text-danger`}>Remove</button></SafeForm></div>

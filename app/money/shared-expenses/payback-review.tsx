@@ -13,7 +13,8 @@ import { linesPaidBack, paybackValue, type PaybackPart } from "@/lib/finance/pay
 import { isLoanLine, isLoanRepayment, type ExpensePerson, type LoanRepayment, type PersonLine, type SharedPaybackAllocation, type SharedPaybackReview } from "@/lib/finance/shared-expense-types";
 import { decidePaybackSafely, undoLoanRepaymentSafely, undoPaybackAllocationSafely } from "./actions";
 import { Avatar } from "./people-ui";
-import { absMinor, chosenAllocations, defaultAllocations, lineHref, paymentOf } from "./share-view";
+import { chosenAllocations, defaultAllocations, lineHref, paymentOf } from "./share-view";
+import { absMinor } from "@/lib/finance/minor";
 
 export function PaybackReview({ review, people, shares, allocations, rates, locale, manual = false, targetShare }: {
   review: SharedPaybackReview; people: ExpensePerson[]; shares: PersonLine[]; allocations: (SharedPaybackAllocation | LoanRepayment)[]; rates: StoredRate[]; locale: string; manual?: boolean; targetShare?: PersonLine;

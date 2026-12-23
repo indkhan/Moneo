@@ -64,12 +64,10 @@ export const desktopBridgeUrl = () => isDesktopRuntime() && read("MONEO_DESKTOP_
 export const enableBankingApiUrl = () => parse("ENABLE_BANKING_API_URL", urlSchema.default(DEFAULT_ENABLE_BANKING_API_URL), read("ENABLE_BANKING_API_URL"));
 export const scalableMcpOrigin = () => parse("SCALABLE_MCP_ORIGIN", urlSchema.default(DEFAULT_SCALABLE_MCP_ORIGIN), read("SCALABLE_MCP_ORIGIN"));
 
-export const SERVICE_KEY_VARIABLES = ["OPENAI_API_KEY", "OPENROUTER_API_KEY", "ENABLE_BANKING_APP_ID", "ENABLE_BANKING_PRIVATE_KEY"] as const;
-export type ServiceKeyVariable = (typeof SERVICE_KEY_VARIABLES)[number];
+export type ServiceKeyVariable = "OPENAI_API_KEY" | "OPENROUTER_API_KEY" | "ENABLE_BANKING_APP_ID" | "ENABLE_BANKING_PRIVATE_KEY";
 export const serviceKeyFromEnv = (variable: ServiceKeyVariable) => read(variable);
 
-export const SETUP_VARIABLES = ["DATABASE_URL", "MONEO_OWNER_EMAIL", "BANK_TOKEN_ENCRYPTION_KEY", "CRON_SECRET"] as const;
-export type SetupVariable = (typeof SETUP_VARIABLES)[number];
+export type SetupVariable = "DATABASE_URL" | "MONEO_OWNER_EMAIL" | "BANK_TOKEN_ENCRYPTION_KEY" | "CRON_SECRET";
 export const isSetupVariableSet = (variable: SetupVariable) => Boolean(read(variable));
 
 export const childProcessEnv = (): NodeJS.ProcessEnv => ({ ...process.env });

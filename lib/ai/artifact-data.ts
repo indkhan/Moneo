@@ -17,7 +17,7 @@ const empty = z.object({}).strict();
 export type QueryShared = { entities?: Promise<InvestigationEntities>; results?: Map<string, Promise<unknown>> };
 const imports = (context: Context) => context.settings.ai_data_scopes.includes("imports");
 
-export const ARTIFACT_SOURCES = {
+const ARTIFACT_SOURCES = {
   investigate: { description: "Spending/income totals, groupings and rankings over exact dates, accounts, categories and merchants.", input: investigationSchema, scopes: ["accounts", "transactions"],
     run: (input: unknown, context: Context, shared: QueryShared) => runInvestigation(input, context, { canReadImports: imports(context), sourceVersions: false, entities: shared.entities ??= loadInvestigationEntities(context) }) },
   cashflow: { description: "Posted income and spending for a period in one currency.", input: financeToolSchemas.periodInput, scopes: ["transactions"],
@@ -124,7 +124,7 @@ export function checkQueries(queries: ArtifactQuery[], today: string, params?: R
   });
 }
 
-export async function runArtifactSource(source: ArtifactSource, input: unknown, context: Context, shared: QueryShared = {}) {
+async function runArtifactSource(source: ArtifactSource, input: unknown, context: Context, shared: QueryShared = {}) {
   const definition = ARTIFACT_SOURCES[source];
   requireAiScope(context.settings, ...definition.scopes);
   const parsed = definition.input.parse(input);

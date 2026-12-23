@@ -2,7 +2,7 @@ import { z } from "zod";
 import { HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
 import { ACCENT_NAMES, CHART_TYPES, PART_CHOICES, type HomeCustom, type WidgetCustom } from "@/lib/widget-custom";
 
-export { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
+export { CARD_SMALLEST, HOME_COLUMNS,  phoneCells, type Cells } from "@/lib/home-cells";
 
 const CARD_KEY = /^card:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const isWidgetKey = (key: string) => CARD_KEY.test(key);
@@ -26,7 +26,7 @@ export function setWidget(items: string[], key: string, on: boolean) {
 
 export const cellsSchema = z.object({ w: z.number().int().min(1).max(HOME_COLUMNS), h: z.number().int().min(1).max(HOME_ROWS) });
 
-export const LEGACY_CARD_ROWS = 5;
+const LEGACY_CARD_ROWS = 5;
 
 export function suggestedCells(version: { suggested_w: number | null; suggested_h: number | null } | null): Cells {
   const saved = cellsSchema.safeParse({ w: version?.suggested_w, h: version?.suggested_h });

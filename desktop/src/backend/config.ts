@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-export type Secrets = {
+type Secrets = {
   POSTGRES_PASSWORD: string;
   BANK_TOKEN_ENCRYPTION_KEY: string;
   CRON_SECRET: string;
@@ -20,7 +20,7 @@ export type Config = {
   appVersion?: string;
 };
 
-export const DEFAULT_PORTS = { db: 54332 };
+const DEFAULT_PORTS = { db: 54332 };
 
 const secret = (bytes = 32) => randomBytes(bytes).toString("base64url");
 

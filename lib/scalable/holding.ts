@@ -9,7 +9,7 @@ import { scalableItemId, type ScalablePortfolio } from "./portfolio";
 
 type Workspace = { id: string; locale: string; timezone: string };
 
-export async function latestPortfolio(db: SupabaseClient, workspaceId: string): Promise<ScalablePortfolio | null> {
+async function latestPortfolio(db: SupabaseClient, workspaceId: string): Promise<ScalablePortfolio | null> {
   const { data, error } = await db.from("scalable_connections").select("portfolio").eq("workspace_id", workspaceId).in("status", ["active", "expired", "error"])
     .not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);

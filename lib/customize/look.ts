@@ -12,7 +12,7 @@ const TOKENS: Record<keyof Palette, string[]> = {
   highlight: ["lime"], highlightText: ["lime-foreground"], marker: ["marker"], link: ["brand"], chartIn: ["chart-input"], chartOut: ["chart-output"], chartMuted: ["chart-out"],
   aiSoft: ["ai-soft"], aiBorder: ["ai-border"], success: ["success"], warning: ["warning"], danger: ["danger"], successSoft: ["success-soft"], warningSoft: ["warning-soft"], dangerSoft: ["danger-soft"],
 };
-export const STOCK_COLORS: Record<Theme, Required<Palette>> = {
+const STOCK_COLORS: Record<Theme, Required<Palette>> = {
   light: { background: "#ffffff", card: "#ffffff", ground: "#eceef0", muted: "#f2f3f5", border: "#e6e8eb", input: "#d5d9de", foreground: "#14161a", mutedForeground: "#5f656e", subtle: "#686e77", primary: "#14161a", primaryForeground: "#ffffff",
     highlight: "#c8f542", highlightText: "#14161a", marker: "#d4f95f", link: "#14161a", chartIn: "#2a78d6", chartOut: "#e0652c", chartMuted: "#b4b9c0", aiSoft: "#f5f6f7", aiBorder: "#e6e8eb",
     success: "#0a7d45", warning: "#a34f0c", danger: "#c02b20", successSoft: "#e5f5ec", warningSoft: "#fdf1e4", dangerSoft: "#fdeeec" },

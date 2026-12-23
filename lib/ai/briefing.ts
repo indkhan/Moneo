@@ -2,7 +2,7 @@ import { generateObject, type LanguageModel } from "ai";
 import { z } from "zod";
 import type { Insight } from "@/lib/finance/insights";
 
-export const BRIEFING_TYPES: readonly Insight["type"][] = ["cash_shortfall", "budget_pressure", "unusual_activity", "spending_changes", "recurring_changes"];
+const BRIEFING_TYPES: readonly Insight["type"][] = ["cash_shortfall", "budget_pressure", "unusual_activity", "spending_changes", "recurring_changes"];
 export const briefingFindings = (insights: Insight[]) => insights.filter(insight => insight.priority === "important" && BRIEFING_TYPES.includes(insight.type));
 
 const numbers = (text: string) => (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map(value => value.replace(/^0+(?=\d)/, ""));

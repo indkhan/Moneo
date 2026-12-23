@@ -2,7 +2,7 @@ import type { Priority } from "./fit";
 import type { CardNode } from "./sandbox";
 
 export type CardPart = { id: string; label?: string; priority: Priority; grow?: boolean; side?: boolean; min?: number; max?: number; children: CardNode[] };
-export const LEGACY_PART = "card";
+const LEGACY_PART = "card";
 const DECLARED_PART = /\bh\(\s*Kit\.Part\s*,\s*\{[^{}]*?\bid:\s*(["'])([A-Za-z][\w-]*)\1\s*[,}]/g;
 
 export const declaredParts = (compiled: string) => [...new Set([...compiled.matchAll(DECLARED_PART)].flatMap(match => match[2] ? [match[2]] : []))];

@@ -10,7 +10,7 @@ export const SPLITS = ["even", "left", "right"] as const;
 export const PAGE_ICON_NAMES = ["grid", "star", "heart", "house", "chart", "wallet", "cash", "plane", "flag", "target", "gem", "compass", "book"] as const;
 export const COLOR_ROLES = ["background", "card", "ground", "muted", "border", "input", "foreground", "mutedForeground", "subtle", "primary", "primaryForeground", "highlight", "link", "chartIn", "chartOut", "chartMuted"] as const;
 
-export type Appearance = typeof APPEARANCES[number];
+type Appearance = typeof APPEARANCES[number];
 export type Font = typeof FONTS[number];
 export type ColorRole = typeof COLOR_ROLES[number];
 export type Place = typeof PLACES[number];
@@ -26,7 +26,7 @@ export type SectionEntry = { id: string; place: Place; rows?: number };
 export type OptionValue = string | string[];
 export type PageLayout = { sections?: SectionEntry[]; hidden?: string[]; options?: Record<string, Record<string, OptionValue>>; split?: Split };
 export type OwnPage = { id: string; title: string; icon: PageIcon };
-export type NavLayout = { order?: string[]; hidden?: string[]; labels?: Record<string, string>; start?: string };
+type NavLayout = { order?: string[]; hidden?: string[]; labels?: Record<string, string>; start?: string };
 export type Customization = { v: 1; look: Look; nav: NavLayout; pages: Record<string, PageLayout>; own: OwnPage[] };
 
 export const STOCK: Customization = { v: 1, look: {}, nav: {}, pages: {}, own: [] };

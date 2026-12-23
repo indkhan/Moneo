@@ -4,9 +4,9 @@ import { requestedAccess, type Access } from "./access";
 import { isLoopback, resourceUrl, sameResource } from "./address";
 import { loadClient, redirectMatches, type McpClient } from "./clients";
 
-export const AUTHORIZE_FIELDS = ["response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "resource"] as const;
+const AUTHORIZE_FIELDS = ["response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "resource"] as const;
 export type AuthorizeFields = Partial<Record<(typeof AUTHORIZE_FIELDS)[number], string>>;
-export type Authorization = { client: McpClient; redirectUri: string; returnsTo: string; onThisComputer: boolean; codeChallenge: string; resource: string; asked: Access | null };
+type Authorization = { client: McpClient; redirectUri: string; returnsTo: string; onThisComputer: boolean; codeChallenge: string; resource: string; asked: Access | null };
 export type AuthorizeOutcome = { ask: Authorization } | { problem: string } | { redirect: string };
 
 const single = z.string().max(2000).optional().catch(undefined);

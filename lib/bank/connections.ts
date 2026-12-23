@@ -43,4 +43,3 @@ export async function loadBankConnections(db: Db, workspaceId: string) {
   return { configured, credentials: keys.enable_banking_app_id, redirectUrl: BANK_REDIRECT_URL, connections };
 }
 
-export type BankConnectionsData = Awaited<ReturnType<typeof loadBankConnections>>;

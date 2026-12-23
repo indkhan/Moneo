@@ -3,8 +3,8 @@ import type { RateBook } from "./fx";
 import { monthEndBefore, netWorth, type NetWorthPoint } from "./net-worth";
 
 export type RibbonDay = { date: string; minor: string; low?: string; high?: string };
-export type RibbonEvent = { date: string; accountId: string; name: string; minor: string };
-export type RibbonSeries = { nowMinor: string; past: RibbonDay[]; future: RibbonDay[]; monthChangeMinor: string | null };
+type RibbonEvent = { date: string; accountId: string; name: string; minor: string };
+type RibbonSeries = { nowMinor: string; past: RibbonDay[]; future: RibbonDay[]; monthChangeMinor: string | null };
 export type Ribbon = {
   today: string; currency: string; events: RibbonEvent[]; leftOut: string[];
   worth: RibbonSeries | null; cash: RibbonSeries | null; free: (RibbonSeries & { limitingDate: string }) | null;

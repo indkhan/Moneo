@@ -19,7 +19,3 @@ export function CategoryTile({ name, className }: { name: string | null | undefi
   const Icon = ICONS[categoryStyle(name).icon];
   return <span aria-hidden="true" data-part="tile" style={hue(name)} className={cn("grid size-8 shrink-0 place-items-center rounded-[9px]", name ? "hue-tile hue-text" : "border border-dashed border-input text-muted-foreground", className)}><Icon className="size-4" strokeWidth={2} /></span>;
 }
-
-export function CategoryDot({ name, className }: { name: string | null | undefined; className?: string }) {
-  return <span aria-hidden="true" style={hue(name)} className={cn("inline-block size-2 shrink-0 rounded-full", name ? "hue-fill" : "bg-input", className)} />;
-}

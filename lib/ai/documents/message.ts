@@ -7,7 +7,7 @@ import { logError } from "@/lib/log";
 
 const TEXT_BUDGET = 150_000;
 const MIN_DOCUMENT_BUDGET = 20_000;
-export const MAX_PAGE_IMAGES = 10;
+const MAX_PAGE_IMAGES = 10;
 
 type Part = { type: "text"; text: string } | { type: "file"; data: Uint8Array; mediaType: string; filename?: string };
 

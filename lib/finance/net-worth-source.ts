@@ -15,7 +15,7 @@ import { loadSharedPeopleMovements } from "./shared-expenses";
 
 type Workspace = { id: string; timezone: string };
 
-export async function loadScalableTransfers(db: ReadonlyDb, workspaceId: string) {
+async function loadScalableTransfers(db: ReadonlyDb, workspaceId: string) {
   const [rows, connections] = await Promise.all([
     allPages<BrokerTransfer>((from, to) => db.from("scalable_transfers").select("provider_id, type, amount_minor::text, currency_code, occurred_at, on_date, status, is_cancellation, returns_provider_id, description").eq("workspace_id", workspaceId).order("provider_id").range(from, to) as never),
     db.from("scalable_connections").select("transfers_backfilled_at").eq("workspace_id", workspaceId).not("transfers_backfilled_at", "is", null).limit(1),

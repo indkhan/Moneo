@@ -42,7 +42,7 @@ export async function getMissingRates() {
   return { added };
 }
 
-export async function setDailyRates(form: FormData) {
+async function setDailyRates(form: FormData) {
   const { supabase, workspace, settings } = await requireWorkspace();
   const exchange_rates = z.enum(["daily", "manual"]).parse(form.get("exchange_rates"));
   const { error } = await supabase.rpc("save_workspace_preferences", { p_workspace_id: workspace.id, p_display_currency: workspace.display_currency, p_preferences: { ...settings, exchange_rates } });
@@ -51,7 +51,7 @@ export async function setDailyRates(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function setDisplayCurrency(form: FormData) {
+async function setDisplayCurrency(form: FormData) {
   const { supabase, workspace, settings } = await requireWorkspace();
   const currency = parseCurrency(form.get("currency"));
   const { error } = await supabase.from("workspaces").update({ display_currency: currency }).eq("id", workspace.id);

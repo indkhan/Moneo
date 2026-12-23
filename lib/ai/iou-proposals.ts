@@ -41,10 +41,3 @@ export async function proposeIou({ supabase, workspace, chatRequestId }: Context
   }
   return { proposalId: data.id as string, title: sentence(payload.direction, payload.person, formatted), replaced };
 }
-
-export async function openIouProposals(supabase: SupabaseClient, workspaceId: string) {
-  const { data, error } = await supabase.from("agent_proposals").select("id, kind, title, detail, evidence").eq("workspace_id", workspaceId).is("run_id", null)
-    .eq("kind", "iou_create").in("status", ["proposed", "failed"]).order("created_at").limit(50);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as { id: string; kind: "iou_create"; title: string; detail: string; evidence: { transactions?: { id: string }[] } }[];
-}

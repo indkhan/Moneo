@@ -9,6 +9,7 @@ import { formatMoney as formatCurrency, parseManualAmount } from "@/lib/finance/
 import type { splitInput } from "@/lib/finance/transaction-input";
 import type { Company } from "../shared-expenses/people-picker";
 import { PeopleSplit } from "./people-split";
+import { absMinor } from "@/lib/finance/minor";
 
 export function SplitEditor({ id, version, amountMinor, currency, categories, query, requestId, locale, company, currentCategoryId = null, open = false }: {
   id: string; version: number; amountMinor: string; currency: string; categories: { id: string; name: string }[]; query: string; requestId: string; locale?: string;
@@ -19,7 +20,7 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
   const [rows, setRows] = useState([{ amount: "", categoryId: "", note: "" }, { amount: "", categoryId: "", note: "" }]);
   const [preview, setPreview] = useState<ReturnType<typeof splitInput> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const parent = BigInt(amountMinor), total = parent < 0n ? -parent : parent;
+  const parent = BigInt(amountMinor), total = absMinor(parent);
   const moneyOut = parent < 0n;
   const signed = (amount: string) => { const plain = amount.trim().replace(/^-/, ""); return plain && parent < 0n ? `-${plain}` : plain; };
   const input = rows.map(row => ({ ...row, amount: signed(row.amount), categoryId: row.categoryId || null }));

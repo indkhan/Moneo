@@ -4,6 +4,7 @@ import { formatInputAmount, formatMoney, minorFromMajor } from "./format";
 import { convertFx } from "./fx";
 import { netWorth, summarizeCashflow, type CashflowTransaction } from "./calculations";
 import { defined } from "@/lib/testing";
+import { absMinor } from "./minor";
 
 const BEYOND_SAFE = BigInt(Number.MAX_SAFE_INTEGER) + 1n;
 const magnitude = fc.oneof(
@@ -53,7 +54,7 @@ describe("exact amounts beyond Number.MAX_SAFE_INTEGER", () => {
       if (narrowed.status !== "available") throw new Error("A rate was given");
       const whole = narrowed.converted.amountMinor;
       const error = whole * 1000n - value;
-      expect(error < 0n ? -error : error).toBeLessThanOrEqual(500n);
+      expect(absMinor(error)).toBeLessThanOrEqual(500n);
       const mirrored = convertFx({ amountMinor: -value, from: "KWD", to: "JPY", rate: "1", source: "synthetic", date: "2026-01-15" });
       expect(mirrored.status === "available" && mirrored.converted.amountMinor).toBe(-whole);
     }));

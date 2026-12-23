@@ -28,7 +28,7 @@ const STEPS: Record<string, string> = {
   iou_findRepayments: "looking for repayments", investments_portfolio: "checking your Scalable portfolio", investments_transactions: "checking your Scalable trades",
   investments_security: "looking up the security", investments_watchlist: "checking your watchlist", investments_order: "getting Scalable's order preview", investments_cancelOrder: "making a cancel card", call_replace_task: "replacing the earlier request", app_help: "checking how Moneo works", document_read: "reading the attached file",
 };
-export const stepFor = (tool: string) => STEPS[tool] ?? "working";
+const stepFor = (tool: string) => STEPS[tool] ?? "working";
 
 export function answerCards(answer: string) {
   return [...new Set([...answer.matchAll(/```moneo-proposals?\n([\s\S]*?)```/g)].flatMap(match => match[1].match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? []))];
@@ -38,21 +38,21 @@ export function spokenAnswer(answer: string, max = 1500) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-export const SPEAKING_HOLD_MS = 700;
+const SPEAKING_HOLD_MS = 700;
 const SKIP = /\b(stop|skip|enough|never ?mind|forget (it|that)|move on|next (one|result|answer|thing)|stopp|weiter|n[äa]chste)\b/i;
 const plain = (text: string) => text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
 const TAKES_ON = /\b(on (it|that|this)|let me (check|look|see|pull|find)|i'?ll|checking|looking|pulling|making|adding|switching|noted)\b/i;
-export const TAKEN_ON_MS = 2000;
+const TAKEN_ON_MS = 2000;
 export const isSkip = (text: string) => SKIP.test(text) && text.trim().split(/\s+/).length <= 8;
-export const LATE_WORDS_MS = 1500;
+const LATE_WORDS_MS = 1500;
 export const TRANSCRIPT_SETTLE_MS = 600;
-export const SLOW_TASK_MS = 8000;
-export const REPLACE_WAIT_MS = 5000;
-export const RESULT_DONE_MS = 2500;
-export const RESULT_PAUSE_MS = 300;
-export const RESULT_TURN_MS = 20_000;
-export const USER_PAUSE_MS = 1500;
-export const RESUME_AFTER_MS = 3000;
+const SLOW_TASK_MS = 8000;
+const REPLACE_WAIT_MS = 5000;
+const RESULT_DONE_MS = 2500;
+const RESULT_PAUSE_MS = 300;
+const RESULT_TURN_MS = 20_000;
+const USER_PAUSE_MS = 1500;
+const RESUME_AFTER_MS = 3000;
 export const ONLY_THIS_RESULT = "Say this result now and don't mention other requests. Don't end with a question or wait for the user: if another result comes, go straight on with it.";
 
 export class VoiceCallController {

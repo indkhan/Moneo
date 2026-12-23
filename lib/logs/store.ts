@@ -8,7 +8,7 @@ import { logCutoff } from "./retention";
 
 export const LOG_PAGE = 100;
 export const LOG_REPORT_LIMIT = 2000;
-export const LOG_WINDOWS = { "1h": 3_600_000, "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000, all: null } as const;
+const LOG_WINDOWS = { "1h": 3_600_000, "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000, all: null } as const;
 export type LogWindow = keyof typeof LOG_WINDOWS;
 
 export const logFilterSchema = z.object({

@@ -13,7 +13,7 @@ import type { AiDataScope } from "@/lib/settings";
 import type { ChartDataset } from "./chart-spec";
 
 const currency = z.string().regex(/^[A-Z]{3}$/).refine(code => { try { minorDigits(code); return true; } catch { return false; } }, "Unknown currency");
-export const CHART_DATASETS = ["spending_by_category", "spending_by_merchant", "spending_by_month", "cashflow_by_month", "spending_by_day", "account_balance", "net_worth"] as const;
+const CHART_DATASETS = ["spending_by_category", "spending_by_merchant", "spending_by_month", "cashflow_by_month", "spending_by_day", "account_balance", "net_worth"] as const;
 export const chartDataInput = z.object({
   dataset: z.enum(CHART_DATASETS),
   from: z.iso.date(), to: z.iso.date(),
@@ -57,7 +57,7 @@ export function topWithOther<T extends { label: string; amount: bigint }>(groups
   return [...sorted.slice(0, limit - 1), other(rest)];
 }
 
-export function filled(keys: string[], amounts: Map<string, bigint>) {
+function filled(keys: string[], amounts: Map<string, bigint>) {
   return keys.map(key => ({ key, amount: amounts.get(key) ?? 0n }));
 }
 

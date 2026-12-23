@@ -44,16 +44,16 @@ function readable(cause: unknown) {
   return readableError(cause);
 }
 
-export async function readFor(name: string, tool: Extract<McpTool, { kind: "read" }>, input: unknown, context: McpContext) {
+async function readFor(name: string, tool: Extract<McpTool, { kind: "read" }>, input: unknown, context: McpContext) {
   const [output, names] = await Promise.all([tool.run(input, context), entityNames(context)]);
   const shown = asObject(readableToolOutput(plain(output), names));
   if (JSON.stringify(shown).length > MAX_RESULT) throw new Error(`${name} found too much to return at once. Narrow it with a filter, a shorter period or a smaller limit`);
   return shown;
 }
 
-export const toolTitle = (name: string) => { const [area = name, ...rest] = name.split("_"); return `${area[0]?.toUpperCase() ?? ""}${area.slice(1)}${rest.length ? `: ${rest.join(" ")}` : ""}`; };
+const toolTitle = (name: string) => { const [area = name, ...rest] = name.split("_"); return `${area[0]?.toUpperCase() ?? ""}${area.slice(1)}${rest.length ? `: ${rest.join(" ")}` : ""}`; };
 
-export const toolsFor = (context: McpContext) => Object.entries(MCP_TOOLS).flatMap(([name, tool]) => tool && mayUse(tool, context.connection.access, context.settings.ai_data_scopes) ? [[name, tool] as const] : []);
+const toolsFor = (context: McpContext) => Object.entries(MCP_TOOLS).flatMap(([name, tool]) => tool && mayUse(tool, context.connection.access, context.settings.ai_data_scopes) ? [[name, tool] as const] : []);
 
 export function buildServer(context: McpContext, { origin, onChange }: { origin: string; onChange: () => void }) {
   const { connection, settings } = context, scopes = settings.ai_data_scopes;

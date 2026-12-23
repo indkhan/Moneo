@@ -8,8 +8,9 @@ import { iconButton } from "@/components/ui/inspector";
 import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { PeoplePicker, type Company } from "../shared-expenses/people-picker";
 import { Avatar, ME_BAR, MeAvatar, personTone, ShareBar } from "../shared-expenses/people-ui";
-import { absMinor, buildPeopleSplit, type PeopleParticipant } from "../shared-expenses/share-view";
+import { buildPeopleSplit, type PeopleParticipant } from "../shared-expenses/share-view";
 import { splitTransactionSafely } from "./actions";
+import { absMinor } from "@/lib/finance/minor";
 
 export function PeopleSplit({ id, version, amountMinor, currency, categories, query, requestId, locale, company, currentCategoryId }: {
   id: string; version: number; amountMinor: string; currency: string; categories: { id: string; name: string }[]; query: string; requestId: string; locale?: string; company: Company; currentCategoryId: string | null;

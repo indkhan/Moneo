@@ -51,14 +51,14 @@ export async function undoPaybackAllocation(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function undoLoanRepayment(form: FormData) {
+async function undoLoanRepayment(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_wealth_event", { p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: version.parse(form.get("loanVersion")) });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
 }
 
-export async function paidInCash(form: FormData) {
+async function paidInCash(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const currencyCode = z.string().regex(/^[A-Z]{3}$/).parse(form.get("currency")), typed = parseManualAmount(z.string().max(30).parse(form.get("amount")), currencyCode);
   if (typed <= 0n) throw new Error("Enter an amount above zero");
@@ -67,7 +67,7 @@ export async function paidInCash(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function savePayee(form: FormData) {
+async function savePayee(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const payee_iban = checkedIban(z.string().max(60).parse(form.get("iban")));
   if (!payee_iban) throw new Error("Check the IBAN");
@@ -76,7 +76,7 @@ export async function savePayee(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function addPersonAccount(form: FormData) {
+async function addPersonAccount(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const personId = z.uuid().parse(form.get("personId"));
   await setExpensePersonAccount(supabase, personId, z.string().max(60).parse(form.get("iban")));
@@ -84,7 +84,7 @@ export async function addPersonAccount(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function forgetPersonAccount(form: FormData) {
+async function forgetPersonAccount(form: FormData) {
   const { supabase } = await requireWorkspace();
   await setExpensePersonAccount(supabase, z.uuid().parse(form.get("personId")), null);
   revalidatePath("/", "layout");

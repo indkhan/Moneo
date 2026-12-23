@@ -16,6 +16,7 @@ import { CategoryTile } from "@/components/ui/category";
 import { Drawer } from "@/components/ui/drawer";
 import { Empty, Page, PageHeader, Section, listRow } from "@/components/ui/page";
 import { defaultedChoices, parseInvestigationParams, periodProblem } from "./input";
+import { absMinor } from "@/lib/finance/minor";
 
 export const metadata = { title: "Compare" };
 
@@ -77,8 +78,8 @@ export default async function InvestigationPage({ searchParams }: { searchParams
   const format = displayFormat(context.workspace.locale, context.workspace.timezone);
   const range = ({ from, to }: { from: string; to: string }) => `${format.dayMonth(from)} – ${from.slice(0, 4) === to.slice(0, 4) && to.slice(0, 4) === today.slice(0, 4) ? format.dayMonth(to) : format.date(to)}`;
   const compared = Boolean(spec?.comparison);
-  const biggest = (result?.groups ?? []).reduce((most, group) => { const size = BigInt((compared ? group.deltaMinor : group.currentMinor) ?? 0); const positive = size < 0n ? -size : size; return positive > most ? positive : most; }, 1n);
-  const share = (amount: string | null) => { const size = BigInt(amount ?? 0); return Number((size < 0n ? -size : size) * 1000n / biggest) / 10; };
+  const biggest = (result?.groups ?? []).reduce((most, group) => { const size = BigInt((compared ? group.deltaMinor : group.currentMinor) ?? 0); const positive = absMinor(size); return positive > most ? positive : most; }, 1n);
+  const share = (amount: string | null) => { const size = BigInt(amount ?? 0); return Number(absMinor(size) * 1000n / biggest) / 10; };
   const summable = Boolean(result?.groups.length) && !spec?.groupBy?.includes("tag") && result!.groups.every(group => group.currentMinor !== null && group.comparisonMinor !== null);
   const totals = summable ? [...result!.groups.reduce((byCurrency, group) => {
     const sum = byCurrency.get(group.currency) ?? { now: 0n, before: 0n };

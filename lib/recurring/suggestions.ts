@@ -2,8 +2,9 @@ import { cache } from "react";
 import type { ReadonlyDb } from "@/lib/database";
 import { detectRecurring, type RecurringSeries } from "@/lib/finance/recurring";
 import { normalizeLabel } from "./series";
+import { absMinor } from "@/lib/finance/minor";
 
-export const MAX_TRANSACTIONS = 10_000;
+const MAX_TRANSACTIONS = 10_000;
 const PAGE_SIZE = 1000;
 
 export type TxRow = {
@@ -13,7 +14,7 @@ export type TxRow = {
 
 export function rankSuggestions<T extends { series: { label: string; currencyCode: string; occurrences: number; amountMinMinor: bigint; amountMaxMinor: bigint } }>(pending: T[]) {
   const spread = ({ series }: T) => {
-    const low = series.amountMinMinor < 0n ? -series.amountMinMinor : series.amountMinMinor, high = series.amountMaxMinor < 0n ? -series.amountMaxMinor : series.amountMaxMinor;
+    const low = absMinor(series.amountMinMinor), high = absMinor(series.amountMaxMinor);
     const [small, large] = low < high ? [low, high] : [high, low];
     return large === 0n ? 0 : Number(((large - small) * 1000n) / large);
   };

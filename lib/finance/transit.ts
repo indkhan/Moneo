@@ -1,5 +1,6 @@
+import { absMinor } from "./minor";
 
-export const TRANSIT_MATCH_DAYS = 3;
+const TRANSIT_MATCH_DAYS = 3;
 const FOREVER = "9999-12-31";
 
 export type BrokerTransfer = { provider_id: string; type: string; amount_minor: string; currency_code: string; on_date: string; occurred_at: string; status: string; is_cancellation?: boolean; returns_provider_id: string | null; description?: string | null };
@@ -8,7 +9,6 @@ export type TransitWindow = { from: string; to: string; amountMinor: bigint; cur
 export type UnresolvedTransfer = { key: string; side: "broker" | "bank"; date: string; amountMinor: bigint; currencyCode: string; reason: "missing" | "ambiguous"; label: string };
 
 const gap = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000;
-const abs = (value: bigint) => value < 0n ? -value : value;
 const settled = (transfer: BrokerTransfer) => transfer.status === "SETTLED" && !transfer.is_cancellation;
 
 function window(first: { date: string; signed: bigint }, second: { date: string }, amount: bigint, rest: Omit<TransitWindow, "from" | "to" | "amountMinor">): TransitWindow | null {
@@ -39,7 +39,7 @@ export function matchTransfers({ transfers, legs, firstReal, reads, complete, co
     const out = back.returns_provider_id ? byId.get(back.returns_provider_id) : undefined;
     if (!out) continue;
     returned.add(back.provider_id); returned.add(out.provider_id);
-    const made = window({ date: shown(out), signed: BigInt(out.amount_minor) }, { date: shown(back) }, abs(BigInt(out.amount_minor)), { currencyCode: out.currency_code, kind: "returned", broker: true, accounts: [], key: `returned:${out.provider_id}` });
+    const made = window({ date: shown(out), signed: BigInt(out.amount_minor) }, { date: shown(back) }, absMinor(BigInt(out.amount_minor)), { currencyCode: out.currency_code, kind: "returned", broker: true, accounts: [], key: `returned:${out.provider_id}` });
     if (made) windows.push(made);
   }
 
@@ -55,7 +55,7 @@ export function matchTransfers({ transfers, legs, firstReal, reads, complete, co
     const [leg] = legsFor(transfer);
     if (ambiguous(transfer) || !leg) continue;
     paired.add(leg.id); seenBroker.add(transfer.provider_id);
-    const made = window({ date: shown(transfer), signed: BigInt(transfer.amount_minor) }, { date: leg.postedOn }, abs(leg.amountMinor), { currencyCode: leg.currencyCode, kind: "matched", broker: true, accounts: [leg.accountId], key: `matched:${transfer.provider_id}` });
+    const made = window({ date: shown(transfer), signed: BigInt(transfer.amount_minor) }, { date: leg.postedOn }, absMinor(leg.amountMinor), { currencyCode: leg.currencyCode, kind: "matched", broker: true, accounts: [leg.accountId], key: `matched:${transfer.provider_id}` });
     if (made) windows.push(made);
   }
 
@@ -75,7 +75,7 @@ export function matchTransfers({ transfers, legs, firstReal, reads, complete, co
   for (const leg of legs) {
     const other = leg.transferId ? legById.get(leg.transferId) : undefined;
     if (!other || leg.id > other.id || leg.currencyCode !== other.currencyCode || (leg.amountMinor < 0n) === (other.amountMinor < 0n)) continue;
-    const amount = abs(leg.amountMinor) < abs(other.amountMinor) ? abs(leg.amountMinor) : abs(other.amountMinor);
+    const amount = absMinor(leg.amountMinor) < absMinor(other.amountMinor) ? absMinor(leg.amountMinor) : absMinor(other.amountMinor);
     const made = window({ date: leg.postedOn, signed: leg.amountMinor }, { date: other.postedOn }, amount, { currencyCode: leg.currencyCode, kind: "linked", broker: false, accounts: [leg.accountId, other.accountId], key: `linked:${leg.id}` });
     if (made) windows.push(made);
   }

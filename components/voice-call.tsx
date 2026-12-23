@@ -53,7 +53,7 @@ function CallClock() {
   return `${hours ? `${hours}:${String(minutes).padStart(2, "0")}` : minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function VoiceCallView({ call, onClose }: { call: ReturnType<typeof useVoiceCall>; onClose: () => void }) {
+function VoiceCallView({ call, onClose }: { call: ReturnType<typeof useVoiceCall>; onClose: () => void }) {
   const [text, setText] = useState("");
   const [typing, setTyping] = useState(false);
   const body = useRef<HTMLDivElement>(null);

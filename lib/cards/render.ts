@@ -15,7 +15,7 @@ import { cardSuggestion, type Suggested } from "./suggested";
 type Context = ReadonlyWorkspace;
 export type CardVersion = { id: string; card_id: string; version: number; title: string; kind: "preset" | "code"; preset: string | null; compiled: string; queries: unknown; params: unknown; legacy_size: string | null };
 export type RenderedCard = { tree: CardNode | null; error: string | null; params: ParamState[]; local?: LocalRun | null };
-export const CARD_VERSION_COLUMNS = "id, card_id, version, title, kind, preset, compiled, queries, params, legacy_size";
+const CARD_VERSION_COLUMNS = "id, card_id, version, title, kind, preset, compiled, queries, params, legacy_size";
 
 export const cardScope = (cardId: string) => `c${cardId.replace(/-/g, "").slice(0, 12)}`;
 

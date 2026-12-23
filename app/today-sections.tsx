@@ -14,6 +14,7 @@ import { rateBook } from "@/lib/finance/fx";
 import { goalProgress } from "@/lib/finance/goals";
 import { loadRates } from "@/lib/finance/rates";
 import { Empty, quietAction, Section, listRow } from "@/components/ui/page";
+import { absMinor } from "@/lib/finance/minor";
 
 const more = (href: string, label: string) => <Link href={href} aria-label={label} className={quietAction}>All<ChevronRight className="size-3.5" aria-hidden="true" /></Link>;
 
@@ -34,7 +35,7 @@ export async function MonthSpending({ data: pending, currency, locale }: { data:
   const pace = data.lastMonthToDate.spendingMinor, difference = total - pace;
   return <Section title={month(data.thisMonth.from)} action={more("/plan/spending", "All spending")}>
     <p className="flex flex-wrap items-baseline gap-x-2.5"><span className="display-figure text-2xl">{money(total, currency)}</span>
-      {pace > 0n && difference !== 0n && <span className="text-[13px] text-muted-foreground">{money(difference < 0n ? -difference : difference, currency)} {difference < 0n ? "less" : "more"} than this time last month</span>}</p>
+      {pace > 0n && difference !== 0n && <span className="text-[13px] text-muted-foreground">{money(absMinor(difference), currency)} {difference < 0n ? "less" : "more"} than this time last month</span>}</p>
     {data.categories.length ? <ul className="mt-4">{data.categories.map(category => {
       const name = category.id ? data.categoryNames.get(category.id) : null;
       const params = new URLSearchParams({ from: data.thisMonth.from, to: data.thisMonth.to, ...category.id ? { category: category.id } : { category: "none" } });

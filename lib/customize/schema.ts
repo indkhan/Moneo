@@ -68,7 +68,7 @@ const changeOptions = [
   z.object({ op: z.literal("remove_page"), page: pageId }).strict(),
   z.object({ op: z.literal("reset"), what: z.enum(["all", "look", "sidebar", "page"]), page: pageId.optional() }).strict(),
 ] as const;
-export const changeSchema = z.discriminatedUnion("op", changeOptions) satisfies z.ZodType<Change>;
+const changeSchema = z.discriminatedUnion("op", changeOptions) satisfies z.ZodType<Change>;
 export const changesSchema = z.array(changeSchema).min(1).max(40);
 
 export const looseChangesSchema = z.array(z.discriminatedUnion("op", changeOptions.map(option => "page" in option.shape && option.shape.op.value !== "reset" ? option.extend({ page: pageId.optional() }) : option) as unknown as typeof changeOptions)).max(40);

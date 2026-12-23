@@ -1,6 +1,7 @@
 import { parseManualAmount } from "@/lib/finance/format";
+import { absMinor } from "./minor";
 
-const magnitude = (value: string, currency: string) => { const minor = parseManualAmount(value, currency); return minor < 0n ? -minor : minor; };
+const magnitude = (value: string, currency: string) => { const minor = parseManualAmount(value, currency); return absMinor(minor); };
 
 export function amountBounds(direction: string, from: string, to: string, currency: string) {
   if (direction !== "outflow" && direction !== "income") return { minAmount: from ? parseManualAmount(from, currency) : undefined, maxAmount: to ? parseManualAmount(to, currency) : undefined };

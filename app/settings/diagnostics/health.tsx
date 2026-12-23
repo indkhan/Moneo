@@ -10,7 +10,7 @@ import { SummaryRuns, type SummaryRun } from "./summary-runs";
 
 const JOBS = 8;
 
-export function HealthList({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+function HealthList({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return <div className="min-w-0"><div className="flex min-h-8 items-center justify-between gap-3"><h3 className="text-[13px] font-medium text-muted-foreground">{title}</h3>{action}</div>{children}</div>;
 }
 

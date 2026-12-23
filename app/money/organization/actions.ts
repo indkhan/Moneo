@@ -75,7 +75,7 @@ export async function undoReview(_state:ReviewState,form:FormData):Promise<Revie
 export async function dismissReviewSafely(_state:SafeState,form:FormData){return safely(form,dismissReview);}
 export async function toggleRuleSafely(_state:SafeState,form:FormData){return safely(form,toggleRule);}
 export async function addRuleSafely(_state:SafeState,form:FormData){return safely(form,addRule);}
-export async function addRule(form:FormData) {
+async function addRule(form:FormData) {
  const {supabase,workspace}=await requireWorkspace();
  const key=organizationDescriptionKey(z.string().trim().min(3).max(500).parse(form.get('payee')));
  if(key.length<3)throw new Error('Type at least three letters of the payee’s name');

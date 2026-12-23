@@ -1,6 +1,6 @@
 export const CLIENT_LOG_PATH = "/api/logs/client";
 export const CLIENT_LOG_KINDS = ["error", "unhandledrejection", "boundary", "fetch"] as const;
-export type ClientLogKind = (typeof CLIENT_LOG_KINDS)[number];
+type ClientLogKind = (typeof CLIENT_LOG_KINDS)[number];
 export type ClientLog = { kind: ClientLogKind; message: string; details?: Record<string, unknown> };
 
 const MAX_REPORTS = 50;

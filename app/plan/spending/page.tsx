@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { PlanningHistory } from "../history";
 import { percentOf } from "../ui";
 import { saveSpendingPlanSafely, setRolloverSafely, toggleSpendingPlanSafely } from "./actions";
+import { absMinor } from "@/lib/finance/minor";
 
 export const metadata = { title: "Spending" };
 
@@ -129,7 +130,7 @@ async function Month({ context, month, thisMonth, name }: { context: Context; mo
   const money = (minor: bigint, code = currency) => formatMoney(minor, code, locale);
   const label = (key: string, style: "short" | "long") => new Date(`${key}-01T00:00:00Z`).toLocaleDateString(locale, { month: style, ...(style === "long" ? { year: "numeric" } : {}), timeZone: "UTC" });
   const difference = data.total.spendingMinor - data.beforeSoFarMinor;
-  const compared = data.beforeSoFarMinor > 0n && difference !== 0n ? `${money(difference < 0n ? -difference : difference)} ${difference < 0n ? "less" : "more"} than ${month === thisMonth ? "this time last month" : label(data.previous, "long")}` : undefined;
+  const compared = data.beforeSoFarMinor > 0n && difference !== 0n ? `${money(absMinor(difference))} ${difference < 0n ? "less" : "more"} than ${month === thisMonth ? "this time last month" : label(data.previous, "long")}` : undefined;
   const largest = data.categories[0]?.minor ?? 0n;
   const merchantRowsShown = optionsOf((await loadCustomization()).document, "spending", "merchants").number("rows");
   const limited = new Set(limits.map(limit => limit.category_id));

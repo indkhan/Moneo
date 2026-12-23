@@ -12,6 +12,7 @@ import { seriesKey } from "@/lib/recurring/series";
 import { loadSuggestions, rankSuggestions, seriesDecision, type Suggestion } from "@/lib/recurring/suggestions";
 import { confirmSeries, declineSeries } from "./actions";
 import { ActionForm, ConfirmSchedule } from "./forms";
+import { absMinor } from "@/lib/finance/minor";
 
 const SHOWN = 6;
 
@@ -36,7 +37,7 @@ export async function DetectedPatterns({ supabase, workspace, names, today, cate
       <span className="pt-0.5 text-right">{money(least, series.currencyCode)}{least !== most && ` to ${money(most, series.currencyCode)}`}</span>
       {!blocked && <div className="flex gap-1.5">
         {status !== "confirmed" && <ConfirmSchedule title={series.label} trigger={status === "dismissed" ? "Add" : "Yes"} triggerLabel={`Add ${series.label}, ${cadence}`} submitLabel="Add" action={confirmSeries} hidden={hidden} categories={categories} triggerClassName={status === "dismissed" ? outlineButton : primaryButton}
-          defaults={{ name: series.label, amount: formatInputAmount(amount < 0n ? -amount : amount, series.currencyCode), direction: amount < 0n ? "out" : "in", cadence: series.cadence, startsOn: next ?? today, category: "", currencyCode: series.currencyCode }} />}
+          defaults={{ name: series.label, amount: formatInputAmount(absMinor(amount), series.currencyCode), direction: amount < 0n ? "out" : "in", cadence: series.cadence, startsOn: next ?? today, category: "", currencyCode: series.currencyCode }} />}
         {status !== "dismissed" && <ActionForm action={declineSeries} hidden={hidden}><button aria-label={`Not a bill: ${series.label}, ${cadence}`} className={status === "confirmed" ? ghostButton : outlineButton}>{status === "confirmed" ? "Not a bill" : "No"}</button></ActionForm>}
       </div>}
     </li>;

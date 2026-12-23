@@ -1,5 +1,6 @@
 import {investigationIdentity, type investigate, type InvestigationSpec} from "./investigation";
 import type {ReviewRequest, ReviewPlanningView} from "./review-request";
+import { absMinor } from "./minor";
 
 type Result = ReturnType<typeof investigate>;
 type GroupSummary = Omit<Result["groups"][number], "dimensions"> & {label: string};
@@ -21,13 +22,12 @@ type Dependencies = {
   checkpoint?: (progress: ReviewProgress) => Promise<void>;
   now?: () => number; signal?: AbortSignal;
 };
-const magnitude = (value: string) => {const n = BigInt(value); return n < 0n ? -n : n;};
 
 function materialGroups<T extends {currency: string; deltaMinor: string | null; key: string}>(groups: T[]) {
   const currencies = new Map<string, { group: T; size: bigint }[]>();
   for (const group of groups) {
     if (group.deltaMinor === null) continue;
-    const size = magnitude(group.deltaMinor);
+    const size = absMinor(group.deltaMinor);
     if (size === 0n) continue;
     const bucket = currencies.get(group.currency) ?? [];
     bucket.push({ group, size }); currencies.set(group.currency, bucket);

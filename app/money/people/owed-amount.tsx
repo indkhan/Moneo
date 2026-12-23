@@ -1,7 +1,8 @@
 import { InBase } from "@/components/ui/in-base";
 import { displayFormat } from "@/lib/display-format";
 import type { RateBook } from "@/lib/finance/fx";
-import { absMinor, type PersonSummary } from "../shared-expenses/share-view";
+import { type PersonSummary } from "../shared-expenses/share-view";
+import { absMinor } from "@/lib/finance/minor";
 
 export function OwedAmount({ summary, book, today, locale }: { summary: PersonSummary; book: RateBook; today: string; locale: string }) {
   const { money } = displayFormat(locale), { open, totalMinor } = summary, [only, another] = open;

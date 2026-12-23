@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
 import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { calendarDate } from "@/lib/finance/calendar";
+import { absMinor } from "@/lib/finance/minor";
 
 const date = z.iso.date();
 const assumptionId = z.uuid();
@@ -15,7 +16,7 @@ const assumptionCadence = z.enum(scheduleCadences);
 const currencyCode = z.string().regex(/^[A-Z]{3}$/, "Choose a currency from the list");
 
 function signedAmount(form: FormData, typed: bigint) {
-  const size = typed < 0n ? -typed : typed;
+  const size = absMinor(typed);
   return form.get("direction") === "in" ? size : form.get("direction") === "out" ? -size : typed;
 }
 
@@ -44,7 +45,7 @@ export async function updateGoalPlan(form: FormData) {
   revalidatePath("/", "layout"); redirect("/plan/goals");
 }
 
-export async function undoGoalPlan(form: FormData) {
+async function undoGoalPlan(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_goal_plan", { p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: z.coerce.number().int().min(0).max(2147483646).parse(form.get("version")) });
   if (error) throw new Error(error.message);
@@ -114,7 +115,7 @@ export async function setAllocation(form: FormData) {
   redirect("/plan/goals");
 }
 
-export async function undoReservation(form: FormData) {
+async function undoReservation(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_goal_reservation", {
     p_event_id: z.uuid().parse(form.get("eventId")),
@@ -124,7 +125,7 @@ export async function undoReservation(form: FormData) {
   revalidatePath("/", "layout"); redirect("/plan/goals");
 }
 
-export async function addAssumption(form: FormData) {
+async function addAssumption(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const accountId = z.uuid().parse(form.get("accountId"));
   const name = z.string().trim().min(1).max(120).parse(form.get("name"));
@@ -170,7 +171,7 @@ export async function deleteAssumption(form: FormData) {
   await editAssumption(form, { removed: true });
 }
 
-export async function undoPlanningEvent(form: FormData) {
+async function undoPlanningEvent(form: FormData) {
   const { supabase } = await requireWorkspace();
   const eventId = z.uuid().parse(form.get("eventId"));
   const version = z.coerce.number().int().min(1).max(2147483647).parse(form.get("version"));
@@ -181,7 +182,7 @@ export async function undoPlanningEvent(form: FormData) {
   redirect(destination);
 }
 
-export async function createScenario(form: FormData) {
+async function createScenario(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const name = z.string().trim().min(1).max(120).parse(form.get("name"));
   const { data, error } = await supabase.from("scenarios").insert({ workspace_id: workspace.id, name })
@@ -191,7 +192,7 @@ export async function createScenario(form: FormData) {
   redirect(`/plan?scenario=${data.id}`);
 }
 
-export async function addScenarioEvent(form: FormData) {
+async function addScenarioEvent(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const scenarioId = z.uuid().parse(form.get("scenarioId"));
   const accountId = z.uuid().parse(form.get("accountId"));

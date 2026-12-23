@@ -7,7 +7,7 @@ type Period = keyof typeof PERIODS;
 
 const label = z.string().trim().min(1).max(40);
 
-export const cardParamSchema = z.discriminatedUnion("kind", [
+const cardParamSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("month"), name, months: z.number().int().min(2).max(24).default(12), default: z.enum(["current", "previous"]).default("current") }).strict(),
   z.object({ kind: z.literal("period"), name, options: z.array(z.enum(Object.keys(PERIODS) as [Period, ...Period[]])).min(2).max(7), default: z.enum(Object.keys(PERIODS) as [Period, ...Period[]]) }).strict(),
   z.object({ kind: z.literal("choice"), name, options: z.array(z.object({ value: z.string().min(1).max(100), label: z.string().min(1).max(40) }).strict()).min(2).max(12), default: z.string().min(1).max(100) }).strict(),

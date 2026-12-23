@@ -14,7 +14,7 @@ export function filterCommands(commands: Command[], query: string) {
   });
 }
 
-export function Kbd({ children }: { children: React.ReactNode }) {
+function Kbd({ children }: { children: React.ReactNode }) {
   return <kbd className="inline-flex min-w-5 items-center justify-center rounded border border-border bg-muted px-1 font-sans text-[11px] font-medium text-muted-foreground">{children}</kbd>;
 }
 

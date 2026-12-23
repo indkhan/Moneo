@@ -33,13 +33,6 @@ function pool(url: string, identity: Identity | null): Pool {
 
 export const systemSql = (url: string) => pool(url, null);
 
-export async function closePools() {
-  const open = [...engine.pools.values()];
-  engine.pools.clear();
-  engine.catalogs.clear();
-  await Promise.all(open.map(sql => sql.end({ timeout: 5 })));
-}
-
 const CATALOG = `
 with types as (
   select t.oid, quote_ident(n.nspname) || '.' || quote_ident(t.typname) as name from pg_type t join pg_namespace n on n.oid = t.typnamespace

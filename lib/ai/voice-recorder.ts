@@ -17,7 +17,7 @@ function realtimeEvent(data: unknown): RealtimeEvent | null {
   } catch { return null; }
 }
 
-export function pcm16(samples: Float32Array, sampleRate: number) {
+function pcm16(samples: Float32Array, sampleRate: number) {
   const length = Math.round(samples.length * RATE / sampleRate);
   const pcm = new Int16Array(length);
   for (let index = 0; index < length; index++) {

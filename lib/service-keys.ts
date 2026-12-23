@@ -4,7 +4,7 @@ import { serviceKeyFromEnv, hasDatabase, type ServiceKeyVariable } from "@/lib/e
 import { logWarn } from "@/lib/log";
 import { serviceDb } from "@/lib/service-db";
 
-export const SERVICE_KEYS = {
+const SERVICE_KEYS = {
   openai_api_key: "OPENAI_API_KEY",
   openrouter_api_key: "OPENROUTER_API_KEY",
   enable_banking_app_id: "ENABLE_BANKING_APP_ID",

@@ -9,7 +9,7 @@ import { modelIdSchema } from "@/lib/ai/model-id";
 import { saveResizedVersion } from "@/lib/cards/versions";
 import { suggestedCellsSchema } from "@/lib/cards/suggested";
 
-export async function createArtifact(form: FormData) {
+async function createArtifact(form: FormData) {
   const prompt = z.string().trim().min(1).max(4000).parse(form.get("prompt"));
   const model = modelIdSchema.optional().parse(form.get("model") || undefined);
   const { supabase, workspace } = await requireWorkspace();
@@ -40,7 +40,7 @@ export async function deleteArtifact(id: string) {
   redirect("/ai/artifacts");
 }
 
-export async function renameArtifact(form: FormData) {
+async function renameArtifact(form: FormData) {
   const { id, title } = z.object({ id: z.uuid(), title: z.string().trim().min(1, "Enter a name").max(120) }).parse({ id: form.get("id"), title: form.get("title") });
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("artifacts").update({ title }).eq("workspace_id", workspace.id).eq("id", id).is("deleted_at", null);

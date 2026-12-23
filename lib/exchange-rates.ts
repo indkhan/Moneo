@@ -19,7 +19,7 @@ export async function saveOwnRate(db: Db | SupabaseClient, workspaceId: string, 
   return replaced.data[0]?.id ?? null;
 }
 
-export const hasOfficialRate = (currency: string) => OFFICIAL.has(currency);
+const hasOfficialRate = (currency: string) => OFFICIAL.has(currency);
 
 type DailyRate = { currency: string; date: string; rate: string };
 

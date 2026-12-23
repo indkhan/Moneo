@@ -1,5 +1,5 @@
 
-export const CONFIRM_AFTER_DAYS = 14;
+const CONFIRM_AFTER_DAYS = 14;
 const WINDOW = 200, MIN_JUDGED = 50, MIN_ACCURACY = 0.9;
 
 export type AiLabel = { id: string; createdAt: string; undoneAt: string | null; categoryId: string | null; merchantId: string | null };

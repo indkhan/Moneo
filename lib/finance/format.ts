@@ -1,4 +1,5 @@
 import { minorDigits } from "./fx";
+import { absMinor } from "./minor";
 
 export function parseManualAmount(value: string, currency: string): bigint {
   const digits = minorDigits(currency);
@@ -105,7 +106,7 @@ export function describeOutdated(items: { name: string; asOf: string }[], date: 
 
 export function formatInputAmount(amountMinor: bigint | string | number, currencyCode: string): string {
   const value = exactMinor(amountMinor);
-  const abs = value < 0n ? -value : value;
+  const abs = absMinor(value);
   const digits = minorDigits(currencyCode);
   const divisor = 10n ** BigInt(digits);
   const whole = abs / divisor;

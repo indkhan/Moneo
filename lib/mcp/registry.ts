@@ -20,7 +20,7 @@ export const undoSchema = z.array(z.union([
   z.object({ tool: z.string(), input: z.record(z.string(), z.unknown()) }).strict(),
 ])).min(1).max(5);
 
-export type Written = { data?: Record<string, unknown>; href?: string; undo?: UndoStep[] };
+type Written = { data?: Record<string, unknown>; href?: string; undo?: UndoStep[] };
 export type Plan = { title: string; detail?: string; href?: string; run: (requestId: string) => Promise<Written> };
 export type Card = { proposalId: string; title: string } | { message: string };
 

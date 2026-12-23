@@ -8,7 +8,7 @@ import { pageIds, pageInfo, sectionInfo } from "./registry";
 
 type Clearable<Fields> = { [Key in keyof Fields]?: Fields[Key] | null };
 export type LookChange = Omit<Clearable<Look>, "light" | "dark" | "colors" | "categories" | "preset"> & { colors?: Clearable<NonNullable<Shade["colors"]>> | null; categories?: Record<string, string | null> | null; light?: ShadeChange | null; dark?: ShadeChange | null };
-export type ShadeChange = Omit<Clearable<Shade>, "colors"> & { colors?: Clearable<NonNullable<Shade["colors"]>> | null };
+type ShadeChange = Omit<Clearable<Shade>, "colors"> & { colors?: Clearable<NonNullable<Shade["colors"]>> | null };
 
 export type Change =
   | { op: "preset"; preset: string }

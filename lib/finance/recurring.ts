@@ -1,4 +1,5 @@
 import { recurringCadences } from "./cadences";
+import { absMinor } from "./minor";
 
 export type RecurringTransaction = {
   id: string;
@@ -42,13 +43,9 @@ function normalizeDescription(description: string): string {
   return description.toLowerCase().replace(/\b(?:invoice|reference|ref)[\s:#-]+[a-z0-9-]+\b/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function abs(value: bigint): bigint {
-  return value < 0n ? -value : value;
-}
-
 function amountFits(min: bigint, max: bigint) {
-  const largest = abs(max) > abs(min) ? abs(max) : abs(min);
-  return largest === 0n ? min === max : abs(max - min) * 100n <= largest * AMOUNT_TOLERANCE_PERCENT;
+  const largest = absMinor(max) > absMinor(min) ? absMinor(max) : absMinor(min);
+  return largest === 0n ? min === max : absMinor(max - min) * 100n <= largest * AMOUNT_TOLERANCE_PERCENT;
 }
 
 type CadenceRule = {cadence: RecurringSeries["cadence"]; tolerance: number; minimum: number} & ({days: number} | {months: number});

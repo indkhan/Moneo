@@ -3,12 +3,12 @@ import type { Db } from "@/lib/database";
 import { calendarDate } from "./calendar";
 import { formatMoney } from "./format";
 import type { BalanceSnapshot, BalanceTransaction } from "./balances";
+import { absMinor } from "./minor";
 
 export type Discrepancy = { key: string; kind: "bank_balance" | "broker_parts" | "history_boundary" | "import" | "repayment"; title: string; detail: string; href: string; repaymentId?: string };
 
 export const BOOKED_BALANCE_TYPES = new Set(["CLBD", "ITBD"]);
 const BROKER_TOLERANCE_MINOR = 100n;
-const abs = (value: bigint) => value < 0n ? -value : value;
 
 export function bankBalanceFindings(accounts: { id: string; name: string; currency_code: string }[], snapshots: BalanceSnapshot[], ledger: BalanceTransaction[], timeZone: string, locale?: string): Discrepancy[] {
   const findings: Discrepancy[] = [];
@@ -39,7 +39,7 @@ export function bankBalanceFindings(accounts: { id: string; name: string; curren
         const money = (amount: bigint) => formatMoney(amount, after.currency_code, locale);
         findings.push({ key: `bank:${account.id}:${from}:${to}`, kind: "bank_balance", href: "/money/accounts",
           title: `${account.name} doesn't add up between ${from} and ${to}`,
-          detail: `The bank said ${money(BigInt(before.amount_minor))} and then ${money(stated)}, but the postings between them make ${money(expected)}, ${money(abs(stated - expected))} ${stated > expected ? "less" : "more"} than it stated. A row still waiting in review, or one the bank never sent, can explain this.` });
+          detail: `The bank said ${money(BigInt(before.amount_minor))} and then ${money(stated)}, but the postings between them make ${money(expected)}, ${money(absMinor(stated - expected))} ${stated > expected ? "less" : "more"} than it stated. A row still waiting in review, or one the bank never sent, can explain this.` });
       }
     }
   }
@@ -50,17 +50,17 @@ export function brokerFindings(portfolio: { currency: string; totalMinor: string
   if (!portfolio) return [];
   const findings: Discrepancy[] = [];
   const difference = BigInt(portfolio.differenceMinor ?? "0");
-  if (abs(difference) > BROKER_TOLERANCE_MINOR) findings.push({ key: "broker:parts", kind: "broker_parts", href: "/money/wealth#scalable-heading",
+  if (absMinor(difference) > BROKER_TOLERANCE_MINOR) findings.push({ key: "broker:parts", kind: "broker_parts", href: "/money/wealth#scalable-heading",
     title: "Scalable's parts don't add up to its total",
-    detail: `Holdings, crypto and cash come to ${formatMoney(abs(difference), portfolio.currency, locale)} ${difference > 0n ? "less" : "more"} than Scalable's total of ${formatMoney(portfolio.totalMinor, portfolio.currency, locale)}. Net worth counts the parts.` });
+    detail: `Holdings, crypto and cash come to ${formatMoney(absMinor(difference), portfolio.currency, locale)} ${difference > 0n ? "less" : "more"} than Scalable's total of ${formatMoney(portfolio.totalMinor, portfolio.currency, locale)}. Net worth counts the parts.` });
   for (const item of portfolio.unsupported ?? []) findings.push({ key: `broker:unsupported:${item}`, kind: "broker_parts", href: "/money/wealth#scalable-heading", title: "Scalable reports something Moneo can't count", detail: item });
   return findings;
 }
 
 export function historyBoundaryFindings(lastCalculated: { on_date: string; currency_code: string; total_minor: string } | null, firstReal: { date: string; minor: bigint } | null, movedOnBoundaryMinor = 0n, locale?: string): Discrepancy[] {
   if (!lastCalculated || !firstReal) return [];
-  const expected = BigInt(lastCalculated.total_minor) + movedOnBoundaryMinor, gap = abs(firstReal.minor - expected);
-  const allowed = abs(firstReal.minor) / 10n > 2000n ? abs(firstReal.minor) / 10n : 2000n;
+  const expected = BigInt(lastCalculated.total_minor) + movedOnBoundaryMinor, gap = absMinor(firstReal.minor - expected);
+  const allowed = absMinor(firstReal.minor) / 10n > 2000n ? absMinor(firstReal.minor) / 10n : 2000n;
   if (gap <= allowed) return [];
   return [{ key: `history:${lastCalculated.on_date}`, kind: "history_boundary", href: "/money/wealth#scalable-heading", title: "Calculated Scalable history doesn't meet the first real value",
     detail: `The last calculated day, ${lastCalculated.on_date}, comes to ${formatMoney(expected, lastCalculated.currency_code, locale)}, and the first real value, ${firstReal.date}, is ${formatMoney(firstReal.minor, lastCalculated.currency_code, locale)}.` }];

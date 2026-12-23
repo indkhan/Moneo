@@ -9,7 +9,7 @@ import type { ChatNode } from "./chat-tree";
 
 const cursorSchema = z.object({ created_at: z.iso.datetime({ offset: true }), id: z.uuid() });
 export type HistoryMessage = { id: string; role: string; content: string; created_at: string; plan?: string[]; tools?: SavedToolStep[]; model?: string; attachments?: ChatAttachment[]; spoken?: boolean; call?: CallCard; answer_of?: string | null; request?: string | null; steer?: boolean; requests?: string[] };
-export type SavedToolStep = { name: string; state: "done"; input?: unknown; output?: string };
+type SavedToolStep = { name: string; state: "done"; input?: unknown; output?: string };
 export type HistoryThread = { id: string; title: string; created_at: string; model?: string | null };
 const THREAD_PAGE = 30;
 const MESSAGE_PAGE = 30;

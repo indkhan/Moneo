@@ -16,7 +16,7 @@ export type TokenAnswer = { access_token: string; token_type: "Bearer"; expires_
 type OAuthFailure = { error: "invalid_grant" | "invalid_target" };
 
 const newSecret = (kind: "pat" | "at" | "rt" | "code") => `moneo_${kind}_${randomBytes(32).toString("base64url")}`;
-export const hashSecret = (secret: string) => createHash("sha256").update(secret).digest("hex");
+const hashSecret = (secret: string) => createHash("sha256").update(secret).digest("hex");
 
 function ok<T>(result: { data: T; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);

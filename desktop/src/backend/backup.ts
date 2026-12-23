@@ -17,7 +17,7 @@ export type BackupManifest = {
   files: { database: string; files?: string; storage?: string; config: string };
 };
 
-export const AUTOMATIC_BACKUPS_KEPT = 5;
+const AUTOMATIC_BACKUPS_KEPT = 5;
 
 const folderName = (reason: string) =>
   `${new Date().toISOString().replace(/\.\d+Z$/, "Z").replaceAll(":", "-")}-${reason.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "backup"}`;

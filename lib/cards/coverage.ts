@@ -20,7 +20,7 @@ function nameKey(items: Record<string, unknown>[]) {
   return best?.key ?? null;
 }
 
-export function dataLists(data: unknown, path = "", found: DataList[] = []): DataList[] {
+function dataLists(data: unknown, path = "", found: DataList[] = []): DataList[] {
   if (Array.isArray(data)) {
     const objects = data.filter((item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item));
     if (data.length >= 2 && objects.length === data.length) {

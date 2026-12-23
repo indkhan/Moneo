@@ -5,7 +5,7 @@ import { hasDatabase } from "@/lib/env";
 import type { TablesInsert } from "@/lib/database.types";
 import { LOG_AUDIO_BUCKET, type LogArea, type LogLevel } from "@/lib/logs/options";
 
-export type LogAudio = { bytes: Uint8Array | ArrayBuffer; contentType: string };
+type LogAudio = { bytes: Uint8Array | ArrayBuffer; contentType: string };
 export type LogEvent = {
   level: LogLevel; area: LogArea; event: string; message: string; details?: unknown; workspaceId?: string;
   conversationId?: string; usageId?: string; agentRunId?: string; jobId?: string; audio?: LogAudio;

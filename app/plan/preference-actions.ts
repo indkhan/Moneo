@@ -8,7 +8,7 @@ import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { forecastPreferencesSchema } from "@/lib/finance/preferences";
 import { percentToBps } from "./ui";
 
-export async function saveForecastPreferences(form: FormData) {
+async function saveForecastPreferences(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const currency = z.string().regex(/^[A-Z]{3}$/).parse(form.get("currency"));
   const record = forecastPreferencesSchema.parse({ currency_code: currency,
@@ -22,7 +22,7 @@ export async function saveForecastPreferences(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect("/plan");
 }
-export async function undoForecastPreferences(form: FormData) {
+async function undoForecastPreferences(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_forecast_preferences", { p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: z.coerce.number().int().min(1).max(2147483646).parse(form.get("version")) });
   if (error) throw new Error(error.message);

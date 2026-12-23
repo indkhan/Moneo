@@ -1,12 +1,12 @@
 import type { Db } from "@/lib/database";
+import { absMinor } from "./minor";
 
 type Charge = { amountMinor: bigint; currencyCode: string; postedOn: string };
 
 export function latestPriceChange(charges: Charge[]) {
   const [latest, previous] = [...charges].sort((a, b) => b.postedOn.localeCompare(a.postedOn));
   if (!latest || !previous || latest.currencyCode !== previous.currencyCode) return null;
-  const abs = (value: bigint) => value < 0n ? -value : value;
-  const changeMinor = abs(latest.amountMinor) - abs(previous.amountMinor);
+  const changeMinor = absMinor(latest.amountMinor) - absMinor(previous.amountMinor);
   return changeMinor === 0n ? null : { changeMinor, currencyCode: latest.currencyCode, since: latest.postedOn };
 }
 

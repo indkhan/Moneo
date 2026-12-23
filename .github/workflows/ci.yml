@@ -41,6 +41,8 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
       - run: npm run lint
+      - run: npm run check:unused
+      - run: npm run check:guides
 
   typecheck:
     runs-on: ubuntu-latest

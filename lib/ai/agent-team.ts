@@ -4,6 +4,7 @@ import { formatMoney } from "@/lib/finance/format";
 import { daysBefore } from "@/lib/finance/calendar";
 import { minorDigits } from "@/lib/finance/fx";
 import { recurringCadences } from "@/lib/finance/cadences";
+import { absMinor } from "@/lib/finance/minor";
 
 export const AGENTS = {
   lead: { name: "Lead", role: "Plans the run, assigns work, merges results and resolves conflicts", scopes: [] },
@@ -31,7 +32,7 @@ export const payloadSchemas = {
 };
 export type ProposalKind = keyof typeof payloadSchemas;
 
-export type EvidenceRow = { id: string; date: string; description: string; amountMinor: string; currency: string };
+type EvidenceRow = { id: string; date: string; description: string; amountMinor: string; currency: string };
 export type Evidence = { facts: { label: string; value: string }[]; transactions: EvidenceRow[]; links: { label: string; href: string }[] };
 export type Proposal<K extends ProposalKind = ProposalKind> = K extends ProposalKind ? {
   agent: AgentId; kind: K; conflictKey: string; title: string; detail: string; evidence: Evidence;
@@ -42,14 +43,13 @@ export type LedgerRow = {
   categoryId: string | null; merchantId: string | null; kind: string; status: string; reviewReasons: string[];
 };
 
-const abs = (value: bigint) => value < 0n ? -value : value;
 const evidenceRow = (row: LedgerRow): EvidenceRow => ({ id: row.id, date: row.date, description: row.description.slice(0, 120), amountMinor: row.amountMinor.toString(), currency: row.currency });
 const txLink = (id: string) => `/money/transactions?transaction=${id}`;
 const median = (values: bigint[]) => {
   const sorted = [...values].sort((a, b) => a < b ? -1 : a > b ? 1 : 0), middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle] + 1n) / 2n;
 };
-export const reviewed = (row: LedgerRow) => row.status === "posted" && row.kind === "ordinary" && !row.reviewReasons.length;
+const reviewed = (row: LedgerRow) => row.status === "posted" && row.kind === "ordinary" && !row.reviewReasons.length;
 
 export type Profile = { transactions: number; unorganized: number; months: number; spendingLimits: number; scopes: AiDataScope[] };
 export type PlannedTask = { agent: AgentId; wave: number; status: "pending" | "skipped"; reason: string };
@@ -99,8 +99,8 @@ export function anomalyFindings(rows: LedgerRow[], today: string, locale?: strin
       const [a, b] = [sorted[index - 1], sorted[index]];
       if (Date.parse(b.date) - Date.parse(a.date) > 86_400_000) continue;
       findings.push({ agent: "anomaly", kind: "finding", conflictKey: `duplicate:${a.id}:${b.id}`, title: `Possible duplicate: ${a.description.slice(0, 60)}`,
-        detail: `Same ${formatMoney(abs(a.amountMinor), a.currency, locale)} charge on ${a.date} and ${b.date}.`,
-        evidence: { facts: [{ label: "Amount", value: formatMoney(abs(a.amountMinor), a.currency, locale) }], transactions: [a, b].map(evidenceRow), links: [a, b].map((row, n) => ({ label: `Charge ${n + 1}`, href: txLink(row.id) })) },
+        detail: `Same ${formatMoney(absMinor(a.amountMinor), a.currency, locale)} charge on ${a.date} and ${b.date}.`,
+        evidence: { facts: [{ label: "Amount", value: formatMoney(absMinor(a.amountMinor), a.currency, locale) }], transactions: [a, b].map(evidenceRow), links: [a, b].map((row, n) => ({ label: `Charge ${n + 1}`, href: txLink(row.id) })) },
         payload: { severity: "high", transactionIds: [a.id, b.id] }, confidence: 70, notes: [] });
     }
   }

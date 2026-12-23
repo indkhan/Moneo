@@ -91,7 +91,7 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
 });
 
 type InsightEvidence = Awaited<ReturnType<typeof loadInsightEvidence>>;
-export const budgetsThisMonth = cache(({ budgets, categories, limits, transactions, sourceMetadata, rates }: InsightEvidence, today: string) => {
+const budgetsThisMonth = cache(({ budgets, categories, limits, transactions, sourceMetadata, rates }: InsightEvidence, today: string) => {
   const spendingRows = transactions.map(row => ({ amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, postedOn: row.posted_on, categoryId: row.category_id,
     ...(row.refund_of_id ? { refundOfCategoryId: row.refund_category_id ?? null } : {}) }));
   return budgets.filter(budget => budget.enabled).map(budget => {

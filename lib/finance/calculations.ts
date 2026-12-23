@@ -34,7 +34,7 @@ export function summarizeCashflow(transactions: CashflowTransaction[], currencyC
     ...(excludedReviewRows ? { excludedReviewRows, partial: true as const } : {}) };
 }
 
-export type ForecastAccount = {
+type ForecastAccount = {
   id: string;
   currencyCode: string;
   balanceMinor: bigint | null;

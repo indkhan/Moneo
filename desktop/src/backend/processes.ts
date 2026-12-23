@@ -48,7 +48,7 @@ export function portIsFree(port: number) {
   });
 }
 
-export function freePort() {
+function freePort() {
   return new Promise<number>((resolve, reject) => {
     const server = net.createServer();
     server.once("error", reject);
@@ -59,7 +59,7 @@ export function freePort() {
   });
 }
 
-export type HeldPort = { port: number; release(): Promise<void> };
+type HeldPort = { port: number; release(): Promise<void> };
 
 function holdExactPort(port: number) {
   return new Promise<HeldPort>((resolve, reject) => {

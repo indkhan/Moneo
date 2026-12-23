@@ -71,7 +71,7 @@ const KIT = {
   }).strict().refine(part => part.grow || part.min === undefined && part.max === undefined, "min and max need grow")
     .refine(part => part.min === undefined || part.max === undefined || part.max >= part.min, "max must be at least min"),
 };
-export type KitName = keyof typeof KIT;
+type KitName = keyof typeof KIT;
 
 export class CardTreeError extends Error {}
 

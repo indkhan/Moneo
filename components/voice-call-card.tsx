@@ -9,7 +9,7 @@ const AiMessage = dynamic(() => import("./ai-message").then(module => module.AiM
   loading: () => <div className="h-5 w-2/3 animate-pulse rounded bg-muted" aria-hidden="true" />,
 });
 
-export function callDuration(seconds: number) {
+function callDuration(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   return minutes ? `${minutes} min${seconds % 60 ? ` ${seconds % 60} s` : ""}` : `${seconds} s`;
 }

@@ -4,6 +4,7 @@ import { reportExpenditure } from "./expenditure";
 import { minorDigits, type StoredRate } from "./fx";
 
 import { investigationSchema, type InvestigationSpec } from "./investigation-schema";
+import { absMinor } from "./minor";
 export { investigationSchema, type InvestigationSpec } from "./investigation-schema";
 export type InvestigationRow = {
   id: string; parentId: string; accountId: string; categoryId: string | null; merchantId: string | null;
@@ -47,7 +48,6 @@ function canonical(value: unknown): unknown {
   return value;
 }
 export const investigationIdentity = (value: unknown) => createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
-const abs = (value: bigint) => value < 0n ? -value : value;
 const compare = (a: bigint, b: bigint) => a < b ? -1 : a > b ? 1 : 0;
 function entityMatches(filter: InvestigationSpec["accounts"], id: string | null) {
   if ([...(filter?.include ?? []), ...(filter?.exclude ?? [])].some(ref => !("id" in ref))) throw new Error("Resolve entity names before querying");
@@ -61,7 +61,7 @@ function labelsMatch(filter: InvestigationSpec["tags"], labels: string[]) {
 function metricValue(row: InvestigationRow, metric: InvestigationSpec["metric"]) {
   const amount = BigInt(row.amountMinor);
   if (metric === "count") return 1n;
-  if (metric === "absolute") return abs(amount);
+  if (metric === "absolute") return absMinor(amount);
   if (metric === "signed") return amount;
   if (row.kind === "transfer") return 0n;
   if (metric === "net") return amount;
@@ -147,7 +147,7 @@ export function investigate(input: unknown, rows: InvestigationRow[], context: I
   }
   const sorted = [...groups.values()].sort((a, b) => {
     const deltaA = a.current - a.comparison, deltaB = b.current - b.comparison;
-    const amountOrder = spec.sort === "delta-desc" ? compare(deltaB, deltaA) : spec.sort === "delta-asc" ? compare(deltaA, deltaB) : spec.sort === "absolute-delta-desc" ? compare(abs(deltaB), abs(deltaA)) : spec.sort === "current-desc" ? compare(b.current, a.current) : spec.sort === "current-asc" ? compare(a.current, b.current) : 0;
+    const amountOrder = spec.sort === "delta-desc" ? compare(deltaB, deltaA) : spec.sort === "delta-asc" ? compare(deltaA, deltaB) : spec.sort === "absolute-delta-desc" ? compare(absMinor(deltaB), absMinor(deltaA)) : spec.sort === "current-desc" ? compare(b.current, a.current) : spec.sort === "current-asc" ? compare(a.current, b.current) : 0;
     return a.currency.localeCompare(b.currency) || amountOrder || a.key.localeCompare(b.key);
   });
   if (page.groupKey && !groups.has(page.groupKey)) throw new Error("Unknown investigation group");

@@ -1,12 +1,12 @@
 import type { Place } from "./document";
 
-export type SectionOption = { label: string; many?: true; choices: readonly (readonly [string, string])[]; standard: string | readonly string[] };
+type SectionOption = { label: string; many?: true; choices: readonly (readonly [string, string])[]; standard: string | readonly string[] };
 export type SectionInfo = { label: string; place?: Place; close?: true; keep?: true; options?: Record<string, SectionOption> };
 export type PageInfo = { label: string; href: string; sections: Record<string, SectionInfo> };
 
 const rows = (standard: string, ...choices: string[]): SectionOption => ({ label: "Rows", choices: choices.map(value => [value, value] as const), standard });
 
-export const PAGES = {
+const PAGES = {
   today: { label: "Today", href: "/", sections: {
     money: { label: "Your money", options: {
       figure: { label: "Show", choices: [["cash", "Cash"], ["worth", "Net worth"], ["free", "Free"]], standard: "cash" },

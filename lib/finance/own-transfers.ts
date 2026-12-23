@@ -8,8 +8,9 @@ import { normalizeIban } from "@/lib/iban";
 import { wealthAmount } from "./wealth";
 import { closingMovedTo } from "./account-closing";
 import type { BankLeg } from "./transit";
+import { absMinor } from "./minor";
 
-export const MATCH_DAYS = 3;
+const MATCH_DAYS = 3;
 const CLOSING_MATCH_DAYS = 30;
 
 export type TransferContext = { locale: string; timezone: string; now: Date };
@@ -33,7 +34,6 @@ const REVOLUT_POCKET = /^(?:To|From) ([A-Z]{3})(?: MB:\S+)?$/, REVOLUT_EXCHANGE 
 const CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
 const revolutWording = (pattern: RegExp, text?: string) => { const code = pattern.exec(text?.trim() ?? "")?.[1]; return !!code && CURRENCIES.has(code); };
 export type NamedAccount = "cash" | "scalable" | "pocket";
-export const NAMED_LABELS: Record<NamedAccount, string> = { cash: "Cash", scalable: "Scalable Capital", pocket: "Revolut pocket" };
 export type OwnAccounts = { tracked: Map<string, string>; untracked: Map<string, string>;
   names?: Map<string, string>; ids?: Map<string, string> };
 
@@ -90,7 +90,7 @@ const EXCHANGE_DAYS = 1;
 const noOutsideParty = (row: TransferCandidate) => !!row.raw && !OUTSIDE.has(row.raw.payment_type) && !row.raw.counterparty_name && (!row.raw.counterparty_iban || row.raw.own_account);
 const withoutOutsideParty = (row: TransferCandidate) => !row.counterparty && (row.raw ? noOutsideParty(row) : row.ibans.length === 0);
 
-export function exchangeEvidence(row: TransferCandidate) {
+function exchangeEvidence(row: TransferCandidate) {
   const raw = row.raw;
   if (revolutWording(REVOLUT_EXCHANGE, row.text) && withoutOutsideParty(row)) return true;
   if (!raw || OUTSIDE.has(raw.payment_type)) return false;
@@ -100,10 +100,9 @@ export function exchangeEvidence(row: TransferCandidate) {
 const instructedMinor = (row: TransferCandidate) => {
   try { return row.raw?.instructed_amount && row.raw.instructed_currency ? wealthAmount(row.raw.instructed_amount.replace(/^-/, ""), row.raw.instructed_currency) : null; } catch { return null; }
 };
-const magnitude = (amount: bigint) => amount < 0n ? -amount : amount;
 
 export function findExchanges(rows: TransferCandidate[]) {
-  const stated = (a: TransferCandidate, b: TransferCandidate) => a.raw?.instructed_currency !== b.currencyCode || instructedMinor(a) === null || instructedMinor(a) === magnitude(b.amountMinor);
+  const stated = (a: TransferCandidate, b: TransferCandidate) => a.raw?.instructed_currency !== b.currencyCode || instructedMinor(a) === null || instructedMinor(a) === absMinor(b.amountMinor);
   const fits = (leg: TransferCandidate, other: TransferCandidate) => other.id !== leg.id && other.accountId !== leg.accountId && other.currencyCode !== leg.currencyCode
     && other.amountMinor !== 0n && (other.amountMinor < 0n) !== (leg.amountMinor < 0n) && days(leg.postedOn, other.postedOn) <= EXCHANGE_DAYS
     && (exchangeEvidence(other) || noOutsideParty(other)) && stated(leg, other) && stated(other, leg);
@@ -135,12 +134,12 @@ export function uncertainPairs(rows: TransferCandidate[]) {
   });
 }
 
-export const CASH_CARD_DAYS = 30;
+const CASH_CARD_DAYS = 30;
 export function cashWithdrawals<T extends Pick<TransferCandidate, "id" | "postedOn" | "amountMinor" | "text" | "transferId">>(rows: T[], today: string, answered = new Set<string>()) {
   return rows.filter(row => row.amountMinor < 0n && !row.transferId && CASH.test(row.text ?? "") && !answered.has(row.id) && days(row.postedOn, today) <= CASH_CARD_DAYS);
 }
 
-export const nameKey = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
+const nameKey = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 export function ownNameSuggestions(rows: TransferCandidate[], seen: TransferCandidate[], own: OwnAccounts, answered = new Set<string>()) {
   const names = new Map<string, string>();
@@ -203,7 +202,7 @@ async function loadRows(db: ReadonlyDb, workspaceId: string, kind: "ordinary" | 
   return rows;
 }
 
-export const loadTransferCandidates = (db: Db, workspaceId: string) => loadRows(db, workspaceId, "ordinary");
+const loadTransferCandidates = (db: Db, workspaceId: string) => loadRows(db, workspaceId, "ordinary");
 
 export async function loadTransferLegs(db: ReadonlyDb, workspaceId: string): Promise<BankLeg[]> {
   const [rows, own, identifiers] = await Promise.all([loadRows(db, workspaceId, "transfer"), loadOwnAccounts(db, workspaceId),
@@ -241,7 +240,7 @@ async function proposeOwnNames(db: Db, workspaceId: string, rows: TransferCandid
   const cards = found.flatMap(({ transactionId, name }) => {
     const row = byId.get(transactionId);
     if (!row) return [];
-    const money = formatMoney(row.amountMinor < 0n ? -row.amountMinor : row.amountMinor, row.currencyCode, locale);
+    const money = formatMoney(absMinor(row.amountMinor), row.currencyCode, locale);
     return [{ workspace_id: workspaceId, agent: "chat", kind: "own_transfer", conflict_key: `own_transfer:${transactionId}`, confidence: 70,
       title: (row.amountMinor < 0n ? `${money} to ${name}: your own account?` : `${money} from ${name}: your own account?`).slice(0, 200),
       detail: `You sent money under the name ${name} to one of your own accounts before. If this is yours too, Moneo remembers it as an account it doesn't track, moves every payment with it to transfers so none counts as spending or income, and doesn't ask again. Undoing any of them undoes them all.`,

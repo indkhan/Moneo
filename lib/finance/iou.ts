@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { cache } from "react";
 import { jsonObject, type Db } from "@/lib/database";
+import { absMinor } from "./minor";
 
 export type IouDirection = "lent" | "borrowed";
 const prefixes = { lent: "Lent to ", borrowed: "Owed to " } as const;
@@ -57,7 +58,7 @@ export const loadLoanPayoutIds = cache(async (supabase: Db, workspaceId: string)
     const parsed = parseIouName(String(after?.name ?? ""));
     if (loans.has(item_id) || !parsed || after.amount_minor === undefined || !after.currency_code || !after.as_of) continue;
     const amount = BigInt(after.amount_minor);
-    loans.set(item_id, { ...parsed, amountMinor: amount < 0n ? -amount : amount, currencyCode: after.currency_code, date: String(after.as_of).slice(0, 10) });
+    loans.set(item_id, { ...parsed, amountMinor: absMinor(amount), currencyCode: after.currency_code, date: String(after.as_of).slice(0, 10) });
   }
   if (settled.error) throw new Error(settled.error.message);
   if (links.error) throw new Error(links.error.message);
@@ -68,7 +69,7 @@ export const loadLoanPayoutIds = cache(async (supabase: Db, workspaceId: string)
   for (const row of links.data ?? []) {
     if (!row.transaction_id || row.undone_at) continue;
     const received = BigInt(row.transaction_amount_minor);
-    applied.set(row.transaction_id, { minor: (applied.get(row.transaction_id)?.minor ?? 0n) + BigInt(row.applied_minor), received: received < 0n ? -received : received });
+    applied.set(row.transaction_id, { minor: (applied.get(row.transaction_id)?.minor ?? 0n) + BigInt(row.applied_minor), received: absMinor(received) });
   }
   const repaid = [...repaidBeforeLinks, ...[...applied].filter(([, { minor, received }]) => minor >= received).map(([id]) => id)];
   if (!loans.size) return new Set(repaid);

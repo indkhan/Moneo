@@ -320,16 +320,16 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/ai/activity/agent-actions.ts` | `undoAgentChange` |
 | `app/ai/activity/undo-agent-change.tsx` | `UndoAgentChange` |
 | `app/import/[id]/review/actions.tsx` | `UndoRowDecision` |
-| `app/money/accounts/actions.ts` | `undoBalance`, `undoBalanceSafely`, `undoMoneyMetadata`, `undoMoneyMetadataSafely` |
+| `app/money/accounts/actions.ts` | `undoBalanceSafely`, `undoMoneyMetadataSafely` |
 | `app/money/organization/actions.ts` | `undoReview` |
 | `app/money/organization/review-form.tsx` | `UndoReviewForm` |
 | `app/money/recurring/actions.ts` | `undoOccurrence` |
-| `app/money/shared-expenses/actions.ts` | `undoLoanRepayment`, `undoLoanRepaymentSafely`, `undoPaybackAllocation`, `undoPaybackAllocationSafely` |
-| `app/money/transactions/actions.ts` | `undoCorrection`, `undoCorrectionSafely`, `undoManualTransaction`, `undoManualTransactionSafely`, `undoTransactionBatch`, `undoTransactionBatchSafely`, `undoTransactionSplits`, `undoTransactionSplitsSafely`, `undoVerifiedLink`, `undoVerifiedLinkSafely` |
-| `app/money/wealth/actions.ts` | `undoWealthEvent`, `undoWealthEventSafely` |
-| `app/plan/actions.ts` | `undoGoalPlan`, `undoGoalPlanSafely`, `undoPlanningEvent`, `undoPlanningEventSafely`, `undoReservation`, `undoReservationSafely` |
-| `app/plan/preference-actions.ts` | `undoForecastPreferences`, `undoForecastPreferencesSafely` |
-| `app/plan/scenario-actions.ts` | `undoScenarioRecord`, `undoScenarioRecordSafely` |
+| `app/money/shared-expenses/actions.ts` | `undoLoanRepaymentSafely`, `undoPaybackAllocation`, `undoPaybackAllocationSafely` |
+| `app/money/transactions/actions.ts` | `undoCorrection`, `undoCorrectionSafely`, `undoManualTransactionSafely`, `undoTransactionBatchSafely`, `undoTransactionSplitsSafely`, `undoVerifiedLinkSafely` |
+| `app/money/wealth/actions.ts` | `undoWealthEventSafely` |
+| `app/plan/actions.ts` | `undoGoalPlanSafely`, `undoPlanningEventSafely`, `undoReservationSafely` |
+| `app/plan/preference-actions.ts` | `undoForecastPreferencesSafely` |
+| `app/plan/scenario-actions.ts` | `undoScenarioRecordSafely` |
 | `lib/ai/agent-actions.ts` | `undoAutoOrganization` |
 | `lib/customize/store.ts` | `undoStored` |
 | `lib/finance/shared-expenses.ts` | `undoSharedPayback` |

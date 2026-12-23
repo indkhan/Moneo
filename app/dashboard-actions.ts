@@ -64,7 +64,7 @@ async function cardArtifact({ supabase, workspace }: Workspace, cardId: string) 
 
 const homeError = (error: { code: string; message: string }, fallback: string) => new Error(["PT409", "P0002"].includes(error.code) ? error.message : fallback);
 
-export async function publishCard(id: string, version: number, shown: number | null) {
+async function publishCard(id: string, version: number, shown: number | null) {
   const cardId = z.uuid().parse(id);
   const target = z.number().int().min(1).parse(version);
   const previous = z.number().int().min(1).nullable().parse(shown);
@@ -79,7 +79,7 @@ export async function publishCard(id: string, version: number, shown: number | n
   revalidatePath(`/ai/artifacts/${artifactId}`);
 }
 
-export async function unpublishCard(id: string) {
+async function unpublishCard(id: string) {
   const cardId = z.uuid().parse(id);
   const context = await requireWorkspace();
   const artifactId = await cardArtifact(context, cardId);

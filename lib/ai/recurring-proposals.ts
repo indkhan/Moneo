@@ -9,6 +9,7 @@ import { wealthAmount } from "@/lib/finance/wealth";
 import { liveAccounts } from "@/lib/ai/transaction-proposals";
 import { createSchedule, decideSeries, editSchedule, removeSchedule, scheduleFields, seriesSchema, type ScheduleFields, type SeriesDecision } from "@/lib/recurring/schedules";
 import { loadSuggestions, olderRuns, priceChanges, rankSuggestions, seriesDecision } from "@/lib/recurring/suggestions";
+import { absMinor } from "@/lib/finance/minor";
 
 const supersededRunsAreAlreadyHiddenFromPending = () => undefined;
 
@@ -28,7 +29,7 @@ export const recurringInputSchema = z.object({
   account: z.string().trim().min(1).max(120).optional().describe("Account name for add; omit when the currency has one account"),
 }).strict();
 
-export const recurringEditSchema = z.discriminatedUnion("action", [
+const recurringEditSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), accountId: z.uuid(), fields: scheduleFields }).strict(),
   z.object({ action: z.literal("change"), assumptionId: z.uuid(), changes: scheduleFields.partial() }).strict(),
   z.object({ action: z.literal("remove"), assumptionId: z.uuid() }).strict(),
@@ -176,7 +177,7 @@ export async function recurringCardDetails(context: Context, proposals: { id: st
     const amount = BigInt(changes.amountMinor ?? latest?.amount_minor ?? series.amountMaxMinor);
     const next = latest ? expandSchedule({ account_id: series.accountId, amount_minor: amount.toString(), currency_code: series.currencyCode, cadence: series.cadence,
       starts_on: latest.posted_on, ends_on: null, schedule_anchor_on: series.anchorDate }, today, 400)[0]?.date : undefined;
-    const details: RecurringCardDetails = { name: assumption?.name ?? series.label, amount: formatInputAmount(amount < 0n ? -amount : amount, series.currencyCode),
+    const details: RecurringCardDetails = { name: assumption?.name ?? series.label, amount: formatInputAmount(absMinor(amount), series.currencyCode),
       direction: amount < 0n ? "out" : "in", cadence: series.cadence, startsOn: next ?? today, category: assumption?.category?.name ?? "", currencyCode: series.currencyCode,
       transactions: evidence.slice(-12).reverse().map(row => ({ id: row.id, date: row.posted_on, description: row.description, amountMinor: row.amount_minor })) };
     return [id, details];

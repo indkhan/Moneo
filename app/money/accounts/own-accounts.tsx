@@ -8,7 +8,7 @@ import { addOwnAccountSafely, findTransfersSafely, removeOwnAccountSafely } from
 
 type Identifier = { id: string; account_id: string | null; iban: string | null; label: string };
 
-export function transferResult(transfers?: string) {
+function transferResult(transfers?: string) {
   const [linked = NaN, marked = NaN, skipped = NaN] = (transfers ?? "").split("-").map(Number);
   if (![linked, marked, skipped].every(Number.isSafeInteger)) return null;
   const found = linked + marked;

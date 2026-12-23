@@ -19,7 +19,7 @@ function tidy({ parts, chart, accent }: WidgetCustom): WidgetCustom | undefined 
   return Object.keys(next).length ? next : undefined;
 }
 
-export function keepParts(custom: WidgetCustom | undefined, ids: readonly string[]): WidgetCustom | undefined {
+function keepParts(custom: WidgetCustom | undefined, ids: readonly string[]): WidgetCustom | undefined {
   if (!custom) return undefined;
   const parts = Object.fromEntries(Object.entries(custom.parts ?? {}).filter(([id]) => ids.includes(id)));
   return tidy({ ...custom, parts });

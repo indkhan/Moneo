@@ -66,7 +66,7 @@ function menuOf(document: Customization) {
 
 const refused = (errors: string[]) => ({ changed: false, errors });
 
-export async function buildCard(run: Pick<CustomizeRun, "build">, context: Context, input: z.input<typeof cardInput>): Promise<{ section: string; discard: () => Promise<unknown> } | { errors: string[] }> {
+async function buildCard(run: Pick<CustomizeRun, "build">, context: Context, input: z.input<typeof cardInput>): Promise<{ section: string; discard: () => Promise<unknown> } | { errors: string[] }> {
   if (!run.build) return { errors: ["Cards can only be built in Moneo's own chat"] };
   const { supabase, workspace } = context, { artifactTools } = await import("@/lib/ai/artifact-agent");
   const wish = run.build.ownerWords[0]?.slice(0, 4000) || input.title;

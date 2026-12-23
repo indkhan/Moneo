@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { z } from "zod";
 import { minorDigits } from "@/lib/finance/fx";
 import { calendarDate, reviewedLocalTimestamp } from "@/lib/finance/calendar";
+import { absMinor } from "@/lib/finance/minor";
 
 const timezoneSchema = z.string().max(100).refine(value => {
   try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }
@@ -407,7 +408,7 @@ export function parseTransactionStatus(input: string | undefined): "posted" | "p
   throw new Error(`Invalid status: ${input}`);
 }
 
-export const MERCHANT_CANONICALS: Record<string, string> = {
+const MERCHANT_CANONICALS: Record<string, string> = {
   amazon: "Amazon",
   amzn: "Amazon",
   spotify: "Spotify",
@@ -423,7 +424,7 @@ function canonicalizeFragment(lower: string): string | null {
   return null;
 }
 
-export function normalizeMerchantDisplay(value: string): string {
+function normalizeMerchantDisplay(value: string): string {
   return Array.from(value.trim().replace(/\s+/g, " ")).slice(0, 100).join("");
 }
 
@@ -604,7 +605,7 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
       if (!row.feeEvidence || row.status !== "posted" || previous.status !== "posted" || row.balanceMinor === undefined || previous.balanceMinor === undefined ||
           row.postedAt === previous.postedAt || row.postedAt === next?.postedAt) continue;
       const deltaMinor = row.balanceMinor - previous.balanceMinor;
-      const fee = row.feeMinor! < 0n ? -row.feeMinor! : row.feeMinor!;
+      const fee = absMinor(row.feeMinor!);
       row.feeEvidence = { treatment: deltaMinor === row.amountMinor ? "included" : deltaMinor === row.amountMinor - fee ? "additional" : "unknown", deltaMinor, previousRowNumber: previous.rowNumber };
     }
   }

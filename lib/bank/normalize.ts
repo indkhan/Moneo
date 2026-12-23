@@ -1,8 +1,7 @@
 import { compactIban } from "@/lib/iban";
 import type { BankTransaction } from "./enable-banking";
 
-export const PAYMENT_TYPES = ["card", "transfer", "direct_debit", "cash", "fee_interest", "top_up", "exchange", "unknown"] as const;
-export type PaymentType = (typeof PAYMENT_TYPES)[number];
+export type PaymentType = "card" | "transfer" | "direct_debit" | "cash" | "fee_interest" | "top_up" | "exchange" | "unknown";
 
 export type NormalizedBankTransaction = {
   payment_type: PaymentType;

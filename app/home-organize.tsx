@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { displayFormat } from "@/lib/display-format";
 import { organizeRunState } from "@/lib/organize/status";
 
-export const loadLatestAgentRun = cache(async (db: SupabaseClient, workspaceId: string) =>
+const loadLatestAgentRun = cache(async (db: SupabaseClient, workspaceId: string) =>
   db.from("agent_runs").select("id, status, created_at, finished_at, rerun_trigger, organize_after").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(1).maybeSingle());
 
 export async function HomeOrganize({ db, workspace }: { db: SupabaseClient; workspace: { id: string; locale: string; timezone: string } }) {

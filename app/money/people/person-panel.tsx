@@ -13,12 +13,13 @@ import { isLoanLine, type ExpensePerson, type LoanRepayment, type PersonLine, ty
 import { addPersonAccountSafely, forgetPersonAccountSafely, paidInCashSafely, savePayeeSafely } from "../shared-expenses/actions";
 import { PaybackReview } from "../shared-expenses/payback-review";
 import { Avatar } from "../shared-expenses/people-ui";
-import { absMinor, lineHref, shareState, type PersonSummary } from "../shared-expenses/share-view";
+import { lineHref, shareState, type PersonSummary } from "../shared-expenses/share-view";
 import { LinkChoices } from "../transactions/link-choices";
 import { removeWealthItemSafely } from "../wealth/actions";
 import { LoanForm } from "../wealth/loan-form";
 import { CopyText } from "./ask-for-it";
 import { requestText } from "./request-text";
+import { absMinor } from "@/lib/finance/minor";
 
 export type Payback = SharedPaybackAllocation | LoanRepayment;
 export type Payee = { name: string; iban: string } | null;

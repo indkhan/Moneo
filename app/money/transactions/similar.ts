@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { organizationDescriptionKey } from "@/lib/import/organization";
 
-export type SimilarRow = { id: string; version: number; description: string; category_id: string | null };
+type SimilarRow = { id: string; version: number; description: string; category_id: string | null };
 
 export async function similarRows(supabase: SupabaseClient, workspaceId: string, row: { id: string; description: string; category_id: string | null }) {
   const key = organizationDescriptionKey(row.description);

@@ -9,7 +9,7 @@ import { exe, holdPort, isAlive, openLog, platformKey, preferredPort } from "./p
 import { adoptStoredFiles } from "./stored-files";
 
 export type BackendPaths = { resources: string; home: string };
-export type Progress = (step: { id: string; label: string; state: "running" | "done" | "error"; detail?: string }) => void;
+type Progress = (step: { id: string; label: string; state: "running" | "done" | "error"; detail?: string }) => void;
 export type RunningBackend = {
   env: Record<string, string>;
   stop(): Promise<void>;

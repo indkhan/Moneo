@@ -2,9 +2,9 @@ import type { RawContext } from "@/lib/bank/raw-context";
 import { normalizeIban } from "@/lib/iban";
 import { organizationDescriptionKey, organizationDisplayName } from "@/lib/import/organization";
 
-export type AliasType = "creditor_id" | "iban" | "card_merchant" | "counterparty_name" | "description_key";
+type AliasType = "creditor_id" | "iban" | "card_merchant" | "counterparty_name" | "description_key";
 export type IdentityKind = "merchant" | "person" | "processor" | "own_account" | "internal";
-export type Alias = { type: AliasType; value: string };
+type Alias = { type: AliasType; value: string };
 export type IdentityCandidate = { kind: IdentityKind; displayName: string; aliases: Alias[] };
 export type IdentityContext = Pick<RawContext, "payment_type" | "counterparty_name" | "counterparty_iban" | "counterparty_ids" | "own_side_ids" | "creditor_id" | "own_account">;
 
@@ -49,7 +49,7 @@ export function normalizeName(name: string) {
   return nameWords(name).join(" ");
 }
 
-export function hasCompanyForm(name: string) {
+function hasCompanyForm(name: string) {
   return nameWords(name).length < words(name).length;
 }
 
@@ -59,12 +59,12 @@ export function looksLikePerson(name: string) {
     && tokens.every(token => /^\p{L}+$/u.test(token));
 }
 
-export function processorOf(text: string) {
+function processorOf(text: string) {
   const normalized = normalizeText(text);
   return PROCESSORS.find(processor => processor.pattern.test(normalized)) ?? null;
 }
 
-export function isInternalMove(raw: IdentityContext | null | undefined) {
+function isInternalMove(raw: IdentityContext | null | undefined) {
   return !!raw && !raw.own_account && !raw.counterparty_name && !raw.counterparty_iban && !raw.creditor_id && !raw.counterparty_ids?.length
     && ["transfer", "top_up", "unknown"].includes(raw.payment_type);
 }

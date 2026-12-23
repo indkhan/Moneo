@@ -14,7 +14,7 @@ export const SAFE_COOKIE = "moneo-safe-view";
 export type ChangeSource = "owner" | "ai";
 export type Version = { version: number; summary: string; source: string; name: string | null; at: string };
 
-export const stateOf = (document: Customization, version: number, problems: string[] = []): CustomizeState => ({ document, css: compileLook(document.look).css, version, safe: false, problems });
+const stateOf = (document: Customization, version: number, problems: string[] = []): CustomizeState => ({ document, css: compileLook(document.look).css, version, safe: false, problems });
 
 export async function readStored(db: Db): Promise<CustomizeState> {
   const { data, error } = await db.from("customizations").select("document, version").limit(1).maybeSingle();

@@ -11,8 +11,9 @@ export const PAGE_ICONS: Record<PageIcon, LucideIcon> = { grid: LayoutGrid, star
 
 const groups: NavSection[] = NAVIGATION.map(group => ({ ...group, tabs: "tabs" in group ? [...group.tabs] : undefined, icon: GROUP_ICONS[group.id] }));
 const group = (id: NavGroupId) => groups[NAVIGATION.findIndex(item => item.id === id)] as NavSection;
-export const today = group("today"), inbox = group("inbox"), activity = group("activity"), spending = group("spending"), plan = group("plan"), wealth = group("wealth"), ask = group("ask"), settings = group("settings");
+export const today = group("today"), inbox = group("inbox"), activity = group("activity"), plan = group("plan"), ask = group("ask"), settings = group("settings");
 
+const spending = group("spending"), wealth = group("wealth");
 export const sections: NavSection[] = [today, inbox, activity, spending, plan, wealth, ask];
 export const allItems: NavItem[] = groups.flatMap(section => section.tabs ?? [section]);
 export function navIcon(id: string, own: readonly OwnPage[]): LucideIcon {

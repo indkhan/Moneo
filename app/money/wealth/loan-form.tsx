@@ -4,8 +4,8 @@ import { control, fieldLabel, primaryButton } from "@/components/form-styles";
 import { SafeForm } from "@/components/safe-form";
 import { formatInputAmount } from "@/lib/finance/format";
 import type { ExpensePerson, PersonLoan } from "@/lib/finance/shared-expense-types";
-import { absMinor } from "../shared-expenses/share-view";
 import { saveLoanSafely } from "./actions";
+import { absMinor } from "@/lib/finance/minor";
 
 export function LoanForm({ loan, people, today, currency, locale }: { loan?: PersonLoan; people: ExpensePerson[]; today: string; currency: string; locale?: string }) {
   const id = loan?.id ?? randomUUID();

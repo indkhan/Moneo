@@ -105,7 +105,7 @@ export async function undoCorrection(form: FormData) {
 
 const version = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(0).max(2147483647));
 
-export async function verifiedLink(form: FormData) {
+async function verifiedLink(form: FormData) {
   const { supabase } = await requireWorkspace();
   z.literal("true").parse(form.get("confirmed"));
   const fees = z.array(z.object({ transaction_id: z.uuid(), fee_minor: z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value)>0n && BigInt(value)<=9223372036854775807n), treatment:z.enum(["included","additional"]), category_id:z.uuid().nullable(), note:z.string().trim().min(1).max(500) }).strict()).max(2).parse(JSON.parse(z.string().max(4000).parse(form.get("fees"))));
@@ -117,14 +117,14 @@ export async function verifiedLink(form: FormData) {
   revalidatePath("/", "layout"); redirect(`${returnPath(form)}&transaction=${z.uuid().parse(form.get("id"))}`);
 }
 
-export async function undoVerifiedLink(form: FormData) {
+async function undoVerifiedLink(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_transaction_link", { p_link_id:z.uuid().parse(form.get("linkId")), p_rows:versionedRows.max(2).parse(JSON.parse(z.string().max(500).parse(form.get("rows")))) });
   if(error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect(`${returnPath(form)}&transaction=${z.uuid().parse(form.get("id"))}`);
 }
 
-export async function createManualTransaction(form: FormData) {
+async function createManualTransaction(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const accountId = z.uuid().parse(form.get("accountId"));
   const { data: account, error: accountError } = await supabase.from("accounts").select("currency_code")
@@ -152,7 +152,7 @@ export async function createManualTransaction(form: FormData) {
   redirect(data.id ? `/money/transactions?transaction=${z.uuid().parse(data.id)}${refreshFailed ? "&paybackRefresh=failed" : ""}` : "/money/transactions");
 }
 
-export async function undoManualTransaction(form: FormData) {
+async function undoManualTransaction(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_manual_transaction", {
     p_entry_id: z.uuid().parse(form.get("entryId")), p_entry_version: version.parse(form.get("entryVersion")), p_expected_version: version.parse(form.get("version")),
@@ -162,7 +162,7 @@ export async function undoManualTransaction(form: FormData) {
   redirect(`/money/transactions?undone=${z.uuid().parse(form.get("entryId"))}`);
 }
 
-export async function restoreManualTransaction(form: FormData) {
+async function restoreManualTransaction(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { data, error } = await supabase.rpc("restore_manual_transaction", {
     p_entry_id: z.uuid().parse(form.get("entryId")), p_entry_version: version.parse(form.get("entryVersion")),
@@ -172,7 +172,7 @@ export async function restoreManualTransaction(form: FormData) {
   redirect(`/money/transactions?transaction=${z.uuid().parse(data)}`);
 }
 
-export async function applyCategoryToSimilar(form: FormData) {
+async function applyCategoryToSimilar(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const id = z.uuid().parse(form.get("id"));
   const { data: row, error } = await supabase.from("transactions").select("id, description, category_id").eq("workspace_id", workspace.id).eq("id", id).single();
@@ -207,7 +207,7 @@ export async function bulkEditTransactions(form: FormData) {
   redirect(returnPath(form));
 }
 
-export async function undoTransactionBatch(form: FormData) {
+async function undoTransactionBatch(form: FormData) {
   const { supabase } = await requireWorkspace();
   const rows = versionedRows.parse(JSON.parse(z.string().max(10000).parse(form.get("rows"))));
   const { error } = await supabase.rpc("undo_transaction_batch", { p_batch_id: z.uuid().parse(form.get("batchId")), p_rows: rows });
@@ -216,7 +216,7 @@ export async function undoTransactionBatch(form: FormData) {
   redirect(returnPath(form));
 }
 
-export async function markRefund(form: FormData) {
+async function markRefund(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { id, version } = linkInput(form);
   const rawOriginal = String(form.get("originalId") ?? "");
@@ -238,7 +238,7 @@ async function undoOwnAccountTransfer(supabase: Awaited<ReturnType<typeof requir
   return confirmed?.data ? supabase.rpc("undo_own_account_confirmation", { p_identifier_id: confirmed.data.id }) : supabase.rpc("undo_own_account_transfer", { p_event_id: eventId, p_expected_version: version });
 }
 
-export async function markOwnAccountTransfer(form: FormData) {
+async function markOwnAccountTransfer(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { id, version } = linkInput(form);
   const { error } = await supabase.rpc("mark_own_account_transfer", { p_transaction_id: id, p_expected_version: version, p_identifier_id: z.uuid().parse(form.get("identifierId")) });
@@ -247,7 +247,7 @@ export async function markOwnAccountTransfer(form: FormData) {
   redirect(`${returnPath(form)}&transaction=${id}`);
 }
 
-export async function clearLink(form: FormData) {
+async function clearLink(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const { id, version } = linkInput(form);
   const receipt=await supabase.from("transaction_links").select("id").eq("workspace_id",workspace.id).is("undone_at",null)
@@ -320,7 +320,7 @@ export async function splitTransaction(form: FormData) {
   redirect(`${returnPath(form)}&transaction=${id}${refreshFailed ? "&paybackRefresh=failed" : ""}`);
 }
 
-export async function undoTransactionSplits(form: FormData) {
+async function undoTransactionSplits(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_transaction_splits", { p_set_id: z.uuid().parse(form.get("setId")), p_expected_version: version.parse(form.get("version")) });
   if (error) throw new Error(error.message);
@@ -340,7 +340,7 @@ const together = z.object({
   withMe: z.boolean(), requestId: z.uuid(),
 }).strict();
 
-export async function splitPayments(form: FormData) {
+async function splitPayments(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const input = together.parse({ rows: JSON.parse(z.string().max(20000).parse(form.get("rows"))), people: JSON.parse(z.string().max(20000).parse(form.get("people"))), withMe: form.get("withMe") === "true", requestId: form.get("requestId") });
   const { data, error } = await supabase.from("transactions").select("id, description, amount_minor::text, currency_code, category_id").eq("workspace_id", workspace.id).in("id", input.rows.map(row => row.id));

@@ -15,7 +15,7 @@ export const balanceInputSchema = z.object({
   asOf: z.iso.date().optional().describe("The date the balance was true; defaults to today"),
 }).strict();
 
-export const balanceSetSchema = z.object({
+const balanceSetSchema = z.object({
   accountId: z.uuid().nullable(), amountMinor: z.string().regex(/^-?\d{1,18}$/), currencyCode: z.string().regex(/^[A-Z]{3}$/), asOf: z.iso.date(),
 }).strict();
 

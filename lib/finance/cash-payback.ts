@@ -5,6 +5,7 @@ import { rateBook } from "./fx";
 import { linesPaidBack, paybackParts, paybackValue } from "./paybacks";
 import { isLoanLine } from "./shared-expense-types";
 import { decideSharedPayback, listPersonLines } from "./shared-expenses";
+import { absMinor } from "./minor";
 
 export type CashPayback = { personId: string; amountMinor: bigint; currencyCode: string; today: string; accountId: string | null; requestId: string };
 
@@ -22,7 +23,7 @@ async function cashAccountId(db: Db, workspaceId: string, currencyCode: string, 
 
 export async function settleInCash(db: Db, workspaceId: string, { personId, amountMinor, currencyCode, today, accountId, requestId }: CashPayback): Promise<{ transactionId: string }> {
   const lines = (await listPersonLines(db, workspaceId)).filter(line => line.personId === personId && line.currencyCode === currencyCode);
-  const payment = { amountMinor, currencyCode, postedOn: today }, book = rateBook([], currencyCode), paid = amountMinor < 0n ? -amountMinor : amountMinor;
+  const payment = { amountMinor, currencyCode, postedOn: today }, book = rateBook([], currencyCode), paid = absMinor(amountMinor);
   const openMinor = lines.reduce((sum, line) => sum + paybackValue(line, payment, book), 0n);
   if (paid === 0n || paid > openMinor) throw new Error("That is more than what is open");
   const parts = paybackParts(linesPaidBack(lines, payment, book), payment, paid, book), name = lines[0]?.personName ?? "";

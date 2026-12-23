@@ -2,11 +2,7 @@ import type { RateBook } from "@/lib/finance/fx";
 import { paybackParts, paybackValue, settledBy, type Payback, type PaybackPart } from "@/lib/finance/paybacks";
 import { isLoanLine, type ExpensePerson, type PersonLine, type SharedExpenseShare, type SharedPaybackReview } from "@/lib/finance/shared-expense-types";
 import { formatInputAmount, parseManualAmount } from "@/lib/finance/format";
-
-export const absMinor = (value: string | bigint): bigint => {
-  const minor = typeof value === "bigint" ? value : BigInt(value);
-  return minor < 0n ? -minor : minor;
-};
+import { absMinor } from "@/lib/finance/minor";
 
 export type ShareState = { kind: "open" | "partial" | "paid" | "youOwe"; originalMinor: bigint; openMinor: bigint; paidBackMinor: bigint };
 

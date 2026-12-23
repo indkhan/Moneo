@@ -32,7 +32,7 @@ export function contrast(a: string, b: string) {
   const first = luminance(a), second = luminance(b);
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
-export const leastContrast = (color: string, surfaces: readonly string[]) => Math.min(...surfaces.map(surface => contrast(color, surface)));
+const leastContrast = (color: string, surfaces: readonly string[]) => Math.min(...surfaces.map(surface => contrast(color, surface)));
 
 export function readableOn(color: string, surfaces: readonly string[], ratio: number): string {
   if (leastContrast(color, surfaces) >= ratio) return color;

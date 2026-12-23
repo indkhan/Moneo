@@ -18,11 +18,12 @@ import { describeChanges, kindLabel, operationLabel, reviewReasonLabel, statusLa
 import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { PaybackReview } from "../shared-expenses/payback-review";
 import { loadPaybackRates } from "../shared-expenses/payback-rates";
-import { absMinor, dedupePaybackReviews, recentCompany } from "../shared-expenses/share-view";
+import { dedupePaybackReviews, recentCompany } from "../shared-expenses/share-view";
 import { paybackValue } from "@/lib/finance/paybacks";
 import { PeopleShares } from "./people-shares";
 import { LinkChoices } from "./link-choices";
 import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
+import { absMinor } from "@/lib/finance/minor";
 
 type Named = { id: string; name: string };
 const LINK_COLUMNS = "id, version, description, posted_on, amount_minor::text, currency_code";

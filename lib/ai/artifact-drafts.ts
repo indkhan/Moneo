@@ -3,8 +3,8 @@ import type { CardNode } from "@/lib/cards/sandbox";
 import type { ParamState } from "@/lib/cards/params";
 
 type Owner = { workspaceId: string; artifactId: string };
-export type PageDraft = Owner & { kind: "page"; html: string; data: Record<string, unknown> };
-export type CardDraft = Owner & { kind: "card"; title: string; tree: CardNode; params: ParamState[] };
+type PageDraft = Owner & { kind: "page"; html: string; data: Record<string, unknown> };
+type CardDraft = Owner & { kind: "card"; title: string; tree: CardNode; params: ParamState[] };
 type Draft = PageDraft | CardDraft;
 
 const LIFETIME_MS = 5 * 60_000;

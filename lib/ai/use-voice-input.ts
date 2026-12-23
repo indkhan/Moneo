@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { startVoiceRecording, type VoiceHandlers, type VoiceRecording } from "./voice-recorder";
 
-export const VOICE_MAX_SECONDS = 120;
+const VOICE_MAX_SECONDS = 120;
 
-export type VoiceStatus = "idle" | "starting" | "recording" | "finishing";
+type VoiceStatus = "idle" | "starting" | "recording" | "finishing";
 export type VoiceAction = "send" | "done";
 export type VoiceState = { status: VoiceStatus; text: string; level: number; error: string; startedAt: number };
-export const IDLE_VOICE: VoiceState = { status: "idle", text: "", level: 0, error: "", startedAt: 0 };
+const IDLE_VOICE: VoiceState = { status: "idle", text: "", level: 0, error: "", startedAt: 0 };
 
 export function createVoiceInput({ record, onFinish, onChange, maxSeconds = VOICE_MAX_SECONDS, now = Date.now }: {
   record: (handlers: VoiceHandlers) => Promise<VoiceRecording>; onFinish: (action: VoiceAction, text: string) => void;

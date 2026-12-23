@@ -8,7 +8,7 @@ import { toMinor } from "./live";
 import { valueHistoryView, type ValueEntry, type ValueHistoryView } from "./value-history";
 
 type Format = { money: (minor: bigint | string, currency: string) => string; date: (value: string) => string; dateTime: (value: string) => string };
-export type HoldingTrade = PositionChart["trades"][number];
+type HoldingTrade = PositionChart["trades"][number];
 export type HoldingEvents = Parameters<typeof valuationHistory>[0];
 export type HoldingView = {
   name: string; isin: string | null;

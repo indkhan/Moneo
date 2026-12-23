@@ -3,6 +3,7 @@ import type { ReadonlyDb } from "@/lib/database";
 import { buildSourceCoverage, type SourceCoverage } from "./source-coverage";
 import { parseIouName } from "./iou";
 import { formatMoney } from "./format";
+import { absMinor } from "./minor";
 
 export function decimalRatio(value: string) {
   const match = /^(\d{1,24})(?:\.(\d{1,18}))?$/.exec(value.trim());
@@ -112,7 +113,7 @@ export function wealthOverview(items: Pick<WealthItem, "id" | "name" | "kind" | 
   return {
     items: listed,
     people: [...net.values()].filter(total => total.minor !== 0n).map(({ person, currencyCode, minor }) => ({ person, currencyCode, netMinor: minor.toString(),
-      amountFormatted: formatMoney(minor < 0n ? -minor : minor, currencyCode), direction: minor > 0n ? "they_owe_you" as const : "you_owe_them" as const })),
+      amountFormatted: formatMoney(absMinor(minor), currencyCode), direction: minor > 0n ? "they_owe_you" as const : "you_owe_them" as const })),
     totals: [...totals.values()].map(({ group, currencyCode, minor }) => ({ group, currencyCode, amountMinor: minor.toString(), amountFormatted: formatMoney(minor, currencyCode) })),
     lentToPeople: people.filter(person => BigInt(person.netMinor) !== 0n).map(person => ({
       personId: person.personId, personName: person.personName, currencyCode: person.currencyCode,

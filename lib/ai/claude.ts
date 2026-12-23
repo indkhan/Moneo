@@ -11,7 +11,7 @@ import { logError } from "@/lib/log";
 
 export class ClaudeError extends Error {}
 
-export function claudeExecutable(): string | null {
+function claudeExecutable(): string | null {
   const require = createRequire(import.meta.url);
   const base = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}`;
   const glibc = process.platform === "linux" && Boolean((process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header?.glibcVersionRuntime);
@@ -122,7 +122,7 @@ export function cancelClaudeSignIn() {
 export type ClaudeSteering = { take: () => Promise<{ id: string; content: string }[]>; delivered: (steers: { id: string; content: string }[]) => void };
 const STEER_POLL_MS = 1500;
 
-export function steerClaudeRun(injector: MessageInjector, steering: ClaudeSteering, pollMs = STEER_POLL_MS) {
+function steerClaudeRun(injector: MessageInjector, steering: ClaudeSteering, pollMs = STEER_POLL_MS) {
   let ended = false, polling = false;
   const poll = async () => {
     if (ended || polling) return;
