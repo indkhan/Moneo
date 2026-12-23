@@ -3,7 +3,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RotateCcw } from "lucide-react";
-import type { WidgetFit } from "@/components/widget-frame";
+import type { WidgetFit } from "@/components/widget-slot";
 import { CardCells } from "@/components/cards/card-cells";
 import { CARD_SMALLEST, cellsLabel, HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
 import { cellPixels, GRID_GAP, GRID_ROW, PREVIEW_COLUMN, spanPixels } from "@/lib/home-pack";

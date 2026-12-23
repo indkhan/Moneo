@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "
 import { outlineButton } from "@/components/form-styles";
 import { Skeleton } from "@/components/skeleton";
 import { Empty } from "@/components/ui/page";
-import { WidgetSlotContext, type WidgetSlot } from "@/components/widget-frame";
+import { WidgetSlotContext, type WidgetSlot } from "@/components/widget-slot";
 import { cardOfSection } from "@/lib/customize/document";
 import { bandsOf, resolvePage, type Placed } from "@/lib/customize/layout";
 import { sectionInfo } from "@/lib/customize/registry";

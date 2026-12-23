@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { WidgetSlotContext, type WidgetFit, type WidgetSlot } from "@/components/widget-frame";
+import { WidgetSlotContext, type WidgetFit, type WidgetSlot } from "@/components/widget-slot";
 import { CARD_SMALLEST, cellsLabel, type Cells } from "@/lib/home-cells";
 import { cellPixels, spanPixels } from "@/lib/home-pack";
 
