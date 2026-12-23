@@ -122,7 +122,7 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
       });
 
     await expect(page.getByRole("heading", { name: "august.csv" })).toBeVisible();
-    await expect(page.getByLabel("Account name")).toHaveValue("Checking");
+    await expect(page.getByLabel("Account name", { exact: true })).toHaveValue("Checking");
     await expect(
       page.getByText("2 rows", { exact: true }),
     ).toBeVisible();
@@ -148,7 +148,7 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
     await page
       .getByRole("button", { name: "Update preview" })
       .click();
-    await expect(page.getByLabel("Account name")).toHaveValue("Checking (corrected)");
+    await expect(page.getByLabel("Account name", { exact: true })).toHaveValue("Checking (corrected)");
     expect(inspectCalls).toBe(2);
 
     await page
