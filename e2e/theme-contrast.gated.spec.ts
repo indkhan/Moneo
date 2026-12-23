@@ -1,11 +1,10 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { createServerClient } from "@supabase/ssr";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync, unlinkSync } from "node:fs";
 import postgres from "postgres";
+import { createQaUser, hasTestDatabase, needsTestDatabase, signIn } from "./fixtures";
 
-test.skip(!process.env.SUPABASE_DB_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, "Requires real disposable Supabase authentication");
+test.skip(!hasTestDatabase(), needsTestDatabase);
 
 type RGB = [number, number, number];
 
@@ -65,28 +64,17 @@ async function expectSaved(target: Page, theme: string) {
 
 test("money and import text stays readable in persisted light, dark and system themes", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, connection = new URL(process.env.SUPABASE_DB_URL!);
-  const project = new URL(url).hostname.split(".")[0];
+  const connection = new URL(process.env.DATABASE_URL!);
   const db = postgres(connection.toString(), { max: 1 });
-  const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
-  const email = `qa-${randomUUID()}@example.invalid`, password = randomBytes(24).toString("hex");
-  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { qa_test: "theme-contrast" } });
-  expect(created.error).toBeNull();
-  const user = created.data.user!.id;
+  const user = await createQaUser(db, "theme-contrast");
   const [workspace] = await db`select id from public.workspaces where owner_id=${user}`;
   const recovery = `.qa/theme-contrast-${user}.json`;
-  mkdirSync(".qa", { recursive: true }); writeFileSync(recovery, JSON.stringify({ project, user, workspace: workspace.id }));
+  mkdirSync(".qa", { recursive: true }); writeFileSync(recovery, JSON.stringify({ user, workspace: workspace.id }));
   const account = randomUUID(), outflow = randomUUID(), income = randomUUID(), view = randomUUID(), badView = randomUUID();
   const outDesc = "QA dark coffee", inDesc = "QA dark salary", viewName = "QA Contrast";
-  const signIn = async (context: { addCookies: (cookies: { name: string; value: string; domain: string; path: string; sameSite: "Lax" }[]) => Promise<void> }) => {
-    const jar = new Map<string, string>();
-    const auth = createServerClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { cookies: { getAll: () => [...jar].map(([name, value]) => ({ name, value })), setAll: (values) => values.forEach(({ name, value }) => jar.set(name, value)) } });
-    expect((await auth.auth.signInWithPassword({ email, password })).error).toBeNull();
-    await context.addCookies([...jar].map(([name, value]) => ({ name, value, domain: "localhost", path: "/", sameSite: "Lax" as const })));
-  };
   const context = await browser.newContext({ baseURL });
   try {
-    await signIn(context);
+    await signIn(context, user);
     await db`insert into public.accounts(id,workspace_id,name,currency_code,type) values(${account},${workspace.id},'QA cash','EUR','checking')`;
     await db`insert into public.transactions(id,workspace_id,account_id,posted_on,description,amount_minor,currency_code,status,kind) values
       (${outflow},${workspace.id},${account},'2026-09-10',${outDesc},'-2500','EUR','posted','ordinary'),
@@ -148,7 +136,7 @@ test("money and import text stays readable in persisted light, dark and system t
 
     const systemContext = await browser.newContext({ baseURL, colorScheme: "dark" });
     try {
-      await signIn(systemContext);
+      await signIn(systemContext, user);
       const system = await systemContext.newPage();
       await system.goto("/settings");
       await system.getByRole("combobox", { name: "Appearance", exact: true }).selectOption("system");
@@ -167,7 +155,7 @@ test("money and import text stays readable in persisted light, dark and system t
       for (const table of ["correction_events", "money_metadata_events", "transactions", "transaction_views", "accounts", "categories"]) await tx`delete from ${tx("public." + table)} where workspace_id=${workspace.id}`;
       await tx`delete from public.workspaces where id=${workspace.id} and owner_id=${user}`;
     });
-    expect((await admin.auth.admin.deleteUser(user)).error).toBeNull();
+    await db`delete from auth.users where id = ${user}`;
     unlinkSync(recovery); await db.end();
   }
 });

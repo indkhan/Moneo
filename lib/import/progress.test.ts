@@ -70,7 +70,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
 
 it("refuses an archived reviewed target before writing any source or canonical row", async () => {
   state.sources.clear(); state.transactions.clear(); state.links.clear(); state.importsWrites = []; state.accountArchived = true; state.importStatus = "queued";
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid"); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key"); vi.stubEnv("OPENAI_API_KEY", "");
+  vi.stubEnv("DATABASE_URL", "test-key"); vi.stubEnv("OPENAI_API_KEY", "");
   try {
     await importFile("archive-import", "workspace", 27);
     expect(state.importsWrites).toContainEqual({ status: "failed", error: "Error: Archived accounts cannot receive new imports" });

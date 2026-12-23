@@ -45,8 +45,7 @@ it("requires a signed-in workspace before creating a session", async () => {
 });
 
 it("never reaches a provider from the mocked QA app", async () => {
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54521");
-  vi.stubEnv("MONEO_QA_MOCK_AI", "1");
+  vi.stubEnv("MONEO_QA_MOCK_AI", "1"); vi.stubEnv("DATABASE_URL", "postgresql://postgres:pw@127.0.0.1:54522/postgres");
   expect((await POST(request())).status).toBe(503);
   expect(openai).not.toHaveBeenCalled();
 });

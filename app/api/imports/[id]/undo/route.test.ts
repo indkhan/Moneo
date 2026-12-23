@@ -10,7 +10,7 @@ const updates: { values: unknown; filters: unknown[][] }[] = [];
 
 beforeEach(() => {
   updates.length = 0;
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service");
+  vi.stubEnv("DATABASE_URL", "service");
   const imports = { select: () => imports, eq: () => imports, maybeSingle: async () => ({ data: { mapping: { accountName: "Revolut ••6254" } }, error: null }) };
   vi.mocked(requireWorkspace).mockResolvedValue({ workspace: { id: "ws-1" }, supabase: {
     rpc: async () => ({ data: { status: "undone" }, error: null }), from: () => imports,

@@ -10,7 +10,7 @@ function hostname(host: string) {
 
 export const isLoopback = (name: string) => LOOPBACK.has(name);
 const isOwnDevice = (name: string) => name.endsWith(".ts.net");
-const isOwn = (name: string) => isLoopback(name) || isOwnDevice(name);
+export const isOwn = (name: string) => isLoopback(name) || isOwnDevice(name);
 
 export function serverOrigin(headers: Headers): string | null {
   const host = hostOf(headers), name = hostname(host);

@@ -258,12 +258,12 @@ export default defineConfig([
   },
   {
     files: ["app/**", "components/**", "lib/**", "workflows/**"],
-    ignores: ["**/*.test.ts", "**/*.test.tsx", "lib/service-db.ts", "lib/service-keys.ts", "lib/supabase-server.ts", "workflows/financial-review.ts"],
+    ignores: ["**/*.test.ts", "**/*.test.tsx", "lib/db/client.ts"],
     rules: {
       "no-restricted-imports": ["error", { paths: [{
         name: "@supabase/supabase-js",
         importNames: ["createClient"],
-        message: "Use serviceDb() from lib/service-db.ts for the service role (it retries transient failures) or createClient() from lib/supabase-server.ts for the owner's session (AGENTS.md Rules).",
+        message: "Use serviceDb() from lib/service-db.ts for the service role (it retries transient failures) or ownerDb() for one owner (AGENTS.md Rules).",
       }] }],
     },
   },

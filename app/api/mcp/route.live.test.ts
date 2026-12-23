@@ -19,7 +19,7 @@ const live = it.skipIf(!enabled);
 beforeAll(() => {
   if (!enabled) return;
   process.loadEnvFile(".env.qa");
-  db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 });
 beforeEach(async () => {
   if (!enabled) return;

@@ -18,8 +18,7 @@ it("denies missing/incorrect cron credentials before constructing a service clie
 
 it("dispatches only a new durable claim and marks scheduled execution explicitly", async () => {
   vi.stubEnv("CRON_SECRET", "synthetic-secret");
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://synthetic.supabase.co");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic-key");
+  vi.stubEnv("DATABASE_URL", "synthetic-key");
   vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
   const rows = [{ ...DEFAULT_SETTINGS, workspace_id: "own", summary_cadence: "weekly" }];
   const builder = { select: vi.fn(() => builder), neq: vi.fn(() => builder), order: vi.fn(() => builder), limit: vi.fn(async () => ({ data: rows, error: null, count: 1 })) };

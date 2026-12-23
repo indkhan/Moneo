@@ -46,7 +46,7 @@ import { awaitedLater } from "@/lib/awaited-later";
 import { jsonObject } from "@/lib/database";
 import { chartDatasets, resolveChartBlocks } from "@/lib/ai/chart-spec";
 import { chartDataInput, chartDataScopes, describeDataset, loadChartData } from "@/lib/ai/chart-data";
-import { serviceRoleConfig } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import { jsonBodyOrNull } from "@/lib/json-body";
 import { modelIdSchema } from "@/lib/ai/model-id";
 import { logError } from "@/lib/log";
@@ -358,7 +358,7 @@ ${artifact.briefing}` : ""}`,
         } : {}),
         ...(canInvestigate ? { reviews_start: tool({ description: "Investigate the current user's finance question through a bounded, durable, cancelable review. Preserve their chosen dates, entities and focus in query/focus; the application binds the exact question and visible navigation context. Use ordinary finance queries for quick answers, and this tool when follow-up evidence gathering or a saved report is useful. Do not start when the user declines investigation or only asks what a review does. Repeated calls reuse one job; no canonical financial changes.", inputSchema: reviewRequestSchema.omit({question: true, version: true, context: true, allowedScopes: true}), execute: (input = {includePlanning: false, output: "answer", budget: {maxQueries: 6, maxSupportRecords: 60, maxOutputTokens: 4000, maxDurationMs: 90000}}) => scopedTool(["accounts", "transactions"], async latest => {
           if (stop.signal.aborted) throw new Error("Request canceled");
-          if (!serviceRoleConfig()) throw new Error("Financial review service is not configured");
+          if (!hasDatabase()) throw new Error("Financial review service is not configured");
           const specification = resolveReviewRequest({...input, version: 1, question: message, context: capturedContext, allowedScopes: settings.ai_data_scopes}, calendarDate(new Date(), settings.timezone));
           if (specification.includePlanning) requireAiScope(latest.settings, "planning");
           const { startFinancialReview } = await import("@/lib/finance/start-review");

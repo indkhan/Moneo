@@ -4,8 +4,8 @@ import { log, logDetails, type LogStore } from "./log";
 const workspaceId = "00000000-0000-4000-8000-000000000001";
 
 beforeEach(() => {
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54521";
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key";
+ 
+  process.env.DATABASE_URL = "test-service-key";
 });
 
 describe("log", () => {

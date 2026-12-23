@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state || !process.env.SUPABASE_DB_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state || !process.env.DATABASE_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
 
 test("coming back to a chat still answering shows it working, then the saved answer", async ({ page }) => {
   test.setTimeout(60_000);
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const conversationId = randomUUID(), requestId = randomUUID();
   const question = `Background QA ${requestId.slice(0, 8)}`;
@@ -37,7 +37,7 @@ test("coming back to a chat still answering shows it working, then the saved ans
 
 test("a long chat and a long chat list stay usable: the app stays on screen, every search match is reachable, menus close, and a fresh chat's text box stays reachable", async ({ page }) => {
   test.setTimeout(120_000);
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const tag = randomUUID().slice(0, 8);
   const conversations = Array.from({ length: 65 }, (_, index) => ({ id: randomUUID(), workspace_id: workspaceId, title: `Layout QA ${tag} ${index}` }));

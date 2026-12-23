@@ -9,7 +9,7 @@ import { ClientErrorReporter } from "@/components/client-error-reporter";
 import { PendingCallRecords } from "@/components/pending-call-records";
 import { cookies } from "next/headers";
 import { ThemePreference } from "@/components/theme-preference";
-import { hasSupabase } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import { requireWorkspace } from "@/lib/auth";
 import { STOCK_STATE } from "@/lib/customize/document";
 import { loadCustomization } from "@/lib/customize/store";
@@ -49,19 +49,19 @@ async function CallRecordSync() {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [jar, customization] = await Promise.all([cookies(), hasSupabase() ? loadCustomization() : STOCK_STATE]);
+  const [jar, customization] = await Promise.all([cookies(), hasDatabase() ? loadCustomization() : STOCK_STATE]);
   const cookieTheme = jar.get("moneo-theme")?.value;
   const theme: Theme = cookieTheme === "light" || cookieTheme === "dark" ? cookieTheme : "system";
   return (
     <html lang="en" data-theme={customization.document.look.appearance ?? theme} className={fontVariables} suppressHydrationWarning>
       <body className="min-h-screen font-sans text-foreground antialiased">
-        {hasSupabase() && <SyncOnOpen />}
-        {hasSupabase() && <ClientErrorReporter />}
-        {hasSupabase() && <Suspense fallback={null}><CallRecordSync /></Suspense>}
+        {hasDatabase() && <SyncOnOpen />}
+        {hasDatabase() && <ClientErrorReporter />}
+        {hasDatabase() && <Suspense fallback={null}><CallRecordSync /></Suspense>}
         <ServiceWorker />
         <CustomizeProvider initial={customization}>
-          {hasSupabase() ? <Suspense fallback={<ThemePreference preference={theme} />}><WorkspaceTheme fallback={theme} /></Suspense> : <ThemePreference preference={theme} />}
-          <AppShell shell={hasSupabase() ? loadShellData() : Promise.resolve(null)} balances={hasSupabase() ? loadShellBalances() : Promise.resolve(null)}>{children}</AppShell>
+          {hasDatabase() ? <Suspense fallback={<ThemePreference preference={theme} />}><WorkspaceTheme fallback={theme} /></Suspense> : <ThemePreference preference={theme} />}
+          <AppShell shell={hasDatabase() ? loadShellData() : Promise.resolve(null)} balances={hasDatabase() ? loadShellBalances() : Promise.resolve(null)}>{children}</AppShell>
         </CustomizeProvider>
       </body>
     </html>

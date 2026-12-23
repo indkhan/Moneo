@@ -6,7 +6,7 @@ import { consentValidUntil, enableBankingErrorMessage, psuFrom } from "@/lib/ban
 import { serviceDb } from "@/lib/service-db";
 import { BANK_REDIRECT_URL } from "@/lib/bank/return-listener";
 import { connectOnComputer, fromRemoteDevice } from "@/lib/remote-device";
-import { hasServiceRoleKey } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import { jsonBodyOrNull } from "@/lib/json-body";
 import { logError } from "@/lib/log";
 
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try { context = await requireWorkspace(); } catch { return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); }
   if (fromRemoteDevice(request.headers)) return NextResponse.json({ error: connectOnComputer("The bank login") }, { status: 409 });
-  if (!(await enableBankingConfigured()) || !hasServiceRoleKey()) return NextResponse.json({ error: "Bank sync is not configured" }, { status: 503 });
+  if (!(await enableBankingConfigured()) || !hasDatabase()) return NextResponse.json({ error: "Bank sync is not configured" }, { status: 503 });
   const body = bodySchema.safeParse(await jsonBodyOrNull(request));
   if (!body.success) return NextResponse.json({ error: "Choose a bank" }, { status: 400 });
   try {

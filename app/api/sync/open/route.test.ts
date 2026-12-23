@@ -25,7 +25,7 @@ const connections = (scalable: { id: string; last_synced_at: string | null }[], 
   tables.bank_connections = banks.map(bank => ({ last_attempted_at: null, ...bank }));
 };
 
-beforeEach(() => { vi.useFakeTimers({ now, toFake: ["Date"] }); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic-key"); });
+beforeEach(() => { vi.useFakeTimers({ now, toFake: ["Date"] }); vi.stubEnv("DATABASE_URL", "synthetic-key"); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
 it("syncs Scalable after 15 minutes and a bank after an hour, as the user present, and asks for a refresh", async () => {

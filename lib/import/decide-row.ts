@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { WorkspaceContext } from "@/lib/auth";
-import { hasServiceRoleKey } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import type { pendingSettlementSchema } from "@/lib/finance/pending-holds";
 import { mapRows, parseCsv, parseExcel } from "@/lib/import/csv";
 import { importRowPayload } from "@/lib/import/row";
@@ -15,7 +15,7 @@ export async function decideImportRow({ supabase, workspace }: WorkspaceContext,
     const { data: imported, error: importError } = await supabase.from("imports")
       .select("mapping, route_accounts, storage_path, file_hash").eq("id", importId).eq("workspace_id", workspace.id).single();
     if (importError) throw importError;
-    if (!hasServiceRoleKey()) throw new Error("Import service is not configured");
+    if (!hasDatabase()) throw new Error("Import service is not configured");
     if (!imported.storage_path.startsWith(`${workspace.id}/`)) throw new Error("Import file is outside the workspace");
     const service = serviceDb();
     const file = await service.storage.from("imports").download(imported.storage_path);

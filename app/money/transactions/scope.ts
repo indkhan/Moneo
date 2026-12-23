@@ -9,7 +9,7 @@ interface Filterable<Q> {
   lte(column: string, value: string): Q;
   ilike(column: string, pattern: string): Q;
   is(column: string, value: null): Q;
-  contains(column: string, value: string[]): Q;
+  contains(column: string, value: string): Q;
 }
 
 export const ledgerTable = (filters: ParsedTransactionParams): "transactions" => (filters.categoryId || filters.uncategorized ? "transaction_category_ledger" : "transactions") as "transactions";
@@ -17,7 +17,7 @@ export const ledgerTable = (filters: ParsedTransactionParams): "transactions" =>
 export function scopeLedger<Q extends Filterable<Q>>(query: Q, filters: ParsedTransactionParams): Q {
   let q = query;
   if (filters.q) q = q.ilike("description", `%${filters.q.replace(/[%_]/g, "\\$&")}%`);
-  if (filters.tag) q = q.contains("tags", [filters.tag]);
+  if (filters.tag) q = q.contains("tags", `{"${filters.tag.replace(/["\\]/g, "\\$&")}"}`);
   if (filters.eventName) q = q.eq("event_name", filters.eventName);
   if (filters.from) q = q.gte("posted_on", filters.from);
   if (filters.to) q = q.lte("posted_on", filters.to);

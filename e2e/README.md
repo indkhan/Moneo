@@ -23,9 +23,8 @@ Use one worker: several specs change the same QA workspace and its preferences. 
 ## Kinds of specs
 
 - `*.smoke.spec.ts` and `*.mocked.spec.ts` stub or skip the backend. Against a configured backend they still need the QA session, like every spec.
-- `*.gated.spec.ts` need the backend. Most use the QA session; others create disposable users with the service key, sign them in by session cookie, and remove them in `finally`. If interrupted, their IDs are left in ignored `.qa/` files for cleanup.
+- `*.gated.spec.ts` need the backend. Most use the QA session; others create disposable users in the test database, sign them in with a signed test cookie, and remove them in `finally`. If interrupted, their IDs are left in ignored `.qa/` files for cleanup.
 - `*.provider.spec.ts` call the real AI model, so they cost money. They run only with `E2E_REAL_AI=1`; `npm run test:e2e` leaves them out.
-- `review-runtime.config.ts` and `review-investigation.config.ts` run the real Workflow engine against local synthetic database and model servers (ports 3040/3041), including a server restart mid-review: `npx playwright test --config e2e/review-runtime.config.ts`.
 
 ## Pull-request CI
 

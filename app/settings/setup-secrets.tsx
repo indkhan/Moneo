@@ -1,7 +1,7 @@
 import { isDesktopRuntime, isSetupVariableSet } from "@/lib/env";
 const ITEMS = [
-  ["Database access", ["SUPABASE_DB_URL", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SUPABASE_URL"]],
-  ["Sign-in", ["MONEO_OWNER_EMAIL", "MONEO_OWNER_PASSWORD"]],
+  ["Database access", ["DATABASE_URL"]],
+  ["Owner", ["MONEO_OWNER_EMAIL"]],
   ["Encryption", ["BANK_TOKEN_ENCRYPTION_KEY"]],
   ["Background jobs", ["CRON_SECRET"]],
 ] as const;

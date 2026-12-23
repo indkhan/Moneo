@@ -29,8 +29,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
 afterEach(() => { fixture.calls = []; fixture.status = "queued"; fixture.version = 1; fixture.correction = false; fixture.exclusions = 1; vi.unstubAllEnvs(); });
 
 it("does not persist exclusions after cancellation or run supersession", async () => {
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key");
+  vi.stubEnv("DATABASE_URL", "test-key");
   fixture.status = "canceled";
   await importFile("import", "workspace", 1);
   fixture.status = "running"; fixture.version = 2;

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state, gatedSkipReason());
 
 for (const [path, text] of [
   ["/money/organization?review=not-a-uuid", "out of date"],

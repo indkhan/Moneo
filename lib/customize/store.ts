@@ -1,9 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { createClient } from "@/lib/supabase-server";
 import type { Db } from "@/lib/database";
 import { logError } from "@/lib/log";
+import { ownerDb } from "@/lib/service-db";
+import { currentUserId } from "@/lib/session";
 import { cardOfSection, cardSection, STOCK, STOCK_STATE, type Customization, type CustomizeState } from "./document";
 import { compileLook } from "./look";
 import { applyChanges, type Change, type Patched } from "./patch";
@@ -25,7 +26,9 @@ export async function readStored(db: Db): Promise<CustomizeState> {
 
 export const loadCustomization = cache(async (): Promise<CustomizeState> => {
   if ((await cookies()).has(SAFE_COOKIE)) return { ...STOCK_STATE, safe: true };
-  try { return await readStored(await createClient()); }
+  const owner = await currentUserId();
+  if (!owner) return STOCK_STATE;
+  try { return await readStored(ownerDb(owner)); }
   catch (cause) { logError("server", "customization_unavailable", "customization unavailable; showing the standard app", cause); return STOCK_STATE; }
 });
 

@@ -1,18 +1,18 @@
 import { test, expect, type Page } from "@playwright/test";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state, gatedSkipReason());
 
 const shots = process.env.E2E_SCREENSHOT_DIR;
 async function shot(page: Page, name: string) {
   if (!shots) return;
   await page.screenshot({ path: `${shots}/${name}.png`, fullPage: false });
 }
-const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 test.afterAll(async () => { await db.end(); });
 
 async function workspaceId() {

@@ -5,8 +5,7 @@ import { existsSync, mkdirSync, writeFileSync, unlinkSync } from "node:fs";
 import postgres from "postgres";
 
 process.loadEnvFile(".env.qa");
-const project = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0];
-const connection = new URL(process.env.SUPABASE_DB_URL);
+const connection = new URL(process.env.DATABASE_URL);
 const db = postgres(connection.toString(), { max: 3, connect_timeout: 10, onnotice: () => {} });
 const user = randomUUID(), imported = randomUUID(), account = randomUUID(), dataSource = randomUUID();
 const recoveryPath = `.qa/import-concurrency-${user}.json`;
@@ -73,7 +72,7 @@ try {
     await tx`select public.prepare_import_route(${imported},${workspace},1,${account},${dataSource},'Synthetic concurrency','EUR',1)`;
   });
   mkdirSync(".qa", { recursive: true });
-  writeFileSync(recoveryPath, JSON.stringify({ project, user, workspace }));
+  writeFileSync(recoveryPath, JSON.stringify({ user, workspace }));
   const canceledWrite = await race(async tx => {
     assert.equal((await control(tx, "cancel")).status, "canceled");
   }, tx => ingest(tx, 1), "ingest_import_row");

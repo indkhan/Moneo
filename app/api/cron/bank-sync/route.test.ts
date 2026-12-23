@@ -18,8 +18,7 @@ it("denies missing or incorrect cron credentials before reading connections", as
 
 it("starts a background sync for each connection with an account due, and the workspace's other banks with it", async () => {
   vi.stubEnv("CRON_SECRET", "synthetic-secret");
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://synthetic.supabase.co");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic-key");
+  vi.stubEnv("DATABASE_URL", "synthetic-key");
   const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
   const account = (connection_id: string, last_attempted_at: string | null, next_allowed_at: string | null = null, workspace_id = `w-${connection_id}`) => ({ connection_id, workspace_id, last_attempted_at, next_allowed_at });
   const rows = [account("tried-a-day-ago", ago(21)), account("tried-recently", ago(2)), account("bank-asked-to-wait", null, ago(-1)),

@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
 import { compileCard } from "../lib/cards/sandbox";
-import { e2eStorageStatePath, ensureAccount, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, ensureAccount, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state || !process.env.SUPABASE_DB_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state || !process.env.DATABASE_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
 
 const HTML = `<!doctype html><html><head></head><body><p>Accounts: <b id="count">…</b></p>
 <script>count.textContent = String((window.MONEO_DATA.accounts || []).length);</script></body></html>`;
@@ -22,7 +22,7 @@ const PARAMS = [{ kind: "choice", name: "pick", options: [{ value: "a", label: "
 test("an artifact card lands on Home at its suggested size, reacts to its control, takes a size the AI or the owner picks, and leaves with the artifact", async ({ page }) => {
   test.setTimeout(150_000);
   const title = `Artifact QA ${randomUUID().slice(0, 8)}`;
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const [layout] = await db`select items, cells from public.dashboard_layouts where workspace_id = ${workspaceId}`;
   await ensureAccount(db, workspaceId);
@@ -142,7 +142,7 @@ test("an artifact card lands on Home at its suggested size, reacts to its contro
 });
 
 test("an empty Home cards tab sends the build request only after a press", async ({ page }) => {
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const [{ id }] = await db`insert into public.artifacts (workspace_id, title) values (${workspaceId}, 'Home card start QA') returning id`;
   let finish!: () => void;
@@ -174,7 +174,7 @@ test("an empty Home cards tab sends the build request only after a press", async
 });
 
 test("a new artifact sends its first request once, and a failed one takes a press", async ({ page }) => {
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const [{ id }] = await db`insert into public.artifacts (workspace_id, title, first_prompt) values (${workspaceId}, 'First request QA', 'Build the first page') returning id`;
   const requests: string[] = [];
@@ -198,7 +198,7 @@ test("a new artifact sends its first request once, and a failed one takes a pres
 });
 
 test("an unfinished artifact shows progress on return and keeps scrolling inside chat", async ({ page }) => {
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const title = `Building QA ${randomUUID().slice(0, 8)}`;
   const [{ id }] = await db`insert into public.artifacts (workspace_id, title) values (${workspaceId}, ${title}) returning id`;

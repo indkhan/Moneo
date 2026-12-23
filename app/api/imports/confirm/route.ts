@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireWorkspace } from "@/lib/auth";
 import { confirmImport, ImportScopeConflict } from "@/lib/import/confirm";
-import { hasServiceRoleKey } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 
 export async function POST(request: Request) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try { context = await requireWorkspace(); }
   catch { return NextResponse.json({ error: "Unauthorized" }, { status: 401 }); }
-  if (!hasServiceRoleKey()) return NextResponse.json({ error: "Import service is not configured" }, { status: 503 });
+  if (!hasDatabase()) return NextResponse.json({ error: "Import service is not configured" }, { status: 503 });
 
   try {
     const form = await request.formData();

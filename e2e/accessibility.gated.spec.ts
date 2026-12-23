@@ -1,22 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { adminDb, e2eStorageStatePath, gatedSkipReason, hasTestDatabase, storedSessionUser, userDb } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state || !process.env.SUPABASE_SERVICE_ROLE_KEY, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state, gatedSkipReason());
 
 test("core screens fit mobile and the contextual assistant supports keyboard dismissal", async ({ page }) => {
   test.setTimeout(180_000);
-  const cookies = JSON.parse(readFileSync(state!, "utf8")).cookies;
-  const db = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { cookies: { getAll: () => cookies, setAll: () => {} } });
-  const cleanup = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: { user }, error: authError } = await db.auth.getUser();
-  expect(authError).toBeNull(); expect(user).not.toBeNull();
-  const { data: workspace, error: workspaceError } = await db.from("workspaces").select("id").eq("owner_id", user!.id).single();
+  const user = storedSessionUser(), db = userDb(user), cleanup = adminDb();
+  const { data: workspace, error: workspaceError } = await db.from("workspaces").select("id").eq("owner_id", user).single();
   expect(workspaceError).toBeNull();
   const accountId = randomUUID(), accountName = `Synthetic mobile ${"W".repeat(90)}`;
   await page.setViewportSize({ width: 360, height: 780 });

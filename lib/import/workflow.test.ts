@@ -27,8 +27,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
 beforeEach(() => { fixture.updates = []; fixture.effects = []; fixture.frozenMissing = false; });
 
 it("refuses ambiguous account names before any ledger effect", async () => {
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key");
+  vi.stubEnv("DATABASE_URL", "test-key");
   try {
     await importFile("import", "workspace", 1);
     expect(fixture.updates).toContainEqual(expect.objectContaining({ status: "failed", error: expect.stringContaining("ambiguous") }));
@@ -38,8 +37,7 @@ it("refuses ambiguous account names before any ledger effect", async () => {
 
 it("never recreates an unavailable frozen UUID or falls back to an account name", async () => {
   fixture.frozenMissing = true; fixture.updates = []; fixture.effects = [];
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key");
+  vi.stubEnv("DATABASE_URL", "test-key");
   try {
     await importFile("import", "workspace", 1);
     expect(fixture.updates).toContainEqual(expect.objectContaining({ status: "failed", error: expect.stringContaining("Frozen import account unavailable") }));

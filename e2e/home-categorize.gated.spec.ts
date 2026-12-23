@@ -1,31 +1,19 @@
 import { test, expect } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { createServerClient } from "@supabase/ssr";
-import { randomUUID, randomBytes } from "node:crypto";
 import postgres from "postgres";
-import { deleteDisposableUser } from "./fixtures";
+import { createQaUser, deleteDisposableUser, hasTestDatabase, needsTestDatabase, signIn } from "./fixtures";
 
-test.skip(!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.SUPABASE_DB_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  "Requires configured Supabase admin/auth/database for a disposable real user");
+test.skip(!hasTestDatabase(), needsTestDatabase);
 
 const GROUPS = 36;
 
 test("the Inbox review shows every uncategorized group, files them under one category, and lets a group be changed afterwards without the review closing itself (#230)", async ({ browser }) => {
   test.setTimeout(240_000);
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
-  const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
-  const email = `qa-${randomUUID()}@example.invalid`, password = randomBytes(24).toString("hex");
-  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { qa_test: "home-categorize" } });
-  expect(created.error).toBeNull();
-  const user = created.data.user!.id;
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+  const user = await createQaUser(db, "home-categorize");
   const context = await browser.newContext();
   try {
     const [{ id: workspace }] = await db`select id from public.workspaces where owner_id=${user}`;
-    const cookies = new Map<string, string>();
-    const auth = createServerClient(url, key, { cookies: { getAll: () => [...cookies].map(([name, value]) => ({ name, value })), setAll: values => { for (const value of values) cookies.set(value.name, value.value); } } });
-    expect((await auth.auth.signInWithPassword({ email, password })).error).toBeNull();
-    await context.addCookies([...cookies].map(([name, value]) => ({ name, value, domain: "localhost", path: "/", sameSite: "Lax" as const })));
+    await signIn(context, user);
     const [account] = await db`insert into public.accounts(workspace_id,name,type,currency_code) values(${workspace},'Checking','checking','EUR') returning id`;
     const names = Array.from({ length: GROUPS }, (_, index) => `Shop${String.fromCharCode(97 + (index % 26))}${String.fromCharCode(97 + Math.floor(index / 26))}x`);
     await db`insert into public.transactions(workspace_id,account_id,posted_on,description,amount_minor,currency_code,status)

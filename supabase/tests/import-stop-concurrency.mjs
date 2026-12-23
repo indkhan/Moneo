@@ -4,7 +4,7 @@ import postgres from "postgres";
 
 process.loadEnvFile(".env.qa");
 const options = { max: 1, onnotice: () => {}, connection: { application_name: "import-stop-race", lock_timeout: "20s", statement_timeout: "30s" } };
-const url = process.env.SUPABASE_DB_URL;
+const url = process.env.DATABASE_URL;
 const db = postgres(url, options), worker = postgres(url, options), stop = postgres(url, options);
 const actor = randomUUID(), imported = randomUUID(), account = randomUUID();
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));

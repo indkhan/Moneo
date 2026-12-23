@@ -20,7 +20,7 @@ const authorized = new Request("http://localhost/api/cron/chat-titles", { header
 
 beforeEach(() => {
   vi.clearAllMocks(); updates.length = 0;
-  vi.stubEnv("CRON_SECRET", "secret"); vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://db"); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "key");
+  vi.stubEnv("CRON_SECRET", "secret"); vi.stubEnv("DATABASE_URL", "key");
   db.rows = [{ id: "a", workspace_id: "w" }, { id: "b", workspace_id: "w" }];
   vi.mocked(conversationWords).mockResolvedValue("how much at Netto");
 });

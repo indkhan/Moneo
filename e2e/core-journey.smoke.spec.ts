@@ -1,28 +1,16 @@
 import { test, expect, type BrowserContext } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { createServerClient } from "@supabase/ssr";
-import { randomBytes, randomUUID } from "node:crypto";
 import postgres, { type Sql } from "postgres";
-import { deleteDisposableUser, hasSupabaseEnv } from "./fixtures";
+import { createQaUser, deleteDisposableUser, hasTestDatabase, needsTestDatabase, signIn } from "./fixtures";
 
 async function withDisposableUser(context: BrowserContext, { revoked }: { revoked: boolean }, run: (db: Sql, workspace: string) => Promise<void>) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
-  const email = `qa-${randomUUID()}@example.invalid`, password = randomBytes(24).toString("hex");
-  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { qa_test: "setup-page" } });
-  expect(created.error).toBeNull();
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1 });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1 });
+  const user = await createQaUser(db, "setup-page");
   try {
-    const jar = new Map<string, string>();
-    const auth = createServerClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { cookies: { getAll: () => [...jar].map(([name, value]) => ({ name, value })), setAll: values => values.forEach(({ name, value }) => jar.set(name, value)) } });
-    expect((await auth.auth.signInWithPassword({ email, password })).error).toBeNull();
-    const signedIn = [...jar].map(([name, value]) => ({ name, value, domain: "localhost", path: "/", sameSite: "Lax" as const }));
-    if (revoked) expect((await auth.auth.signOut()).error).toBeNull();
-    await context.addCookies(signedIn);
-    const [{ id: workspace }] = await db`select id from public.workspaces where owner_id=${created.data.user!.id}`;
+    await signIn(context, user, revoked ? `${user}.no-longer-valid` : undefined);
+    const [{ id: workspace }] = await db`select id from public.workspaces where owner_id=${user}`;
     await run(db, workspace);
   } finally {
-    await deleteDisposableUser(db, created.data.user!.id);
+    await deleteDisposableUser(db, user);
     await db.end();
   }
 }
@@ -36,7 +24,7 @@ test.describe("core journey smoke (no session, no live AI)", () => {
 
     const health = await (await request.get("/api/health")).json();
     await page.goto("/");
-    if (health.supabase) {
+    if (health.database) {
       await expect(page).toHaveURL(/\/$/);
       await expect(page.getByRole("navigation").first()).toBeVisible();
     } else await expect(page.getByText(/npm run setup/)).toBeVisible();
@@ -48,13 +36,13 @@ test.describe("core journey smoke (no session, no live AI)", () => {
     expect(response.ok()).toBe(true);
     const body = await response.json();
     expect(body.ok).toBe(true);
-    expect(body.supabase).toBe(Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY));
+    expect(body.database).toBe(hasTestDatabase());
     expect(typeof body.openai).toBe("boolean");
   });
 
   test.describe("signed out", () => {
     test.use({ storageState: { cookies: [], origins: [] } });
-    test.skip(hasSupabaseEnv() && (!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.SUPABASE_DB_URL), "Needs the service key to create a disposable user");
+    test.skip(!hasTestDatabase(), needsTestDatabase);
     test("a sign-in the backend no longer accepts explains how to finish setup", async ({ page, context }) => {
       const expectSetupHelp = async () => {
         await page.goto("/");
@@ -62,7 +50,7 @@ test.describe("core journey smoke (no session, no live AI)", () => {
         await expect(page.getByRole("heading", { name: "Moneo couldn’t open your data" })).toBeVisible();
         await expect(page.getByText("npm run setup")).toBeVisible();
       };
-      if (hasSupabaseEnv()) await withDisposableUser(context, { revoked: true }, expectSetupHelp);
+      if (hasTestDatabase()) await withDisposableUser(context, { revoked: true }, expectSetupHelp);
       else await expectSetupHelp();
     });
   });
@@ -94,7 +82,7 @@ test.describe("core journey smoke (no session, no live AI)", () => {
   });
 
   test.describe("with the self-hosted backend", () => {
-    test.skip(!hasSupabaseEnv(), "Needs the self-hosted backend");
+    test.skip(!hasTestDatabase(), "Needs the self-hosted backend");
     test("a link to the import page opens it without a sign-in step", async ({ page }) => {
       await page.goto("/import");
       await expect(page).toHaveURL(/\/import$/);
@@ -102,7 +90,7 @@ test.describe("core journey smoke (no session, no live AI)", () => {
 
     test.describe("a fresh workspace", () => {
       test.use({ storageState: { cookies: [], origins: [] } });
-      test.skip(!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.SUPABASE_DB_URL, "Needs the service key to create a disposable user");
+      test.skip(!hasTestDatabase(), needsTestDatabase);
       test("Today starts with the first steps: AI can be skipped, money has two routes, and the agent team waits for transactions", async ({ page, context }) => {
         await withDisposableUser(context, { revoked: false }, async (db, workspace) => {
           const aiOn = (await (await page.request.get("/api/ai/status")).json()).ai as boolean;

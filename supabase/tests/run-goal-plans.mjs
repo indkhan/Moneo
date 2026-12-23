@@ -1,7 +1,7 @@
 import postgres from "postgres";
 import { readFileSync } from "node:fs";
 process.loadEnvFile(".env.qa");
-const db=postgres(process.env.SUPABASE_DB_URL,{max:1,onnotice:()=>{}});
+const db=postgres(process.env.DATABASE_URL,{max:1,onnotice:()=>{}});
 const rollback=new Error("verified rollback");
 try {
   try { await db.begin(async tx=>{

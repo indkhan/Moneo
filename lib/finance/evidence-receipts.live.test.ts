@@ -7,7 +7,7 @@ import { defined } from "@/lib/testing";
 
 it.skipIf(process.env.RUN_VERIFIED_EVIDENCE_DB_TESTS !== "1")("enforces owned scope reads, server-only writes and immutable receipts in a rolled-back disposable schema", async () => {
   process.loadEnvFile(".env.qa");
-  const connection = new URL(defined(process.env.SUPABASE_DB_URL));
+  const connection = new URL(defined(process.env.DATABASE_URL));
   const db = postgres(connection.toString(), { max: 1, onnotice: () => {} });
   const disposable = `qa_evidence_${randomUUID().replaceAll("-", "")}`, owner = randomUUID(), foreign = randomUUID();
   const rolledBack = new Error("Successful rollback");
@@ -47,7 +47,7 @@ it.skipIf(process.env.RUN_VERIFIED_EVIDENCE_DB_TESTS !== "1")("enforces owned sc
 
 it.skipIf(process.env.RUN_VERIFIED_EVIDENCE_DB_TESTS !== "1")("concurrent captures retain exactly one immutable receipt and clean the disposable fixture", async () => {
   process.loadEnvFile(".env.qa");
-  const connection = new URL(defined(process.env.SUPABASE_DB_URL));
+  const connection = new URL(defined(process.env.DATABASE_URL));
   const db = postgres(connection.toString(), { max: 3, onnotice: () => {} });
   const disposable = `qa_evidence_${randomUUID().replaceAll("-", "")}`, owner = randomUUID();
   try {

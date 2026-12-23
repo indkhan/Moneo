@@ -12,8 +12,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.clearAllMocks(); })
 const row = (id: string, history_status: string | null, history_checked_on: string | null) => ({ id, workspace_id: "w", portfolio: {}, history_status, history_checked_on });
 const request = (secret = "synthetic-secret") => new Request("http://localhost/api/cron/scalable-history", { headers: { authorization: `Bearer ${secret}` } });
 const setup = (rows: ReturnType<typeof row>[]) => {
-  vi.stubEnv("CRON_SECRET", "synthetic-secret");
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://synthetic.supabase.co");
+  vi.stubEnv("CRON_SECRET", "synthetic-secret"); vi.stubEnv("DATABASE_URL", "synthetic");
   const builder = { select: vi.fn(() => builder), eq: vi.fn(() => builder), order: vi.fn(() => builder), limit: vi.fn(async () => ({ data: rows, error: null })) };
   vi.mocked(serviceDb).mockReturnValue({ from: () => builder } as never);
 };

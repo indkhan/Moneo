@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state, gatedSkipReason());
 
 for (const panel of [false, true]) {
   test(`cancel ${panel ? "contextual panel" : "conversation"} without displaying late work`, async ({ page }) => {

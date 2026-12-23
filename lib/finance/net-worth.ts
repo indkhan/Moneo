@@ -46,12 +46,12 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
 }): NetWorthPoint[] {
   const calculatedOn = new Map((calculated?.rows ?? []).map(row => [row.on_date, row]));
   const values = valuations.map(row => ({ key: row.item_id, date: row.as_of, at: row.created_at, amount: BigInt(row.amount_minor), currency: row.currency_code, debt: row.kind === "debt", counts: !row.linked_account_id && !row.removed }));
+  values.sort((a, b) => a.date.localeCompare(b.date) || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   const latestValues = (date: string) => {
     const pick = new Map<string, typeof values[number]>();
     for (const row of values) {
-      if (row.date > date) continue;
-      const prior = pick.get(row.key);
-      if (!prior || row.date > prior.date || (row.date === prior.date && row.at >= prior.at)) pick.set(row.key, row);
+      if (row.date > date) break;
+      pick.set(row.key, row);
     }
     return pick.values();
   };
@@ -59,19 +59,25 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
   const day = (at: string) => { let value = dayCache.get(at); if (value === undefined) { value = calendarDate(at, timeZone); dayCache.set(at, value); } return value; };
   const accounts = [...accountIds].map(id => {
     const rows = (ledger as BalanceTransaction[]).filter(row => row.account_id === id && row.status === "posted");
+    const postings = rows.map(row => ({ row, posted: row.posted_at ? day(row.posted_at) : row.posted_on, amount: BigInt(row.amount_minor) }));
     const anchors = (snapshots as BalanceSnapshot[]).filter(row => row.account_id === id && !row.undone_at).sort(latestSnapshotFirst).map(snapshot => {
-      const boundary = day(snapshot.as_of), observed = day(new Date(Date.parse(snapshot.as_of) - 1).toISOString()) === boundary;
-      const read = rows.map(row => ({ row, posted: row.posted_at ? day(row.posted_at) : row.posted_on, amount: BigInt(row.amount_minor), side: "inside" as "inside" | "after", problem: null as string | null }));
-      let problem: string | null = null, covered = new Set<string>();
-      try { covered = coveredRows(snapshot, rows); } catch (error) { problem = error instanceof Error ? error.message : "This balance can't be proven"; }
-      for (const item of read) {
-        if (covered.has(item.row.id)) continue;
-        try {
-          item.side = rowAgainstSnapshot(item.row, item.posted, snapshot, boundary, observed);
-          if (item.side === "after" && item.row.currency_code !== snapshot.currency_code) throw new Error("Ledger currency differs from account currency");
-        } catch (error) { item.problem = error instanceof Error ? error.message : "This row can't be placed"; item.side = "inside"; }
-      }
-      return { snapshot, boundary, read, problem, amount: BigInt(snapshot.amount_minor) };
+      const boundary = day(snapshot.as_of);
+      const prove = () => {
+        const observed = day(new Date(Date.parse(snapshot.as_of) - 1).toISOString()) === boundary;
+        const read = postings.map(posting => ({ ...posting, side: "inside" as "inside" | "after", problem: null as string | null }));
+        let problem: string | null = null, covered = new Set<string>();
+        try { covered = coveredRows(snapshot, rows); } catch (error) { problem = error instanceof Error ? error.message : "This balance can't be proven"; }
+        for (const item of read) {
+          if (covered.has(item.row.id)) continue;
+          try {
+            item.side = rowAgainstSnapshot(item.row, item.posted, snapshot, boundary, observed);
+            if (item.side === "after" && item.row.currency_code !== snapshot.currency_code) throw new Error("Ledger currency differs from account currency");
+          } catch (error) { item.problem = error instanceof Error ? error.message : "This row can't be placed"; item.side = "inside"; }
+        }
+        return { read, problem };
+      };
+      let proof: ReturnType<typeof prove> | undefined;
+      return { snapshot, boundary, amount: BigInt(snapshot.amount_minor), proof: () => proof ??= prove() };
     });
     const firstPosted = rows.reduce<string | null>((first, row) => first === null || row.posted_on < first ? row.posted_on : first, null);
     return { id, anchors, firstPosted };
@@ -87,11 +93,12 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
       const anchor = account.anchors.find(item => item.boundary <= date);
       if (anchor) {
         let amount = anchor.amount;
-        for (const item of anchor.read) if (item.posted <= date) {
+        const { read, problem } = anchor.proof();
+        for (const item of read) if (item.posted <= date) {
           if (item.problem) point.uncertain.push(item.problem);
           if (item.side === "after") amount += item.amount;
         }
-        if (anchor.problem) point.uncertain.push(anchor.problem);
+        if (problem) point.uncertain.push(problem);
         add(point.accounts, anchor.snapshot.currency_code, amount);
         counted.set(account.id, amount);
         continue;
@@ -100,8 +107,9 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
       const next = [...account.anchors].reverse().find(item => item.boundary > date);
       if (!next) continue;
       let amount = next.amount;
-      for (const item of next.read) if (item.posted > date && item.side === "inside") amount -= item.amount;
-      if (next.problem) point.uncertain.push(next.problem);
+      const { read, problem } = next.proof();
+      for (const item of read) if (item.posted > date && item.side === "inside") amount -= item.amount;
+      if (problem) point.uncertain.push(problem);
       add(point.accounts, next.snapshot.currency_code, amount);
       counted.set(account.id, amount);
     }

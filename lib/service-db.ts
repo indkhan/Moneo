@@ -1,10 +1,9 @@
 import "server-only";
-import { createHmac } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/database";
-import { jwtSecret, serviceRoleConfig, supabaseClientConfig } from "@/lib/env";
+import { clientOver, inProcessFetch } from "@/lib/db/client";
+import type { Identity } from "@/lib/db/engine";
+import { databaseUrl, filesDir } from "@/lib/env";
 
-const TRANSIENT = /is not reachable|socket hang up|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|UND_ERR_SOCKET|fetch failed|bad gateway|service unavailable|gateway time-?out/i;
+const TRANSIENT = /is not reachable|CONNECTION_CLOSED|CONNECTION_ENDED|CONNECT_TIMEOUT|57P0[123]|socket hang up|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EPIPE|UND_ERR_SOCKET|fetch failed|bad gateway|service unavailable|gateway time-?out/i;
 const TRANSIENT_STATUS = new Set([502, 503, 504]);
 
 function codes(error: unknown): string[] {
@@ -41,28 +40,14 @@ export function retryingFetch(delays: number[] = [250, 1000, 3000], base: typeof
   };
 }
 
-export function serviceClient(url: string, key: string) {
-  return createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: retryingFetch() } });
+const bounded = (base: typeof fetch, signal: AbortSignal): typeof fetch => (input, init) => base(input, { ...init, signal: AbortSignal.any([signal, ...(init?.signal ? [init.signal] : [])]) });
+
+function connect(identity: Identity, signal?: AbortSignal) {
+  const url = databaseUrl();
+  if (!url) throw new Error("The database is not configured");
+  const transport = inProcessFetch(url, filesDir(), identity);
+  return clientOver(signal ? bounded(transport, signal) : retryingFetch(undefined, transport));
 }
 
-export function serviceDb() {
-  const config = serviceRoleConfig();
-  if (!config) throw new Error("The service database is not configured");
-  return serviceClient(config.url, config.key);
-}
-
-const OWNER_TOKEN_SECONDS = 300;
-
-function ownerAccessToken(ownerId: string, secret: string) {
-  const now = Math.floor(Date.now() / 1000);
-  const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: ownerId, role: "authenticated", aud: "authenticated", iat: now, exp: now + OWNER_TOKEN_SECONDS })}`;
-  return `${unsigned}.${createHmac("sha256", secret).update(unsigned).digest("base64url")}`;
-}
-
-export function ownerDb(ownerId: string) {
-  const secret = jwtSecret();
-  if (!secret) throw new Error("JWT_SECRET is not configured");
-  const { url, key } = supabaseClientConfig();
-  return createClient<Database>(url, key, { accessToken: async () => ownerAccessToken(ownerId, secret), global: { fetch: retryingFetch() } });
-}
+export const serviceDb = (signal?: AbortSignal) => connect({ role: "service_role" }, signal);
+export const ownerDb = (ownerId: string) => connect({ role: "authenticated", userId: ownerId });

@@ -1,7 +1,7 @@
 "use workflow";
 
 import { createHash } from "node:crypto";
-import { serviceClient, serviceDb } from "@/lib/service-db";
+import { serviceDb } from "@/lib/service-db";
 import { inspectRows, mappingSchema, parseCsv, parseExcel, parseLegacyExcel } from "@/lib/import/csv";
 import { stableId } from "@/lib/import/row";
 import { linkOwnTransfers } from "@/lib/finance/own-transfers";
@@ -10,7 +10,7 @@ import { resolveNewIdentities } from "@/lib/organize/resolve";
 import { refreshSharedPaybackReviews } from "@/lib/organize/shared-payback-review";
 import { batchDecisions, candidateRowsSchema, stageImportRows } from "@/lib/import/batch";
 import { startAgentRun } from "@/lib/ai/agent-dispatch";
-import { serviceRoleConfig } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import { logError, logInfo } from "@/lib/log";
 
 function checked<T>(result: { data: T | null; error: { message: string } | null }): T | null {
@@ -37,9 +37,8 @@ export async function importFile(importId: string, workspaceId: string, rowCount
 
 async function linkOwnTransfersStep(workspaceId: string, importId: string) {
   "use step";
-  const config = serviceRoleConfig();
-  if (!config) return;
-  const db = serviceClient(config.url, config.key);
+  if (!hasDatabase()) return;
+  const db = serviceDb();
   try { await resolveNewIdentities(db, workspaceId); } catch (error) { logError("import", "identities_were_not_resolved", "Identities were not resolved", error); }
   try { const { locale, timezone } = await loadWorkspaceSettings(db, workspaceId); await linkOwnTransfers(db, workspaceId, { locale, timezone, now: new Date() }); } catch (error) { logError("import", "own_account_transfers_were_not_linked", "Own-account transfers were not linked", error); }
   try { await refreshSharedPaybackReviews(db, workspaceId, { importId }); } catch (error) { logError("import", "shared_payback_reviews_were_not_refreshed", "Shared payback reviews were not refreshed", error); }
@@ -47,9 +46,8 @@ async function linkOwnTransfersStep(workspaceId: string, importId: string) {
 
 async function startAgentTeam(importId: string, workspaceId: string) {
   "use step";
-  const config = serviceRoleConfig();
-  if (!config) return;
-  const db = serviceClient(config.url, config.key);
+  if (!hasDatabase()) return;
+  const db = serviceDb();
   try {
     const imported = checked(await db.from("imports").select("new_rows").eq("id", importId).eq("workspace_id", workspaceId).single()) as { new_rows: number | null };
     if (imported.new_rows) await startAgentRun(db, workspaceId, { importId });
@@ -59,9 +57,8 @@ async function startAgentTeam(importId: string, workspaceId: string) {
 async function prepareImport(importId: string, workspaceId: string, rowCount: number, runVersion: number) {
   "use step";
   logInfo("import", "import.start", `Import started with ${rowCount} rows`, { importId, runVersion }, { workspaceId });
-  const config = serviceRoleConfig();
-  if (!config) throw new Error("Supabase import service is not configured");
-  const db = serviceClient(config.url, config.key);
+  if (!hasDatabase()) throw new Error("Supabase import service is not configured");
+  const db = serviceDb();
   const imported = checked(await db.from("imports").select("*").eq("id", importId).eq("workspace_id", workspaceId).single()) as { status: string; run_version: number; source_id?: string | null; route_accounts?: Record<string, string>; storage_path: string; file_hash: string; mapping: unknown };
   if (imported.status === "completed") return 0;
   if (!["queued", "running"].includes(imported.status) || imported.run_version !== runVersion) throw new Error("Import worker canceled or superseded");

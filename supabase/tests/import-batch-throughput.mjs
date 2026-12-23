@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, mkdirSync, writeFileSync } from "node:fs";
 import postgres from "postgres";
 
 process.loadEnvFile(".env.qa");
-const connection = new URL(process.env.SUPABASE_DB_URL);
+const connection = new URL(process.env.DATABASE_URL);
 const db = postgres(connection.toString(), { max: 1, onnotice: () => {}, connection: { application_name: "mne015-throughput", lock_timeout: "10s", statement_timeout: "120s" } });
 const schema = `mne015_throughput_qa_${randomUUID().replaceAll("-", "")}`;
 const isolated = text => text.replace(/\bpublic\./g, `${schema}.`).replace(/\bauth\.users\b/g, `${schema}.auth_users`);

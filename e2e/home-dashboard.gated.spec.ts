@@ -2,11 +2,11 @@ import { test, expect, type Locator, type Page, type Request } from "@playwright
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
 import { compileCard } from "../lib/cards/sandbox";
-import { e2eStorageStatePath, ensureAccount, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, ensureAccount, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state || !process.env.SUPABASE_DB_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state || !process.env.DATABASE_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
 test.setTimeout(120_000);
 
 const PARTS_CARD = `export default function Card() {
@@ -17,7 +17,7 @@ const PARTS_CARD = `export default function Card() {
   </>;
 }`;
 
-const db = postgres(process.env.SUPABASE_DB_URL ?? "", { max: 1, onnotice: () => {} });
+const db = postgres(process.env.DATABASE_URL ?? "", { max: 1, onnotice: () => {} });
 let workspace = "";
 const made: string[] = [];
 test.beforeEach(async () => {

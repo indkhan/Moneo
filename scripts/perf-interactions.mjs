@@ -11,12 +11,12 @@ if (target.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(target.h
 }
 const auth = await fetch(new URL("/api/health", target), { headers: { "x-moneo-test": "1" }, redirect: "error" });
 if (auth.status !== 401) throw new Error("The timing server must require a QA session.");
-const { SUPABASE_DB_URL, E2E_USER_EMAIL } = parseEnv(readFileSync(".env.qa", "utf8"));
-const dbUrl = new URL(SUPABASE_DB_URL);
+const { DATABASE_URL, E2E_USER_EMAIL } = parseEnv(readFileSync(".env.qa", "utf8"));
+const dbUrl = new URL(DATABASE_URL);
 if (!["localhost", "127.0.0.1"].includes(dbUrl.hostname) || dbUrl.port !== "54522") throw new Error("The timing script requires the local QA database.");
 
 const runs = Number(runsArg ?? 3);
-const db = postgres(SUPABASE_DB_URL, { max: 1, onnotice: () => {} });
+const db = postgres(DATABASE_URL, { max: 1, onnotice: () => {} });
 const browser = await chromium.launch();
 const out = {};
 try {

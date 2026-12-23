@@ -15,6 +15,7 @@ const env = {
   ...process.env, ...blank, ...qa, ...paid,
   ENABLE_BANKING_APP_ID: "", ENABLE_BANKING_PRIVATE_KEY: "",
   MONEO_QA_MOCK_AI: mockAi ? "1" : "",
+  DATABASE_URL: qa.DATABASE_URL ?? qa.SUPABASE_DB_URL, MONEO_FILES_DIR: ".qa/files", MONEO_OWNER_EMAIL: "",
   PORT: port, NEXT_PUBLIC_APP_URL: `http://localhost:${port}`, WORKFLOW_LOCAL_BASE_URL: `http://127.0.0.1:${port}`, NEXT_DIST_DIR: ".next-qa",
 };
 const next = "node_modules/next/dist/bin/next";

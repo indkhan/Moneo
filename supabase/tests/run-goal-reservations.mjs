@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import postgres from "postgres";
 process.loadEnvFile(".env.qa");
-const connection = new URL(process.env.SUPABASE_DB_URL);
+const connection = new URL(process.env.DATABASE_URL);
 const db = postgres(connection.toString(), { max: 1, onnotice: () => {} });
 const rollback = new Error("Successful rollback");
 try {

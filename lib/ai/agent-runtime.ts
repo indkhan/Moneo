@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isTransientDbError, serviceClient } from "@/lib/service-db";
+import { isTransientDbError, serviceDb } from "@/lib/service-db";
 import { NoObjectGeneratedError, NoOutputGeneratedError, Output, generateText, stepCountIs } from "ai";
 import { modelForSettings } from "@/lib/ai/provider";
 import { aiConfigured } from "@/lib/ai/configured";
@@ -18,7 +18,7 @@ import { openRecurringProposals, syncRecurringProposals } from "@/lib/ai/recurri
 import { AGENTS, WAVES, aiConfidence, anomalyFindings, budgetProposals, deterministicBriefing, mergeProposals, planRun, verifiedBriefing,
   payloadSchemas, type AgentId, type BriefingFacts, type LedgerRow, type Proposal } from "@/lib/ai/agent-team";
 import { daysBefore } from "@/lib/finance/calendar";
-import { serviceRoleConfig } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import { logError } from "@/lib/log";
 
 class RunInactive extends Error {}
@@ -27,9 +27,8 @@ type Workspace = { id: string; display_currency: string; timezone: string; local
 type Context = { db: Db; runId: string; workspace: Workspace; settings: WorkspaceSettings; today: string; agent: AgentId };
 
 export function service(): Db {
-  const config = serviceRoleConfig();
-  if (!config) throw new Error("Agent service is not configured");
-  return serviceClient(config.url, config.key);
+  if (!hasDatabase()) throw new Error("Agent service is not configured");
+  return serviceDb();
 }
 function checked<T>(result: { data: T | null; error: { message: string } | null }): T {
   if (result.error) throw new Error(result.error.message);

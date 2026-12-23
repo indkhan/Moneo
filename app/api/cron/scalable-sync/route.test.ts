@@ -11,8 +11,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.clearAllMocks(); })
 
 it("syncs whatever is not from today in the workspace's timezone, however few hours ago that was", async () => {
   vi.useFakeTimers({ now: new Date("2026-11-08T11:41:00Z"), toFake: ["Date"] });
-  vi.stubEnv("CRON_SECRET", "synthetic-secret");
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://synthetic.supabase.co");
+  vi.stubEnv("CRON_SECRET", "synthetic-secret"); vi.stubEnv("DATABASE_URL", "synthetic");
   const rows = [
     { id: "yesterday", workspace_id: "w", last_synced_at: "2026-11-07T22:59:00Z" },
     { id: "today", workspace_id: "w", last_synced_at: "2026-11-07T23:01:00Z" },

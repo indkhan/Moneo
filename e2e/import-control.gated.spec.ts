@@ -1,13 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { createServerClient } from "@supabase/ssr";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync, unlinkSync } from "node:fs";
 import { hydrateWorkflowArguments } from "@workflow/core/serialization";
 import { createLocalWorld } from "@workflow/world-local";
 import postgres from "postgres";
+import { adminDb, createQaUser, hasTestDatabase, needsTestDatabase, signIn } from "./fixtures";
 
-test.skip(!process.env.SUPABASE_DB_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, "Requires real disposable Supabase authentication, deployed051 and database fixtures");
+test.skip(!hasTestDatabase(), needsTestDatabase);
 
 async function waitForImportWorkflows(workspaceId: string) {
   const world = createLocalWorld({ dataDir: process.env.WORKFLOW_LOCAL_DATA_DIR || ".next/workflow-data" });
@@ -29,26 +28,19 @@ async function waitForImportWorkflows(workspaceId: string) {
 
 test("durable import Stop, Resume, byte deduplication, undo and reimport preserve exact sources", async ({ browser, baseURL }) => {
   test.setTimeout(600_000);
-  const url=process.env.E2E_IMPORT_PROXY_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!, connection=new URL(process.env.SUPABASE_DB_URL!);
-  const project=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split(".")[0];
+  const connection=new URL(process.env.DATABASE_URL!);
   const db=postgres(connection.toString(),{max:1});
-  const admin=createClient(url,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
-  const email=`qa-${randomUUID()}@example.invalid`, password=randomBytes(24).toString("hex");
-  const created=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{qa_test:"import-control"}});
-  expect(created.error).toBeNull();
-  const user=created.data.user!.id;
+  const admin=adminDb();
+  const user=await createQaUser(db,"import-control");
   const [{id:workspace}]=await db`select id from public.workspaces where owner_id=${user}`;
   const recovery=process.env.E2E_IMPORT_BATCH_JOURNAL ?? `.qa/import-control-${user}.json`;
-  mkdirSync(".qa",{recursive:true});writeFileSync(recovery,JSON.stringify({project,user,workspace,qaTest:"import-control"}));
+  mkdirSync(".qa",{recursive:true});writeFileSync(recovery,JSON.stringify({user,workspace,qaTest:"import-control"}));
   const context=await browser.newContext({baseURL});
   try {
     const ready=await db`select to_regprocedure('public.control_import(uuid,text,uuid)') is not null as ready`;
     expect(ready[0].ready,"051 must be deployed; a missing required gate is not a pass").toBe(true);
     await db`insert into public.workspace_settings(workspace_id,timezone,ai_data_scopes) values(${workspace},'Europe/Berlin','{}') on conflict(workspace_id) do update set ai_data_scopes='{}'`;
-    const cookies=new Map<string,string>();
-    const auth=createServerClient(url,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{cookies:{getAll:()=>[...cookies].map(([name,value])=>({name,value})),setAll:values=>values.forEach(({name,value})=>cookies.set(name,value))}});
-    expect((await auth.auth.signInWithPassword({email,password})).error).toBeNull();
-    await context.addCookies([...cookies].map(([name,value])=>({name,value,domain:"localhost",path:"/",sameSite:"Lax" as const})));
+    await signIn(context,user);
     const page=await context.newPage();page.setDefaultTimeout(30_000);
     const controlReady = await context.request.post(`/api/imports/${randomUUID()}/control`, { data: {} });
     expect(controlReady.status()).toBe(400);
@@ -76,7 +68,7 @@ test("durable import Stop, Resume, byte deduplication, undo and reimport preserv
     await page.getByRole("button", { name: /^Import \d+ rows/ }).click();
     const response=await confirmResponse;expect(response.ok()).toBe(true);
     const {importId}=await response.json();expect(importId).toMatch(/^[0-9a-f-]{36}$/);
-    const history=page.getByRole("region",{name:"Import history"}).locator("article").filter({hasText:filename});
+    const history=page.getByRole("region",{name:"Import history"}).locator("article").filter({hasText:"controlled-5000"});
     const counts=async()=>{
       const [row]=await db`select (select count(*)::int from public.source_transactions where import_id=${importId}) as sources,(select count(*)::int from public.transactions where workspace_id=${workspace}) as transactions`;
       return row as {sources:number;transactions:number};
@@ -166,7 +158,7 @@ test("durable import Stop, Resume, byte deduplication, undo and reimport preserv
       for(const table of ["saved_analyses","background_jobs","import_control_events","balance_snapshots","transactions","source_transactions","imports","data_sources","accounts","merchants","categories"])await tx`delete from ${tx("public."+table)} where workspace_id=${workspace}`;
       await tx`delete from public.workspaces where id=${workspace} and owner_id=${user}`;
     });
-    expect((await admin.auth.admin.deleteUser(user)).error).toBeNull();
+    await db`delete from auth.users where id=${user}`;
     expect(await db`select id from public.workspaces where id=${workspace} or owner_id=${user}`).toHaveLength(0);
     expect(await db`select id from auth.users where id=${user}`).toHaveLength(0);
     expect((await admin.storage.from("imports").list(workspace,{limit:1000})).data).toEqual([]);

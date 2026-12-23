@@ -1,16 +1,15 @@
 import { cronRoute } from "@/lib/cron";
-import { serviceClient } from "@/lib/service-db";
+import { serviceDb } from "@/lib/service-db";
 import { dispatchFinancialReview } from "@/lib/finance/start-review";
 import { settingsSchema } from "@/lib/settings";
 import { dueSummaryPeriod } from "@/lib/summary-schedule";
-import { serviceRoleConfig } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 
 export const maxDuration = 60;
 
 export const GET = cronRoute(async () => {
-  const service = serviceRoleConfig();
-  if (!service) return Response.json({ error: "Summary service unavailable" }, { status: 503 });
-  const db = serviceClient(service.url, service.key);
+  if (!hasDatabase()) return Response.json({ error: "Summary service unavailable" }, { status: 503 });
+  const db = serviceDb();
   const { data, error, count } = await db.from("workspace_settings").select("*", { count: "exact" }).neq("summary_cadence", "none").order("workspace_id").limit(500);
   if (error) return Response.json({ error: "Summary preferences unavailable" }, { status: 503 });
   let started = 0, failed = 0, invalid = 0;

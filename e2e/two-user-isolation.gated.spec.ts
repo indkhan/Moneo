@@ -1,20 +1,15 @@
 import { test, expect, type BrowserContext } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { createServerClient } from "@supabase/ssr";
-import { randomUUID, randomBytes } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { existsSync, mkdirSync, writeFileSync, unlinkSync } from "node:fs";
-import { deleteDisposableUser } from "./fixtures";
+import { adminDb, createQaUser, deleteDisposableUser, hasTestDatabase, needsTestDatabase, signIn, userDb } from "./fixtures";
 
-test.skip(!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.SUPABASE_DB_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  "Requires configured Supabase admin/auth/database for disposable real users; no stored auth state or email needed");
+test.skip(!hasTestDatabase(), needsTestDatabase);
 
 test("two real users isolate pages, APIs, files and cancellations; account/view undo and insight preferences persist", async ({ browser }) => {
   test.setTimeout(180_000);
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
-  const project = new URL(url).hostname.split(".")[0];
-  const connection = new URL(process.env.SUPABASE_DB_URL!);
-  const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
+  const connection = new URL(process.env.DATABASE_URL!);
+  const admin = adminDb();
   const db = postgres(connection.toString(), { max: 1 });
   const users: string[] = [], workspaces: string[] = [], contexts: BrowserContext[] = [];
   const runId = randomUUID(), recoveryPath = `.qa/isolation-${runId}.json`;
@@ -25,21 +20,15 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
   try {
     const sessions = [];
     for (let index = 0; index < 2; index++) {
-      const email = `qa-${randomUUID()}@example.invalid`, password = randomBytes(24).toString("hex");
-      const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { qa_test: "two-user-isolation", run_id: runId } });
-      expect(created.error).toBeNull();
-      users.push(created.data.user!.id);
-      const [{ id: workspace }] = await db`select id from public.workspaces where owner_id=${created.data.user!.id}`;
+      const user = await createQaUser(db, "two-user-isolation");
+      users.push(user);
+      const [{ id: workspace }] = await db`select id from public.workspaces where owner_id=${user}`;
       workspaces.push(workspace);
-      writeFileSync(recoveryPath, JSON.stringify({ project, users, workspaces }));
-      const cookies = new Map<string, string>();
-      const auth = createServerClient(url, key, { cookies: { getAll: () => [...cookies].map(([name, value]) => ({ name, value })), setAll: values => { for (const value of values) cookies.set(value.name, value.value); } } });
-      const signedIn = await auth.auth.signInWithPassword({ email, password });
-      expect(signedIn.error).toBeNull();
+      writeFileSync(recoveryPath, JSON.stringify({ users, workspaces }));
       const context = await browser.newContext();
       contexts.push(context);
-      await context.addCookies([...cookies].map(([name, value]) => ({ name, value, domain: "localhost", path: "/", sameSite: "Lax" as const })));
-      sessions.push(auth);
+      await signIn(context, user);
+      sessions.push(userDb(user));
     }
     const [workspace] = workspaces;
     storagePath = `${workspace}/${randomUUID()}.csv`;

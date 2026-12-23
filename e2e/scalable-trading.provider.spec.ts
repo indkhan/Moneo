@@ -2,19 +2,19 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { encryptToken } from "../lib/bank/token-crypto";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
 const MOCK = process.env.SCALABLE_MCP_ORIGIN;
-test.skip(!hasSupabaseEnv() || !state || !MOCK?.startsWith("http://127.0.0.1"), MOCK ? gatedSkipReason() : "Set SCALABLE_MCP_ORIGIN=http://127.0.0.1:3043 for the app and this run");
+test.skip(!hasTestDatabase() || !state || !MOCK?.startsWith("http://127.0.0.1"), MOCK ? gatedSkipReason() : "Set SCALABLE_MCP_ORIGIN=http://127.0.0.1:3043 for the app and this run");
 test.describe.configure({ mode: "serial" });
 
 let mock: ChildProcess, db: postgres.Sql, connection: string;
 test.beforeAll(async () => {
   mock = spawn(process.execPath, ["e2e/mocks/scalable-mcp.mjs"], { stdio: ["ignore", "pipe", "inherit"] });
   await new Promise<void>(resolve => mock.stdout!.once("data", () => resolve()));
-  db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspace }] = await db`select w.id from public.workspaces w join auth.users u on u.id=w.owner_id where u.email=${process.env.E2E_USER_EMAIL!}`;
   connection = crypto.randomUUID();
   const tokens = encryptToken(JSON.stringify({ accessToken: "mock-access", refreshToken: "mock-refresh", expiresAt: Date.now() + 3_600_000 }), connection);

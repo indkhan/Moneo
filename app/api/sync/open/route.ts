@@ -6,7 +6,7 @@ import { serviceDb } from "@/lib/service-db";
 import { startBankSync } from "@/lib/bank/start-sync";
 import { scalableConfigured } from "@/lib/scalable/server";
 import { syncScalable } from "@/lib/scalable/sync";
-import { hasServiceRoleKey, isDesktopPreview } from "@/lib/env";
+import { hasDatabase, isDesktopPreview } from "@/lib/env";
 
 const SCALABLE_EVERY_MS = 15 * 60_000, BANK_EVERY_MS = 60 * 60_000;
 const stamp = (value: string | null | undefined) => value ? Date.parse(value) : 0;
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
   if (scalable.error || banks.error) return NextResponse.json({ error: "Connections are unavailable" }, { status: 503 });
   const syncs: Promise<boolean>[] = [];
   if (scalableConfigured()) for (const row of scalable.data ?? []) if (scalableDue(row)) syncs.push(syncScalable(row.id, workspace.id).then(() => true, () => true));
-  if ((banks.data ?? []).length && hasServiceRoleKey() && await enableBankingConfigured()) for (const row of banks.data ?? [])
+  if ((banks.data ?? []).length && hasDatabase() && await enableBankingConfigured()) for (const row of banks.data ?? [])
     if (bankDue(row)) syncs.push(startBankSync(row.id, workspace.id, psuFrom(request)).then(async run => { if (!run) return false; await run.returnValue; return true; })
       .catch(async () => { await serviceDb().from("bank_connections").update({ last_error: "The bank sync could not start. Moneo tries again by itself." }).eq("id", row.id); return true; }));
   const ran = await Promise.all(syncs);

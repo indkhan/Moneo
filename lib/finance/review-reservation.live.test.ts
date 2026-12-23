@@ -7,7 +7,7 @@ import { defined } from "@/lib/testing";
 
 it.skipIf(process.env.RUN_INVESTIGATION_REQUEST_DB_TESTS !== "1")("elects only one synthesis caller when two database transactions overlap", async () => {
   process.loadEnvFile(".env.qa");
-  const connection = new URL(defined(process.env.SUPABASE_DB_URL));
+  const connection = new URL(defined(process.env.DATABASE_URL));
   const db = postgres(connection.toString(), {max: 2, connection: {application_name: "qa_mne019_reservation_race"}, onnotice: () => {}});
   const nonce = randomUUID(), schema = `qa_reservation_${nonce.replaceAll("-", "")}`, marker = `mne019-reservation:${nonce}`;
   const journal = `.qa/mne019-reservation-${nonce}.json`, job = randomUUID(), workspace = randomUUID();

@@ -1,10 +1,10 @@
 import ExcelJS from "exceljs";
 import { test, expect } from "@playwright/test";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state, gatedSkipReason());
 
 test("a spreadsheet answer cites a cell that opens on its place in the file", async ({ page }) => {
   const workbook = new ExcelJS.Workbook();

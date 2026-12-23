@@ -51,7 +51,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
 beforeEach(() => {
   Object.assign(state, { status: "queued", stage: "queued", cancel_requested: false, runtimeId: "run", writes: [], writeError: null, saveError: null, saves: 0 });
   vi.clearAllMocks();
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid"); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic");
+  vi.stubEnv("DATABASE_URL", "synthetic");
 });
 afterEach(() => vi.unstubAllEnvs());
 

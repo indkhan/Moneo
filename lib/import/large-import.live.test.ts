@@ -8,7 +8,7 @@ const rows = 2500, batch = 250;
 
 it.skipIf(process.env.RUN_LARGE_IMPORT_DB_TESTS !== "1")("keeps per-row work flat while one session imports thousands of rows into tables whose statistics predate the import", async () => {
   process.loadEnvFile(".env.qa");
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const actor = randomUUID();
   try {
     await db`insert into auth.users(id,email,raw_user_meta_data) values(${actor},${`qa-${actor}@example.invalid`},'{"qa_test":"large-import"}')`;

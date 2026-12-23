@@ -1,15 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { Client, StreamableHTTPClientTransport, UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/client";
-import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
-import { randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import postgres from "postgres";
-import { deleteDisposableUser } from "./fixtures";
+import { createQaUser, deleteDisposableUser, hasTestDatabase, needsTestDatabase, signIn as signInAs } from "./fixtures";
 
-test.skip(!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.SUPABASE_DB_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  "Requires the test backend for a disposable user");
+test.skip(!hasTestDatabase(), needsTestDatabase);
 
 function agentSignIn(returnTo: string) {
   let client: Awaited<ReturnType<OAuthClientProvider["clientInformation"]>>, tokens: Awaited<ReturnType<OAuthClientProvider["tokens"]>>, verifier = "", discovery: Awaited<ReturnType<NonNullable<OAuthClientProvider["discoveryState"]>>>;
@@ -29,12 +25,8 @@ function agentSignIn(returnTo: string) {
 
 test("an agent signs in, reads, writes and undoes, and does only what the owner allows from then on", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
-  const { NEXT_PUBLIC_SUPABASE_URL: url = "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key = "", SUPABASE_SERVICE_ROLE_KEY: serviceKey = "", SUPABASE_DB_URL: database = "" } = process.env;
-  const db = postgres(database, { max: 1, onnotice: () => {} });
-  const email = `qa-${randomUUID()}@example.invalid`, password = randomBytes(24).toString("hex");
-  const created = await createClient(url, serviceKey, { auth: { persistSession: false } }).auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { qa_test: "agents" } });
-  const user = created.data.user?.id;
-  if (!user) throw created.error;
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+  const user = await createQaUser(db, "agents");
   const returned = Promise.withResolvers<URLSearchParams>();
   const listener = createServer((request, response) => {
     const { pathname, searchParams } = new URL(request.url ?? "/", "http://localhost");
@@ -45,11 +37,8 @@ test("an agent signs in, reads, writes and undoes, and does only what the owner 
   const context = await browser.newContext({ storageState: undefined, extraHTTPHeaders: { "x-moneo-test": "1" } });
   const signIn = agentSignIn(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/callback`);
   try {
-    const cookies = new Map<string, string>();
-    const session = createServerClient(url, key, { cookies: { getAll: () => [...cookies].map(([name, value]) => ({ name, value })), setAll: values => { for (const { name, value } of values) cookies.set(name, value); } } });
-    expect((await session.auth.signInWithPassword({ email, password })).error).toBeNull();
     await context.clearCookies();
-    await context.addCookies([...cookies].map(([name, value]) => ({ name, value, domain: "localhost", path: "/", sameSite: "Lax" as const })));
+    await signInAs(context, user);
     await db`insert into public.accounts(workspace_id, name, type, currency_code) select id, 'Main', 'checking', 'EUR' from public.workspaces where owner_id = ${user}`;
     const booked = async () => (await db`select t.description from public.transactions t join public.workspaces w on w.id = t.workspace_id where w.owner_id = ${user}`).map(row => row.description);
 

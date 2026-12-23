@@ -8,8 +8,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn() }));
 let rows: { name: string; value_encrypted: string }[] = [];
 beforeEach(() => {
   rows = [];
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://synthetic.invalid");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic");
+  vi.stubEnv("DATABASE_URL", "synthetic");
   vi.stubEnv("BANK_TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
   vi.stubEnv("OPENAI_API_KEY", "");
   vi.stubEnv("OPENROUTER_API_KEY", "");
@@ -40,7 +39,7 @@ it("prefers the stored key and seals it at rest", async () => {
 });
 
 it("uses .env when the database is not set up", async () => {
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+  vi.stubEnv("DATABASE_URL", "");
   vi.stubEnv("OPENROUTER_API_KEY", "sk-or-env");
   expect(await serviceKey("openrouter_api_key")).toBe("sk-or-env");
   await expect(saveServiceKeys({ openrouter_api_key: "x" })).rejects.toThrow("npm run setup");

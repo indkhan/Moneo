@@ -1,23 +1,19 @@
-import { createHmac, randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
+import { ownerDb } from "@/lib/service-db";
 import postgres from "postgres";
 import { expect, it } from "vitest";
-import type { Database } from "@/lib/database";
 import { STOCK } from "./document";
 import { changeStored, listVersions, readStored, restoreVersion, undoStored } from "./store";
 
 const enabled = process.env.RUN_CUSTOMIZE_DB_TESTS === "1";
 
 const signedIn = (user: string) => {
-  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url"), now = Math.floor(Date.now() / 1000);
-  const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: user, role: "authenticated", aud: "authenticated", iat: now, exp: now + 300 })}`;
-  const token = `${unsigned}.${createHmac("sha256", process.env.JWT_SECRET!).update(unsigned).digest("base64url")}`;
-  return createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+  return ownerDb(user);
 };
 
 it.skipIf(!enabled)("saves, undoes and restores one owner's customization, and keeps it from anyone else", { timeout: 30_000 }, async () => {
   process.loadEnvFile(".env.qa");
-  const sql = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const owner = randomUUID(), stranger = randomUUID(), db = signedIn(owner);
   try {
     for (const user of [owner, stranger]) {
