@@ -1,12 +1,12 @@
 "use client";
 
 import { Check, History, Menu, Palette, Plus, Redo2, Undo2, type LucideIcon } from "lucide-react";
-import { useEffect, useEffectEvent } from "react";
 import { cn } from "@/lib/utils";
 import { MakeIt } from "./make-it";
 import { NavEditor } from "./nav-editor";
 import { AddPanel, HistoryPanel, LookPanel, PanelFrame } from "./panels";
 import { useCustomize, type Panel } from "./provider";
+import { useWindowEvent } from "@/lib/use-window-event";
 
 const PANELS: [Panel, string, LucideIcon][] = [["look", "Look", Palette], ["add", "Add", Plus], ["menu", "Menu", Menu], ["history", "History", History]];
 const icon = "grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30 max-lg:size-10";
@@ -14,7 +14,7 @@ const typing = (target: EventTarget | null) => target instanceof HTMLElement && 
 
 export function Editor() {
   const { panel, openPanel, pointed, point, undo, redo, canUndo, canRedo, setEditing } = useCustomize();
-  const onKey = useEffectEvent((event: KeyboardEvent) => {
+  useWindowEvent("keydown", event => {
     if (event.defaultPrevented) return;
     if (event.key === "Escape") {
       if (document.querySelector("dialog:modal")) return;
@@ -22,11 +22,6 @@ export function Editor() {
       if (typing(event.target)) (event.target as HTMLElement).blur(); else if (pointed) point(null); else if (panel) openPanel(null); else setEditing(false);
     } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing(event.target)) { event.preventDefault(); if (event.shiftKey) redo(); else undo(); }
   });
-  useEffect(() => {
-    const listen = (event: KeyboardEvent) => onKey(event);
-    window.addEventListener("keydown", listen);
-    return () => window.removeEventListener("keydown", listen);
-  }, []);
   return <div style={{ viewTransitionName: "customize-dock" }} className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center lg:bottom-6 lg:gap-2 lg:left-59 lg:right-2 lg:[html[data-ai-panel]_&]:right-114">
     {panel === "look" && <PanelFrame title="Look"><LookPanel /></PanelFrame>}
     {panel === "add" && <PanelFrame title="Add"><AddPanel /></PanelFrame>}

@@ -4,6 +4,7 @@ import { buildSourceCoverage, type SourceCoverage } from "./source-coverage";
 import { parseIouName } from "./iou";
 import { formatMoney } from "./format";
 import { absMinor } from "./minor";
+import { checkedDayTime } from "./calendar";
 
 export function decimalRatio(value: string) {
   const match = /^(\d{1,24})(?:\.(\d{1,18}))?$/.exec(value.trim());
@@ -29,9 +30,7 @@ export function wealthAmount(value: string, currency: string) {
   return amount;
 }
 function dateValue(value: string) {
-  const date = new Date(`${value}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new Error("Invalid calendar date");
-  return date;
+  return new Date(checkedDayTime(value));
 }
 export function debtPayments(input: { principalMinor: bigint; annualRate: string; monthlyPaymentMinor: bigint; nextPaymentOn: string }, start: string, days: number) {
   const first = dateValue(input.nextPaymentOn); const from = dateValue(start);

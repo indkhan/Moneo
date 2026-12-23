@@ -183,8 +183,6 @@ Moneo then opens like an app. It never keeps your numbers on the phone: when the
 
 Keep this computer on and awake with Moneo running: on a laptop, stay plugged in and set closing the lid to do nothing. After a restart, start Docker and run `npm start` again. On Windows, `tailscale set --unattended=true` keeps Tailscale connected after a restart. New ChatGPT, Claude, bank and Scalable logins start on this computer, because those services only return to its address. On Linux, first run `sudo tailscale set --operator=$USER`.
 
-How it works, step by step: [docs/phone-access-deep-dive.html](docs/phone-access-deep-dive.html).
-
 ## Good to know
 
 - Moneo only listens on `127.0.0.1`, so other devices on your network can't open it unless you turn on [phone and tablet access](#use-it-from-your-phone-or-tablet-optional).
@@ -205,9 +203,11 @@ Use `npm run dev` instead of build and start. See [AGENTS.md](AGENTS.md) for how
 | `npm test` | Unit tests |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
-| `npm run test:e2e` | Playwright browser tests (see [e2e/README.md](e2e/README.md)) |
+| `npm run test:e2e` | Playwright browser tests |
 
 Browser tests use a separate QA user, never the owner's workspace: `npm run qa:auth` creates it and saves its session, and `--reset` empties its workspace.
+
+The desktop app: `node scripts/desktop/fetch-backend.mjs`, `npm run desktop:build`, then `npm run desktop:dev` to run it or `npm run desktop:dist` for installers. To release, raise the version in `desktop/package.json` on `main`, push the tag `v<version>` and publish the draft the workflow makes.
 
 ## License
 

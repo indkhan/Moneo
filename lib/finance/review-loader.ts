@@ -3,7 +3,7 @@ import { netWorth } from "@/lib/finance/net-worth";
 import { loadNetWorthEvidence, netWorthModel } from "./net-worth-source";
 import type { AiDataScope } from "@/lib/workspace-settings";
 import { loadBalanceEvidence } from "./balances";
-import { calendarDate } from "./calendar";
+import { calendarDate, dayTime, daysBefore } from "./calendar";
 import { buildReviewEvidence, buildPlanningReview, type ReviewTransaction } from "./review";
 import { evaluatePlanForWorkspace } from "./model";
 import { loadRates } from "./rates";
@@ -19,8 +19,8 @@ export type ReviewEvidenceInput = { timezone: string; scopes: readonly AiDataSco
 export async function loadFinancialReviewEvidence(db: ReadonlyDb, workspace: { id: string; display_currency: string; timezone: string }, input: ReviewEvidenceInput, query?: unknown) {
   const balances = await loadBalanceEvidence(db, workspace.id, input.now.toISOString());
   const to = calendarDate(balances.asOf, input.timezone);
-  const from = new Date(Date.parse(`${to}T00:00:00Z`) - 89 * 86400000).toISOString().slice(0, 10);
-  const comparisonFrom = new Date(Date.parse(`${from}T00:00:00Z`) - 90 * 86400000).toISOString().slice(0, 10);
+  const from = daysBefore(to, 89);
+  const comparisonFrom = daysBefore(from, 90);
   async function rows<T>(table: WorkspaceRelation, columns: string, periodFrom?: string): Promise<T[]> {
     const result: T[] = [];
     for (let offset = 0; offset <= 10000; offset += 500) {
@@ -36,7 +36,7 @@ export async function loadFinancialReviewEvidence(db: ReadonlyDb, workspace: { i
   }
   const budgets = input.scopes.includes("planning") ? await rows<Parameters<typeof buildPlanningReview>[0]["budgets"][number]>("spending_plans", "id, category_id, currency_code, limit_minor::text, enabled, rollover, rollover_from, version") : [];
   const historyStart = budgets.flatMap(budget => budget.enabled && budget.rollover && budget.rollover_from &&
-    Date.parse(`${to.slice(0, 7)}-01T00:00:00Z`) - Date.parse(`${budget.rollover_from}T00:00:00Z`) <= 3660 * 86400000 ? [budget.rollover_from] : []).sort()[0];
+    dayTime(`${to.slice(0, 7)}-01`) - dayTime(budget.rollover_from) <= 3660 * 86400000 ? [budget.rollover_from] : []).sort()[0];
   const transactions = await rows<ReviewTransaction & { tags: string[]; event_name: string | null; version: number; description: string }>("effective_transactions", "id, account_id, parent_transaction_id, amount_minor::text, currency_code, status, kind, review_reasons, posted_on, category_id, merchant_id, refund_of_id, person_id, tags, event_name, version, description", historyStart && historyStart < comparisonFrom ? historyStart : comparisonFrom);
   const [categories, merchants] = await Promise.all([rows<{ id: string; name: string }>("categories", "id, name"), rows<{ id: string; name: string }>("merchants", "id, name")]);
   const refunds = [...new Set(transactions.flatMap(row => row.refund_of_id ? [row.refund_of_id] : []))];
@@ -58,7 +58,7 @@ export async function loadFinancialReviewEvidence(db: ReadonlyDb, workspace: { i
   const base = { ...buildReviewEvidence(balances.accounts.filter(account => !account.archived_at), balances.snapshots, current, from, to, { ...balances, timeZone: input.timezone, sourceMetadata }), sourceCoverage };
   const peoplePromise = loadSharedPeopleMovements(db, workspace.id);
   const worth = netWorthModel(await loadNetWorthEvidence(db, { id: workspace.id, timezone: input.timezone }, { balances: Promise.resolve(balances), people: peoplePromise }));
-  const defaultQuery = investigationSchema.parse({ version: 1, period: { from, to }, comparison: { from: comparisonFrom, to: new Date(Date.parse(`${from}T00:00:00Z`) - 86400000).toISOString().slice(0, 10) }, groupBy: ["category", "merchant"] });
+  const defaultQuery = investigationSchema.parse({ version: 1, period: { from, to }, comparison: { from: comparisonFrom, to: daysBefore(from, 1) }, groupBy: ["category", "merchant"] });
   const queryInvestigation = await runInvestigation(query ?? defaultQuery, { supabase: db, workspace }, { canReadImports: input.scopes.includes("imports") });
   const investigation = { ...queryInvestigation, entities: { accounts: balances.accounts.map(a => ({ id: a.id, name: a.name })), categories, merchants } };
   const calculationEvidence = { balances: { accounts: balances.accounts, snapshots: balances.snapshots, ledger: balances.ledger }, transactions, categories, merchants, budgets, sourceMetadata };

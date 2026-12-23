@@ -8,6 +8,7 @@ const desktop = process.env.MONEO_DESKTOP_BUILD === "1";
 const releasedVersion = (JSON.parse(readFileSync(path.join(__dirname, "desktop", "package.json"), "utf8")) as { version: string }).version;
 
 const nextConfig: NextConfig = {
+  agentRules: false,
   env: { MONEO_VERSION: releasedVersion },
   reactStrictMode: true,
   typescript: { ignoreBuildErrors: true },

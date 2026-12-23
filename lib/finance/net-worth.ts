@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ReadonlyDb } from "@/lib/database";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, dayTime, daysBefore } from "@/lib/finance/calendar";
 import type { WealthItem } from "@/lib/finance/wealth";
 import { coveredRows, latestSnapshotFirst, rowAgainstSnapshot, type BalanceSnapshot, type BalanceTransaction } from "@/lib/finance/balances";
 import { transitOn, type TransitWindow } from "@/lib/finance/transit";
@@ -36,7 +36,7 @@ export function monthEnds(today: string, months: number): string[] {
 
 export function dayRange(from: string, to: string): string[] {
   const dates: string[] = [];
-  for (let time = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); time <= end; time += 86400000) dates.push(new Date(time).toISOString().slice(0, 10));
+  for (let time = dayTime(from), end = dayTime(to); time <= end; time += 86400000) dates.push(new Date(time).toISOString().slice(0, 10));
   return dates;
 }
 
@@ -83,7 +83,6 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
     return { id, anchors, firstPosted };
   });
   const hasAccountData = accounts.some(account => account.anchors.length > 0);
-  const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
   return dates.map(date => {
     const point: NetWorthPoint = { date, accounts: new Map(), assets: new Map(), debts: new Map(), transit: new Map(), people: new Map(), known: false, uncertain: [] };
     const counted = new Map<string, bigint>();
@@ -103,7 +102,7 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
         counted.set(account.id, amount);
         continue;
       }
-      if (!account.firstPosted || date < dayBefore(account.firstPosted)) continue;
+      if (!account.firstPosted || date < daysBefore(account.firstPosted, 1)) continue;
       const next = [...account.anchors].reverse().find(item => item.boundary > date);
       if (!next) continue;
       let amount = next.amount;

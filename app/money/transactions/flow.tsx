@@ -7,6 +7,7 @@ import { MissingRates } from "../../plan/currency/missing-rates";
 import type { ParsedTransactionParams } from "./filters";
 import { monthlyFlow } from "./monthly-flow";
 import { ledgerTable, scopeLedger } from "./scope";
+import { dayTime } from "@/lib/finance/calendar";
 
 type FlowRow = { posted_on: string; amount_minor: string; currency_code: string };
 
@@ -24,8 +25,8 @@ export async function LedgerFlow({ db, workspaceId, filters, today, currency, lo
   const foreign = rows.some(row => row.currency_code !== currency);
   const book = rateBook(foreign ? await loadRates(db, workspaceId, currency, { from: first.posted_on, to: last.posted_on }) : [], currency);
   const flow = monthlyFlow(rows, { today, from: filters.from, to: filters.to, book });
-  const name = (month: string, style: "short" | "long") => new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale, { month: style, ...(style === "long" ? { year: "numeric" } : {}), timeZone: "UTC" });
-  const day = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const name = (month: string, style: "short" | "long") => new Date(dayTime(`${month}-01`)).toLocaleDateString(locale, { month: style, ...(style === "long" ? { year: "numeric" } : {}), timeZone: "UTC" });
+  const day = (date: string) => new Date(dayTime(date)).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const period = flow.selected ? name(flow.selected, "long") : filters.from || filters.to ? [filters.from && day(filters.from), filters.to && day(filters.to)].filter(Boolean).join(" – ") : "Last 12 months";
   return <div>
     <MonthBars currency={currency} locale={locale} totals={{ in: flow.totals.in, out: flow.totals.out, name: period }} months={flow.months.map(month => ({

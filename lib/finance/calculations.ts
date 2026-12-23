@@ -1,3 +1,5 @@
+import { checkedDayTime } from "./calendar";
+
 export type Balance = { amountMinor: bigint | null; currencyCode: string };
 
 export function netWorth(balances: Balance[], currencyCode: string): bigint | null {
@@ -80,13 +82,6 @@ type ForecastResult =
   | { status: "unavailable"; missingInputs: string[] }
   | { status: "available"; opening: ForecastOpening; days: ForecastDay[] };
 
-function parseDate(date: string): number {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Invalid date: ${date}`);
-  const timestamp = Date.parse(`${date}T00:00:00Z`);
-  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) throw new Error(`Invalid date: ${date}`);
-  return timestamp;
-}
-
 function openingBalance(account: ForecastAccount): bigint {
   if (account.availableMinor != null) return account.availableMinor;
   if (account.balanceMinor === null) throw new Error(`Missing balance: ${account.id}`);
@@ -94,13 +89,13 @@ function openingBalance(account: ForecastAccount): bigint {
 }
 
 export function forecastDaily(input: ForecastInput): ForecastResult {
-  const start = parseDate(input.startDate);
+  const start = checkedDayTime(input.startDate);
   if (!Number.isSafeInteger(input.horizonDays) || input.horizonDays < 1 || input.horizonDays > 3660) throw new Error("Invalid forecast horizon");
   const ids = new Set(input.accounts.map(account => account.id));
   if (ids.size !== input.accounts.length) throw new Error("Duplicate account ID");
   const events = [...input.events, ...(input.scenarioEvents ?? [])];
   for (const event of events) {
-    parseDate(event.date);
+    checkedDayTime(event.date);
     if (!ids.has(event.accountId)) throw new Error(`Unknown account: ${event.accountId}`);
   }
   const missingInputs = [...(input.missingInputs ?? [])];
@@ -197,7 +192,7 @@ export function accountLiquidity(input: ForecastInput) {
 }
 
 export function internalFundingEvents(input: { date: string; fromAccountId: string; toAccountId: string; amountMinor: bigint }): ForecastEvent[] {
-  parseDate(input.date);
+  checkedDayTime(input.date);
   if (!input.fromAccountId || !input.toAccountId || input.fromAccountId === input.toAccountId || input.amountMinor <= 0n)
     throw new Error("Invalid internal funding");
   return [
@@ -207,10 +202,10 @@ export function internalFundingEvents(input: { date: string; fromAccountId: stri
 }
 
 export function withInternalFunding(input: ForecastInput, funding: { date: string; currencyCode: string; fromAccountId: string; toAccountId: string; amountMinor: bigint }[]): ForecastInput {
-  const end = parseDate(input.startDate) + input.horizonDays * 86400000;
+  const end = checkedDayTime(input.startDate) + input.horizonDays * 86400000;
   const events = funding.flatMap(item => {
     if (item.currencyCode !== input.currencyCode) throw new Error("Funding currency must match forecast currency; convert explicitly first");
-    if (parseDate(item.date) < parseDate(input.startDate) || parseDate(item.date) >= end) throw new Error("Funding date outside forecast horizon");
+    if (checkedDayTime(item.date) < checkedDayTime(input.startDate) || checkedDayTime(item.date) >= end) throw new Error("Funding date outside forecast horizon");
     if (!input.accounts.some(account => account.id === item.fromAccountId) || !input.accounts.some(account => account.id === item.toAccountId)) throw new Error("Unknown funding account");
     return internalFundingEvents(item);
   });

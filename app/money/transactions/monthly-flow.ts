@@ -1,16 +1,17 @@
 import type { RateBook } from "@/lib/finance/fx";
+import { dayTime } from "@/lib/finance/calendar";
 
 type FlowRow = { posted_on: string; amount_minor: string; currency_code: string };
 type Sums = { in: bigint; out: bigint };
 const MONTHS = 12;
 
 const monthsBefore = (month: string, count: number) => {
-  const date = new Date(`${month}-01T00:00:00Z`);
+  const date = new Date(dayTime(`${month}-01`));
   date.setUTCMonth(date.getUTCMonth() - count);
   return date.toISOString().slice(0, 7);
 };
 const lastDay = (month: string) => {
-  const date = new Date(`${month}-01T00:00:00Z`);
+  const date = new Date(dayTime(`${month}-01`));
   date.setUTCMonth(date.getUTCMonth() + 1, 0);
   return date.toISOString().slice(0, 10);
 };

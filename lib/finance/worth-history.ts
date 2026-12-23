@@ -1,10 +1,11 @@
 import type { RateBook } from "./fx";
 import type { NetWorthPoint } from "./net-worth";
+import { dayTime } from "./calendar";
 
 export type WorthDay = { date: string; cash: string; invested: string; people: string; things: string; debts: string; uncertain?: string };
 
 export function worthDates(earliest: string, today: string, dailyDays = 366) {
-  const day = 86400000, end = Date.parse(`${today}T00:00:00Z`), start = Math.min(Date.parse(`${earliest}T00:00:00Z`), end), dates: string[] = [];
+  const day = 86400000, end = dayTime(today), start = Math.min(dayTime(earliest), end), dates: string[] = [];
   for (let time = end; time >= start; time -= time > end - dailyDays * day ? day : 7 * day) dates.push(new Date(time).toISOString().slice(0, 10));
   return dates.reverse();
 }

@@ -5,6 +5,7 @@ import { formatMoney } from "./format";
 import { buildReviewInvestigation, type ReviewTransaction } from "./review";
 import { minorDigits } from "./fx";
 import { buildSourceCoverage, sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";
+import { daysAfter, daysBefore } from "./calendar";
 
 export const insightPreferencesSchema = z.object({ important_only: z.boolean().default(true),
   minimum_change_minor: z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value) <= 9223372036854775807n).default("2000"), currency_code: z.string().refine(value => { try { minorDigits(value); return true; } catch { return false; } }).default("EUR"),
@@ -74,7 +75,7 @@ export function buildInsights(input: InsightInput, preferences: InsightPreferenc
       `${money(spent, budget.currency)} spent against ${money(allowance, budget.currency)} allowance in ${input.today.slice(0, 7)}, including supported rollover.`, "/plan/spending");
   }
   const reviewed = (input.canonicalTransactions ?? input.transactions).filter(row => row.status === "posted" && row.kind === "ordinary" && !row.person_id && !row.review_reasons?.length && BigInt(row.amount_minor) < 0n && row.posted_on <= input.today);
-  for (const row of reviewed.filter(row => row.posted_on >= new Date(Date.parse(`${input.today}T00:00:00Z`) - 6 * 86400000).toISOString().slice(0, 10))) {
+  for (const row of reviewed.filter(row => row.posted_on >= daysBefore(input.today, 6))) {
     const peers = reviewed.filter(peer => peer.id !== row.id && peer.account_id === row.account_id && peer.currency_code === row.currency_code && peer.posted_on < row.posted_on).map(peer => -BigInt(peer.amount_minor)).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
     if (peers.length < 10 || row.currency_code !== preferences.currency_code) continue;
     const lowMiddle = peers[Math.floor((peers.length - 1) / 2)], highMiddle = peers[Math.floor(peers.length / 2)];
@@ -86,7 +87,7 @@ export function buildInsights(input: InsightInput, preferences: InsightPreferenc
       `${money(amount, row.currency_code)} on ${row.posted_on}, compared with a median of ${money(median, row.currency_code)} across ${peers.length} earlier reviewed expenses in this account, rounded half up to the nearest minor unit. This comparison does not establish fraud or a cause.`, `/money/transactions?transaction=${row.parent_transaction_id ?? row.id}`);
   }
   for (const series of input.recurring.filter(series => series.evidence_invalidated)) add("recurring_changes", series.id, series.evidence ?? "invalidated", `${series.label} source evidence changed`, "Review the recurring payment evidence before relying on its inferred obligation. Intentional user assumptions are preserved.", "/money/recurring");
-  const lookahead = new Date(Date.parse(`${input.today}T00:00:00Z`) + preferences.upcoming_days * 86400000).toISOString().slice(0, 10);
+  const lookahead = daysAfter(input.today, preferences.upcoming_days);
   for (const obligation of input.obligations.filter(row => row.date >= input.today && row.date <= lookahead && BigInt(row.amountMinor) < 0n)) add("upcoming_obligations", obligation.id, [obligation.date, obligation.amountMinor, obligation.currency], `${obligation.name} is upcoming`, `${money(obligation.amountMinor, obligation.currency)} confirmed in the forecast for ${obligation.date}. Future amounts remain assumptions until posted.`, "/plan");
   if (input.available && BigInt(input.available.amountMinor) < 0n) add("cash_shortfall", "forecast", [input.available.amountMinor, input.available.limitingDate, input.currency], "Forecast cash shortfall", `${money(input.available.amountMinor, input.currency)} at the conservative limiting date ${input.available.limitingDate}. Review confirmed obligations, holds and protected funds.`, "/plan");
   for (const short of input.accountShortfalls ?? []) {

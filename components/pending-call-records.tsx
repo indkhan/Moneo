@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { CALL_RECORD_EVENT, flushQueue, indexedDbStore, postCallRecord, type CallRecordEventDetail } from "@/lib/ai/voice-record-queue";
 import { useTimeout } from "@/lib/use-timeout";
+import { useAppEvent, useWindowEvent } from "@/lib/use-window-event";
 
 const RETRY_MS = 30_000, MAX_RETRIES = 5, SAVED_SHOW_MS = 8_000;
 
@@ -28,18 +29,12 @@ export function PendingCallRecords({ workspaceId }: { workspaceId: string }) {
     } finally { flushing.current = false; }
   }, [workspaceId]);
 
-  useEffect(() => {
-    void flush();
-    const onOnline = () => { setRetries(0); void flush(); };
-    const onRecord = (event: Event) => {
-      const detail = (event as CustomEvent<CallRecordEventDetail>).detail;
-      if (detail.kind === "queued") setPending(current => current + 1);
-      else setFailures(current => [...current, detail.message]);
-    };
-    window.addEventListener("online", onOnline);
-    window.addEventListener(CALL_RECORD_EVENT, onRecord);
-    return () => { window.removeEventListener("online", onOnline); window.removeEventListener(CALL_RECORD_EVENT, onRecord); };
-  }, [flush]);
+  useEffect(() => { void flush(); }, [flush]);
+  useWindowEvent("online", () => { setRetries(0); void flush(); });
+  useAppEvent<CallRecordEventDetail>(CALL_RECORD_EVENT, detail => {
+    if (detail.kind === "queued") setPending(current => current + 1);
+    else setFailures(current => [...current, detail.message]);
+  });
 
   useTimeout(() => void flush(), pending > 0 && retries > 0 && retries <= MAX_RETRIES ? RETRY_MS : null, retries);
   useTimeout(() => setSaved(false), saved ? SAVED_SHOW_MS : null);

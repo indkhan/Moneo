@@ -1,8 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { requireWorkspace } from "@/lib/auth";
+import { categoryByName } from "@/lib/category-by-name";
 import { bulkEditTransactions, quickEditTransaction } from "./actions";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
+vi.mock("@/lib/category-by-name", () => ({ categoryByName: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn(() => { throw new Error("redirect"); }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
@@ -33,11 +35,11 @@ it("writes nothing when nothing changed and rejects invented merchants", async (
 });
 
 it("bulk category with a new name creates it, then applies its id", async () => {
-  const upsert = vi.fn(() => ({ select: () => ({ single: async () => ({ data: { id: id(7) }, error: null }) }) }));
-  vi.mocked(requireWorkspace).mockResolvedValue({ supabase: { rpc, from: () => ({ upsert }) }, workspace: { id: id(8) } } as never);
+  vi.mocked(requireWorkspace).mockResolvedValue({ supabase: { rpc }, workspace: { id: id(8) } } as never);
+  vi.mocked(categoryByName).mockResolvedValue({ id: id(7), name: "Pets" });
   const data = new FormData();
   for (const [key, value] of Object.entries({ rows: JSON.stringify([{ id: id(1), version: 3 }]), requestId: id(2), confirmed: "true", mode: "category", value: "", newCategory: " Pets ", query: "" })) data.set(key, value);
   await expect(bulkEditTransactions(data)).rejects.toThrow("redirect");
-  expect(upsert).toHaveBeenCalledWith({ workspace_id: id(8), name: "Pets" }, { onConflict: "workspace_id,name" });
+  expect(categoryByName).toHaveBeenCalledWith({ rpc }, id(8), "Pets");
   expect(rpc).toHaveBeenCalledWith("bulk_edit_transactions", { p_rows: [{ id: id(1), version: 3 }], p_patch: { category_id: id(7) }, p_request_id: id(2) });
 });

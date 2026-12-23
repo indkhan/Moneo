@@ -1,10 +1,12 @@
+import { dayTime } from "@/lib/finance/calendar";
+
 export type UsageBar = { label: string; input: number; output: number };
 
 const HEIGHT = 140;
 
 export function UsagePlot({ bars, locale }: { bars: UsageBar[]; locale: string }) {
   const number = new Intl.NumberFormat(locale), most = Math.max(1, ...bars.map(bar => bar.input + bar.output));
-  const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }), name = (label: string) => day.format(new Date(`${label}T00:00:00Z`));
+  const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }), name = (label: string) => day.format(new Date(dayTime(label)));
   const first = bars[0], last = bars.at(-1);
   return <figure>
     <div role="img" aria-label={`Tokens per day. ${bars.map(bar => `${name(bar.label)}: ${number.format(bar.input + bar.output)}`).join("; ")}`} className="flex items-end gap-px" style={{ height: HEIGHT }}>

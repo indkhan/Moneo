@@ -1,4 +1,5 @@
 import type { ParsedTransactionParams } from "./filters";
+import { containingText } from "@/lib/like-pattern";
 
 interface Filterable<Q> {
   eq(column: string, value: string): Q;
@@ -16,7 +17,7 @@ export const ledgerTable = (filters: ParsedTransactionParams): "transactions" =>
 
 export function scopeLedger<Q extends Filterable<Q>>(query: Q, filters: ParsedTransactionParams): Q {
   let q = query;
-  if (filters.q) q = q.ilike("description", `%${filters.q.replace(/[%_]/g, "\\$&")}%`);
+  if (filters.q) q = q.ilike("description", containingText(filters.q));
   if (filters.tag) q = q.contains("tags", `{"${filters.tag.replace(/["\\]/g, "\\$&")}"}`);
   if (filters.eventName) q = q.eq("event_name", filters.eventName);
   if (filters.from) q = q.gte("posted_on", filters.from);

@@ -2,12 +2,13 @@
 
 import { ArrowUp, Square, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useChatRequest } from "@/lib/ai/use-chat-request";
 import type { Customization } from "@/lib/customize/document";
 import { CUSTOMIZE_TOOL } from "@/lib/customize/event";
 import { cn } from "@/lib/utils";
 import { useCustomize } from "./provider";
+import { useAppEvent } from "@/lib/use-window-event";
 
 const MAKE_EVENT = "moneo-make-it";
 const IDEAS = ["Darker and warmer", "Bigger numbers", "Square corners, tighter spacing", "A page for my next trip"];
@@ -40,12 +41,7 @@ export function MakeIt() {
     if (failed) setText(message);
     if (answer || failed || changed) setOutcome({ text: failed || plain(answer?.answer ?? "") || "Done", ...changed && { before }, ...failed && { failed: message }, ...answer && { conversation: id } });
   };
-  const asked = useEffectEvent((wish: string) => { void run(wish); });
-  useEffect(() => {
-    const listen = (event: Event) => asked((event as CustomEvent<string>).detail);
-    window.addEventListener(MAKE_EVENT, listen);
-    return () => window.removeEventListener(MAKE_EVENT, listen);
-  }, []);
+  useAppEvent<string>(MAKE_EVENT, wish => { void run(wish); });
   const shown = outcome && (outcome.failed || !outcome.before || settled === customization) ? outcome : null;
   const ideas = pointed ? IDEAS_HERE : IDEAS;
   return <form onSubmit={event => { event.preventDefault(); void run(text); }} className="group/make relative flex min-w-0 flex-1 items-center gap-1.5 rounded-lg bg-muted pl-2 pr-1 focus-within:ring-2 focus-within:ring-brand max-lg:order-1 max-lg:mb-1 max-lg:basis-full lg:mx-1">

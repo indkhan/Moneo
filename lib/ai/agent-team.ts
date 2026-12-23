@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AiDataScope } from "@/lib/settings";
 import { formatMoney } from "@/lib/finance/format";
-import { daysBefore } from "@/lib/finance/calendar";
+import { dayTime, daysBefore } from "@/lib/finance/calendar";
 import { minorDigits } from "@/lib/finance/fx";
 import { recurringCadences } from "@/lib/finance/cadences";
 import { absMinor } from "@/lib/finance/minor";
@@ -130,7 +130,7 @@ export function anomalyFindings(rows: LedgerRow[], today: string, locale?: strin
 }
 
 export function budgetProposals(rows: LedgerRow[], categories: Map<string, string>, existing: { categoryId: string; currencyCode: string }[], today: string, locale?: string): Proposal<"budget">[] {
-  const month = (offset: number) => { const date = new Date(`${today.slice(0, 7)}-01T00:00:00Z`); date.setUTCMonth(date.getUTCMonth() - offset); return date.toISOString().slice(0, 7); };
+  const month = (offset: number) => { const date = new Date(dayTime(`${today.slice(0, 7)}-01`)); date.setUTCMonth(date.getUTCMonth() - offset); return date.toISOString().slice(0, 7); };
   const months = [3, 2, 1].map(month);
   const totals = new Map<string, bigint[]>();
   for (const row of rows) {

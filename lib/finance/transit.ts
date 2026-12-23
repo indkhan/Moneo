@@ -1,4 +1,5 @@
 import { absMinor } from "./minor";
+import { daysBetween } from "./calendar";
 
 const TRANSIT_MATCH_DAYS = 3;
 const FOREVER = "9999-12-31";
@@ -8,7 +9,6 @@ export type BankLeg = { id: string; accountId: string; amountMinor: bigint; curr
 export type TransitWindow = { from: string; to: string; amountMinor: bigint; currencyCode: string; kind: "returned" | "matched" | "linked"; broker: boolean; accounts: string[]; key: string };
 export type UnresolvedTransfer = { key: string; side: "broker" | "bank"; date: string; amountMinor: bigint; currencyCode: string; reason: "missing" | "ambiguous"; label: string };
 
-const gap = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000;
 const settled = (transfer: BrokerTransfer) => transfer.status === "SETTLED" && !transfer.is_cancellation;
 
 function window(first: { date: string; signed: bigint }, second: { date: string }, amount: bigint, rest: Omit<TransitWindow, "from" | "to" | "amountMinor">): TransitWindow | null {
@@ -45,7 +45,7 @@ export function matchTransfers({ transfers, legs, firstReal, reads, complete, co
 
   const open = live.filter(transfer => !returned.has(transfer.provider_id));
   const reference = (leg: BankLeg, transfer: BrokerTransfer) => { const note = transfer.description?.replace(/\s+/g, " ").trim().toLowerCase(); return !!note && note.length >= 8 && !!leg.text && leg.text.replace(/\s+/g, " ").toLowerCase().includes(note); };
-  const fits = (leg: BankLeg, transfer: BrokerTransfer) => leg.amountMinor === -BigInt(transfer.amount_minor) && leg.currencyCode === transfer.currency_code && gap(leg.postedOn, transfer.on_date) <= TRANSIT_MATCH_DAYS && (leg.provesBroker || reference(leg, transfer));
+  const fits = (leg: BankLeg, transfer: BrokerTransfer) => leg.amountMinor === -BigInt(transfer.amount_minor) && leg.currencyCode === transfer.currency_code && daysBetween(leg.postedOn, transfer.on_date) <= TRANSIT_MATCH_DAYS && (leg.provesBroker || reference(leg, transfer));
   const unlinked = legs.filter(leg => !leg.transferId);
   const paired = new Set<string>(), seenBroker = new Set<string>();
   const legsFor = (transfer: BrokerTransfer) => unlinked.filter(leg => fits(leg, transfer));
@@ -60,7 +60,7 @@ export function matchTransfers({ transfers, legs, firstReal, reads, complete, co
   }
 
   for (const transfer of open) {
-    if (seenBroker.has(transfer.provider_id) || (coveredFrom && gap(transfer.on_date, coveredFrom) > TRANSIT_MATCH_DAYS && transfer.on_date < coveredFrom)) continue;
+    if (seenBroker.has(transfer.provider_id) || (coveredFrom && daysBetween(transfer.on_date, coveredFrom) > TRANSIT_MATCH_DAYS && transfer.on_date < coveredFrom)) continue;
     unresolved.push({ key: `broker:${transfer.provider_id}`, side: "broker", date: transfer.on_date, amountMinor: BigInt(transfer.amount_minor), currencyCode: transfer.currency_code, reason: ambiguous(transfer) ? "ambiguous" : "missing",
       label: `Scalable ${transfer.type === "DEPOSIT" ? "deposit" : "withdrawal"}` });
   }

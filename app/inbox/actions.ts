@@ -10,6 +10,7 @@ const groupsStayUnsuggestedWhenHistoryIsUnavailable = () => null;
 const failedGroupKeepsPriorVersions = () => undefined;
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { logError } from "@/lib/log";
+import { categoryByName } from "@/lib/category-by-name";
 
 const PAGE = 1000;
 const SUGGESTION_BATCH = 50;
@@ -91,7 +92,7 @@ export async function categorizeGroups(inputs: z.input<typeof groupInput>[], rem
       let categoryId = group.categoryId;
       if (!categoryId) {
         const key = group.newCategory!.toLocaleLowerCase("en");
-        const existing = created.get(key) ?? await createCategory(context, group.newCategory!);
+        const existing = created.get(key) ?? await categoryByName(context.supabase, context.workspace.id, group.newCategory!);
         if (!created.has(key)) { created.set(key, existing); categories.push(existing); }
         categoryId = existing.id;
       }
@@ -108,14 +109,6 @@ export async function categorizeGroups(inputs: z.input<typeof groupInput>[], rem
     error = cause instanceof z.ZodError || !(cause instanceof Error) ? "Could not categorize these transactions. Reload and try again." : cause.message;
   }
   return { applied, rows, categories, error };
-}
-
-async function createCategory({ supabase, workspace }: Awaited<ReturnType<typeof requireWorkspace>>, name: string) {
-  const existing = await supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).ilike("name", name).limit(1).maybeSingle();
-  if (!existing.error && existing.data) return { id: existing.data.id as string, name: existing.data.name as string };
-  const { data, error } = await supabase.from("categories").upsert({ workspace_id: workspace.id, name }, { onConflict: "workspace_id,name" }).select("id, name").single();
-  if (error) throw new Error(error.message);
-  return { id: data.id as string, name: (data.name as string | undefined) ?? name };
 }
 
 async function currentVersions({ supabase, workspace }: Awaited<ReturnType<typeof requireWorkspace>>, rows: { id: string }[]) {

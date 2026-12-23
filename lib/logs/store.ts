@@ -5,6 +5,7 @@ import { readSettings } from "@/lib/workspace-settings";
 import { LOG_AREAS, LOG_AUDIO_BUCKET, LOG_LEVELS } from "./options";
 import type { LogEntryView } from "./redact";
 import { logCutoff } from "./retention";
+import { containingText } from "@/lib/like-pattern";
 
 export const LOG_PAGE = 100;
 export const LOG_REPORT_LIMIT = 2000;
@@ -21,7 +22,6 @@ export const logFilterSchema = z.object({
 export type LogFilter = z.infer<typeof logFilterSchema>;
 
 const COLUMNS = "id, created_at, level, area, event, message, details, conversation_id, usage_id, agent_run_id, job_id, audio_path";
-const likePattern = (text: string) => `%${text.replace(/[\\%_]/g, character => `\\${character}`)}%`;
 
 export async function listLogs(db: Db, workspaceId: string, filter: LogFilter, now: Date, limit = LOG_PAGE): Promise<LogEntryView[]> {
   let query = db.from("app_logs").select(COLUMNS).eq("workspace_id", workspaceId);
@@ -30,7 +30,7 @@ export async function listLogs(db: Db, workspaceId: string, filter: LogFilter, n
   const span = LOG_WINDOWS[filter.window];
   if (span !== null) query = query.gte("created_at", new Date(now.getTime() - span).toISOString());
   if (filter.before) query = query.lt("created_at", filter.before);
-  if (filter.q) query = query.or(`message.ilike.${JSON.stringify(likePattern(filter.q))},event.ilike.${JSON.stringify(likePattern(filter.q))}`);
+  if (filter.q) query = query.or(`message.ilike.${JSON.stringify(containingText(filter.q))},event.ilike.${JSON.stringify(containingText(filter.q))}`);
   const { data, error } = await query.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit);
   if (error) throw new Error(`Logs could not be read: ${error.message}`);
   return data as LogEntryView[];

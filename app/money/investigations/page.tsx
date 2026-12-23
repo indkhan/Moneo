@@ -3,7 +3,7 @@ import { awaitedLater } from "@/lib/awaited-later";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireWorkspace } from "@/lib/auth";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, dayTime, daysBefore } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
 import { loadInvestigationEntities, runInvestigation } from "@/lib/finance/investigation-reader";
 import type { InvestigationSpec } from "@/lib/finance/investigation";
@@ -28,11 +28,11 @@ const DIMENSIONS: Record<string, string> = { account: "Account", category: "Cate
 const CLASSIFICATIONS: Record<string, string> = { resolved: "Reviewed only", all: "Everything", unresolved: "Needs review only" };
 
 function shift(date: string, months: number) {
-  const value = new Date(`${date}T00:00:00Z`);
+  const value = new Date(dayTime(date));
   value.setUTCMonth(value.getUTCMonth() + months);
   return value.toISOString().slice(0, 10);
 }
-const endOfMonth = (date: string) => new Date(Date.parse(`${shift(`${date.slice(0, 7)}-01`, 1)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const endOfMonth = (date: string) => daysBefore(shift(`${date.slice(0, 7)}-01`, 1), 1);
 
 const sameDay = (date: string, months: number) => { const last = endOfMonth(shift(`${date.slice(0, 7)}-01`, months)); return `${last.slice(0, 8)}${date.slice(8) > last.slice(8) ? last.slice(8) : date.slice(8)}`; };
 

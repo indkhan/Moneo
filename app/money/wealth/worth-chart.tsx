@@ -7,6 +7,7 @@ import { displayFormat } from "@/lib/display-format";
 import { formatWholeMoney } from "@/lib/finance/format";
 import { worthOf, type WorthDay } from "@/lib/finance/worth-history";
 import { cn } from "@/lib/utils";
+import { dayTime } from "@/lib/finance/calendar";
 
 type Part = "cash" | "invested" | "people" | "things" | "debts";
 const HEIGHT = 260, DAY = 86400000;
@@ -14,7 +15,6 @@ const RANGES = [["1M", 31], ["3M", 92], ["1Y", 366], ["All", Infinity]] as const
 const HUES: Record<Part, string> = { cash: "phone", invested: "invest", people: "loan", things: "coffee", debts: "health" };
 const NAMES: Record<Part, string> = { cash: "Cash", invested: "Investments", people: "People", things: "Things", debts: "Debts" };
 const PARTS = ["cash", "invested", "people", "things", "debts"] as const;
-const time = (date: string) => Date.parse(`${date}T00:00:00Z`);
 
 export function WorthChart({ days, currency, locale, moves }: { days: WorthDay[]; currency: string; locale: string; moves: { label: string; minor: string }[] }) {
   const [range, setRange] = useState<number>(366), [active, setActive] = useState<number | null>(null);
@@ -23,17 +23,17 @@ export function WorthChart({ days, currency, locale, moves }: { days: WorthDay[]
   const today = days.at(-1);
 
   const chart = useMemo(() => {
-    const last = days.at(-1), from = last ? time(last.date) - range * DAY : 0, shown = days.filter(day => time(day.date) >= from);
+    const last = days.at(-1), from = last ? dayTime(last.date) - range * DAY : 0, shown = days.filter(day => dayTime(day.date) >= from);
     const first = shown[0];
     if (!first || !last || shown.length < 2) return null;
-    const start = time(first.date), end = time(last.date), used = PARTS.filter(part => shown.some(day => day[part] !== "0"));
+    const start = dayTime(first.date), end = dayTime(last.date), used = PARTS.filter(part => shown.some(day => day[part] !== "0"));
     const bands = used.map(part => ({ part, edges: shown.map(day => {
       const value = Number(day[part]), sign = Math.sign(value);
       const under = used.slice(0, used.indexOf(part)).reduce((sum, other) => { const minor = Number(day[other]); return Math.sign(minor) === sign ? sum + minor : sum; }, 0);
       return [under, under + value] as const;
     }) }));
     const values = bands.flatMap(band => band.edges.flat()), low = Math.min(0, ...values) * 1.08, high = Math.max(1, ...values) * 1.1;
-    const x = (date: string) => ((time(date) - start) / (end - start)) * 100, y = (minor: number) => HEIGHT - ((minor - low) / (high - low)) * HEIGHT;
+    const x = (date: string) => ((dayTime(date) - start) / (end - start)) * 100, y = (minor: number) => HEIGHT - ((minor - low) / (high - low)) * HEIGHT;
     const at = (index: number, minor: number) => `${x(shown[index]?.date ?? first.date).toFixed(3)},${y(minor).toFixed(2)}`;
     return { shown, start, end, x, y, ticks: niceTicks(low, high), line: shown.map((day, index) => at(index, Number(worthOf(day)))).join(" "),
       areas: bands.map(({ part, edges }) => ({ part, points: [...edges.map(([, top], index) => at(index, top)), ...edges.map(([base], index) => at(index, base)).reverse()].join(" ") })) };
@@ -45,7 +45,7 @@ export function WorthChart({ days, currency, locale, moves }: { days: WorthDay[]
   const pick = (clientX: number, box: DOMRect) => {
     if (!chart) return;
     const at = chart.start + ((clientX - box.left) / box.width) * (chart.end - chart.start);
-    setActive(chart.shown.reduce((best, item, index) => Math.abs(time(item.date) - at) < Math.abs(time(chart.shown[best]?.date ?? item.date) - at) ? index : best, 0));
+    setActive(chart.shown.reduce((best, item, index) => Math.abs(dayTime(item.date) - at) < Math.abs(dayTime(chart.shown[best]?.date ?? item.date) - at) ? index : best, 0));
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;

@@ -11,10 +11,11 @@ import { aiScopeGuard } from "@/lib/settings";
 import { readEvidenceView } from "@/lib/finance/evidence-view";
 import { formatMoney } from "@/lib/finance/format";
 import { financialMetricHref, financialQualificationText } from "@/lib/finance/evidence-receipts";
+import { dayTime } from "@/lib/finance/calendar";
 
 export const metadata = { title: "Evidence" };
 
-const day = (value: string, locale?: string) => { const date = new Date(`${value.slice(0, 10)}T00:00:00Z`); return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(locale, { timeZone: "UTC", dateStyle: "medium" }); };
+const day = (value: string, locale?: string) => { const date = new Date(dayTime(value.slice(0, 10))); return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(locale, { timeZone: "UTC", dateStyle: "medium" }); };
 function recordSummary(record: unknown, locale?: string) {
   if (!record || typeof record !== "object") return "";
   const fields = record as Record<string, unknown>;

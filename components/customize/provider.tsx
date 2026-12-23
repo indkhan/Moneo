@@ -10,6 +10,7 @@ import { ownPageHref, STOCK_STATE, type Customization, type CustomizeState } fro
 import { CUSTOMIZED_EVENT } from "@/lib/customize/event";
 import type { Change } from "@/lib/customize/patch";
 import { useDelay } from "@/lib/use-timeout";
+import { useAppEvent, useWindowEvent } from "@/lib/use-window-event";
 
 export type Panel = "look" | "add" | "menu" | "history";
 export type Pointed = { page: string; section: string; label: string };
@@ -163,13 +164,8 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
     if (!hushed.current) say(summary, undo);
     if (made && !window.location.pathname.startsWith("/ai")) router.push(ownPageHref(made.id));
   }, [adopt, flush, router, say, undo]);
-  useEffect(() => {
-    const onChange = () => { void sync().catch(keepsTheAppAsItIsUntilTheNextChange); };
-    const onHide = () => { if (document.hidden) flush(); };
-    window.addEventListener(CUSTOMIZED_EVENT, onChange);
-    document.addEventListener("visibilitychange", onHide);
-    return () => { window.removeEventListener(CUSTOMIZED_EVENT, onChange); document.removeEventListener("visibilitychange", onHide); };
-  }, [flush, sync]);
+  useAppEvent(CUSTOMIZED_EVENT, () => { void sync().catch(keepsTheAppAsItIsUntilTheNextChange); });
+  useWindowEvent("visibilitychange", () => { if (document.hidden) flush(); });
 
   const asked = useRef("");
   const askForNodes = useCallback((missing: string) => {

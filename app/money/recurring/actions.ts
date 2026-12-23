@@ -91,7 +91,7 @@ export async function associateOccurrence(_: ActionState, form: FormData) {
   return run(async () => {
     const assumption = versionedId.parse(form.get("assumption"));
     const transaction = versionedId.parse(form.get("transaction"));
-    const scheduledOn = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(form.get("scheduledOn"));
+    const scheduledOn = z.iso.date().parse(form.get("scheduledOn"));
     reviewedLocalTimestamp(`${scheduledOn}T00:00:00`, "UTC");
     const fulfillment = z.enum(["full", "partial"]).parse(form.get("fulfillment"));
     const { supabase } = await requireWorkspace();

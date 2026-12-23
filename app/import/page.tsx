@@ -11,6 +11,7 @@ import { formatMoney } from "@/lib/finance/format";
 import { chip, chipInput, control as input, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
 import { Page, PageHeader, Section, Empty, listRow } from "@/components/ui/page";
 import { iconButton } from "@/components/ui/inspector";
+import { useWindowEvent } from "@/lib/use-window-event";
 
 type Preview = {
   accountName: string;
@@ -123,12 +124,7 @@ export default function ImportPage() {
 
   useEffect(() => () => inspectionRequest.current?.abort(), []);
   useEffect(() => { if (inspection) reviewHeading.current?.focus(); }, [inspection]);
-  useEffect(() => {
-    if (!edited) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [edited]);
+  useWindowEvent("beforeunload", event => event.preventDefault(), { active: !!edited });
 
   function mergeHistory(updates: HistoryUpdate[], requestOrder: number) {
     setHistory((current) => {

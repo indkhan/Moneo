@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { reviewedCoverage } from "@/app/balance-input";
 import { accountTypes } from "./naming";
@@ -68,7 +68,7 @@ export async function archiveWithAnswer(_state: { error?: string }, form: FormDa
         const created = await supabase.from("accounts").insert({ id: targetId, workspace_id: workspace.id, name: "Cash", type: "cash", currency_code: account.currency_code });
         if (created.error) throw new Error(created.error.message);
       }
-      const dayBefore = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+      const dayBefore = daysBefore(today, 1);
       const opening = await supabase.rpc("record_manual_balance", { p_account_id: targetId, p_amount_minor: "0", p_date: dayBefore, p_reviewed: false, p_covered_transactions: null, p_expected_snapshot_id: null, p_expected_version: 0, p_request_id: stableId(`${requestId}:opening`) });
       if (opening.error) throw new Error(opening.error.message);
     }

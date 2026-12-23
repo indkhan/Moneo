@@ -4,6 +4,7 @@ import { goalContributionProjection } from "./goals";
 import { rateBook, type StoredRate } from "./fx";
 import { budgetProgress, inPlanCurrency, type MonthlyLimit } from "./spending-plans";
 import { buildSourceCoverage, type SourceCoverage, type loadSourceCoverageMetadata } from "./source-coverage";
+import { dayTime } from "./calendar";
 
 type Account = { id: string; name: string; currency_code: string };
 type Transaction = { amount_minor: string; currency_code: string; status: string; kind: string; review_reasons?: string[] };
@@ -47,7 +48,7 @@ export function buildPlanningReview(input: {
 }
 
 export function buildReviewInvestigation(rows: ReviewTransaction[], period: { from: string; to: string }, categories: { id: string; name: string }[], merchants: { id: string; name: string }[]) {
-  const first = Date.parse(`${period.from}T00:00:00Z`), last = Date.parse(`${period.to}T00:00:00Z`);
+  const first = dayTime(period.from), last = dayTime(period.to);
   if (!Number.isFinite(first) || !Number.isFinite(last) || first > last) throw new Error("Invalid review period");
   const days = Math.floor((last - first) / 86400000) + 1;
   const comparisonPeriod = { from: new Date(first - days * 86400000).toISOString().slice(0, 10), to: new Date(first - 86400000).toISOString().slice(0, 10) };

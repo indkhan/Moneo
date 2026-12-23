@@ -2,6 +2,7 @@ import { z } from "zod";
 import { cache } from "react";
 import { jsonObject, type Db } from "@/lib/database";
 import { absMinor } from "./minor";
+import { daysBetween } from "./calendar";
 
 export type IouDirection = "lent" | "borrowed";
 const prefixes = { lent: "Lent to ", borrowed: "Owed to " } as const;
@@ -32,7 +33,6 @@ function mentions(description: string, person: string) {
 }
 
 export type LoanStart = { person: string; direction: IouDirection; amountMinor: bigint; currencyCode: string; date: string };
-const dayGap = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
 
 export function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) {
   const ids = new Set<string>();
@@ -40,7 +40,7 @@ export function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) 
     const signed = loan.direction === "lent" ? -loan.amountMinor : loan.amountMinor;
     const first = loan.person.trim().split(/\s+/)[0] ?? "";
     const match = transactions.find(row => !ids.has(row.id) && row.currency_code === loan.currencyCode && BigInt(row.amount_minor) === signed
-      && dayGap(row.posted_on, loan.date) <= 10 && (mentions(row.description, loan.person) || mentions(row.description, first)));
+      && daysBetween(row.posted_on, loan.date) <= 10 && (mentions(row.description, loan.person) || mentions(row.description, first)));
     if (match) ids.add(match.id);
   }
   return ids;

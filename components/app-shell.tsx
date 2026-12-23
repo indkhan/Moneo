@@ -4,7 +4,7 @@ import { SETTINGS_SECTIONS } from "@/components/settings-sections";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, use, useEffect, useState, useSyncExternalStore } from "react";
+import { Suspense, use, useRef, useState, useSyncExternalStore } from "react";
 import { Menu, Paintbrush, Plus, Search, type LucideIcon } from "lucide-react";
 import { AiPanel } from "@/components/ai-panel";
 import { ASK_EVENT, type AskSeed } from "@/components/ask-about";
@@ -20,6 +20,7 @@ import { UpdatePill, useAppUpdate } from "@/components/update-pill";
 import { cn } from "@/lib/utils";
 import { isDraftCardPreview } from "@/lib/draft-preview";
 import type { ShellBalances, ShellData } from "@/lib/shell-data";
+import { useWindowEvent } from "@/lib/use-window-event";
 
 const noChanges = () => () => {};
 const isApple = () => /mac|iphone|ipad/i.test(navigator.userAgent);
@@ -102,22 +103,18 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
   const rearranged = !!(customization.nav.order || customization.nav.hidden?.some(id => !isTab(id)));
   const tabs = (rearranged ? visible.filter(row => row.id !== "inbox").slice(0, 4) : [today, activity, ask, plan].map(item => rows.find(row => row.id === item.id)).filter(row => row !== undefined).map(link));
 
-  useEffect(() => {
-    let pendingG = 0;
-    function onKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setPalette(open => !open); return; }
-      if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented || isTyping(event.target)) return;
-      if (event.key === "?") { setHelp(true); return; }
-      const key = event.key.toLowerCase();
-      if (Date.now() - pendingG < 1000) {
-        pendingG = 0;
-        const item = allItems.find(item => item.go === key);
-        if (item) { event.preventDefault(); router.push(item.href); }
-      } else if (key === "g") pendingG = Date.now();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [router]);
+  const pressedG = useRef(0);
+  useWindowEvent("keydown", event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setPalette(open => !open); return; }
+    if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented || isTyping(event.target)) return;
+    if (event.key === "?") { setHelp(true); return; }
+    const key = event.key.toLowerCase();
+    if (Date.now() - pressedG.current < 1000) {
+      pressedG.current = 0;
+      const item = allItems.find(item => item.go === key);
+      if (item) { event.preventDefault(); router.push(item.href); }
+    } else if (key === "g") pressedG.current = Date.now();
+  });
   const apple = useSyncExternalStore(noChanges, isApple, () => false);
   const scrolledTitle = useSyncExternalStore(subscribeScroll, pastTitle, () => "");
   const scrolled = scrolledTitle !== "";

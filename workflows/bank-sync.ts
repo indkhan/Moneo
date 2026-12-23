@@ -7,7 +7,7 @@ import { EnableBankingError, enableBankingClient, type BankTransaction, type Ena
 import { bankRawRows } from "@/lib/bank/normalize";
 import { bankObservation, bankStatement } from "@/lib/bank/statement";
 import { serviceDb } from "@/lib/service-db";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import { claimBankSync, holdBankSync, releasedLease } from "@/lib/bank/sync-lease";
 import { ALIGNED_SPACING_MS, accountDue } from "@/lib/bank/sync-state";
 import { loadWorkspaceSettings } from "@/lib/settings";
@@ -74,8 +74,6 @@ async function startAgentTeamStep(workspaceId: string, importIds: string[]) {
   await startSyncAgentRun(serviceDb(), workspaceId, importIds);
 }
 
-function isoDay(date: Date) { return date.toISOString().slice(0, 10); }
-function daysBefore(day: string, days: number) { return isoDay(new Date(Date.parse(`${day}T00:00:00Z`) - days * 86_400_000)); }
 
 const FULL_HISTORY_FROM = "2000-01-01";
 async function bookedSince(client: EnableBankingClient, uid: string, lastBookedOn: string | null, today: string, psu?: PsuContext) {

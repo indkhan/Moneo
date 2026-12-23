@@ -13,6 +13,7 @@ import { buildPeopleSplit, recentCompany } from "../shared-expenses/share-view";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
 import { logError } from "@/lib/log";
 import { similarRows } from "./similar";
+import { categoryByName } from "@/lib/category-by-name";
 
 const uuidPattern = /^[0-9a-f-]{36}$/i;
 
@@ -195,9 +196,7 @@ export async function bulkEditTransactions(form: FormData) {
   let value = form.get("value");
   const newCategory = z.string().trim().max(100).parse(form.get("newCategory") ?? "");
   if (form.get("mode") === "category" && newCategory && form.get("confirmed") === "true") {
-    const { data, error } = await supabase.from("categories").upsert({ workspace_id: workspace.id, name: newCategory }, { onConflict: "workspace_id,name" }).select("id").single();
-    if (error) throw new Error(error.message);
-    value = data.id;
+    value = (await categoryByName(supabase, workspace.id, newCategory)).id;
   }
   const input = bulkInput({ rows: JSON.parse(z.string().max(10000).parse(form.get("rows"))),
     requestId: form.get("requestId"), confirmed: form.get("confirmed"), mode: form.get("mode"), value });

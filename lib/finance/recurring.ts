@@ -1,5 +1,6 @@
 import { recurringCadences } from "./cadences";
 import { absMinor } from "./minor";
+import { checkedDayTime } from "./calendar";
 
 export type RecurringTransaction = {
   id: string;
@@ -31,13 +32,6 @@ export type RecurringSeries = {
 
 const MAX_TRANSACTIONS = 10_000;
 const AMOUNT_TOLERANCE_PERCENT = 15n;
-
-function parseDate(date: string): number {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Invalid date: ${date}`);
-  const timestamp = Date.parse(`${date}T00:00:00Z`);
-  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) throw new Error(`Invalid date: ${date}`);
-  return timestamp;
-}
 
 function normalizeDescription(description: string): string {
   return description.toLowerCase().replace(/\b(?:invoice|reference|ref)[\s:#-]+[a-z0-9-]+\b/g, " ").replace(/\s+/g, " ").trim();
@@ -91,7 +85,7 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
   const dates = new Map<string, ParsedDate>();
   for (const transaction of transactions) {
     if (!dates.has(transaction.date)) {
-      const timestamp = parseDate(transaction.date), date = new Date(timestamp);
+      const timestamp = checkedDayTime(transaction.date), date = new Date(timestamp);
       dates.set(transaction.date, {timestamp, year: date.getUTCFullYear(), month: date.getUTCMonth(), day: date.getUTCDate()});
     }
     if (transaction.amountMinor === 0n) continue;

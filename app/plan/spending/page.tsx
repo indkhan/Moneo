@@ -17,7 +17,7 @@ import { iconButton } from "@/components/ui/inspector";
 import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { allPages } from "@/lib/all-pages";
 import { requireWorkspace } from "@/lib/auth";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, dayTime, daysBefore } from "@/lib/finance/calendar";
 import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { loadMonthSpending, monthStart } from "@/lib/finance/month-spending";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "@/lib/finance/source-coverage";
@@ -89,7 +89,7 @@ export default async function SpendingPage({ searchParams }: { searchParams: Pro
   const thisMonth = monthPrefix(new Date(), workspace.timezone);
   const requested = z.string().regex(/^(20\d\d|2100)-(0[1-9]|1[0-2])$/).safeParse((await searchParams).month);
   const month = requested.success ? requested.data : thisMonth;
-  const name = new Date(`${month}-01T00:00:00Z`).toLocaleDateString(workspace.locale, { month: "long", year: "numeric", timeZone: "UTC" });
+  const name = new Date(dayTime(`${month}-01`)).toLocaleDateString(workspace.locale, { month: "long", year: "numeric", timeZone: "UTC" });
   const step = (offset: number, label: string, icon: React.ReactNode) => <Link href={monthHref(monthStart(month, offset).slice(0, 7))} scroll={false} aria-label={label} className={iconButton}>{icon}</Link>;
   return <Page>
     <PageHeader path="/plan/spending" actions={<nav aria-label="Month" className="flex items-center text-sm">{step(-1, "Previous month", <ChevronLeft className="size-4.5" aria-hidden="true" />)}
@@ -108,7 +108,7 @@ async function loadLimits({ supabase, workspace }: Context, month: string, thisM
   const earliest = data.filter(plan => plan.rollover).map(plan => plan.rollover_from.slice(0, 7)).sort()[0];
   const rowsFrom = earliest && earliest < month ? `${earliest}-01` : from;
   const [{ rows, coverageRows }, limitHistory, sources, rates] = await Promise.all([loadSpending(supabase, workspace.id, rowsFrom, next), loadLimitHistory(supabase, workspace.id, from), loadSourceCoverageMetadata(supabase, workspace.id, true), loadRates(supabase, workspace.id, workspace.display_currency, { from: rowsFrom, to: next })]);
-  const to = new Date(Date.parse(`${next}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const to = daysBefore(next, 1);
   return data.map(plan => {
     const history = limitHistory.filter(item => item.plan_id === plan.id).sort((a, b) => a.effective_month.localeCompare(b.effective_month) || a.version - b.version), known = history.at(-1);
     const limit = month === thisMonth ? BigInt(plan.limit_minor) : known ? BigInt(known.limit_minor) : null;
@@ -128,7 +128,7 @@ async function Month({ context, month, thisMonth, name }: { context: Context; mo
   if (merchantRows.error) throw merchantRows.error;
   const categories: Named[] = categoryRows.data, names = new Map(categories.map(row => [row.id, row.name])), merchants = new Map(merchantRows.data.map(row => [row.id, row.name]));
   const money = (minor: bigint, code = currency) => formatMoney(minor, code, locale);
-  const label = (key: string, style: "short" | "long") => new Date(`${key}-01T00:00:00Z`).toLocaleDateString(locale, { month: style, ...(style === "long" ? { year: "numeric" } : {}), timeZone: "UTC" });
+  const label = (key: string, style: "short" | "long") => new Date(dayTime(`${key}-01`)).toLocaleDateString(locale, { month: style, ...(style === "long" ? { year: "numeric" } : {}), timeZone: "UTC" });
   const difference = data.total.spendingMinor - data.beforeSoFarMinor;
   const compared = data.beforeSoFarMinor > 0n && difference !== 0n ? `${money(absMinor(difference))} ${difference < 0n ? "less" : "more"} than ${month === thisMonth ? "this time last month" : label(data.previous, "long")}` : undefined;
   const largest = data.categories[0]?.minor ?? 0n;

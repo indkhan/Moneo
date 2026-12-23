@@ -11,6 +11,7 @@ import {forecastInput} from "./forecast-schema";
 import { loadWealthItems, wealthOverview } from "./wealth";
 import { calendarDate } from "./calendar";
 import { listSharedExpensePeople, loadSharedPeopleMovements, sharedPeopleTotals } from "./shared-expenses";
+import { containingText } from "@/lib/like-pattern";
 export {forecastInput} from "./forecast-schema";
 
 const periodInput = z.object({ from: z.iso.date(), to: z.iso.date(), currencyCode: z.string().regex(/^[A-Z]{3}$/), view: z.enum(["original", "base"]).optional(), accountIds: z.array(z.uuid()).max(100).optional() });
@@ -89,7 +90,7 @@ export async function searchTransactions(input: unknown, context: FinanceContext
     return request.order("posted_on", { ascending: false });
   };
   const [exact, similar] = await Promise.all([
-    (query ? filtered().ilike("description", `%${query.replace(/[%_]/g, "\\$&")}%`) : filtered()).limit(limit),
+    (query ? filtered().ilike("description", containingText(query)) : filtered()).limit(limit),
     query ? supabase.rpc("similar_transaction_ids", { p_workspace_id: workspace.id, p_query: query, ...(from && { p_from: from }), ...(to && { p_to: to }),
       ...(minAmountMinor && { p_min_minor: minAmountMinor }), ...(maxAmountMinor && { p_max_minor: maxAmountMinor }), p_limit: limit }) : null,
   ]);

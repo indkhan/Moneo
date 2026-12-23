@@ -119,4 +119,4 @@ export function e2eStorageStatePath(): string | null {
   return fs.existsSync(fallback) ? fallback : null;
 }
 
-export const gatedSkipReason = () => `Skipped, not passed: needs ${[!hasTestDatabase() && "DATABASE_URL in .env.qa", !e2eStorageStatePath() && "e2e/.auth.json (npm run qa:auth)"].filter(Boolean).join(" and ")}. See e2e/README.md.`;
+export const gatedSkipReason = () => `Skipped, not passed: needs ${[!hasTestDatabase() && "DATABASE_URL in .env.qa", !e2eStorageStatePath() && "e2e/.auth.json (npm run qa:auth)"].filter(Boolean).join(" and ")}. Start with npm run setup -- --qa.`;

@@ -8,6 +8,7 @@ import { undoAnswer } from "@/lib/organize/owner";
 import { logError } from "@/lib/log";
 import { listTool, writeTool, type McpArea, type McpContext, type UndoStep } from "../registry";
 import { accountOf, amount, byName, categoryOf, changed, checked, day, direction, done, found, given, id, insertedOnce, listInput, merchantOf, money, page, positive, recordedAs, signed, transactionLink, transactionOf, undoEvent, version, versionsOf } from "../support";
+import { containingText } from "@/lib/like-pattern";
 
 const ROW = "id, posted_on, description, amount_minor::text, currency_code, status, kind, account_id, category_id, merchant_id, tags, event_name, note, transfer_id, refund_of_id, review_reasons, version";
 const target = { transaction_id: id, version };
@@ -80,7 +81,7 @@ export const transactions: McpArea = {
         if (category) query = query.eq("category_id", category.id);
         if (merchant) query = query.eq("merchant_id", merchant.id);
         if (input.uncategorized) query = query.is("category_id", null);
-        if (input.text) query = query.ilike("description", `%${input.text.replace(/[\\%_]/g, "\\$&")}%`);
+        if (input.text) query = query.ilike("description", containingText(input.text));
         if (input.status) query = query.eq("status", input.status);
         if (input.kind) query = query.eq("kind", input.kind);
         return query.order("posted_on", { ascending: false }).order("id", { ascending: false }).range(from, to);

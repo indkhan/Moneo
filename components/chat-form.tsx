@@ -13,6 +13,7 @@ import { ChatQueue } from "@/components/chat-queue";
 import { DRAFT_EVENT } from "@/components/chat-messages";
 import { RESEND_EVENT, type Resend } from "@/components/message-actions";
 import { ModelPicker } from "@/components/model-picker";
+import { useAppEvent } from "@/lib/use-window-event";
 
 const draftIsNotKeptWhenStorageIsBlocked = () => undefined;
 const suggestions = [
@@ -58,11 +59,7 @@ export function ChatForm({ conversationId, selectionKey, empty = false, tools, p
   const chat = useChatRequest();
   const files = useChatAttachments();
   const { send, cancel, busy, error, status } = chat;
-  useEffect(() => {
-    const draft = (event: Event) => { const detail = (event as CustomEvent<{ prompt?: string; compact: boolean }>).detail; if (!detail.compact && detail.prompt) { setMessage(detail.prompt); document.getElementById("question")?.focus(); } };
-    window.addEventListener(DRAFT_EVENT, draft);
-    return () => window.removeEventListener(DRAFT_EVENT, draft);
-  }, []);
+  useAppEvent<{ prompt?: string; compact: boolean }>(DRAFT_EVENT, detail => { if (!detail.compact && detail.prompt) { setMessage(detail.prompt); document.getElementById("question")?.focus(); } });
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -107,11 +104,7 @@ export function ChatForm({ conversationId, selectionKey, empty = false, tools, p
     autoSent.current = autoSend;
     void sendMessage(autoSend);
   });
-  useEffect(() => {
-    const resend = (event: Event) => { const detail = (event as CustomEvent<Resend>).detail; void sendMessage(detail.message, true, detail.attachments, detail.spoken, detail); };
-    window.addEventListener(RESEND_EVENT, resend);
-    return () => window.removeEventListener(RESEND_EVENT, resend);
-  });
+  useAppEvent<Resend>(RESEND_EVENT, detail => { void sendMessage(detail.message, true, detail.attachments, detail.spoken, detail); });
 
   const composer = <><ChatQueue items={queue} canSteer={canSteer} onSteer={item => void steer(item)} onRemove={remove} /><ChatComposer id="question" label="Ask about your finances" value={message} onChange={setMessage} onSubmit={submit} onStop={() => void cancel()} busy={busy} placeholder={placeholder} busyText="" attachments={files} voice={{ onSend: sendSpoken }}
     tools={<>{tools}<ModelSelect conversationId={conversationId} agent={agent} saved={!!model} persisted={persisted} value={chosen} onChange={setChosen} /></>} /></>;

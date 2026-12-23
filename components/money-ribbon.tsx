@@ -7,12 +7,12 @@ import { displayFormat } from "@/lib/display-format";
 import { formatWholeMoney } from "@/lib/finance/format";
 import { minorDigits } from "@/lib/finance/fx";
 import type { Ribbon, RibbonDay } from "@/lib/finance/ribbon";
+import { dayTime } from "@/lib/finance/calendar";
 
 type Key = "cash" | "worth" | "free";
 const NAMES: Record<Key, string> = { cash: "Cash", worth: "Net worth", free: "Free to spend" };
 const RANGES = [["1M", 31], ["3M", 92], ["6M", 183], ["1Y", 366]] as const;
 const HEIGHT = 200, DAY = 86400000;
-const time = (date: string) => Date.parse(`${date}T00:00:00Z`);
 
 function monthMarks(from: number, to: number) {
   const marks: string[] = [];
@@ -43,15 +43,15 @@ export function MoneyRibbon({ ribbon, locale, figure = "cash", period = 92 }: { 
 
   const chart = useMemo(() => {
     if (!series) return null;
-    const from = time(today) - range * DAY;
-    const past = series.past.filter(day => time(day.date) >= from), future = series.future;
+    const from = dayTime(today) - range * DAY;
+    const past = series.past.filter(day => dayTime(day.date) >= from), future = series.future;
     const days: (RibbonDay & { ahead: boolean })[] = [...past.map(day => ({ ...day, ahead: false })), ...future.filter(day => day.date > today || !past.length).map(day => ({ ...day, ahead: day.date > today }))];
     if (days.length < 2) return null;
-    const start = time(days[0]!.date), end = time(days.at(-1)!.date);
+    const start = dayTime(days[0]!.date), end = dayTime(days.at(-1)!.date);
     const values = days.flatMap(day => [day.minor, day.low, day.high].flatMap(value => value === undefined ? [] : [Number(value)]));
     const least = Math.min(...values), most = Math.max(...values), pad = (most - least) * 0.12 || Math.abs(most) * 0.1 || 1;
     const low = least - pad, high = most + pad;
-    const x = (date: string) => ((time(date) - start) / (end - start)) * 100;
+    const x = (date: string) => ((dayTime(date) - start) / (end - start)) * 100;
     const y = (minor: number) => HEIGHT - ((minor - low) / (high - low)) * HEIGHT;
     const line = (list: RibbonDay[], pick: (day: RibbonDay) => string = day => day.minor) => list.map(day => `${x(day.date).toFixed(3)},${y(Number(pick(day))).toFixed(2)}`).join(" ");
     return { days, past, future, x, y, line, low, high, start, end, ticks: niceTicks(low, high), months: monthMarks(start, end) };
@@ -64,7 +64,7 @@ export function MoneyRibbon({ ribbon, locale, figure = "cash", period = 92 }: { 
   const pick = (clientX: number, rect: DOMRect) => {
     if (!chart) return;
     const at = chart.start + ((clientX - rect.left) / rect.width) * (chart.end - chart.start);
-    setActive(chart.days.reduce((best, item, index) => Math.abs(time(item.date) - at) < Math.abs(time(chart.days[best]!.date) - at) ? index : best, 0));
+    setActive(chart.days.reduce((best, item, index) => Math.abs(dayTime(item.date) - at) < Math.abs(dayTime(chart.days[best]!.date) - at) ? index : best, 0));
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
@@ -118,7 +118,7 @@ export function MoneyRibbon({ ribbon, locale, figure = "cash", period = 92 }: { 
           <span className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-background bg-foreground" style={{ left: `${chart.x(day.date)}%`, top: chart.y(Number(day.minor)) }} /></>}
       </div>
       <div aria-hidden="true" className="relative mt-2.5 h-9 text-[11.5px] text-subtle">
-        {key !== "worth" && events.filter(event => time(event.date) <= chart.end).map((event, index) => <span key={`${event.date}:${index}`} className={cn("absolute top-0 size-1.5 -translate-x-1/2 rounded-full transition-transform", BigInt(event.minor) > 0n ? "bg-success" : "bg-foreground/45", day?.date === event.date && "scale-150 bg-foreground")} style={{ left: `${chart.x(event.date)}%` }} />)}
+        {key !== "worth" && events.filter(event => dayTime(event.date) <= chart.end).map((event, index) => <span key={`${event.date}:${index}`} className={cn("absolute top-0 size-1.5 -translate-x-1/2 rounded-full transition-transform", BigInt(event.minor) > 0n ? "bg-success" : "bg-foreground/45", day?.date === event.date && "scale-150 bg-foreground")} style={{ left: `${chart.x(event.date)}%` }} />)}
         {chart.months.map(mark => chart.x(mark) < 95 && <span key={mark} className="absolute top-3.5" style={{ left: `${chart.x(mark)}%` }}>{shortMonth(mark)}</span>)}
       </div>
     </div>}

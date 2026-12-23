@@ -12,6 +12,7 @@ import { usePolling } from "@/lib/use-polling";
 import { SavedVersion, savedVersion, type HomeVersions } from "./saved-version";
 import type { ChatAnswer, ChatStreamEvent } from "@/lib/ai/use-chat-request";
 import type { ChatAttachment } from "@/lib/ai/chat-attachments";
+import { useAppEvent } from "@/lib/use-window-event";
 
 type Loaded = { messages: ChatItem[]; requests?: ChatNode[]; messagesCursor: string | null; running?: string | null };
 const SEND_EVENT = "moneo-artifact-send";
@@ -55,11 +56,7 @@ export function ArtifactChat({ conversationId, initial, requests: initialRequest
   const [request, setRequest] = useState<string>();
   const [claimFailed, setClaimFailed] = useState(false);
   const [claimAttempt, setClaimAttempt] = useState(0);
-  useEffect(() => {
-    const listener = (event: Event) => setRequest((event as CustomEvent<string>).detail);
-    window.addEventListener(SEND_EVENT, listener);
-    return () => window.removeEventListener(SEND_EVENT, listener);
-  }, []);
+  useAppEvent<string>(SEND_EVENT, setRequest);
   useEffect(() => {
     if (!artifactId) return;
     claimFirstPrompt(artifactId).then(prompt => { setClaimFailed(false); if (prompt) setRequest(prompt); else router.refresh(); }, () => setClaimFailed(true));

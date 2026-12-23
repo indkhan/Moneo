@@ -19,6 +19,7 @@ import { useChatPath } from "@/lib/ai/use-chat-path";
 import type { ChatNode } from "@/lib/ai/chat-tree";
 import { selectConversation } from "@/lib/ai/selected-conversation";
 import type { AskSeed } from "./ask-about";
+import { useAppEvent } from "@/lib/use-window-event";
 
 export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose: () => void; seed?: (AskSeed & { nonce: number }) | null }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -101,11 +102,7 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
   const { send, cancel, busy, error, status } = chat;
   usePolling(signal => fetch(`/api/conversations/${conversationId}`, { cache: "no-store", signal }).then(response => response.json())
     .then(result => { if (!result.running) void load(); }), 3000, open && running && !busy && !!conversationId);
-  useEffect(() => {
-    const draft = (event: Event) => { const detail = (event as CustomEvent<{ prompt?: string; compact: boolean }>).detail; if (detail.compact && detail.prompt) { setQuestion(detail.prompt); document.getElementById("panel-question")?.focus(); } };
-    window.addEventListener(DRAFT_EVENT, draft);
-    return () => window.removeEventListener(DRAFT_EVENT, draft);
-  }, []);
+  useAppEvent<{ prompt?: string; compact: boolean }>(DRAFT_EVENT, detail => { if (detail.compact && detail.prompt) { setQuestion(detail.prompt); document.getElementById("panel-question")?.focus(); } });
 
   function ask(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

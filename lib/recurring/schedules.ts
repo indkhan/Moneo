@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Db } from "@/lib/database";
 import { recurringCadences } from "@/lib/finance/cadences";
 import { payloadSchemas } from "@/lib/ai/agent-team";
+import { categoryByName } from "@/lib/category-by-name";
 
 type Context = { supabase: Db; workspace: { id: string } };
 
@@ -17,10 +18,7 @@ export const seriesSchema = payloadSchemas.recurring;
 export type SeriesDecision = z.infer<typeof seriesSchema>;
 
 async function categoryId({ supabase, workspace }: Context, name: string | null | undefined) {
-  if (!name) return null;
-  const { data, error } = await supabase.from("categories").upsert({ workspace_id: workspace.id, name }, { onConflict: "workspace_id,name" }).select("id").single();
-  if (error) throw new Error(error.message);
-  return data.id as string;
+  return name ? (await categoryByName(supabase, workspace.id, name)).id : null;
 }
 
 export async function createSchedule(context: Context, accountId: string, fields: ScheduleFields, id: string = crypto.randomUUID()) {

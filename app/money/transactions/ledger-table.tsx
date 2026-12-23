@@ -14,6 +14,7 @@ import { nameList } from "../shared-expenses/name-list";
 import { Avatar } from "../shared-expenses/people-ui";
 import { setTransactionCategory } from "./actions";
 import { kindLabel, statusLabel } from "./labels";
+import { useWindowEvent } from "@/lib/use-window-event";
 
 const BulkBar = dynamic(() => import("./bulk-bar").then(module => module.BulkBar), {
   loading: () => <div aria-busy="true" className="sticky bottom-4 h-14 animate-pulse rounded-2xl bg-muted" />,
@@ -55,26 +56,22 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
     setToast(previous === null ? null : { key: Date.now(), text: name ? `Moved to ${name}` : "Category removed", undo: () => { setToast(null); recategorize(row, result.version, previous, null); } });
   });
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented || floating()) return;
-      if (event.key === "Escape" && openId) { router.push(closeHref, { scroll: false }); return; }
-      if (typing(event.target)) return;
-      if (event.key === "/") { event.preventDefault(); document.getElementById("ledger-search")?.focus(); return; }
-      if (!rows.length) return;
-      if (event.key === "Escape" && selected.length) { setSelected([]); return; }
-      if (event.key === "Enter" && event.target instanceof Element && event.target.closest("a, button, summary, input")) return;
-      const move = (index: number) => { event.preventDefault(); const next = Math.min(rows.length - 1, Math.max(0, index)), row = rows[next]; setActive(next); if (openId && row) router.push(href(row.id), { scroll: false }); };
-      const row = rows[active];
-      if (event.key === "j" || event.key === "ArrowDown") move(active + 1);
-      else if (event.key === "k" || event.key === "ArrowUp") move(active - 1);
-      else if (!row) return;
-      else if (event.key === "Enter" || event.key === "o") { event.preventDefault(); router.push(href(row.id), { scroll: false }); }
-      else if (event.key === "x") { event.preventDefault(); toggle(row.id); }
-      else if (event.key === "c") { event.preventDefault(); body.current?.querySelector<HTMLButtonElement>(`[data-index="${active}"] [data-category-picker]`)?.click(); }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+  useWindowEvent("keydown", event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented || floating()) return;
+    if (event.key === "Escape" && openId) { router.push(closeHref, { scroll: false }); return; }
+    if (typing(event.target)) return;
+    if (event.key === "/") { event.preventDefault(); document.getElementById("ledger-search")?.focus(); return; }
+    if (!rows.length) return;
+    if (event.key === "Escape" && selected.length) { setSelected([]); return; }
+    if (event.key === "Enter" && event.target instanceof Element && event.target.closest("a, button, summary, input")) return;
+    const move = (index: number) => { event.preventDefault(); const next = Math.min(rows.length - 1, Math.max(0, index)), row = rows[next]; setActive(next); if (openId && row) router.push(href(row.id), { scroll: false }); };
+    const row = rows[active];
+    if (event.key === "j" || event.key === "ArrowDown") move(active + 1);
+    else if (event.key === "k" || event.key === "ArrowUp") move(active - 1);
+    else if (!row) return;
+    else if (event.key === "Enter" || event.key === "o") { event.preventDefault(); router.push(href(row.id), { scroll: false }); }
+    else if (event.key === "x") { event.preventDefault(); toggle(row.id); }
+    else if (event.key === "c") { event.preventDefault(); body.current?.querySelector<HTMLButtonElement>(`[data-index="${active}"] [data-category-picker]`)?.click(); }
   });
   useEffect(() => { body.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active]);
   const wasOpen = useRef(openId);

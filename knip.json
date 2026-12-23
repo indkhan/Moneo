@@ -11,7 +11,7 @@
     "workflows/*.ts"
   ],
   "project": ["**/*.{ts,tsx,mts,mjs,cjs,js}"],
-  "ignore": ["promo/**", "lib/database.types.ts"],
+  "ignore": ["lib/database.types.ts"],
   "ignoreDependencies": ["tailwindcss"],
   "ignoreExportsUsedInFile": false,
   "include": ["files", "exports", "types", "dependencies"]

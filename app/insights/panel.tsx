@@ -20,6 +20,7 @@ import { dismissInsight, dismissInsights, muteInsightType } from "./actions";
 import { DetailsMenu } from "@/components/details-menu";
 import { quietAction, Section } from "@/components/ui/page";
 import { buildSourceCoverage, loadSourceCoverageMetadata, sourceCoverageNeedsReview } from "@/lib/finance/source-coverage";
+import { daysBefore } from "@/lib/finance/calendar";
 
 type Projection = Awaited<ReturnType<typeof evaluatePlanForWorkspace>>;
 type Budget = { id: string; category_id: string; currency_code: string; limit_minor: string; enabled: boolean; rollover: boolean; rollover_from: string };
@@ -49,7 +50,7 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
       }));
       return pages.flat();
     }
-    const recentStart = new Date(Date.parse(`${today}T00:00:00Z`) - 90 * 86400000).toISOString().slice(0, 10);
+    const recentStart = daysBefore(today, 90);
     const columns = "id,parent_transaction_id,account_id,description,amount_minor::text,currency_code,status,kind,review_reasons,posted_on,category_id,merchant_id,refund_of_id";
     const canonicalColumns = columns.replace("parent_transaction_id,", "");
     const loanPayouts = awaitedLater(loadLoanPayoutIds(db, workspaceId));

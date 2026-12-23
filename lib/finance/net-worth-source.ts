@@ -2,7 +2,7 @@ import type { ReadonlyDb } from "@/lib/database";
 import { allPages } from "@/lib/all-pages";
 import { archiveDates, currentNetWorth, dayRange, firstSyncedOn, loadScalableHistory, loadWealthEvents, monthEndBefore, netWorth, netWorthSeries, valuationHistory, type NetWorthPoint } from "@/lib/finance/net-worth";
 import { loadBalanceEvidence, resolveBalances } from "./balances";
-import { calendarDate } from "./calendar";
+import { calendarDate, daysBefore } from "./calendar";
 import { z } from "zod";
 import { describeMissingInputs, formatMoney } from "./format";
 import { rateBook, type RateBook } from "./fx";
@@ -156,7 +156,7 @@ export async function readNetWorth({ supabase, workspace }: Reader, input: unkno
   const money = (minor: bigint | string, currency = workspace.display_currency) => formatMoney(minor, currency, workspace.locale);
   const on = date ?? model.today;
   if (on > model.today) throw new Error("That date is in the future");
-  const trendFrom = new Date(Date.parse(`${model.today}T00:00:00Z`) - ((days ?? 1) - 1) * 86400000).toISOString().slice(0, 10), monthBase = monthEndBefore(model.today, 0);
+  const trendFrom = daysBefore(model.today, (days ?? 1) - 1), monthBase = monthEndBefore(model.today, 0);
   const book = rateBook(await loadRates(supabase, workspace.id, workspace.display_currency, { from: [on, trendFrom, monthBase].reduce((earliest, day) => day < earliest ? day : earliest), to: model.today }), workspace.display_currency);
   const worthAt = (point: NetWorthPoint) => book.total(netWorth(point), point.date);
   const freshness = { accounts: model.accounts.map(account => ({ name: account.name, balanceAsOf: account.balance.as_of, status: account.balance.status, warnings: account.balance.warnings })),

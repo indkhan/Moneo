@@ -10,6 +10,7 @@ import { ArtifactPrompt } from "./artifact-prompt";
 import { DeleteArtifactButton } from "./delete-artifact-button";
 import { displayFormat } from "@/lib/display-format";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { containingText } from "@/lib/like-pattern";
 
 export const metadata = { title: "Library" };
 
@@ -25,7 +26,7 @@ export default async function ArtifactsPage({ searchParams }: { searchParams: Pr
     .eq("workspace_id", workspace.id).is("deleted_at", null).eq("artifact_versions.version", 1)
     .eq("conversations.chat_requests.workspace_id", workspace.id).eq("conversations.chat_requests.status", "running")
     .gt("conversations.chat_requests.created_at", runningSince()).limit(1, { referencedTable: "conversations.chat_requests" });
-  const { data, error } = await (q ? gallery.ilike("title", `%${q.replace(/[\\%_]/g, "\\$&")}%`) : gallery).order("updated_at", { ascending: false }).limit(200);
+  const { data, error } = await (q ? gallery.ilike("title", containingText(q)) : gallery).order("updated_at", { ascending: false }).limit(200);
   const building = (artifact: NonNullable<typeof data>[number]) => artifact.conversations.some(chat => chat.chat_requests.length > 0);
   const { dayMonth } = displayFormat(workspace.locale, workspace.timezone);
   return <Page>

@@ -166,7 +166,7 @@ function condition(source: Source, column: string, expression: string, params: P
   const { sql, type } = columnSql(source, parseField(column));
   const compare = COMPARE[operator];
   if (compare) return `${sql} ${compare} ${params.text(value)}::${type}`;
-  if (operator === "like" || operator === "ilike") return `${sql} ${operator} ${params.text(value.replaceAll("*", "%"))}`;
+  if (operator === "like" || operator === "ilike") return `${sql} ${operator} ${params.text(value)}`;
   if (operator === "in") {
     const values = splitTop(value.slice(1, -1)).map(unquote);
     const dotAt = type.indexOf(".");

@@ -1,13 +1,14 @@
 import type { Db } from "@/lib/database";
 import type { StoredRate } from "@/lib/finance/fx";
 import { loadSpendingRows, periodTotal, type SpendingRow } from "@/lib/finance/dashboard-spending";
+import { daysBefore } from "./calendar";
 
 const MONTHS = 12;
 export const monthStart = (month: string, offset = 0) => {
   const [year = NaN, number = NaN] = month.split("-").map(Number);
   return new Date(Date.UTC(year, number - 1 + offset, 1)).toISOString().slice(0, 10);
 };
-const monthEnd = (month: string) => new Date(Date.parse(`${monthStart(month, 1)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+const monthEnd = (month: string) => daysBefore(monthStart(month, 1), 1);
 const earlier = (a: string, b: string) => a < b ? a : b;
 type Metric = "spendingMinor" | "incomeMinor";
 

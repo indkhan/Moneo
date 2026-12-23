@@ -1,20 +1,17 @@
 "use client";
 
-import { useEffect, type ComponentProps } from "react";
+import { type ComponentProps } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
 import { Minimize2, Pencil } from "lucide-react";
 import { SafeForm } from "@/components/safe-form";
 import { renameArtifactSafely } from "../actions";
+import { useWindowEvent } from "@/lib/use-window-event";
 
 export function ExitFullScreen({ href }: { href: string }) {
   const router = useRouter();
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") router.push(href); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [href, router]);
+  useWindowEvent("keydown", event => { if (event.key === "Escape") router.push(href); });
   return <Link href={href} autoFocus aria-label="Exit full screen" className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-border px-3 hover:bg-muted"><Minimize2 className="size-3.5" aria-hidden="true" />Exit</Link>;
 }
 

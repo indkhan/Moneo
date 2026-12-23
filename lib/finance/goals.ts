@@ -1,9 +1,11 @@
+import { dayTime } from "./calendar";
+
 export function goalContributionProjection(goal: { targetMinor: bigint; savedMinor: bigint | null; monthlyMinor: bigint; startsOn: string | null }, today: string) {
   if (goal.savedMinor === null) return { remainingMinor: null, completionDate: null, contributions: null };
   const remainingMinor = goal.targetMinor > goal.savedMinor ? goal.targetMinor - goal.savedMinor : 0n;
   if (remainingMinor === 0n) return { remainingMinor, completionDate: today, contributions: 0n };
   if (goal.monthlyMinor <= 0n || !goal.startsOn) return { remainingMinor, completionDate: null, contributions: null };
-  const start = new Date(`${goal.startsOn}T00:00:00Z`), current = new Date(`${today}T00:00:00Z`);
+  const start = new Date(dayTime(goal.startsOn)), current = new Date(dayTime(today));
   if (![start, current].every(date => Number.isFinite(date.getTime()))) throw new Error("Invalid contribution date");
   const monthDate = (offset: number) => {
     const date = new Date(start); date.setUTCDate(1); date.setUTCMonth(start.getUTCMonth() + offset);

@@ -9,6 +9,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { calendarDate } from "@/lib/finance/calendar";
 import { absMinor } from "@/lib/finance/minor";
+import { categoryByName } from "@/lib/category-by-name";
 
 const date = z.iso.date();
 const assumptionId = z.uuid();
@@ -62,10 +63,7 @@ function endDate(form: FormData, startsOn: string) {
 
 async function categoryId(supabase: Awaited<ReturnType<typeof requireWorkspace>>["supabase"], workspaceId: string, form: FormData) {
   const name = z.string().trim().max(100).parse(form.get("category") ?? "");
-  if (!name) return null;
-  const { data, error } = await supabase.from("categories").upsert({ workspace_id: workspaceId, name }, { onConflict: "workspace_id,name" }).select("id").single();
-  if (error) throw error;
-  return data.id;
+  return name ? (await categoryByName(supabase, workspaceId, name)).id : null;
 }
 
 async function editAssumption(form: FormData, patch: Record<string, unknown>) {

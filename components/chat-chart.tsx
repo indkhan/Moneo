@@ -6,6 +6,7 @@ import { formatCompactMoney, formatMoney } from "@/lib/finance/format";
 import { averageMinor, parseChart, waterfallBars, type BandSpec, type CalendarSpec, type CartesianSpec, type ChartSpec, type ChartUnit, type CircularSpec, type ComboSpec, type SankeySpec, type ScatterSpec, type WaterfallSpec } from "@/lib/ai/chart-spec";
 import { ReactECharts, useThemeColors } from "./chart";
 import { absMinor } from "@/lib/finance/minor";
+import { dayTime } from "@/lib/finance/calendar";
 
 const SERIES = {
   light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"],
@@ -42,9 +43,9 @@ const dates = {
   monthYear: new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }),
 };
 function labelText(label: string, kind: LabelKind, long = false, spansYears = false) {
-  if (kind === "month") return (long || spansYears ? dates.monthYear : dates.month).format(new Date(`${label}-01T00:00:00Z`));
+  if (kind === "month") return (long || spansYears ? dates.monthYear : dates.month).format(new Date(dayTime(`${label}-01`)));
   if (kind === "day") {
-    const date = new Date(`${label}T00:00:00Z`);
+    const date = new Date(dayTime(label));
     return long ? dates.dayLong.format(date) : dates.day.format(date);
   }
   return label;
@@ -291,7 +292,7 @@ function CalendarChart({ chart, width }: { chart: CalendarSpec; width: number })
       rows.push(months.slice(index, index + size));
       index += size;
     }
-    const weeks = (row: string[]) => Math.ceil((Date.parse(`${days.filter(day => row.includes(monthKey(day.date))).at(-1)!.date}T00:00:00Z`) - Date.parse(`${row[0]}-01T00:00:00Z`)) / 86_400_000 / 7) + 2;
+    const weeks = (row: string[]) => Math.ceil((dayTime(days.filter(day => row.includes(monthKey(day.date))).at(-1)!.date) - dayTime(`${row[0]}-01`)) / 86_400_000 / 7) + 2;
     const cell = Math.max(10, Math.min(22, Math.floor(available / Math.max(...rows.map(weeks)))));
     return { days, rows, cell, rowHeight: cell * 7 + 30 };
   }, [chart, width]);

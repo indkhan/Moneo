@@ -2,7 +2,7 @@
 
 import { Search, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { CategoryCombobox, resolveCategory } from "@/components/category-combobox";
 import { control, fieldLabel, ghostButton, primaryButton } from "@/components/form-styles";
 import { calendarDate } from "@/lib/finance/calendar";
@@ -10,6 +10,7 @@ import { formatInputAmount } from "@/lib/finance/format";
 import { amountBounds, shownBounds } from "@/lib/finance/amount-bounds";
 import { cn } from "@/lib/utils";
 import { compileFilterQuery } from "./nl-filter";
+import { useWindowEvent } from "@/lib/use-window-event";
 
 type Named = { id: string; name: string };
 export type FilterValues = Partial<Record<"q" | "from" | "to" | "account" | "category" | "merchant" | "status" | "kind" | "direction" | "tag" | "event" | "minAmount" | "maxAmount" | "sort" | "group", string>>;
@@ -34,14 +35,8 @@ export function FilterBar({ values, accounts, categories, merchants, displayCurr
   const categoryId = (choice => choice && "id" in choice ? choice.id : "")(resolveCategory(categoryOptions, categoryText));
   const go = (query: URLSearchParams) => router.push(`/money/transactions${query.size ? `?${query}` : ""}`, { scroll: false });
 
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false); };
-    const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); setOpen(false); } };
-    window.addEventListener("pointerdown", outside);
-    window.addEventListener("keydown", escape, true);
-    return () => { window.removeEventListener("pointerdown", outside); window.removeEventListener("keydown", escape, true); };
-  }, [open]);
+  useWindowEvent("pointerdown", event => { if (!box.current?.contains(event.target as Node)) setOpen(false); }, { active: open });
+  useWindowEvent("keydown", event => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); setOpen(false); } }, { active: open, capture: true });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { dayRange } from "@/lib/finance/net-worth";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import { decimalRatio, holdingValue } from "@/lib/finance/wealth";
 import type { ScalableMcp } from "./client";
 import { toMinor } from "./live";
@@ -156,7 +156,7 @@ function replay(input: HistoryInput): HistoryResult {
     byDay.set(day, [...(byDay.get(day) ?? []), row]);
   }
   const eventDays = [...byDay.keys()].sort(), first = eventDays[0], lastEvent = eventDays.at(-1)!;
-  const dayBefore = new Date(Date.parse(`${input.before}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  const dayBefore = daysBefore(input.before, 1);
 
   const days: HistoryDay[] = [];
   let cashMinor = 0n;

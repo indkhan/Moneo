@@ -1,4 +1,5 @@
 import { formatMoney } from "./finance/format";
+import { dayTime } from "@/lib/finance/calendar";
 
 const calendarDay = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -7,7 +8,7 @@ export function displayFormat(locale: string, timeZone = "UTC") {
     let dayFormat: Intl.DateTimeFormat | undefined;
     let instantFormat: Intl.DateTimeFormat | undefined;
     return (value: string) => calendarDay.test(value)
-      ? (dayFormat ??= new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" })).format(new Date(`${value}T00:00:00Z`))
+      ? (dayFormat ??= new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" })).format(new Date(dayTime(value)))
       : (instantFormat ??= new Intl.DateTimeFormat(locale, { ...options, timeZone })).format(new Date(value));
   };
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });

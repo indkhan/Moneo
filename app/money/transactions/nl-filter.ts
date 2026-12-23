@@ -1,6 +1,7 @@
 import { formatMoney } from "@/lib/finance/format";
 import { parseManualAmount } from "@/lib/finance/format";
 import type { FilterValues } from "./filter-bar";
+import { dayTime, daysAfter } from "@/lib/finance/calendar";
 
 type Named = { id: string; name: string };
 type CompiledFilter = { params: FilterValues; understood: string[] };
@@ -9,8 +10,7 @@ const MONTHS = ["january|jan", "february|feb", "march|mar", "april|apr", "may", 
 const SYMBOLS: Record<string, string> = { "€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY" };
 const STOP = new Set(["show", "me", "all", "my", "transactions", "transaction", "payments", "payment", "at", "on", "for", "in", "from", "with", "the", "a", "an", "and", "of", "to", "find", "list", "what", "did", "i", "spend", "spent", "spending", "purchases", "purchase", "paid", "expenses", "charges", "money", "out", "income", "received", "earned", "deposits", "than", "sorted", "by", "first"]);
 const iso = (date: Date) => date.toISOString().slice(0, 10);
-const day = (value: string) => new Date(`${value}T00:00:00Z`);
-const shift = (value: string, days: number) => iso(new Date(day(value).getTime() + days * 86_400_000));
+const day = (value: string) => new Date(dayTime(value));
 const monthRange = (year: number, month: number) => [iso(new Date(Date.UTC(year, month, 1))), iso(new Date(Date.UTC(year, month + 1, 0)))] as const;
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -62,16 +62,16 @@ export function compileFilterQuery(input: string, options: { today: string; curr
   take(/\b(\d{4}-\d{2}-\d{2})\s*(?:to|until|-|–)\s*(\d{4}-\d{2}-\d{2})\b/, match => set(match[1], match[2], `${match[1]} to ${match[2]}`));
   take(/\bsince\s+(\d{4}-\d{2}-\d{2})\b/, match => { params.from = match[1]; return `Since ${match[1]}`; });
   take(/\btoday\b/, () => set(options.today, options.today, "Today"));
-  take(/\byesterday\b/, () => set(shift(options.today, -1), shift(options.today, -1), "Yesterday"));
+  take(/\byesterday\b/, () => set(daysAfter(options.today, -1), daysAfter(options.today, -1), "Yesterday"));
   take(/\b(?:this|current) month\b/, () => set(monthRange(year, month)[0], options.today, "This month"));
   take(/\blast month\b/, () => set(...monthRange(year, month - 1), "Last month"));
   take(/\bthis year\b/, () => set(`${year}-01-01`, options.today, "This year"));
   take(/\blast year\b/, () => set(`${year - 1}-01-01`, `${year - 1}-12-31`, "Last year"));
-  take(/\bthis week\b/, () => set(shift(options.today, -((day(options.today).getUTCDay() + 6) % 7)), options.today, "This week"));
-  take(/\blast week\b/, () => { const start = shift(options.today, -((day(options.today).getUTCDay() + 6) % 7) - 7); return set(start, shift(start, 6), "Last week"); });
+  take(/\bthis week\b/, () => set(daysAfter(options.today, -((day(options.today).getUTCDay() + 6) % 7)), options.today, "This week"));
+  take(/\blast week\b/, () => { const start = daysAfter(options.today, -((day(options.today).getUTCDay() + 6) % 7) - 7); return set(start, daysAfter(start, 6), "Last week"); });
   take(/\b(?:last|past)\s+(\d{1,3})\s+(day|week|month)s?\b/, match => {
     const count = Number(match[1]), unit = match[2];
-    const from = unit === "month" ? iso(new Date(Date.UTC(year, month - count, Number(options.today.slice(8, 10))))) : shift(options.today, -count * (unit === "week" ? 7 : 1));
+    const from = unit === "month" ? iso(new Date(Date.UTC(year, month - count, Number(options.today.slice(8, 10))))) : daysAfter(options.today, -count * (unit === "week" ? 7 : 1));
     return set(from, options.today, `Last ${count} ${unit}s`);
   });
   take(new RegExp(String.raw`\b(${MONTHS.join("|")})\b\.?(?:\s+(\d{4})\b)?`), match => {

@@ -41,4 +41,21 @@ export function calendarDayBoundary(date: string, timeZone: string): string {
   return reviewedLocalTimestamp(`${date}T00:00:00`, timeZone);
 }
 
-export const daysBefore = (today: string, days: number) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+const DAY_MS = 86_400_000;
+
+export const dayTime = (day: string) => Date.parse(`${day}T00:00:00Z`);
+
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = dayTime(value);
+  return Number.isFinite(time) && new Date(time).toISOString().startsWith(value);
+}
+
+export function checkedDayTime(value: string): number {
+  if (!isCalendarDate(value)) throw new Error(`Invalid date: ${value}`);
+  return dayTime(value);
+}
+
+export const daysAfter = (day: string, days: number) => new Date(dayTime(day) + days * DAY_MS).toISOString().slice(0, 10);
+export const daysBefore = (day: string, days: number) => daysAfter(day, -days);
+export const daysBetween = (a: string, b: string) => Math.abs(dayTime(a) - dayTime(b)) / DAY_MS;

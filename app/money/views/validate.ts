@@ -1,5 +1,6 @@
 
 import { DEFAULT_SORT, TRANSACTION_SORTS, normalizeEventName, normalizeTag, parseMinorUnits, type ParsedTransactionParams, type TransactionSort } from "../transactions/filters";
+import { isCalendarDate } from "@/lib/finance/calendar";
 
 type SavedViewFilters = {
   q?: string;
@@ -21,11 +22,6 @@ type SavedViewFilters = {
 };
 
 const UUID_PATTERN = /^[0-9a-f-]{36}$/i;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-function validDate(value: string): boolean {
-  return DATE_PATTERN.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
-}
 
 function cleanText(value: string | undefined | null, max: number): string | undefined {
   if (value === undefined || value === null) return undefined;
@@ -88,12 +84,12 @@ export function buildSavedFilters(input: SaveInput): SavedViewFilters {
 
   const from = emptyToUndefined(input.from);
   if (from !== undefined) {
-    if (!validDate(from)) throw new Error("Invalid from date");
+    if (!isCalendarDate(from)) throw new Error("Invalid from date");
     filters.from = from;
   }
   const to = emptyToUndefined(input.to);
   if (to !== undefined) {
-    if (!validDate(to)) throw new Error("Invalid to date");
+    if (!isCalendarDate(to)) throw new Error("Invalid to date");
     filters.to = to;
   }
 
@@ -192,8 +188,8 @@ export function parseStoredFilters(raw: unknown): SavedViewFilters {
     const q = input.q.trim().slice(0, 200);
     if (q) filters.q = q;
   }
-  if (typeof input.from === "string" && validDate(input.from)) filters.from = input.from;
-  if (typeof input.to === "string" && validDate(input.to)) filters.to = input.to;
+  if (typeof input.from === "string" && isCalendarDate(input.from)) filters.from = input.from;
+  if (typeof input.to === "string" && isCalendarDate(input.to)) filters.to = input.to;
   if (typeof input.accountId === "string" && UUID_PATTERN.test(input.accountId)) filters.accountId = input.accountId;
   if (input.status === "posted" || input.status === "pending") filters.status = input.status;
   if (input.kind === "ordinary" || input.kind === "transfer" || input.kind === "refund") filters.kind = input.kind;

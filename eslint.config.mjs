@@ -170,6 +170,27 @@ const assumedTimeZone = {
   message: "Never assume where the owner lives. Take the time zone from workspace.timezone or settings.timezone (set in Settings, detected from their device) and pass it in.",
 };
 
+const calendarDay = {
+  selector: "TemplateElement[value.raw=/^(-01)?T00:00:00Z/]",
+  message: "Day arithmetic lives in lib/finance/calendar.ts: dayTime, daysAfter, daysBefore, daysBetween, and isCalendarDate, which also rejects 31 February.",
+};
+
+const looseLike = {
+  selector: ":matches(CallExpression[callee.property.name=/^i?like$/] > TemplateLiteral, CallExpression[callee.property.name='replace'] > Literal[regex.pattern=/^\\[[^\\]]*%_/])",
+  message: "A name with % or _ would match other rows. Use exactText or containingText from lib/like-pattern.ts.",
+};
+
+const noEffect = {
+  meta: {
+    type: "problem",
+    schema: [],
+    messages: {
+      banned: "Do not add an effect to a page or component. Calculate the value while rendering, do the work in the event handler, or use a hook that owns the effect: useWindowEvent and useAppEvent (lib/use-window-event.ts), useTimeout, usePolling, useNow, useSyncExternalStore. A missing one belongs in lib/use-*.ts.",
+    },
+  },
+  create: context => ({ "CallExpression[callee.name=/^use(Layout)?Effect$/]": node => context.report({ node, messageId: "banned" }) }),
+};
+
 const isTest = file => /\.(test|spec)\.tsx?$/.test(file);
 const under = (file, folder) => file === folder || file.startsWith(`${folder}/`);
 
@@ -259,7 +280,7 @@ export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
   {
-    plugins: { moneo: { rules: { "no-comments": noComments, "import-boundaries": importBoundaries, "no-process-env": noProcessEnv, "safe-form-gap": safeFormGap, "one-abs-minor": oneAbsMinor } } },
+    plugins: { moneo: { rules: { "no-comments": noComments, "import-boundaries": importBoundaries, "no-process-env": noProcessEnv, "safe-form-gap": safeFormGap, "one-abs-minor": oneAbsMinor, "no-effect": noEffect } } },
     rules: { "moneo/no-comments": "error", "moneo/import-boundaries": "error", "moneo/safe-form-gap": "error", "moneo/one-abs-minor": "error" },
   },
   { linterOptions: { reportUnusedDisableDirectives: "error" } },
@@ -298,29 +319,38 @@ export default defineConfig([
   {
     files: ["app/**", "components/**", "lib/**", "workflows/**", "*.ts"],
     ignores: ["**/*.test.ts", "**/*.test.tsx", "lib/env.ts", "lib/finance/format.ts", "lib/schema.ts", "lib/import/csv.ts", "workflows/**"],
-    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, unexplainedIgnoredFailure] },
+    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, calendarDay, looseLike, unexplainedIgnoredFailure] },
   },
   {
     files: ["app/**", "components/**"],
     ignores: ["**/*.test.ts", "**/*.test.tsx", "app/api/**", ...typedAsyncFiles, ...serverActionFilesWithTimers],
-    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, rawTimer, unexplainedIgnoredFailure] },
+    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, calendarDay, looseLike, rawTimer, unexplainedIgnoredFailure] },
   },
   {
     files: ["lib/schema.ts", "lib/import/csv.ts"],
-    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, ...exactMoney] },
+    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, ...exactMoney, calendarDay, looseLike] },
   },
   {
     files: ["workflows/**", ...typedAsyncFiles],
     ignores: ["**/*.test.ts", "**/*.test.tsx", "lib/env.ts", "lib/finance/format.ts", "lib/schema.ts", "lib/import/csv.ts"],
-    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, unexplainedIgnoredFailure] },
+    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, calendarDay, looseLike, unexplainedIgnoredFailure] },
   },
   {
     files: ["lib/schema.ts", "lib/import/csv.ts"],
-    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, ...exactMoney, unexplainedIgnoredFailure] },
+    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, ...exactMoney, calendarDay, looseLike, unexplainedIgnoredFailure] },
   },
   {
     files: ["lib/finance/format.ts"],
     rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, unexplainedIgnoredFailure] },
+  },
+  {
+    files: ["lib/finance/calendar.ts", "lib/like-pattern.ts"],
+    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, unexplainedIgnoredFailure] },
+  },
+  {
+    files: ["app/**/*.tsx", "components/**"],
+    ignores: ["**/*.test.tsx", "**/*.test.ts"],
+    rules: { "moneo/no-effect": "error" },
   },
   {
     files: ["lib/env.ts"],
@@ -349,5 +379,5 @@ export default defineConfig([
     files: ["e2e/**/*.ts"],
     rules: { "no-restricted-syntax": ["error", ...realWait, dynamicSkip, ownerApp] },
   },
-  globalIgnores([".next/**", ".next-qa/**", "out/**", "build/**", "next-env.d.ts", "app/.well-known/workflow/**", ".qa/**", ".claude/**", "promo/**", ".next-desktop/**", "desktop/.build/**", "desktop/.cache/**", "desktop/dist/**", "desktop/release/**", "desktop/release-preview/**"]),
+  globalIgnores([".next/**", ".next-qa/**", "out/**", "build/**", "next-env.d.ts", "app/.well-known/workflow/**", ".qa/**", ".claude/**", ".next-desktop/**", "desktop/.build/**", "desktop/.cache/**", "desktop/dist/**", "desktop/release/**", "desktop/release-preview/**"]),
 ]);

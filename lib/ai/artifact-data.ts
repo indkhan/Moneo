@@ -11,6 +11,7 @@ import { agentFindings } from "@/lib/ai/agent-findings";
 import { readableToolOutput, type EntityNames } from "@/lib/ai/tool-output";
 import { securityInput } from "@/lib/scalable/live";
 import { scalableActivity, scalablePortfolio, scalableSecurity, scalableWatchlist } from "@/lib/scalable/artifact";
+import { dayTime, daysAfter } from "@/lib/finance/calendar";
 
 type Context = ReadonlyWorkspace;
 const empty = z.object({}).strict();
@@ -74,15 +75,14 @@ export const artifactQueriesSchema = queriesSchema(SOURCE_KEYS);
 export const offeredQueriesSchema = (scalable: ScalableArtifactAccess) => queriesSchema(offeredSources(scalable));
 export type ArtifactQuery = z.infer<typeof artifactQueriesSchema>[number];
 
-const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 function monthStart(date: string, offset = 0) {
-  const at = new Date(`${date.slice(0, 7)}-01T00:00:00Z`);
+  const at = new Date(dayTime(`${date.slice(0, 7)}-01`));
   at.setUTCMonth(at.getUTCMonth() + offset);
   return at.toISOString().slice(0, 10);
 }
-const monthEnd = (date: string, offset = 0) => shift(monthStart(date, offset + 1), -1);
+const monthEnd = (date: string, offset = 0) => daysAfter(monthStart(date, offset + 1), -1);
 const yearStart = (date: string, offset = 0) => `${Number(date.slice(0, 4)) + offset}-01-01`;
-const weekStart = (date: string) => shift(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+const weekStart = (date: string) => daysAfter(date, -((new Date(dayTime(date)).getUTCDay() + 6) % 7));
 
 export type ResolvedParams = { values: Record<string, string>; ranges: Record<string, { from: string; to: string }> };
 
@@ -98,9 +98,9 @@ export function resolveToken(value: string, today: string, params: ResolvedParam
   if (!token) return value;
   const n = Number(token[2] ?? 0);
   switch (token[1]) {
-    case "today": return shift(today, n);
-    case "days_ago": return shift(today, -n);
-    case "week_start": return shift(weekStart(today), n * 7);
+    case "today": return daysAfter(today, n);
+    case "days_ago": return daysAfter(today, -n);
+    case "week_start": return daysAfter(weekStart(today), n * 7);
     case "month_start": return monthStart(today, n);
     case "month_end": return monthEnd(today, n);
     case "year_start": return yearStart(today, n);

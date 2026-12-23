@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { categoryByName } from "@/lib/category-by-name";
+import { containingText } from "@/lib/like-pattern";
 import { clientOver, inProcessFetch } from "./client";
 
 const enabled = process.env.RUN_SCHEMA_DB_TESTS === "1";
@@ -35,6 +37,15 @@ describe.skipIf(!enabled)("the in-app database layer", () => {
     }
     await sql.end();
     await rm(files, { recursive: true, force: true });
+  });
+
+  it("finds a category whatever its capitals, and takes % and * as ordinary characters", async () => {
+    const db = as(owner), groceries = await categoryByName(db, workspace, "Groceries");
+    expect(await categoryByName(db, workspace, "groceries")).toEqual(groceries);
+    expect((await categoryByName(db, workspace, "Gro%")).id).not.toBe(groceries.id);
+    const matching = async (text: string) => (await db.from("transactions").select("description").ilike("description", containingText(text))).data;
+    expect(await matching("100%")).toEqual([{ description: "100% wool" }]);
+    expect(await matching("*")).toEqual([]);
   });
 
   it("reads exact amounts, related rows, pages and counts", async () => {

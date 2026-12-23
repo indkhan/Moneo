@@ -17,6 +17,7 @@ import { serviceDb } from "@/lib/service-db";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { logError } from "@/lib/log";
 import { looksLikePerson, normalizeName, normalizeText } from "./identity";
+import { containingText } from "@/lib/like-pattern";
 
 type Payment = {
   id: string;
@@ -187,8 +188,7 @@ async function loadPersonPayments(db: Db, workspaceId: string, personIds: string
     .filter(merchant => names.some(name => hasNameParts(normalizeName(merchant.name), name))).map(merchant => merchant.id))].sort();
   const byDescription: Payment[] = [];
   for (const person of people.slice(0, MAX_PERSONS)) {
-    const needle = person.name.replace(/[%_\\]/g, "\\$&");
-    if (!needle.trim()) continue;
+    if (!person.name.trim()) continue;
     const rows = checked(await db.from("transactions")
       .select(`${PAYMENT_COLUMNS}, transaction_sources(source_transactions(original_row))`)
       .eq("workspace_id", workspaceId)
@@ -197,7 +197,7 @@ async function loadPersonPayments(db: Db, workspaceId: string, personIds: string
       .or(directionFilter(open))
       .is("refund_of_id", null)
       .is("transfer_id", null)
-      .ilike("description", `%${needle}%`)
+      .ilike("description", containingText(person.name))
       .order("posted_on")
       .order("id")
       .range(0, MAX_PERSON_PAYMENTS - 1))

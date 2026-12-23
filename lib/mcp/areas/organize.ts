@@ -3,6 +3,7 @@ import { organizationDescriptionKey } from "@/lib/import/organization";
 import { setMemory } from "@/lib/organize/owner";
 import { listTool, writeTool, type McpArea, type UndoStep } from "../registry";
 import { byName, categoryOf, checked, found, id, insertedOnce, listInput, merchantOf, page, version, versionsOf } from "../support";
+import { containingText } from "@/lib/like-pattern";
 
 const labelTarget = { category: byName.optional(), merchant: byName.optional() };
 
@@ -22,7 +23,7 @@ export const organize: McpArea = {
     run: async (input, { supabase, workspace }) => {
       const { rows, nextCursor } = await page(input, (from, to) => {
         const query = supabase.from("merchants").select("id, name").eq("workspace_id", workspace.id);
-        return (input.text ? query.ilike("name", `%${input.text.replace(/[\\%_]/g, "\\$&")}%`) : query).order("name").order("id").range(from, to);
+        return (input.text ? query.ilike("name", containingText(input.text)) : query).order("name").order("id").range(from, to);
       });
       return { merchants: rows, nextCursor };
     } }),

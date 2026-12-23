@@ -24,11 +24,13 @@ import { PeopleShares } from "./people-shares";
 import { LinkChoices } from "./link-choices";
 import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
 import { absMinor } from "@/lib/finance/minor";
+import { dayTime } from "@/lib/finance/calendar";
+import { containingText } from "@/lib/like-pattern";
 
 type Named = { id: string; name: string };
 const LINK_COLUMNS = "id, version, description, posted_on, amount_minor::text, currency_code";
 
-function escapeLike(value: string) { return value.replace(/[%_]/g, "\\$&"); }
+
 
 export async function TransactionDrawer({ id, query, linkSearch, linkPanel, accountNames, categories, merchants, paybackRefreshFailed = false, paybackShareId, split = false }: {
   id: string; query: string; linkSearch: string; linkPanel?: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; paybackRefreshFailed?: boolean; paybackShareId?: string; split?: boolean;
@@ -57,8 +59,8 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   const canLinkTransfer = selected.status === "posted" && selected.kind === "ordinary" && !linked;
   const canLinkRefund = selected.status === "posted" && ["ordinary", "refund"].includes(selected.kind) && !linked && !selected.refund_of_id && amount > 0n;
   const candidateBase = () => supabase.from("transactions").select(LINK_COLUMNS).eq("workspace_id", ws).neq("id", selected.id).eq("status", "posted").eq("kind", "ordinary").is("transfer_id", null).is("refund_of_id", null);
-  const transferQuery = () => { let q = candidateBase().neq("account_id", selected.account_id); q = amount < 0n ? q.gt("amount_minor", 0) : q.lt("amount_minor", 0); if (linkSearch) q = q.ilike("description", `%${escapeLike(linkSearch)}%`); return q.order("posted_on", { ascending: false }).order("id").limit(100); };
-  const refundQuery = () => { let q = candidateBase().filter("review_reasons", "eq", "{}").lte("posted_on", selected.posted_on).lt("amount_minor", 0); if (linkSearch) q = q.ilike("description", `%${escapeLike(linkSearch)}%`); return q.order("posted_on", { ascending: false }).order("id").limit(100); };
+  const transferQuery = () => { let q = candidateBase().neq("account_id", selected.account_id); q = amount < 0n ? q.gt("amount_minor", 0) : q.lt("amount_minor", 0); if (linkSearch) q = q.ilike("description", containingText(linkSearch)); return q.order("posted_on", { ascending: false }).order("id").limit(100); };
+  const refundQuery = () => { let q = candidateBase().filter("review_reasons", "eq", "{}").lte("posted_on", selected.posted_on).lt("amount_minor", 0); if (linkSearch) q = q.ilike("description", containingText(linkSearch)); return q.order("posted_on", { ascending: false }).order("id").limit(100); };
   const none = { data: null, error: null };
   const canMarkOwnTransfer = canLinkTransfer && !splitSet.data && amount !== 0n && (selected.review_reasons ?? []).every((reason: string) => reason === "source_transfer");
   const [splitRows, counterpart, refundOriginal, fees, transferCandidates, refundCandidates, untrackedOwn, rates] = await Promise.all([
@@ -106,7 +108,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
 
   const search = (panel: string) => <form method="get" className="flex gap-2">{hidden("linkPanel", panel)}{[...new URLSearchParams(query)].filter(([key]) => key !== "transaction" && key !== "linkSearch" && key !== "linkPanel").map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />)}{hidden("transaction", selected.id)}<input name="linkSearch" defaultValue={linkSearch} maxLength={200} aria-label="Find the other side by description" placeholder="Search by description" className={`${control} flex-1`} /><button className={outlineButton}>Search</button></form>;
 
-  const date = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString(workspace.locale, { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+  const date = (value: string) => new Date(dayTime(value)).toLocaleDateString(workspace.locale, { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const about = { kind: "transaction", id: selected.id, label: `${selected.posted_on} · ${selected.description.slice(0, 60)}` };
   const merchantName = selected.merchant_id ? merchantNames[selected.merchant_id] : undefined;
   const disclosure = "cursor-pointer py-2 text-[13px] text-muted-foreground hover:text-foreground";

@@ -1,38 +1,23 @@
 ---
 name: garden
-description: Tend the codebase so the next agent copies good code. Find what keeps going wrong or keeps being rewritten (repeated fixes, copied helpers, lint suppressions, dead code, stale guides), remove it everywhere and add the check that stops it growing back. Use when asked to "garden", "clean up", "weed" or "reduce slop", after a stretch of many merged changes, or when an instruction file has grown.
+description: Weed the codebase so the next agent copies good code, and make each weed impossible to grow back. Use when asked to "garden", "clean up" or "reduce slop", when the owner corrects a mistake or says "always" or "never", when the same fix is needed twice, or after many merged changes.
 ---
 
 # Garden
 
-Agents treat the code they find as precedent. One workaround becomes the house style within days, so the work is to pull the weed and close the gap it grew in. One correction from the owner is skill `review-to-rule`; this is the sweep.
+A weed is anything found twice. Look with evidence:
 
-## Look
+- Fixed again: `git log --since="1 month" --format=%s`, reverts, review comments, the issue "Nightly browser suite is failing".
+- Written again: `git grep -hoE "^(export )?(async )?(const|function) [a-zA-Z]+ ?(= ?(async )?\(|\()" -- app components lib workflows | sort | uniq -c | sort -rn | head -40`
+- Waved through: `eslint-disable`, `@ts-expect-error`, and the counts in `eslint-suppressions.json`, which only go down.
+- Dead: `npm run check:unused`, and tests that pass with the feature broken.
+- Text: every guide, skill and system prompt line. Restates the code: delete it. Can be checked: make it a check, then delete it. A judgment no tool can make: keep it short.
 
-Collect evidence before changing anything. A weed is something you find at least twice.
+Then, for the one that costs most:
 
-- **Fixed again:** `git log --since="1 month" --format=%s` for reverts and for several fixes in one area, the open review comments, and the issue "Nightly browser suite is failing".
-- **Written again:** helpers that several files define for themselves.
-  `git grep -hoE "^(async )?(const|function) [a-zA-Z]+ ?(= ?(async )?\(|\()" -- app components lib workflows | sort | uniq -c | sort -rn | head -40`
-- **Waved through:** `git grep -nE "eslint-disable|@ts-expect-error"`. Each is a rule that is wrong or a design that fights it.
-- **Dead:** `npm run check:unused`, dependencies nothing needs, tests that would pass with the feature broken.
-- **Two ways:** two components, clients or formats for one job, or an old way kept "for now".
-- **Prose:** a rule in an `AGENTS.md`, a skill or a system prompt that code could enforce, or that no longer matches the code.
+1. Choose the one way that stays, move every caller and delete the rest. Compare the copies first: where they differ, one of them is a bug.
+2. Make the old way fail, as high as possible: a design that cannot express it, a type, a lint rule whose message names what to use, a property test (`lib/property-check.ts`).
+3. Put the old line back and watch it fail.
+4. One weed, one commit. A change in behaviour is a bug fix and says so.
 
-## Weed
-
-Take the one that costs most, and finish it before the next.
-
-1. Say the rule in one sentence. If you cannot say what goes wrong without it, leave it.
-2. Choose the one way that stays. Move every caller to it and delete the others.
-3. Make the old way fail, in this order: a design that cannot express it, a type, a lint rule with a fix and a message that names what to use instead, a test. `moneo/one-abs-minor` in `eslint.config.mjs` is a small example.
-4. Put the old line back and watch the check reject it.
-5. Delete the prose the check replaced.
-
-One weed is one commit, and the app behaves the same before and after. If it does not, that is a bug fix: give it its own commit and say so.
-
-## Hand over
-
-`npm run check` passes. Report what was pulled, what now stops it, and what you left standing with its count. Lines of code should go down.
-
-Leave these for the owner to decide: removing a feature, changing what the app promises (AGENTS.md), and anything that touches stored data.
+For a flow with states (import, bank connect, orders, paybacks), list the states and transitions from the code, look for a path that breaks a rule, and replay it as a test.

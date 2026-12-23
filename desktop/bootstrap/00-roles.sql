@@ -7,7 +7,7 @@
 --   pg_dumpall -U supabase_admin --globals-only --no-role-passwords
 -- Attributes, per-role settings and memberships are copied as dumped, including that postgres is
 -- NOSUPERUSER BYPASSRLS. safeupdate is built against the bundled PostgreSQL; supautils'
--- migration-only grants are handled by the backend (see desktop/src/backend/README.md).
+-- migration-only grants are handled by the backend.
 
 -- supabase_admin is the initdb superuser (initdb -U supabase_admin), so it already exists.
 ALTER ROLE supabase_admin WITH SUPERUSER INHERIT CREATEROLE CREATEDB LOGIN REPLICATION BYPASSRLS;

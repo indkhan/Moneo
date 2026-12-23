@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from "react";
+import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent } from "react";
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent, type UniqueIdentifier } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable } from "@dnd-kit/sortable";
@@ -13,6 +13,7 @@ import { useTimeout } from "@/lib/use-timeout";
 import { homeCustom, type HomeCustom, type WidgetCustom } from "@/lib/widget-custom";
 import { saveHomeLayout, setWidgetCells } from "./dashboard-actions";
 import { SectionFallback } from "./section-fallback";
+import { useWindowEvent } from "@/lib/use-window-event";
 
 type Layout = { items: string[]; cells: Record<string, Cells>; custom: HomeCustom };
 type Drag = { id: string; from: string[]; clone: HTMLElement; width: number; height: number; touch: boolean };
@@ -94,12 +95,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
   const remember = () => { for (const [node, at] of measure()) rects.current.set(node.dataset.widget ?? "", at); };
 
   useTimeout(() => setNotice(null), notice && !notice.action ? 6000 : null, notice);
-  useEffect(() => {
-    if (!selected) return;
-    const away = (event: PointerEvent) => { if (!(event.target as Element).closest(`[data-widget="${CSS.escape(selected)}"]`)) setSelected(null); };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [selected]);
+  useWindowEvent("pointerdown", event => { if (selected && !(event.target as Element).closest(`[data-widget="${CSS.escape(selected)}"]`)) setSelected(null); }, { active: !!selected });
 
   function save(run: () => Promise<Saved>) {
     queue.current = queue.current.then(async () => {

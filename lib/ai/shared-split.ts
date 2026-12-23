@@ -6,6 +6,7 @@ import { parseManualAmount, splitInput } from "@/lib/finance/transaction-input";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
 import { logError } from "@/lib/log";
 import { absMinor } from "@/lib/finance/minor";
+import { exactText } from "@/lib/like-pattern";
 
 export type SharedSplitContext = { supabase: Db; workspace: { id: string; locale?: string }; chatRequestId?: string };
 
@@ -101,7 +102,7 @@ export async function resolveSharedSplitDraft(context: SharedSplitContext, input
   const people = await listSharedExpensePeople(supabase, workspace.id);
   let ownCategoryId = transaction.category_id;
   if (parsed.ownCategory) {
-    const needle = parsed.ownCategory.replace(/[%_\\]/g, "\\$&");
+    const needle = exactText(parsed.ownCategory);
     const { data, error } = await supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).ilike("name", needle).limit(5);
     if (error) throw new Error(error.message);
     const matches = (data ?? []).filter(category => normalizedName(category.name) === normalizedName(parsed.ownCategory ?? ""));
