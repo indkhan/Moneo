@@ -1,6 +1,6 @@
 import type { Look } from "./document";
 
-export type Preset = { name: string; about: string; look: Omit<Look, "preset" | "appearance" | "categories" | "css" | "text"> };
+export type Preset = { name: string; about: string; look: Omit<Look, "preset" | "appearance" | "categories" | "css" | "text" | "numbers"> };
 
 export const PRESETS: Record<string, Preset> = {
   moneo: { name: "Moneo", about: "ink on white with a lime marker", look: {} },
@@ -16,6 +16,11 @@ export const PRESET_IDS = Object.keys(PRESETS);
 export function withPreset(look: Look, id: string): Look {
   const preset = PRESETS[id];
   if (!preset) return look;
-  const { appearance, categories, css, text } = look;
-  return { ...preset.look, ...id !== "moneo" && { preset: id }, ...appearance && { appearance }, ...categories && { categories }, ...css && { css }, ...text && { text } };
+  const { appearance, categories, css, text, numbers } = look;
+  return { ...preset.look, ...id !== "moneo" && { preset: id }, ...appearance && { appearance }, ...categories && { categories }, ...css && { css }, ...text && { text }, ...numbers && { numbers } };
+}
+
+export function presetOf(look: Look): string | null {
+  const id = look.preset ?? "moneo", colors = ({ canvas, accent, colors, light, dark }: Look) => JSON.stringify([canvas, accent, colors, light, dark]);
+  return colors(look) === colors(PRESETS[id]?.look ?? {}) ? id : null;
 }

@@ -1,19 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { MoreHorizontal, X } from "lucide-react";
 import type { Cells } from "@/lib/home-cells";
 import { cellPixels, GRID_GAP, pixelCells } from "@/lib/home-pack";
-import type { WidgetCustom } from "@/lib/widget-custom";
 import { widgetCard } from "./widget-style";
 import { WidgetCustomize, type CustomizeOptions } from "./widget-customize";
-
-export type WidgetFit = { smallest?: number; tallest?: number; hint?: string };
-export type WidgetSlot = { label: string; cells: Cells; smallest: Cells; defaults: Cells; hide?: () => void; resetSize?: () => void; report: (fit: WidgetFit) => void;
-  custom?: WidgetCustom; customize?: (next: WidgetCustom | undefined, text: string) => void; knowParts?: (ids: string[]) => void };
-export const WidgetSlotContext = createContext<WidgetSlot | null>(null);
-export const useWidgetSlot = () => useContext(WidgetSlotContext);
+import { useWidgetSlot, type WidgetSlot } from "./widget-slot";
 
 type WidgetFrameProps = {
   title: ReactNode; name?: string; label?: string; id?: string; icon?: ReactNode; meta?: ReactNode; actions?: ReactNode;

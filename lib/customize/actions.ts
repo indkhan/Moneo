@@ -6,6 +6,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { readableError } from "@/lib/readable-error";
 import type { CustomizeState } from "./document";
 import { changesSchema, customizationSchema, lookFileSchema } from "./schema";
+import { READY_CARD_IDS } from "./ready-cards";
 import { changeStored, readStored, replaceStored, restoreVersion } from "./store";
 
 export type ActionResult = { state: CustomizeState; notes: string[] } | { error: string };
@@ -32,6 +33,14 @@ export async function putBackApp(document: unknown, summary: string): Promise<Ac
     refresh();
     return { state, notes: [] };
   });
+}
+
+export async function makeReadyCard(id: string): Promise<{ section: string } | { error: string }> {
+  try {
+    const card = z.enum(READY_CARD_IDS).parse(id), [context, { buildReadyCard }] = await Promise.all([requireWorkspace(), import("@/lib/ai/customize-tools")]);
+    const built = await buildReadyCard(context, card);
+    return "errors" in built ? { error: built.errors[0] ?? "The card could not be made" } : { section: built.section };
+  } catch (cause) { return { error: readableError(cause) }; }
 }
 
 export async function restoreApp(version: number): Promise<ActionResult> {

@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
 import { sanitizeCss } from "./css";
 import { STOCK, type Customization, type Look } from "./document";
-import { bandsOf, resolvePage, shownSections } from "./layout";
+import { bandsOf, resolveNav, resolvePage, shownSections } from "./layout";
 import { buildPalette, compileLook } from "./look";
 import { applyChanges, type Change } from "./patch";
-import { PRESET_IDS, withPreset } from "./presets";
+import { PRESET_IDS, presetOf, withPreset } from "./presets";
 import { changesSchema, readDocument } from "./schema";
 
 const luminance = (hex: string) => {
@@ -114,6 +114,40 @@ it("removes a card when it is hidden, and brings a hidden section back where it 
 it("forgets an own page everywhere when it is removed", () => {
   const document = changed(STOCK, { op: "add_page", title: "Trips" }, { op: "nav", order: ["own:trips", "today"], start: "own:trips" }, { op: "place", page: "own:trips", section: "card:4c24eaaa-e0a1-4cd9-97b5-f9bc4f99b2fc" }, { op: "remove_page", page: "own:trips" });
   expect(JSON.stringify(document)).not.toContain("own:trips");
+});
+
+it("hides a page tab without losing the page, and tells unpinning from hiding", () => {
+  const row = (document: Customization, id: string) => resolveNav(document).find(item => item.id === id);
+  const hidden = changed(STOCK, { op: "nav", hide: ["currency"] });
+  expect(row(hidden, "currency")).toMatchObject({ hidden: true, href: "/plan/currency" });
+  expect(changed(hidden, { op: "nav", show: ["currency"] })).toEqual(STOCK);
+  const pinned = changed(STOCK, { op: "nav", show: ["currency"] });
+  expect(row(pinned, "currency")).toMatchObject({ hidden: false });
+  const unpinned = changed(pinned, { op: "nav", unpin: ["currency"] });
+  expect(row(unpinned, "currency")).toBeUndefined();
+  expect(unpinned.nav.hidden ?? []).toEqual([]);
+});
+
+it("renames a page and gives the standard name back", () => {
+  const renamed = changed(STOCK, { op: "nav", rename: { spending: "Where it goes", currency: "Exchange" } });
+  expect(resolveNav(renamed).find(item => item.id === "spending")?.label).toBe("Where it goes");
+  expect(renamed.nav.labels).toEqual({ spending: "Where it goes", currency: "Exchange" });
+  expect(changed(renamed, { op: "nav", rename: { spending: null, currency: null } })).toEqual(STOCK);
+});
+
+it("fills a page made in the same request, in order", () => {
+  const cards = ["card:4c24eaaa-e0a1-4cd9-97b5-f9bc4f99b2fc", "card:9e0c6f0a-51b8-4d0c-8f0e-2f6a7b1d3c55"];
+  const document = changed(STOCK, { op: "add_page", title: "Trip to Japan" }, ...cards.map((section, at): Change => ({ op: "place", page: "own:trip-to-japan", section, place: at ? "right" : "left" })));
+  expect(resolvePage("own:trip-to-japan", document).map(({ id, place }) => [id, place])).toEqual([[cards[0], "left"], [cards[1], "right"]]);
+});
+
+it("keeps the owner's number size through a new look, and names the look only while its colors are untouched", () => {
+  const large = changed(STOCK, { op: "look", set: { numbers: "large" } }, { op: "preset", preset: "linen" });
+  expect(large.look.numbers).toBe("large");
+  expect(compileLook(large.look).css).toContain("display-figure");
+  expect(presetOf(large.look)).toBe("linen");
+  expect(presetOf(changed(large, { op: "look", set: { accent: "#2563eb" } }).look)).toBeNull();
+  expect(presetOf(STOCK.look)).toBe("moneo");
 });
 
 it("refuses unknown fields and colors from outside", () => {

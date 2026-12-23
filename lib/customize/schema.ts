@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { navEntry } from "@/lib/navigation";
-import { APPEARANCES, CHART_STYLES, COLOR_ROLES, CORNERS, DENSITIES, FONTS, LIMITS, ownPageOf, PAGE_ICON_NAMES, PLACES, SPLITS, STOCK, TEXT_SIZES, type Customization } from "./document";
+import { namedEntry, navEntry } from "@/lib/navigation";
+import { APPEARANCES, CHART_STYLES, COLOR_ROLES, CORNERS, DENSITIES, FONTS, LIMITS, NUMBER_SIZES, ownPageOf, PAGE_ICON_NAMES, PLACES, SPLITS, STOCK, TEXT_SIZES, type Customization } from "./document";
 import { HEX } from "./color";
 import { PRESET_IDS } from "./presets";
 import type { Change } from "./patch";
@@ -11,6 +11,7 @@ const hexOut = z.string().regex(HEX);
 const pageId = z.string().regex(/^(own:)?[a-z0-9-]{1,60}$/);
 const sectionId = z.string().regex(/^(card:)?[a-z0-9-]{1,60}$/i);
 const navId = z.string().refine(id => ownPageOf(id) !== null || !!navEntry(id), "Unknown sidebar item").max(60);
+const nameId = z.string().refine(id => ownPageOf(id) !== null || !!namedEntry(id), "Unknown page").max(60);
 const label = plainText(LIMITS.label);
 const rows = z.number().int().min(LIMITS.rows.least).max(LIMITS.rows.most);
 const option = z.union([z.string().max(40), z.array(z.string().max(40)).max(20)]);
@@ -19,9 +20,9 @@ const roles = <Value extends z.ZodType>(value: Value) => z.object(Object.fromEnt
 const shade = z.object({ canvas: hexOut.optional(), accent: hexOut.optional(), colors: roles(hexOut).optional() }).strict();
 const lookSchema = shade.extend({
   preset: z.enum(PRESET_IDS).optional(), appearance: z.enum(APPEARANCES).optional(), light: shade.optional(), dark: shade.optional(), categories: z.record(plainText(100), hexOut).refine(items => Object.keys(items).length <= 100).optional(),
-  font: z.enum(FONTS).optional(), corners: z.enum(CORNERS).optional(), density: z.enum(DENSITIES).optional(), text: z.enum(TEXT_SIZES).optional(), charts: z.enum(CHART_STYLES).optional(), css: z.string().max(LIMITS.css).optional(),
+  font: z.enum(FONTS).optional(), corners: z.enum(CORNERS).optional(), density: z.enum(DENSITIES).optional(), text: z.enum(TEXT_SIZES).optional(), numbers: z.enum(NUMBER_SIZES).optional(), charts: z.enum(CHART_STYLES).optional(), css: z.string().max(LIMITS.css).optional(),
 }).strict();
-const navSchema = z.object({ order: z.array(navId).max(60).optional(), hidden: z.array(navId).max(60).optional(), labels: z.record(navId, label).optional(), start: navId.optional() }).strict();
+const navSchema = z.object({ order: z.array(navId).max(60).optional(), hidden: z.array(navId).max(60).optional(), labels: z.record(nameId, label).optional(), start: navId.optional() }).strict();
 const pageSchema = z.object({
   sections: z.array(z.object({ id: sectionId, place: z.enum(PLACES), rows: rows.optional() }).strict()).max(LIMITS.sections).optional(), hidden: z.array(sectionId).max(LIMITS.sections).optional(),
   options: z.record(sectionId, z.record(z.string().max(40), option)).optional(), split: z.enum(SPLITS).optional(),
@@ -48,7 +49,7 @@ const clearable = <Value extends z.ZodType>(value: Value) => value.nullable().op
 const shadeChange = z.object({ canvas: clearable(hex), accent: clearable(hex), colors: clearable(roles(hex.nullable())) }).strict();
 const lookChange = shadeChange.extend({
   appearance: clearable(z.enum(APPEARANCES)), light: clearable(shadeChange), dark: clearable(shadeChange), categories: clearable(z.record(plainText(100), hex.nullable())),
-  font: clearable(z.enum(FONTS)), corners: clearable(z.enum(CORNERS)), density: clearable(z.enum(DENSITIES)), text: clearable(z.enum(TEXT_SIZES)), charts: clearable(z.enum(CHART_STYLES)), css: clearable(z.string().max(LIMITS.css)),
+  font: clearable(z.enum(FONTS)), corners: clearable(z.enum(CORNERS)), density: clearable(z.enum(DENSITIES)), text: clearable(z.enum(TEXT_SIZES)), numbers: clearable(z.enum(NUMBER_SIZES)), charts: clearable(z.enum(CHART_STYLES)), css: clearable(z.string().max(LIMITS.css)),
 }).strict();
 const onPage = { page: pageId, section: sectionId };
 const spot = { place: z.enum(PLACES).optional(), before: sectionId.optional(), after: sectionId.optional(), rows: rows.optional() };
@@ -56,7 +57,7 @@ const spot = { place: z.enum(PLACES).optional(), before: sectionId.optional(), a
 const changeOptions = [
   z.object({ op: z.literal("preset"), preset: z.enum(PRESET_IDS) }).strict(),
   z.object({ op: z.literal("look"), set: lookChange }).strict(),
-  z.object({ op: z.literal("nav"), order: z.array(navId).max(60).optional(), hide: z.array(navId).max(30).optional(), show: z.array(navId).max(30).optional(), rename: z.record(navId, label.nullable()).optional(), start: navId.nullable().optional() }).strict(),
+  z.object({ op: z.literal("nav"), order: z.array(navId).max(60).optional(), hide: z.array(navId).max(30).optional(), show: z.array(navId).max(30).optional(), unpin: z.array(navId).max(30).optional(), rename: z.record(nameId, label.nullable()).optional(), start: navId.nullable().optional() }).strict(),
   z.object({ op: z.literal("place"), ...onPage, ...spot }).strict(),
   z.object({ op: z.literal("hide"), ...onPage }).strict(),
   z.object({ op: z.literal("show"), ...onPage }).strict(),

@@ -35,4 +35,6 @@ export type NavGroupId = (typeof NAVIGATION)[number]["id"];
 const groups: readonly NavGroup[] = NAVIGATION;
 export const SIDEBAR_IDS = groups.map(group => group.id).filter(id => id !== "settings");
 export const PINNABLE = groups.flatMap(group => (group.tabs ?? []).filter(tab => tab.href !== group.href));
+export const isTab = (id: string) => PINNABLE.some(tab => tab.id === id);
+export const namedEntry = (id: string): NavEntry | undefined => groups.find(group => group.id === id) ?? groups.flatMap(group => group.tabs ?? []).find(tab => tab.id === id);
 export const navEntry = (id: string): NavEntry | undefined => groups.find(group => group.id === id) ?? PINNABLE.find(tab => tab.id === id);

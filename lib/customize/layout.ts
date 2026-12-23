@@ -1,6 +1,6 @@
 import { cardOfSection, LIMITS, ownPageHref, ownPageOf, type Customization, type OptionValue, type Place, type SectionEntry } from "./document";
 import { pageInfo, sectionInfo, type PageId, type SectionId } from "./registry";
-import { navEntry, SIDEBAR_IDS } from "@/lib/navigation";
+import { isTab, navEntry, SIDEBAR_IDS } from "@/lib/navigation";
 
 export type Placed = SectionEntry & { hidden: boolean };
 export type Band = { kind: "wide"; section: Placed } | { kind: "columns"; left: Placed[]; right: Placed[] };
@@ -111,6 +111,7 @@ export function resolveNav({ nav, own }: Customization): NavRow[] {
   const missing = SIDEBAR_IDS.filter(id => !rows.some(row => row.id === id));
   missing.forEach(add);
   own.forEach(page => add(`own:${page.id}`));
+  (nav.hidden ?? []).filter(isTab).forEach(add);
   return rows;
 }
 

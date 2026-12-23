@@ -1,9 +1,11 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { text } from "node:stream/consumers";
+import { prerenderToNodeStream } from "react-dom/static";
 import { beforeEach, expect, it, vi } from "vitest";
 import CurrencyPage from "./page";
 
 const fixture = vi.hoisted(() => ({ rates: [] as unknown[], older: [] as unknown[], olderError: null as unknown, olderQueries: [] as string[] }));
 
+vi.mock("@/lib/customize/store", async () => ({ loadCustomization: async () => (await import("@/lib/customize/document")).STOCK_STATE }));
 vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("@/components/currency-select", () => ({ CurrencySelect: () => null }));
 vi.mock("@/components/safe-form", () => ({ SafeForm: () => null }));
@@ -24,7 +26,7 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({
 
 const usdRates = (count: number) => Array.from({ length: count }, (_, index) => ({ from_currency: "USD", to_currency: "EUR", rate_text: "0.9", rate_date: new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10), source: "manual" }));
 const warning = "/plan/currency?from=CHF&amp;to=EUR#add-rate";
-const page = async () => renderToStaticMarkup(await CurrencyPage({ searchParams: Promise.resolve({}) }));
+const page = async () => (await text((await prerenderToNodeStream(await CurrencyPage({ searchParams: Promise.resolve({}) }))).prelude)).replaceAll("<!-- -->", "");
 
 beforeEach(() => { Object.assign(fixture, { rates: [], older: [], olderError: null, olderQueries: [] }); });
 

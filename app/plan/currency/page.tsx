@@ -2,6 +2,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CurrencySelect } from "@/components/currency-select";
+import { PageSections } from "@/components/customize/page-sections";
 import { fieldLabel, outlineButton, primaryButton } from "@/components/form-styles";
 import { SafeForm } from "@/components/safe-form";
 import { Drawer } from "@/components/ui/drawer";
@@ -61,16 +62,16 @@ export default async function CurrencyPage({ searchParams }: { searchParams?: Pr
 
   return <Page>
     <PageHeader path="/plan/currency" actions={addRate} />
-    <div className="max-w-[860px] space-y-10">
-      <div><Figures><Figure label="Everything shown in" value={display} highlight note={new Intl.DisplayNames(workspace.locale, { type: "currency" }).of(display)} /></Figures>
-        <Drawer key={display} title="Shown in" trigger="Change" triggerLabel="Change the display currency" triggerClassName={`${quietAction} -ml-2 mt-2`}><SafeForm action={setDisplayCurrencySafely} className="grid gap-4"><label className={fieldLabel}>Currency<CurrencySelect name="currency" label="Display currency" defaultValue={display} locale={workspace.locale} className="w-full" /></label><button className={primaryButton}>Save</button></SafeForm></Drawer></div>
-      {(missing.length > 0 || pairs.size > 0) && <Section title="Rates"><ul className="divide-y divide-border">
+    <div className="max-w-[860px]"><PageSections page="currency" context={context} sections={{
+      shown: <div><Figures><Figure label="Everything shown in" value={display} highlight note={new Intl.DisplayNames(workspace.locale, { type: "currency" }).of(display)} /></Figures>
+        <Drawer key={display} title="Shown in" trigger="Change" triggerLabel="Change the display currency" triggerClassName={`${quietAction} -ml-2 mt-2`}><SafeForm action={setDisplayCurrencySafely} className="grid gap-4"><label className={fieldLabel}>Currency<CurrencySelect name="currency" label="Display currency" defaultValue={display} locale={workspace.locale} className="w-full" /></label><button className={primaryButton}>Save</button></SafeForm></Drawer></div>,
+      rates: <>{(missing.length > 0 || pairs.size > 0) && <Section title="Rates"><ul className="divide-y divide-border">
         {missing.map(currency => <li key={currency} className="flex min-h-14 items-center justify-between gap-3 text-sm"><span><span className="font-medium">{currency} to {display}</span><span className="block text-xs text-warning">No rate, so {usedBy(currency)} can’t be converted</span></span><Link href={`/plan/currency?from=${currency}&to=${display}#add-rate`} className={outlineButton}>Add</Link></li>)}
         {[...pairs].map(([pair, rows]) => { const [latest] = rows; return latest && <li key={pair}><details className="group"><summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 text-sm"><span className="min-w-0 flex-1"><span className="font-medium">{pair}</span>{usedBy(pair) && <span className="block truncate text-xs text-muted-foreground">{usedBy(pair)}</span>}</span>
           <span className="text-right">{latest.rate_text}<span className="block text-xs text-muted-foreground">{date(String(latest.rate_date).slice(0, 10))}</span></span><ChevronRight className="size-4 text-subtle transition-transform group-open:rotate-90" aria-hidden="true" /></summary>
           <ul className="pb-3 text-[13px] text-muted-foreground">{rows.map((rate, index) => <li key={`${rate.rate_date}-${index}`} className="flex justify-between gap-3 py-1 pr-7"><span>{date(String(rate.rate_date).slice(0, 10))} · {rate.source}</span><span>{rate.rate_text}</span></li>)}</ul></details></li>; })}</ul>
         {rates?.length === RATE_LIMIT && <Link href="/plan/currency?rates=all" className={`${quietAction} -ml-2 mt-2`}>Older rates</Link>}</Section>}
-      {!foreign.length && !pairs.size && <Empty>All your accounts are in {display}. No rates needed.</Empty>}
-    </div>
+      {!foreign.length && !pairs.size && <Empty>All your accounts are in {display}. No rates needed.</Empty>}</>,
+    }} /></div>
   </Page>;
 }

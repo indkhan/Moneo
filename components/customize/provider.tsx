@@ -2,11 +2,11 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Toast, type ToastMessage } from "@/components/ui/toast";
 import { changeApp, putBackApp, restoreApp, type ActionResult } from "@/lib/customize/actions";
-import { STOCK_STATE, type Customization, type CustomizeState } from "@/lib/customize/document";
+import { ownPageHref, STOCK_STATE, type Customization, type CustomizeState } from "@/lib/customize/document";
 import { CUSTOMIZED_EVENT } from "@/lib/customize/event";
 import type { Change } from "@/lib/customize/patch";
 import { useDelay } from "@/lib/use-timeout";
@@ -18,12 +18,12 @@ export type Customize = {
   document: Customization; safe: boolean; problems: string[]; version: number; editing: boolean; pointed: Pointed | null; notes: string[];
   panel: Panel | null; openPanel: (panel: Panel | null) => void; setEditing: (on: boolean) => void; point: (at: Pointed | null) => void;
   change: (changes: Change[], options?: ChangeOptions) => void; draft: (changes: Change[] | null) => void; settle: () => void;
-  undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; restore: (version: number) => void; adopt: (state: CustomizeState) => void; askForNodes: (missing: string) => void; say: (text: string) => void;
+  undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean; restore: (version: number) => void; adopt: (state: CustomizeState) => void; now: () => Customization; hush: (on: boolean) => void; sync: () => Promise<void>; putBack: (document: Customization) => void; askForNodes: (missing: string) => void; say: (text: string) => void;
 };
 
 const nothing = () => undefined;
 const STANDARD: Customize = { document: STOCK_STATE.document, safe: false, problems: [], version: 0, editing: false, pointed: null, notes: [], panel: null, openPanel: nothing, setEditing: nothing, point: nothing, change: nothing, draft: nothing, settle: nothing,
-  undo: nothing, redo: nothing, canUndo: false, canRedo: false, restore: nothing, adopt: nothing, askForNodes: nothing, say: nothing };
+  undo: nothing, redo: nothing, canUndo: false, canRedo: false, restore: nothing, adopt: nothing, now: () => STOCK_STATE.document, hush: nothing, sync: async () => undefined, putBack: nothing, askForNodes: nothing, say: nothing };
 const Context = createContext<Customize>(STANDARD);
 const engine = () => import("@/lib/customize/engine");
 const Editor = dynamic(() => import("./editor").then(module => module.Editor), { ssr: false });
@@ -49,7 +49,7 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
   const trail = useRef<{ past: Customization[]; future: Customization[] }>({ past: [], future: [] });
   const [notes, setNotes] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  const latest = useRef(state), waiting = useRef<Change[]>([]), saving = useRef(0), queue = useRef(Promise.resolve()), drafted = useRef<Change[] | null>(null);
+  const latest = useRef(state), waiting = useRef<Change[]>([]), saving = useRef(0), queue = useRef(Promise.resolve()), drafted = useRef<Change[] | null>(null), hushed = useRef(false);
   const [later, cancelLater] = useDelay();
 
   if (initial !== seen) {
@@ -102,6 +102,16 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
       save(() => putBackApp(target, back ? "Undid the last change" : "Redid the last change"));
     });
   }, [flush, remember, save, show]);
+  const putBack = useCallback((target: Customization) => {
+    flush();
+    remember([...trail.current.past, latest.current.document], []);
+    void engine().then(({ compileLook }) => {
+      show({ ...latest.current, document: target, css: compileLook(target.look).css });
+      save(() => putBackApp(target, "Undid the last change"));
+    });
+  }, [flush, remember, save, show]);
+  const now = useCallback(() => latest.current.document, []);
+  const hush = useCallback((on: boolean) => { hushed.current = on; }, []);
   const undo = useCallback(() => step(true), [step]);
   const redo = useCallback(() => step(false), [step]);
 
@@ -141,23 +151,25 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
     save(async () => { const result = await restoreApp(version); if (!("error" in result)) adopt(result.state); return result; });
   }, [adopt, flush, save]);
 
-  const customized = useEffectEvent(async () => {
+  const sync = useCallback(async () => {
     flush();
     await queue.current;
     const response = await fetch("/api/customize", { cache: "no-store" });
     if (!response.ok) return;
     const { state: next, summary } = await response.json() as { state: CustomizeState; summary: string };
     if (next.version === latest.current.version) return;
+    const known = latest.current.document.own.map(page => page.id), made = next.document.own.find(page => !known.includes(page.id));
     adopt(next);
-    say(summary, undo);
-  });
+    if (!hushed.current) say(summary, undo);
+    if (made && !window.location.pathname.startsWith("/ai")) router.push(ownPageHref(made.id));
+  }, [adopt, flush, router, say, undo]);
   useEffect(() => {
-    const onChange = () => { void customized().catch(keepsTheAppAsItIsUntilTheNextChange); };
+    const onChange = () => { void sync().catch(keepsTheAppAsItIsUntilTheNextChange); };
     const onHide = () => { if (document.hidden) flush(); };
     window.addEventListener(CUSTOMIZED_EVENT, onChange);
     document.addEventListener("visibilitychange", onHide);
     return () => { window.removeEventListener(CUSTOMIZED_EVENT, onChange); document.removeEventListener("visibilitychange", onHide); };
-  }, [flush]);
+  }, [flush, sync]);
 
   const asked = useRef("");
   const askForNodes = useCallback((missing: string) => {
@@ -174,8 +186,8 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
   const active = editing && !state.safe;
   useEffect(() => { document.documentElement.toggleAttribute("data-customizing", active); return () => document.documentElement.removeAttribute("data-customizing"); }, [active]);
   const { document: shownDocument } = shown, { safe, problems, version } = state;
-  const value = useMemo<Customize>(() => ({ document: shownDocument, safe, problems, version, editing: active, pointed, notes, panel, openPanel, setEditing: edit, point, change, draft, settle, undo, redo, canUndo: steps.back > 0, canRedo: steps.ahead > 0, restore, adopt, askForNodes, say }),
-    [shownDocument, safe, problems, version, active, pointed, notes, panel, openPanel, edit, change, draft, settle, undo, redo, steps, restore, adopt, askForNodes, say]);
+  const value = useMemo<Customize>(() => ({ document: shownDocument, safe, problems, version, editing: active, pointed, notes, panel, openPanel, setEditing: edit, point, change, draft, settle, undo, redo, canUndo: steps.back > 0, canRedo: steps.ahead > 0, restore, adopt, now, hush, sync, putBack, askForNodes, say }),
+    [shownDocument, safe, problems, version, active, pointed, notes, panel, openPanel, edit, change, draft, settle, undo, redo, steps, restore, adopt, now, hush, sync, putBack, askForNodes, say]);
   return <Context value={value}>
     <style id="moneo-look" dangerouslySetInnerHTML={{ __html: shown.css }} />
     {children}

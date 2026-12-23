@@ -28,6 +28,7 @@ const FONT_STACKS: Record<Font, string> = {
 const RADII = { square: ["0", "0", "0", "0"], round: ["0.625rem", "0.875rem", "1.375rem", "1.75rem"] } as const;
 const SPACING = { compact: "0.225rem", roomy: "0.275rem" } as const;
 const ZOOM = { small: 0.93, large: 1.1, larger: 1.2 } as const;
+const NUMBERS = { large: 1.2, larger: 1.4 } as const;
 const STROKES = { fine: ["1.25", "0"], bold: ["3.5", "2.2"] } as const;
 
 const inTheme = (canvas: string, theme: Theme) => {
@@ -112,6 +113,7 @@ export function compileLook(look: Look): CompiledLook {
   if (look.charts && look.charts !== "normal") { const [line, fill] = STROKES[look.charts]; root.push(`--chart-line:${line}`, `--chart-fill:${fill}`); }
   if (look.density && look.density !== "normal") rules.push(`@media (min-width:1024px){[data-part="page"]{--spacing:${SPACING[look.density]}}}`);
   if (look.text && look.text !== "normal") rules.push(`[data-part="page"],[data-part="sidebar"]>*{zoom:${ZOOM[look.text]}}`);
+  if (look.numbers && look.numbers !== "normal") rules.push(`@media (min-width:1024px){[data-part="page"] .display-figure{zoom:${NUMBERS[look.numbers]}}}@media (max-width:1023px){[data-part="page"] .display-figure{zoom:${(1 + NUMBERS[look.numbers]) / 2}}}`);
   const extra = sanitizeCss(look.css ?? "");
   if (extra.errors.length) notes.push(...extra.errors);
   return { css: [root.length ? `:root:root{${root.join(";")}}` : "", ...rules, extra.css].filter(Boolean).join("\n"), notes };

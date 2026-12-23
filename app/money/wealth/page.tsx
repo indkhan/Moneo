@@ -3,9 +3,10 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { PageSections } from "@/components/customize/page-sections";
 import { SafeForm } from "@/components/safe-form";
 import { SkeletonCard } from "@/components/skeleton";
-import { Columns, Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
+import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { loadBalanceEvidence } from "@/lib/finance/balances";
@@ -87,21 +88,18 @@ async function Wealth({ context, params }: { context: Context; params: WealthPar
   return <>
     <PageHeader path="/money/wealth" actions={<AddWealth forms={[...([["holding", "Investment"], ["asset", "Thing"], ["debt", "Debt"]] as const).map(([kind, label]) => ({ key: kind, label, form: <WealthForm kind={kind} {...choices} /> })),
       { key: "loan", label: "Loan to someone", form: <LoanForm people={people} today={today} currency={currency} locale={locale} /> }]} />} />
-    <div className="space-y-12">
-      {days.length > 0 ? <WorthChart days={days} currency={currency} locale={locale} moves={moves.map(move => ({ ...move, minor: move.minor.toString() }))} />
-        : <Empty action={<Link href="/money/accounts" className={quietAction}>Add an account<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>Nothing counted yet.</Empty>}
-      <NetWorthProblems findings={findings} unresolved={worth.unresolved} unbalanced={worth.accounts.length - cash.length} missing={describeMissingInputs(total.missingInputs.filter(input => input.startsWith("rate:") || input.startsWith("valuation:")), names)} locale={locale} />
-      <Columns>
-        {(portfolio || holdings.length > 0) && <Investments portfolio={portfolio} positions={positions.map(item => ({ item, href: `/money/wealth?position=${isins.get(item.id) ?? item.id}` }))} others={holdings} choices={choices} history={portfolioHistory.points} calculatedBefore={portfolioHistory.calculatedBefore}
-          historyFailed={scalable.data?.history_status === "failed"} syncedAt={scalable.data?.last_synced_at ?? null} active={scalable.data?.status === "active"} locale={locale} timeZone={timezone} />}
-        <div className="space-y-10">
-          {cash.length > 0 && <Section title="Cash" action={<Link href="/money/accounts" className={quietAction}>Accounts<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}><ul>{cash.map(account => <li key={account.id}><Link href={`/money/accounts?account=${account.id}`} className={listRow}><span className="min-w-0 flex-1 truncate font-medium">{account.name}</span><span>{money(account.balance.amount_minor ?? "0", account.currency_code)}</span></Link></li>)}</ul></Section>}
-          {groups.length > 0 && <People groups={groups} payments={[...sharedAllocations, ...loanRepayments]} waiting={waiting} people={people} accounts={personAccounts} today={today} locale={locale} />}
-          {list("Things you own", assets)}{list("Debts", debts)}
-        </div>
-      </Columns>
-      <History events={events} items={items} all={params.history === "all"} removed={params.removed === "1"} format={(minor, code) => formatMoney(minor, code, locale)} when={dateTime} />
-    </div>
+    <PageSections page="wealth" context={context} sections={{
+      worth: days.length > 0 ? <WorthChart days={days} currency={currency} locale={locale} moves={moves.map(move => ({ ...move, minor: move.minor.toString() }))} />
+        : <Empty action={<Link href="/money/accounts" className={quietAction}>Add an account<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>Nothing counted yet.</Empty>,
+      problems: <NetWorthProblems findings={findings} unresolved={worth.unresolved} unbalanced={worth.accounts.length - cash.length} missing={describeMissingInputs(total.missingInputs.filter(input => input.startsWith("rate:") || input.startsWith("valuation:")), names)} locale={locale} />,
+      investments: (portfolio || holdings.length > 0) && <Investments portfolio={portfolio} positions={positions.map(item => ({ item, href: `/money/wealth?position=${isins.get(item.id) ?? item.id}` }))} others={holdings} choices={choices} history={portfolioHistory.points} calculatedBefore={portfolioHistory.calculatedBefore}
+          historyFailed={scalable.data?.history_status === "failed"} syncedAt={scalable.data?.last_synced_at ?? null} active={scalable.data?.status === "active"} locale={locale} timeZone={timezone} />,
+      cash: cash.length > 0 && <Section title="Cash" action={<Link href="/money/accounts" className={quietAction}>Accounts<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}><ul>{cash.map(account => <li key={account.id}><Link href={`/money/accounts?account=${account.id}`} className={listRow}><span className="min-w-0 flex-1 truncate font-medium">{account.name}</span><span>{money(account.balance.amount_minor ?? "0", account.currency_code)}</span></Link></li>)}</ul></Section>,
+      people: groups.length > 0 && <People groups={groups} payments={[...sharedAllocations, ...loanRepayments]} waiting={waiting} people={people} accounts={personAccounts} today={today} locale={locale} />,
+      things: list("Things you own", assets),
+      debts: list("Debts", debts),
+      edits: <History events={events} items={items} all={params.history === "all"} removed={params.removed === "1"} format={(minor, code) => formatMoney(minor, code, locale)} when={dateTime} />,
+    }} />
     {open === "portfolio" && portfolio ? <PortfolioPanel total={money(portfolio.totalMinor, portfolio.currency)} view={valueHistoryView(portfolioHistory.points.map(point => ({ date: point.date, valueMinor: point.value, priceMinor: null, shares: null, trades: [], calculated: !!portfolioHistory.calculatedBefore && point.date < portfolioHistory.calculatedBefore })), portfolio.currency, format)} />
       : open && <PositionPanel key={open} isin={position ? isins.get(position.id) ?? null : null} item={position} />}
   </>;
