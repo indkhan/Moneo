@@ -1,9 +1,7 @@
 import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { primaryButton } from "@/components/form-styles";
 import { PageSections } from "@/components/customize/page-sections";
-import { Skeleton } from "@/components/skeleton";
 import { Drawer } from "@/components/ui/drawer";
 import { Empty, Page, PageHeader, Section } from "@/components/ui/page";
 import { Ring } from "@/components/ui/ring";
@@ -29,7 +27,7 @@ export default async function GoalsPage() {
   const { display_currency: currency, locale } = context.workspace;
   return <Page>
     <PageHeader path="/plan/goals" actions={<Drawer trigger={<><Plus className="size-4" aria-hidden="true" />Goal</>} triggerLabel="Add a goal" triggerClassName={primaryButton} title="New goal" hash="add-goal"><NewGoal currency={currency} locale={locale} /></Drawer>} />
-    <Suspense fallback={<div role="status" className="grid gap-4 sm:grid-cols-2"><span className="sr-only">Loading…</span><Skeleton className="h-52 rounded-2xl" /><Skeleton className="h-52 rounded-2xl" /></div>}><Goals context={context} /></Suspense>
+    <Goals context={context} />
   </Page>;
 }
 
@@ -49,7 +47,7 @@ async function Goals({ context }: { context: Context }) {
   return <PageSections page="goals" context={context} sections={{
     active: active.length ? <ul className="grid gap-4 sm:grid-cols-2">{active.map(card)}</ul> : <Empty>Nothing to save for yet.</Empty>,
     inactive: rest.length > 0 && <Section title="Not active"><ul className="grid gap-4 opacity-75 sm:grid-cols-2">{rest.map(card)}</ul></Section>,
-    edits: <Suspense fallback={null}><GoalHistory goals={goals} allocations={allocations} /></Suspense>,
+    edits: <GoalHistory goals={goals} allocations={allocations} />,
   }} />;
 }
 

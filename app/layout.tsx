@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { Suspense } from "react";
 import { CustomizeProvider } from "@/components/customize/provider";
 import { AppShell } from "@/components/app-shell";
 import { SyncOnOpen } from "@/components/sync-on-open";
@@ -34,34 +33,23 @@ export const viewport: Viewport = {
 
 type Theme = "light" | "dark" | "system";
 
-const themeStaysAtFallbackWithoutWorkspace = () => undefined;
-
-async function WorkspaceTheme({ fallback }: { fallback: Theme }) {
-  let theme = fallback;
-  try { theme = (await requireWorkspace()).settings.theme; } catch { themeStaysAtFallbackWithoutWorkspace(); }
-  return <ThemePreference preference={theme} />;
-}
-
-async function CallRecordSync() {
-  let workspaceId: string;
-  try { workspaceId = (await requireWorkspace()).workspace.id; } catch { return null; }
-  return <PendingCallRecords workspaceId={workspaceId} />;
-}
+const setupHasNoWorkspaceYet = () => null;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [jar, customization] = await Promise.all([cookies(), hasDatabase() ? loadCustomization() : STOCK_STATE]);
+  const stored = hasDatabase();
+  const [jar, customization, context, shell, balances] = await Promise.all([cookies(), ...(stored ? [loadCustomization(), requireWorkspace().catch(setupHasNoWorkspaceYet), loadShellData(), loadShellBalances()] as const : [STOCK_STATE, null, null, null] as const)]);
   const cookieTheme = jar.get("moneo-theme")?.value;
   const theme: Theme = cookieTheme === "light" || cookieTheme === "dark" ? cookieTheme : "system";
   return (
     <html lang="en" data-theme={customization.document.look.appearance ?? theme} className={fontVariables} suppressHydrationWarning>
       <body className="min-h-screen font-sans text-foreground antialiased">
-        {hasDatabase() && <SyncOnOpen />}
-        {hasDatabase() && <ClientErrorReporter />}
-        {hasDatabase() && <Suspense fallback={null}><CallRecordSync /></Suspense>}
+        {stored && <SyncOnOpen />}
+        {stored && <ClientErrorReporter />}
+        {context && <PendingCallRecords workspaceId={context.workspace.id} />}
         <ServiceWorker />
         <CustomizeProvider initial={customization}>
-          {hasDatabase() ? <Suspense fallback={<ThemePreference preference={theme} />}><WorkspaceTheme fallback={theme} /></Suspense> : <ThemePreference preference={theme} />}
-          <AppShell shell={hasDatabase() ? loadShellData() : Promise.resolve(null)} balances={hasDatabase() ? loadShellBalances() : Promise.resolve(null)}>{children}</AppShell>
+          <ThemePreference preference={context?.settings.theme ?? theme} />
+          <AppShell shell={shell} balances={balances}>{children}</AppShell>
         </CustomizeProvider>
       </body>
     </html>

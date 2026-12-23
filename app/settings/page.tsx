@@ -44,9 +44,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <AiAccess status={status} keys={keys} claude={claude} message={query.chatgpt} claudeMessage={query.claude} />
           <AiModelSettings settings={settings} aiSource={status.source} connections={connections} />
           <VoiceSettings settings={settings} ready={Boolean(keys.openai_api_key.source)} />
-          <InsightSwitches settings={settings}><Suspense fallback={<SkeletonCard lines={4} />}><InsightSettings /></Suspense></InsightSwitches>
+          <InsightSwitches settings={settings}><InsightSettings /></InsightSwitches>
         </SettingsAutosave>
-        <Suspense fallback={<SkeletonCard lines={2} />}><ConnectionsSection /></Suspense>
+        <ConnectionsSection />
         <Suspense fallback={<SkeletonCard lines={2} />}><PhoneAccessSection /></Suspense>
         <Group id="data" title="Data">
           <Row label="Banks and Scalable" control={<Link href="/money/accounts#connected" className={outlineButton}>Accounts</Link>} />

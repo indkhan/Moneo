@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { loadBalanceEvidence, resolveBalances } from "@/lib/finance/balances";
@@ -9,11 +8,6 @@ export type ShellData = { accounts: { id: string; name: string }[]; counts: Part
 export type ShellBalances = { accounts: { id: string; name: string; amount: string | null }[]; investments: string | null } | null;
 
 const storedTotal = z.object({ totalMinor: z.string(), currency: z.string() });
-
-export const currentBalanceEvidence = cache(async () => {
-  const { supabase, workspace } = await requireWorkspace();
-  return loadBalanceEvidence(supabase, workspace.id, new Date().toISOString());
-});
 
 export async function loadShellData(): Promise<ShellData> {
   try {
@@ -31,7 +25,7 @@ export async function loadShellBalances(): Promise<ShellBalances> {
   try {
     const { supabase, workspace } = await requireWorkspace();
     const [evidence, connection] = await Promise.all([
-      currentBalanceEvidence(),
+      loadBalanceEvidence(supabase, workspace.id, new Date().toISOString(), "current"),
       supabase.from("scalable_connections").select("portfolio").eq("workspace_id", workspace.id).in("status", ["active", "expired", "error"]).not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
     const accounts = resolveBalances(evidence.accounts, evidence.snapshots, evidence.ledger, evidence.asOf, workspace.timezone)

@@ -1,6 +1,6 @@
 import type { ReadonlyDb, WorkspaceRelation } from "@/lib/database";
 import { allPages } from "@/lib/all-pages";
-import { calendarDate } from "./calendar";
+import { calendarDate, daysBefore } from "./calendar";
 import { buildSourceCoverage, type loadSourceCoverageMetadata } from "./source-coverage";
 
 export type BalanceAccount = { id: string; name: string; currency_code: string; type?: string; archived_at?: string | null; version?: number };
@@ -129,15 +129,30 @@ export function resolveBalances<T extends BalanceAccount>(accounts: T[], snapsho
   }, ledger.map(row => ({ ...row, kind: row.kind ?? "ordinary" })), sourceMetadata?.imports, sourceMetadata?.sources) }));
 }
 
-export async function loadBalanceEvidence(db: ReadonlyDb, workspaceId: string, asOf: string): Promise<{
-  accounts: BalanceAccount[]; snapshots: BalanceSnapshot[]; ledger: BalanceTransaction[]; asOf: string;
-}> {
+export function balanceWindows(accounts: Pick<BalanceAccount, "id">[], snapshots: BalanceSnapshot[], asOf: string) {
+  return accounts.flatMap(({ id }) => {
+    const [latest] = snapshots.filter(item => item.account_id === id && !item.undone_at && Date.parse(item.as_of) <= Date.parse(asOf)).sort(latestSnapshotFirst);
+    if (!latest) return [];
+    const dayBefore = daysBefore(new Date(latest.as_of).toISOString().slice(0, 10), 1);
+    return [{ accountId: id, from: (latest.covered_transactions ?? []).reduce((from, row) => row.posted_on < from ? row.posted_on : from, dayBefore) }];
+  });
+}
+
+type BalanceEvidence = { accounts: BalanceAccount[]; snapshots: BalanceSnapshot[]; ledger: BalanceTransaction[]; asOf: string };
+
+export async function loadBalanceEvidence(db: ReadonlyDb, workspaceId: string, asOf: string, only?: "current"): Promise<BalanceEvidence> {
   const rows = <T>(table: WorkspaceRelation, columns: string) =>
     allPages<T>((from, to, count) => db.from(table).select(columns, count ? { count } : undefined).eq("workspace_id", workspaceId).order("id").range(from, to));
-  const [accounts, snapshots, ledger, fees, resolutions] = await Promise.all([
+  const dated = Promise.all([
     rows<BalanceAccount>("accounts", "id, name, type, currency_code, archived_at, version"),
     rows<BalanceSnapshot>("balance_snapshots", "id, account_id, amount_minor::text, currency_code, as_of, provenance, boundary_kind, balance_type, source_transaction_id, covered_transactions, actor_id, undone_at, version, created_at"),
-    rows<BalanceTransaction & { transaction_sources?: { source_transaction_id: string }[] }>("transactions", "id, account_id, amount_minor::text, currency_code, posted_on, posted_at, status, version, description, kind, review_reasons, transaction_sources(source_transaction_id)"),
+  ]);
+  const windows = only && balanceWindows(...await dated, asOf);
+  const ledgerRows = () => allPages<BalanceTransaction & { transaction_sources?: { source_transaction_id: string }[] }>((from, to, count) => {
+    const all = db.from("transactions").select("id, account_id, amount_minor::text, currency_code, posted_on, posted_at, status, version, description, kind, review_reasons, transaction_sources(source_transaction_id)", count ? { count } : undefined).eq("workspace_id", workspaceId);
+    return (windows ? all.or(windows.map(({ accountId, from: day }) => `and(account_id.eq.${accountId},or(posted_on.gte.${day},posted_at.gte.${day}))`).join(",")) : all).order("id").range(from, to);
+  });
+  const [[accounts, snapshots], ledger, fees, resolutions] = await Promise.all([dated, windows?.length === 0 ? [] : ledgerRows(),
     rows<{ transaction_id: string; fee_minor: string; treatment: string; transaction_links: { undone_at: string | null } }>("transaction_link_fees", "id, transaction_id, fee_minor::text, treatment, transaction_links!inner(undone_at)"),
     rows<{ pending_transaction_id: string | null; released_minor: string; undone_at: string | null }>("pending_hold_resolutions", "id, pending_transaction_id, released_minor::text, undone_at"),
   ]);

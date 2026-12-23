@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, Plus, Target } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { z } from "zod";
 import { SourceCoverageDetails } from "@/app/source-coverage";
 import { CurrencySelect } from "@/components/currency-select";
@@ -10,7 +9,6 @@ import { MonthBars } from "@/components/month-bars";
 import { PaceChart } from "@/components/pace-chart";
 import { PageSections } from "@/components/customize/page-sections";
 import { SafeForm } from "@/components/safe-form";
-import { Skeleton } from "@/components/skeleton";
 import { CategoryTile, hue } from "@/components/ui/category";
 import { Drawer } from "@/components/ui/drawer";
 import { iconButton } from "@/components/ui/inspector";
@@ -94,8 +92,7 @@ export default async function SpendingPage({ searchParams }: { searchParams: Pro
   return <Page>
     <PageHeader path="/plan/spending" actions={<nav aria-label="Month" className="flex items-center text-sm">{step(-1, "Previous month", <ChevronLeft className="size-4.5" aria-hidden="true" />)}
       <span className="min-w-32 text-center font-medium">{name}</span>{step(1, "Next month", <ChevronRight className="size-4.5" aria-hidden="true" />)}</nav>} />
-    <Suspense key={month} fallback={<div role="status"><span className="sr-only">Loading…</span><Skeleton className="h-20" /><Skeleton className="mt-10 h-52" /><div className="mt-12 grid gap-14 lg:grid-cols-2"><Skeleton className="h-96" /><Skeleton className="h-96" /></div></div>}>
-      <Month context={context} month={month} thisMonth={thisMonth} name={name} /></Suspense>
+    <Month key={month} context={context} month={month} thisMonth={thisMonth} name={name} />
   </Page>;
 }
 
@@ -166,7 +163,7 @@ async function Month({ context, month, thisMonth, name }: { context: Context; mo
       </Section>,
     merchants: data.merchants.length > 0 && <Section title="Where it went">{list(data.merchants, "outflow")}</Section>,
     sources: data.sources.length > 0 && <Section title="Where it came from">{list(data.sources, "income")}</Section>,
-    edits: <Suspense fallback={null}><PlanningHistory entityType="spending_plan" destination="/plan/spending" categories={names} /></Suspense>,
+    edits: <PlanningHistory entityType="spending_plan" destination="/plan/spending" categories={names} />,
   }} />;
 }
 

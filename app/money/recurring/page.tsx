@@ -1,13 +1,11 @@
 import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { addAssumptionSafely, deleteAssumptionSafely, toggleAssumptionSafely, updateAssumptionSafely } from "@/app/plan/actions";
 import { PlanningHistory } from "@/app/plan/history";
 import { cadenceLabels } from "@/lib/finance/cadences";
 import { ghostButton, primaryButton } from "@/components/form-styles";
 import { PageSections } from "@/components/customize/page-sections";
 import { SafeForm } from "@/components/safe-form";
-import { Skeleton } from "@/components/skeleton";
 import { Amount } from "@/components/ui/amount";
 import { CategoryTile } from "@/components/ui/category";
 import { Drawer } from "@/components/ui/drawer";
@@ -86,7 +84,7 @@ export default async function BillsPage({ searchParams }: { searchParams?: Promi
     </Drawer></li>;
   };
   const list = (title: string, items: Bill[], action?: React.ReactNode) => items.length > 0 && <Section title={title} action={action}><ul>{items.map(row)}</ul></Section>;
-  const match = <Suspense fallback={null}><OccurrenceReview supabase={supabase} workspace={workspace} accountNames={names} schedules={active.filter(bill => bill.repeats)} /></Suspense>;
+  const match = <OccurrenceReview supabase={supabase} workspace={workspace} accountNames={names} schedules={active.filter(bill => bill.repeats)} />;
   const out = active.filter(bill => bill.cadence !== "once" && bill.amount < 0n), income = active.filter(bill => bill.cadence !== "once" && bill.amount > 0n), once = active.filter(bill => bill.cadence === "once");
 
   return <Page>
@@ -97,13 +95,13 @@ export default async function BillsPage({ searchParams }: { searchParams?: Promi
       {perMonth.out > 0n && <Figure label="Out per month" value={money(-perMonth.out, currency)} note={`${money(perMonth.out * 12n, currency)} a year`} />}
       {perMonth.in > 0n && <Figure label="In per month" value={`+${money(perMonth.in, currency)}`} tone="text-success" />}</Figures>
       <MissingRates currencies={[...withoutRate]} to={currency} className="mt-3" /></>,
-    review: <Suspense fallback={null}><RecurringReview supabase={supabase} workspace={workspace} prices /></Suspense>,
+    review: <RecurringReview supabase={supabase} workspace={workspace} prices />,
     bills: out.length ? list("Bills", out, match) : <Section title="Bills" action={match}><Empty>{accounts.length ? "No bills yet." : "Bills need an account first."}</Empty></Section>,
     income: list("Income", income),
     once: list("One-off", once),
-    detected: <Suspense fallback={<Skeleton className="h-64" />}><DetectedPatterns supabase={supabase} workspace={workspace} names={names} today={today} categories={categories} /></Suspense>,
+    detected: <DetectedPatterns supabase={supabase} workspace={workspace} names={names} today={today} categories={categories} />,
     ended: list("Paused and ended", rest),
-    edits: <Suspense fallback={null}><PlanningHistory entityType="assumption" destination="/money/recurring" /></Suspense>,
+    edits: <PlanningHistory entityType="assumption" destination="/money/recurring" />,
     }} />
   </Page>;
 }

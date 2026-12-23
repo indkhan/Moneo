@@ -1,11 +1,9 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { z } from "zod";
 import { ForecastChart } from "@/components/forecast-chart";
 import { segment, segmentedGroup } from "@/components/segmented";
-import { Skeleton } from "@/components/skeleton";
 import { PageSections } from "@/components/customize/page-sections";
 import { Amount } from "@/components/ui/amount";
 import { Figure, Figures } from "@/components/ui/figure";
@@ -50,10 +48,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const horizon = requested.success ? requested.data : 30;
   return <Page>
     <PageHeader path="/plan" actions={<><nav aria-label="Forecast length" className={segmentedGroup}>{HORIZONS.map(([days, label]) => <Link key={days} href={planHref(params, { horizon: String(days) })} scroll={false} aria-label={`${days} days`} aria-current={days === horizon ? "page" : undefined} className={segment(days === horizon)}>{label}</Link>)}</nav>
-      <span id="forecast-settings" className="contents"><Suspense fallback={null}><Settings context={context} horizon={horizon} /></Suspense></span></>} />
+      <span id="forecast-settings" className="contents"><Settings context={context} horizon={horizon} /></span></>} />
     {!requested.success && <p role="alert" className="mb-6 text-sm text-warning">A forecast runs from 1 to 365 days. Showing 30.</p>}
-    <Suspense key={`${horizon}:${params.scenario ?? ""}`} fallback={<div role="status"><span className="sr-only">Loading…</span><Skeleton className="h-9 w-64 rounded-full" /><Skeleton className="mt-8 h-20 w-96 max-w-full" /><Skeleton className="mt-8 h-64" /><div className="mt-12 grid gap-14 lg:grid-cols-2"><Skeleton className="h-80" /><Skeleton className="h-80" /></div></div>}>
-      <Forecast context={context} params={params} horizon={horizon} /></Suspense>
+    <Forecast key={`${horizon}:${params.scenario ?? ""}`} context={context} params={params} horizon={horizon} />
   </Page>;
 }
 
@@ -121,7 +118,7 @@ async function Forecast({ context, params: given, horizon }: { context: Context;
         <div className="mt-2 max-h-96 overflow-auto"><table className="w-full max-w-2xl text-right"><caption className="sr-only">Expected, lowest and highest cash for each day</caption>
           <thead className="sticky top-0 bg-background text-[13px] text-muted-foreground"><tr><th scope="col" className="py-2 text-left font-normal">Day</th><th scope="col" className="font-normal">Expected</th><th scope="col" className="font-normal">Low</th><th scope="col" className="pr-2 font-normal">High</th></tr></thead>
           <tbody className="divide-y divide-border">{days.map(day => <tr key={day.date}><th scope="row" className="py-1.5 text-left font-normal">{dayMonth(day.date)}</th><td>{money(day.expectedMinor, code)}</td><td>{money(day.conservativeMinor, code)}</td><td className="pr-2">{money(day.optimisticMinor, code)}</td></tr>)}</tbody></table></div></details>,
-    edits: <Suspense fallback={null}><ScenarioHistory /></Suspense>,
+    edits: <ScenarioHistory />,
     }} />
     {params.account && <AccountPanel key={params.account} input={input} params={{ ...params, account: params.account }} names={names} locale={locale} today={today} result={result} closeHref={planHref(params, noAccount)}
       balance={chosen?.balance.amount_minor != null ? `${money(chosen.balance.amount_minor, chosen.currency_code)} now${chosen.balance.as_of ? ` · ${dateTime(chosen.balance.as_of)}` : ""}` : undefined} />}

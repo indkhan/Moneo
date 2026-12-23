@@ -2,10 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { PageSections } from "@/components/customize/page-sections";
 import { SafeForm } from "@/components/safe-form";
-import { SkeletonCard } from "@/components/skeleton";
 import { InBase } from "@/components/ui/in-base";
 import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
@@ -49,7 +47,7 @@ export default async function WealthPage({ searchParams }: { searchParams?: Prom
   let context: Context;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
   const params = (await searchParams) ?? {};
-  return <Page><Suspense fallback={<><PageHeader path="/money/wealth" /><div role="status"><span className="sr-only">Loading…</span><SkeletonCard /></div></>}><Wealth context={context} params={params} /></Suspense></Page>;
+  return <Page><Wealth context={context} params={params} /></Page>;
 }
 
 async function Wealth({ context, params }: { context: Context; params: WealthParams }) {

@@ -5,7 +5,6 @@ import { CardSkeleton, HomeCard } from "@/components/cards/home-card";
 import { IntentLink } from "@/components/intent-link";
 import { RecurringDetection } from "@/components/recurring-detection";
 import { MoneyRibbon } from "@/components/money-ribbon";
-import { Skeleton } from "@/components/skeleton";
 import { Page, Section } from "@/components/ui/page";
 import { PageSections } from "@/components/customize/page-sections";
 import { aiConfigured } from "@/lib/ai/configured";
@@ -34,7 +33,7 @@ import { loadWealthItems } from "@/lib/finance/wealth";
 import { loadFirstRun } from "@/lib/first-run";
 import { loadInboxCount, loadOpenPaybacks } from "@/lib/inbox-count";
 import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
-import { currentBalanceEvidence } from "@/lib/shell-data";
+import { loadBalanceEvidence } from "@/lib/finance/balances";
 import { loadSyncProblems } from "@/lib/sync-problems";
 import { FirstSteps } from "./first-steps";
 import { HomeGrid } from "./home-grid";
@@ -61,14 +60,9 @@ export default async function Today({ searchParams }: { searchParams?: Promise<{
       <h1 className="page-title">{weekday(today)}{" "}<span className="ml-1.5 font-normal text-muted-foreground/80"><span className="sm:hidden">{dayMonth(today)}</span><span className="max-sm:hidden">{longDate(today)}</span></span></h1>
       <IntentLink href="/ai?conversation=new&call=1" aria-label="Call Moneo" title="Call Moneo" className="grid size-9 place-items-center rounded-full border border-input text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><Phone className="size-4" aria-hidden="true" /></IntentLink>
     </header>
-    <Suspense fallback={<TodaySkeleton />}><TodayBody context={context} today={today} resetLayout={resetLayout} /></Suspense>
+    <TodayBody context={context} today={today} resetLayout={resetLayout} />
     <Suspense fallback={null}><RecurringDetection supabase={supabase} workspace={workspace} /></Suspense>
   </Page>;
-}
-
-function TodaySkeleton() {
-  return <div role="status"><span className="sr-only">Loading…</span><div className="flex gap-10"><Skeleton className="h-16 w-44" /><Skeleton className="h-16 w-44" /><Skeleton className="h-16 w-36" /></div><Skeleton className="mt-7 h-[245px]" />
-    <div className="mt-10 grid gap-14 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div></div>;
 }
 
 async function TodayBody({ context, today, resetLayout }: { context: Context; today: string; resetLayout: boolean }) {
@@ -78,7 +72,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   if (!steps.money) return <FirstSteps steps={steps} />;
   const { document } = await loadCustomization(), ribbonOptions = optionsOf(document, "today", "money");
 
-  const balances = currentBalanceEvidence(), allWealth = loadWealthItems(supabase, workspace.id, true), people = loadSharedPeopleMovements(supabase, workspace.id);
+  const balances = loadBalanceEvidence(supabase, workspace.id, new Date().toISOString()), allWealth = loadWealthItems(supabase, workspace.id, true), people = loadSharedPeopleMovements(supabase, workspace.id);
   const activeWealth = awaitedLater(allWealth.then(items => items.filter(item => !item.removed_at)));
   const projection = awaitedLater(evaluatePlanForWorkspace(supabase, workspace, 30, undefined, { balanceEvidence: balances, wealth: activeWealth, sourceMetadata: loadSourceCoverageMetadata(supabase, workspace.id, true), people }));
   const model = awaitedLater(loadNetWorthEvidence(supabase, workspace, { balances, items: allWealth, events: loadWealthEvents(supabase, workspace.id), people }).then(evidence => ({ evidence, worth: netWorthModel(evidence) })));
@@ -122,16 +116,16 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   return <>
     {steps.show && <div className="mb-9"><FirstSteps steps={steps} /></div>}
     <PageSections page="today" context={context} sections={{
-      money: <Suspense fallback={<><Skeleton className="h-20 w-2/3" /><Skeleton className="mt-7 h-[245px]" /></>}>{awaitedLater(money())}</Suspense>,
-      waiting: <><Suspense fallback={null}><HomeOrganize db={supabase} workspace={workspace} /></Suspense><Suspense fallback={<Skeleton className="h-12 rounded-xl" />}>{awaitedLater(waiting())}</Suspense></>,
-      month: <Suspense fallback={<Skeleton className="h-80" />}><MonthSpending data={awaitedLater(loadHomeSpending(supabase, workspace.id, currency, today))} currency={currency} locale={locale} /></Suspense>,
-      bills: <Suspense fallback={<Skeleton className="h-80" />}>{awaitedLater(bills())}</Suspense>,
+      money: awaitedLater(money()),
+      waiting: <><HomeOrganize db={supabase} workspace={workspace} />{awaitedLater(waiting())}</>,
+      month: <MonthSpending data={awaitedLater(loadHomeSpending(supabase, workspace.id, currency, today))} currency={currency} locale={locale} />,
+      bills: awaitedLater(bills()),
       briefing: <Suspense fallback={null}>{awaitedLater(headsUp())}</Suspense>,
-      latest: <Suspense fallback={<Skeleton className="h-80" />}><Latest db={supabase} workspaceId={workspace.id} locale={locale} today={today} count={optionsOf(document, "today", "latest").number("rows")} /></Suspense>,
-      goals: <Suspense fallback={null}><GoalsList db={supabase} workspaceId={workspace.id} currency={currency} today={today} locale={locale} /></Suspense>,
-      pinned: <Suspense fallback={null}><Pinned context={context} resetLayout={resetLayout} /></Suspense>,
+      latest: <Latest db={supabase} workspaceId={workspace.id} locale={locale} today={today} count={optionsOf(document, "today", "latest").number("rows")} />,
+      goals: <GoalsList db={supabase} workspaceId={workspace.id} currency={currency} today={today} locale={locale} />,
+      pinned: <Pinned context={context} resetLayout={resetLayout} />,
     }} />
-    <Suspense fallback={null}>{awaitedLater(notices())}</Suspense>
+    {awaitedLater(notices())}
   </>;
 }
 

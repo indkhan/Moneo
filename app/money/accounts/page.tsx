@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { Suspense } from "react";
 import { ConnectedArea, type ConnectionsData } from "@/components/connected-banks";
 import { PageSections } from "@/components/customize/page-sections";
 import { control, fieldLabel, primaryButton } from "@/components/form-styles";
@@ -120,7 +119,7 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
       more: <div className="space-y-2">
         <OwnAccounts key={params.transfers ?? ""} identifiers={identifiers ?? []} accounts={active.map(account => ({ id: account.id, name: account.name }))} transfers={params.transfers} banked={(bankAccounts ?? []).flatMap(item => item.iban ? [{ iban: item.iban, name: item.account_name }] : [])} />
         {archived.length > 0 && <details open={archived.some(account => params.saved === `account:${account.id}`)} className="text-sm"><summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">Archived {archived.length}</summary><ul className="mt-2">{archived.map(account => row(account))}</ul></details>}
-        <Suspense fallback={null}><AccountHistory accounts={accounts} /></Suspense>
+        <AccountHistory accounts={accounts} />
       </div>,
       }} />
     </div>

@@ -1,10 +1,8 @@
 import { Plus, Users } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { PageSections } from "@/components/customize/page-sections";
 import { outlineButton, primaryButton } from "@/components/form-styles";
-import { SkeletonCard } from "@/components/skeleton";
 import { Drawer } from "@/components/ui/drawer";
 import { Figure, Figures } from "@/components/ui/figure";
 import { Empty, listRow, Page, PageHeader, Section } from "@/components/ui/page";
@@ -36,7 +34,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   let context: Context;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
   const params = await searchParams;
-  return <Page><Suspense fallback={<><PageHeader path="/money/people" /><div role="status"><span className="sr-only">Loading…</span><SkeletonCard /></div></>}><People context={context} person={params.person} /></Suspense></Page>;
+  return <Page><People context={context} person={params.person} /></Page>;
 }
 
 async function loadSplittable({ supabase, workspace }: Context) {

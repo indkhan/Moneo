@@ -1,10 +1,8 @@
 import { Bot, FileText, Landmark, MessageCircle, ScanSearch, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { chip, outlineButton } from "@/components/form-styles";
-import { SkeletonTable } from "@/components/skeleton";
 import { Empty, Page, PageHeader } from "@/components/ui/page";
 import { usageLabel, type ReportedUsage } from "@/lib/ai/usage";
 import { requireWorkspace } from "@/lib/auth";
@@ -37,7 +35,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
     <PageHeader path="/ai/activity" />
     <nav aria-label="Filter" className="mb-6 flex flex-wrap gap-1.5">{(Object.keys(FILTERS) as Filter[]).map(key =>
       <Link key={key} href={address(key)} aria-current={filter === key ? "page" : undefined} className={chip(filter === key)}>{FILTERS[key]}</Link>)}</nav>
-    <Suspense key={filter} fallback={<div role="status"><span className="sr-only">Loading…</span><SkeletonTable rows={8} /></div>}>{filter === "paybacks" ? <Paybacks context={context} /> : <Feed filter={filter} context={context} />}</Suspense>
+    {filter === "paybacks" ? <Paybacks context={context} /> : <Feed filter={filter} context={context} />}
   </Page>;
 }
 

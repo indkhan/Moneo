@@ -4,7 +4,7 @@ import { SETTINGS_SECTIONS } from "@/components/settings-sections";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, use, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Menu, Paintbrush, Plus, Search, type LucideIcon } from "lucide-react";
 import { AiPanel } from "@/components/ai-panel";
 import { ASK_EVENT, type AskSeed } from "@/components/ask-about";
@@ -39,8 +39,8 @@ const shortcuts = [
   ...allItems.flatMap(item => item.go ? [{ keys: ["G", item.go.toUpperCase()], label: item.label }] : []),
 ];
 
-function Count({ shell, href, dot, className }: { shell: Promise<ShellData>; href: string; dot?: boolean; className?: string }) {
-  const count = use(shell)?.counts[href] ?? 0;
+function Count({ shell, href, dot, className }: { shell: ShellData; href: string; dot?: boolean; className?: string }) {
+  const count = shell?.counts[href] ?? 0;
   if (!count) return null;
   if (dot) return <span className={cn("absolute size-2 rounded-full bg-lime", className)}><span className="sr-only">, {count} waiting</span></span>;
   return <span className="min-w-5 rounded-full bg-lime px-1.5 text-center text-[11.5px] font-semibold leading-5">
@@ -48,43 +48,36 @@ function Count({ shell, href, dot, className }: { shell: Promise<ShellData>; hre
   </span>;
 }
 
-function SideLink({ item, active, shell }: { item: NavLink; active: boolean; shell: Promise<ShellData> }) {
+function SideLink({ item, active, shell }: { item: NavLink; active: boolean; shell: ShellData }) {
   const Icon = item.icon;
   return <IntentLink href={item.href} data-part="nav-item" aria-current={active ? "page" : undefined}
     className={cn("flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors",
-      active ? "bg-background text-foreground shadow-[0_1px_2px_rgb(20_22_26/0.08)]" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}>
+      "has-data-opening:bg-background has-data-opening:text-foreground",
+      active ? "bg-background text-foreground shadow-[0_1px_2px_rgb(20_22_26/0.08)] group-has-data-opening/nav:not-has-data-opening:bg-transparent" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}>
     <Icon className="size-[17px] shrink-0" strokeWidth={active ? 2.1 : 1.8} aria-hidden="true" /><span className="mr-auto truncate">{item.label}</span>
-    <Suspense><Count shell={shell} href={navEntry(item.id)?.href ?? item.href} /></Suspense>
+    <Count shell={shell} href={navEntry(item.id)?.href ?? item.href} />
   </IntentLink>;
 }
 
-function SideBalances({ balances }: { balances: Promise<ShellBalances> }) {
-  const known = use(balances);
-  if (!known) return null;
+function SideBalances({ balances }: { balances: ShellBalances }) {
+  if (!balances) return null;
   const row = "flex min-h-7.5 items-center justify-between gap-3 rounded-lg px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground";
   return <ul>
-    {known.accounts.map(account => <li key={account.id}><Link href={`/money/transactions?account=${account.id}`} className={row}>
+    {balances.accounts.map(account => <li key={account.id}><Link href={`/money/transactions?account=${account.id}`} className={row}>
       <span className="min-w-0 truncate">{account.name}</span><span className="shrink-0 text-foreground">{account.amount ?? "—"}</span></Link></li>)}
-    {known.investments && <li><Link href="/money/wealth" className={row}><span className="min-w-0 truncate">Investments</span><span className="shrink-0 text-foreground">{known.investments}</span></Link></li>}
+    {balances.investments && <li><Link href="/money/wealth" className={row}><span className="min-w-0 truncate">Investments</span><span className="shrink-0 text-foreground">{balances.investments}</span></Link></li>}
   </ul>;
 }
 
-function MenuLink({ item, active, shell, onNavigate }: { item: Pick<NavItem, "href" | "label">; active: boolean; shell: Promise<ShellData>; onNavigate: () => void }) {
+function MenuLink({ item, active, shell, onNavigate }: { item: Pick<NavItem, "href" | "label">; active: boolean; shell: ShellData; onNavigate: () => void }) {
   return <IntentLink href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
     className={cn("flex min-h-12 items-center gap-3 px-4 text-[15px] active:bg-muted", active && "font-semibold")}>
     <span className="mr-auto min-w-0 truncate">{item.label}</span>
-    <Suspense><Count shell={shell} href={item.href} /></Suspense>
+    <Count shell={shell} href={item.href} />
   </IntentLink>;
 }
 
-function AccountCommands({ shell, base, ...props }: { shell: Promise<ShellData>; base: Command[]; open: boolean; onClose: () => void; onAsk: (question: string) => void; onSearch: (text: string) => void }) {
-  const router = useRouter();
-  const accounts: Command[] = (use(shell)?.accounts ?? []).map(account => ({ id: `account:${account.id}`, label: account.name, group: "Accounts", keywords: "account transactions",
-    run: () => router.push(`/money/transactions?account=${encodeURIComponent(account.id)}`) }));
-  return <CommandPalette commands={[...base, ...accounts]} {...props} />;
-}
-
-export function AppShell({ children, shell, balances }: { children: React.ReactNode; shell: Promise<ShellData>; balances: Promise<ShellBalances> }) {
+export function AppShell({ children, shell, balances }: { children: React.ReactNode; shell: ShellData; balances: ShellBalances }) {
   const pathname = usePathname();
   const router = useRouter();
   const [palette, setPalette] = useState(false);
@@ -140,6 +133,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
       hint: item.go && `G ${item.go.toUpperCase()}`, run: () => router.push(item.href) })),
     ...SETTINGS_SECTIONS.map(([id, label]) => ({ id: `settings:${id}`, label: `Settings: ${label}`, group: "Settings", keywords: "preferences", run: () => router.push(`/settings#${id}`) })),
     { id: "settings:diagnostics", label: "Diagnostics", group: "Settings", keywords: "ai usage tokens health jobs status", run: () => router.push("/settings/diagnostics") },
+    ...(shell?.accounts ?? []).map(account => ({ id: `account:${account.id}`, label: account.name, group: "Accounts", keywords: "account transactions", run: () => router.push(`/money/transactions?account=${encodeURIComponent(account.id)}`) })),
   ];
   const paletteProps = { open: palette, onClose: () => setPalette(false), onAsk: (question: string) => window.dispatchEvent(new CustomEvent<AskSeed>(ASK_EVENT, { detail: { question } })),
     onSearch: (text: string) => router.push(`/money/transactions?q=${encodeURIComponent(text)}`) };
@@ -153,7 +147,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
     <div aria-hidden="true" className="fixed inset-0 -z-10 bg-background lg:bottom-2 lg:top-(--sheet-top) lg:left-59 lg:right-2 lg:rounded-2xl" />
     <div aria-hidden="true" className="sheet-frame pointer-events-none fixed bottom-2 left-59 right-2 top-(--sheet-top) z-[25] hidden rounded-2xl border border-border lg:block lg:[html[data-ai-panel]_&]:right-114" />
     <div aria-hidden="true" className="drag-window fixed inset-x-0 top-0 z-[26] h-(--titlebar)" />
-    <nav aria-label="Main" data-part="sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-59 flex-col bg-ground px-3 pb-3 pt-[max(1rem,min(env(titlebar-area-x,0px),2.5rem))] lg:flex">
+    <nav aria-label="Main" data-part="sidebar" className="group/nav fixed inset-y-0 left-0 z-30 hidden w-59 flex-col bg-ground px-3 pb-3 pt-[max(1rem,min(env(titlebar-area-x,0px),2.5rem))] lg:flex">
       <div className="drag-window mb-3 flex h-8 items-center gap-1.5 pl-2.5">
         <Link href="/" aria-label="Moneo home" className="mr-auto flex items-center gap-2 text-[15px] font-bold tracking-[-0.03em]"><span className="grid size-6 place-items-center rounded-[7px] bg-lime text-[14px] font-extrabold leading-none" aria-hidden="true">m</span>Moneo</Link>
         <span className={cn(chat && "hidden")}><AiPanel /></span>
@@ -167,7 +161,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
         <Link href="/money/accounts" className="text-xs font-medium text-subtle hover:text-foreground">Accounts</Link>
         <Link href="/money/accounts#add-account" aria-label="Add an account" className="grid size-6 place-items-center rounded-md text-subtle hover:bg-foreground/5 hover:text-foreground"><Plus className="size-3.5" aria-hidden="true" /></Link>
       </div>
-      <div className="scroll-fade -mb-1 min-h-0 flex-1 overflow-y-auto pb-2 pt-1"><Suspense><SideBalances balances={balances} /></Suspense></div>
+      <div className="scroll-fade -mb-1 min-h-0 flex-1 overflow-y-auto pb-2 pt-1"><SideBalances balances={balances} /></div>
       {update && <div className="py-2"><UpdatePill update={update} onClick={() => setUpdateOpen(true)} /></div>}
       {!safe && <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)} className={cn("mb-0.5 flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors", editing ? "bg-foreground text-background" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}><Paintbrush className="size-[17px] shrink-0" strokeWidth={1.8} aria-hidden="true" />Customize</button>}
       <SideLink item={settings} active={section === settings} shell={shell} />
@@ -178,7 +172,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
           <p aria-hidden="true" className={cn("min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight transition-opacity", scrolled ? "opacity-100" : "opacity-0")}>{scrolledTitle.trim() || (current && nameOf(current))}</p>
           <UpdatePill update={update} onClick={() => setUpdateOpen(true)} />
           <button type="button" onClick={() => setPalette(true)} aria-label="Search or ask Moneo" className={barButton}><Search className="size-[21px]" strokeWidth={1.8} aria-hidden="true" /></button>
-          <IntentLink href={inbox.href} aria-label={inbox.label} className={barButton}><inbox.icon className="size-[21px]" strokeWidth={1.8} aria-hidden="true" /><Suspense><Count shell={shell} href={inbox.href} dot className="right-2 top-2 ring-2 ring-background" /></Suspense></IntentLink>
+          <IntentLink href={inbox.href} aria-label={inbox.label} className={barButton}><inbox.icon className="size-[21px]" strokeWidth={1.8} aria-hidden="true" /><Count shell={shell} href={inbox.href} dot className="right-2 top-2 ring-2 ring-background" /></IntentLink>
         </div>
       </header>}
       <div id="main-content" tabIndex={-1} className={cn("outline-none", fullHeight && "relative min-h-0 flex-1 overflow-hidden lg:rounded-2xl")}><CustomizeNotice />{children}</div>
@@ -197,7 +191,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
         {!safe && <button type="button" onClick={() => { setMenu(false); setEditing(true); }} className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-background px-4 text-[15px] active:bg-muted"><Paintbrush className="size-5" strokeWidth={1.8} aria-hidden="true" />Customize</button>}
       </nav>
     </Modal>
-    {palette && <Suspense fallback={<CommandPalette commands={commands} {...paletteProps} />}><AccountCommands shell={shell} base={commands} {...paletteProps} /></Suspense>}
+    {palette && <CommandPalette commands={commands} {...paletteProps} />}
     {updateOpen && update && UpdateDialog && <UpdateDialog update={update} onUpdate={setUpdate} onClose={() => setUpdateOpen(false)} />}
     <ShortcutHelp open={help} onClose={() => setHelp(false)} shortcuts={shortcuts} />
   </div>;

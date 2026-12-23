@@ -1175,7 +1175,6 @@ export const fxRates = pgTable("fx_rates", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   unique("fx_rates_workspace_pair_date_unique").on(table.workspaceId, table.fromCurrency, table.toCurrency, table.rateDate),
-  index("fx_rates_workspace_pair_date_idx").on(table.workspaceId, table.fromCurrency, table.toCurrency, table.rateDate.desc()),
   check("fx_rates_from_currency_check", sql`${table.fromCurrency} ~ '^[A-Z]{3}$'`),
   check("fx_rates_to_currency_check", sql`${table.toCurrency} ~ '^[A-Z]{3}$'`),
   check("fx_rates_rate_text_check", sql`char_length(${table.rateText}) <= 40 and ${table.rateText} ~ '^[0-9]+(\\.[0-9]+)?$'`),

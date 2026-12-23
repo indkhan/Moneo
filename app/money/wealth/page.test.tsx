@@ -21,7 +21,7 @@ vi.mock("@/lib/finance/shared-expenses", () => ({
 }));
 vi.mock("../shared-expenses/actions", () => ({ decidePaybackSafely: async () => ({}), undoPaybackAllocationSafely: async () => ({}), undoLoanRepaymentSafely: async () => ({}), addPersonAccountSafely: async () => ({}), forgetPersonAccountSafely: async () => ({}) }));
 vi.mock("./actions", () => ({ saveWealthItem: async () => {}, saveWealthItemSafely: async () => ({}), saveLoanSafely: async () => ({}), removeWealthItemSafely: async () => ({}), undoWealthEventSafely: async () => ({}) }));
-vi.mock("next/link", () => ({ default: "a" }));
+vi.mock("next/link", () => ({ default: "a", useLinkStatus: () => ({ pending: false }) }));
 const item = (id: string, kind: string, name: string, amount_minor: string, as_of: string) => ({ id, kind, name, amount_minor, as_of, currency_code: "EUR", quantity_text: kind === "holding" ? "1" : null, unit_price_text: kind === "holding" ? "20.00" : null,
   cost_basis_minor: null, linked_account_id: null, payment_account_id: null, annual_rate_text: kind === "debt" ? "0" : null, monthly_payment_minor: null, next_payment_on: null,
   payment_assumption_id: null, payment_transaction_id: null, version: 1, removed_at: null });

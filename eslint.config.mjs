@@ -379,5 +379,9 @@ export default defineConfig([
     files: ["e2e/**/*.ts"],
     rules: { "no-restricted-syntax": ["error", ...realWait, dynamicSkip, ownerApp] },
   },
+  {
+    files: ["app/**/loading.tsx"],
+    rules: { "no-restricted-syntax": ["error", { selector: "Program", message: "The data is on this computer, so a page opens complete. React keeps a loading screen up for at least 300 ms. Stream only what waits on the network, with Suspense inside the page." }] },
+  },
   globalIgnores([".next/**", ".next-qa/**", "out/**", "build/**", "next-env.d.ts", "app/.well-known/workflow/**", ".qa/**", ".claude/**", ".next-desktop/**", "desktop/.build/**", "desktop/.cache/**", "desktop/dist/**", "desktop/release/**", "desktop/release-preview/**"]),
 ]);

@@ -48,17 +48,18 @@ export function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) 
 
 export const loadLoanPayoutIds = cache(async (supabase: Db, workspaceId: string): Promise<Set<string>> => {
   const [events, settled, links] = await Promise.all([
-    supabase.from("wealth_events").select("item_id, after").eq("workspace_id", workspaceId).is("undone_at", null).order("created_at").limit(2000),
+    supabase.from("wealth_events").select("item_id, name:after->>name, amount_minor:after->>amount_minor, currency_code:after->>currency_code, as_of:after->>as_of").eq("workspace_id", workspaceId).is("undone_at", null)
+      .or(Object.values(prefixes).map(prefix => `after->>name.like."${prefix}%"`).join(",")).order("created_at").limit(2000),
     supabase.from("agent_proposals").select("id, payload").eq("workspace_id", workspaceId).eq("kind", "iou_settle").eq("status", "accepted").limit(1000),
     supabase.from("iou_repayments").select("request_id, transaction_id, applied_minor::text, transaction_amount_minor::text, undone_at").eq("workspace_id", workspaceId).limit(5000),
   ]);
   if (events.error) throw new Error(events.error.message);
   const loans = new Map<string, LoanStart>();
-  for (const { item_id, after } of (events.data ?? []) as { item_id: string; after: { name?: string; amount_minor?: string | number; currency_code?: string; as_of?: string } }[]) {
-    const parsed = parseIouName(String(after?.name ?? ""));
-    if (loans.has(item_id) || !parsed || after.amount_minor === undefined || !after.currency_code || !after.as_of) continue;
-    const amount = BigInt(after.amount_minor);
-    loans.set(item_id, { ...parsed, amountMinor: absMinor(amount), currencyCode: after.currency_code, date: String(after.as_of).slice(0, 10) });
+  for (const event of events.data ?? []) {
+    const parsed = parseIouName(event.name ?? "");
+    if (loans.has(event.item_id) || !parsed || !event.amount_minor || !event.currency_code || !event.as_of) continue;
+    const amount = BigInt(event.amount_minor);
+    loans.set(event.item_id, { ...parsed, amountMinor: absMinor(amount), currencyCode: event.currency_code, date: event.as_of.slice(0, 10) });
   }
   if (settled.error) throw new Error(settled.error.message);
   if (links.error) throw new Error(links.error.message);

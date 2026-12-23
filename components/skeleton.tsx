@@ -16,7 +16,3 @@ export function SkeletonCard({ className, lines = 2 }: { className?: string; lin
     <SkeletonText lines={lines} />
   </div>;
 }
-
-export function SkeletonTable({ rows = 6, className }: { rows?: number; className?: string }) {
-  return <div aria-hidden="true" className={cn("space-y-1", className)}>{Array.from({ length: rows }, (_, row) => <div key={row} className="flex h-12 items-center gap-3"><Skeleton className="size-8 rounded-[9px]" /><Skeleton className="h-3.5" style={{ width: `${28 + (row * 13) % 24}%` }} /><Skeleton className="ml-auto h-3.5 w-16" /></div>)}</div>;
-}

@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { FocusOnOpen } from "@/components/focus-on-open";
 
-export const inspectorPanel = "fixed inset-0 z-40 overflow-y-auto bg-background lg:bottom-2 lg:top-(--sheet-top) lg:left-auto lg:right-2 lg:w-110 lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:shadow-[0_12px_48px_-12px_rgb(0_0_0/0.25)]";
+const inspectorPanel = "fixed inset-0 z-40 overflow-y-auto bg-background lg:bottom-2 lg:top-(--sheet-top) lg:left-auto lg:right-2 lg:w-110 lg:rounded-2xl lg:border lg:border-border lg:bg-card lg:shadow-[0_12px_48px_-12px_rgb(0_0_0/0.25)]";
 export const iconButton = "grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:size-8";
 
 export function Inspector({ label, closeHref, actions, children }: { label: string; closeHref: string; actions?: ReactNode; children: ReactNode }) {

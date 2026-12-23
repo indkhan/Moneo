@@ -7,7 +7,7 @@ import type { Insight } from "@/lib/finance/insights";
 import { WeeklyBriefing } from "./panel";
 
 const fixture = vi.hoisted(() => ({ insights: [] as unknown[], wording: new Map<string, string>() }));
-vi.mock("next/link", () => ({ default: "a" }));
+vi.mock("next/link", () => ({ default: "a", useLinkStatus: () => ({ pending: false }) }));
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 vi.mock("./actions", () => ({ dismissInsight: "dismiss", dismissInsights: "dismiss-all", muteInsightType: "mute" }));
 vi.mock("@/lib/ai/provider", () => ({ getModel: () => ({}), currentModelId: async () => "model" }));
@@ -16,7 +16,7 @@ vi.mock("@/lib/finance/insights", async original => ({ ...await original<typeof 
 beforeEach(() => { fixture.insights = []; fixture.wording = new Map(); });
 
 const db = { rpc: async () => ({ data: [], error: null }), from: () => {
-  const query = { select: () => query, eq: () => query, is: () => query, limit: () => query, order: () => query, lte: () => query, gte: () => query, in: () => query,
+  const query = { select: () => query, eq: () => query, is: () => query, or: () => query, limit: () => query, order: () => query, lte: () => query, gte: () => query, in: () => query,
     range: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
   return query;
 } } as unknown as SupabaseClient;

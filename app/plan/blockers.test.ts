@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { forecastBlockers } from "./blockers";
 
-vi.mock("next/link", () => ({ default: "a" }));
+vi.mock("next/link", () => ({ default: "a", useLinkStatus: () => ({ pending: false }) }));
 
 const accounts = [{ id: "revolut" }, { id: "n26" }];
 const names = new Map([["revolut", "Revolut"], ["n26", "N26"]]);

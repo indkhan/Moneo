@@ -13,7 +13,7 @@ import { STOCK_STATE } from "@/lib/customize/document";
 vi.mock("@/components/currency-select", () => ({ CurrencySelect: () => null }));
 vi.mock("@/components/safe-form", () => ({ SafeForm: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/lib/finance/model", () => ({ evaluatePlanForWorkspace: vi.fn() }));
-vi.mock("next/link", () => ({ default: "a" }));
+vi.mock("next/link", () => ({ default: "a", useLinkStatus: () => ({ pending: false }) }));
 vi.mock("./history", () => ({ ScenarioHistory: () => null }));
 vi.mock("./what-if", () => ({ ScenarioTabs: () => null, ScenarioChanges: () => null }));
 vi.mock("@/lib/customize/store", () => ({ loadCustomization: async () => STOCK_STATE }));

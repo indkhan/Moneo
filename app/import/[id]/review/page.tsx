@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
@@ -115,7 +114,7 @@ export default async function ImportReviewPage({ params, searchParams }: { param
           {interpreted ? <p className="flex items-baseline justify-between gap-4"><span className="min-w-0 break-words"><span className="font-medium">{interpreted.description}</span> <span className="ml-1 text-[13px] text-muted-foreground">{format.date(interpreted.postedOn)}</span></span><span className="shrink-0 font-medium tabular-nums">{formatMoney(BigInt(interpreted.amountMinor), interpreted.currencyCode, workspace.locale)}</span></p>
             : <p role="alert" className="text-warning">Row {row.row_number} could not be read. Check the original.</p>}
           {imported.status === "completed" && row.external_id && frozenId && currency && normalized?.row?.status === "posted" &&
-            <Suspense fallback={null}><PendingSettlement importId={id} sourceId={row.id} externalId={row.external_id} accountId={frozenId} currency={currency} /></Suspense>}
+            <PendingSettlement importId={id} sourceId={row.id} externalId={row.external_id} accountId={frozenId} currency={currency} />}
           {imported.status === "completed" && <ReviewActions importId={id} sourceId={row.id} rowNumber={row.row_number} frozenId={frozenId} frozenName={frozen?.name}
             unavailable={!frozen || !!frozen.archived_at || frozen.currency_code !== currency}
             destinations={eligible} />}

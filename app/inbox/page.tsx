@@ -9,7 +9,6 @@ import { dedupePaybackReviews } from "@/app/money/shared-expenses/share-view";
 import { outlineButton } from "@/components/form-styles";
 import { PageSections } from "@/components/customize/page-sections";
 import { RecurringDetection } from "@/components/recurring-detection";
-import { SkeletonTable } from "@/components/skeleton";
 import { Page, PageHeader, Section } from "@/components/ui/page";
 import { loadReview, loadWaitingCards } from "@/lib/ai/inbox-cards";
 import { loadAttention } from "@/lib/attention";
@@ -31,7 +30,7 @@ export default async function InboxPage() {
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
   return <Page>
     <PageHeader path="/inbox" />
-    <Suspense fallback={<div role="status"><span className="sr-only">Loading…</span><SkeletonTable rows={6} /></div>}><Inbox context={context} /></Suspense>
+    <Inbox context={context} />
     <Suspense fallback={null}><RecurringDetection supabase={context.supabase} workspace={context.workspace} /></Suspense>
   </Page>;
 }
