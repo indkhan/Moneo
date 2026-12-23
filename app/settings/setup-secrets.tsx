@@ -9,7 +9,7 @@ const ITEMS = [
 export function SetupSecrets() {
   const missing = ITEMS.filter(([, keys]) => !keys.every(key => isSetupVariableSet(key))).map(([label]) => label);
   if (!missing.length) return null;
-  return <p role="alert" className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm text-warning">
+  return <p role="alert" className="text-sm text-warning">
     Setup is incomplete: {missing.join(", ")}. {isDesktopRuntime() ? "Quit Moneo and open it again." : <>Run <code className="rounded bg-muted px-1">npm run setup</code> again.</>}
   </p>;
 }

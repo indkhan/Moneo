@@ -84,5 +84,5 @@ export function SaveStatus({ status }: { status: Status | null }) {
 }
 
 export function SaveError({ status }: { status: Status | null }) {
-  return status?.state === "failed" ? <p id="settings-error" role="alert" className="rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">{status.error}</p> : null;
+  return status?.state === "failed" ? <p id="settings-error" role="alert" className="py-3 text-sm text-danger">{status.error}</p> : null;
 }

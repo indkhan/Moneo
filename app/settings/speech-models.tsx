@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Download, FolderOpen, Loader2, Mic, Square } from "lucide-react";
+import { Check, Download, FolderOpen, Loader2, Mic, Square } from "lucide-react";
+import { control, ghostButton, outlineButton } from "@/components/form-styles";
+import { rowControl } from "./rows";
 import { usePolling } from "@/lib/use-polling";
 import { LOCAL_SPEECH_MODELS, localModel, modelBytes } from "@/lib/ai/speech/local-models";
 import { startModelTrial, type VoiceRecording } from "@/lib/ai/voice-recorder";
@@ -11,7 +13,6 @@ type Overview = { supported: boolean; desktop: boolean; folder: string; models: 
 type Trial = { state: "idle" } | { state: "recording"; level: number } | { state: "working" } | { state: "heard"; text: string; seconds: number } | { state: "failed"; error: string };
 
 const CUSTOM = "custom";
-const button = "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted disabled:opacity-60";
 const megabytes = (bytes: number) => `${Math.round(bytes / 1e6)} MB`;
 
 async function overview(folder?: string): Promise<Overview> {
@@ -78,61 +79,36 @@ export function SpeechModels({ initial, hidden, onChange }: { initial: string | 
   const status = (id: string) => info?.models.find(model => model.id === id)?.status ?? { state: "missing" as const };
   const ready = selected === CUSTOM ? Boolean(custom) : status(selected).state === "installed";
 
-  return <div hidden={hidden} className="space-y-3">
+  return <div hidden={hidden} className="divide-y divide-border">
     <input type="hidden" name="speech_local_model" value={value} />
-    {info && !info.supported && <p role="status" className="rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm text-warning">This computer&apos;s processor can&apos;t run local speech models yet, so Moneo uses OpenAI when you have added a key.</p>}
-    <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">Model</legend>
-      <p className="text-sm text-muted-foreground">Runs on the computer that runs Moneo, also when you talk from your phone. Your recordings never leave it.</p>
-      <ul className="divide-y divide-border rounded-lg border border-border">
-        {LOCAL_SPEECH_MODELS.map(model => {
-          const current = status(model.id);
-          return <li key={model.id} className="flex flex-wrap items-center gap-3 p-3">
-            <label className="flex min-w-0 flex-1 items-start gap-3 text-sm">
-              <input type="radio" className="mt-1 size-4" name="speech_local_model_choice" checked={selected === model.id} onChange={() => choose(model.id)} />
-              <span className="min-w-0"><strong className="block font-medium">{model.name}</strong>
-                <span className="text-muted-foreground">{megabytes(modelBytes(model))} · {model.languages} · {model.speed}</span></span>
-            </label>
-            {current.state === "installed" ? <span className="text-sm text-success">Downloaded</span>
-              : current.state === "downloading" ? <span className="flex min-w-40 items-center gap-2 text-sm text-muted-foreground" role="status">
-                <progress className="h-2 w-24 accent-primary" max={current.total} value={current.received} aria-label={`${model.name} download`} />{Math.floor(current.received / current.total * 100)}%</span>
-              : <span className="flex flex-wrap items-center gap-2">
-                {current.state === "failed" && <span role="alert" className="text-sm text-danger">{current.error}</span>}
-                <button type="button" className={button} disabled={!info?.supported} onClick={() => void download(model.id)}><Download className="size-4" aria-hidden="true" />{current.state === "failed" ? "Retry" : "Download"}</button>
-              </span>}
-          </li>;
-        })}
-        <li className="space-y-2 p-3">
-          <label className="flex items-start gap-3 text-sm">
-            <input type="radio" className="mt-1 size-4" name="speech_local_model_choice" checked={selected === CUSTOM} onChange={() => choose(CUSTOM)} />
-            <span><strong className="block font-medium">A model you already have</strong>
-              <span className="text-muted-foreground">A folder with a Whisper or Moonshine model in ONNX format (config.json, tokenizer and an onnx folder), for example from Hugging Face.</span></span>
-          </label>
-          {info?.desktop
-            ? <div className="flex flex-wrap items-center gap-2 pl-7">
-              <button type="button" className={button} onClick={() => void pickFolder()}><FolderOpen className="size-4" aria-hidden="true" />Choose folder…</button>
-              {customPath && <span className="min-w-0 break-all text-sm text-muted-foreground">{customPath}</span>}
-            </div>
-            : <input className="min-h-10 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm" aria-label="Model folder path" placeholder="/path/to/whisper-small"
-              value={customPath} spellCheck={false} autoComplete="off" maxLength={1000}
-              onChange={event => { setCustomPath(event.target.value); if (selected !== CUSTOM) setSelected(CUSTOM); onChange(); }}
-              onBlur={event => checkFolder(event.target.value)} />}
-          {selected === CUSTOM && customPath && custom !== undefined && <p className={`pl-7 text-sm ${custom ? "text-success" : "text-danger"}`} role="status">
-            {custom ? `Found a ${custom.family === "moonshine" ? "Moonshine" : "Whisper"} model (${custom.dtype}).` : "No Whisper or Moonshine model in this folder. Use the full path to the folder that holds config.json."}</p>}
-        </li>
-      </ul>
-      {info && <p className="text-xs text-muted-foreground">Downloads are saved in <span className="break-all">{info.folder}</span>. They are not part of backups and stay when you reset your data.</p>}
-      {loadError && <p role="alert" className="text-sm text-danger">{loadError}</p>}
+    {info && !info.supported && <p role="status" className="py-3 text-[13px] text-warning">This computer cannot run speech models yet, so OpenAI is used.</p>}
+    <fieldset className="border-l border-border pl-4"><legend className="sr-only">Model</legend>
+      {LOCAL_SPEECH_MODELS.map(model => {
+        const current = status(model.id);
+        return <div key={model.id} className="flex min-h-13 flex-wrap items-center gap-3 text-sm">
+          <label className="flex min-w-0 flex-1 items-center gap-3"><input type="radio" className="size-4 accent-foreground" name="speech_local_model_choice" checked={selected === model.id} onChange={() => choose(model.id)} />
+            <span className="min-w-0">{model.name}<span className="ml-2 text-[13px] text-muted-foreground">{megabytes(modelBytes(model))} · {model.languages} · {model.speed}</span></span></label>
+          {current.state === "installed" ? <Check className="size-4 text-success" aria-label="Downloaded" />
+            : current.state === "downloading" ? <span className="flex items-center gap-2 text-[13px] text-muted-foreground" role="status"><progress className="h-1.5 w-24 accent-foreground" max={current.total} value={current.received} aria-label={`${model.name} download`} />{Math.floor(current.received / current.total * 100)}%</span>
+            : <span className="flex flex-wrap items-center gap-2">{current.state === "failed" && <span role="alert" className="text-[13px] text-danger">{current.error}</span>}
+              <button type="button" className={ghostButton} disabled={!info?.supported} onClick={() => void download(model.id)}><Download className="size-4" aria-hidden="true" />{current.state === "failed" ? "Retry" : "Download"}</button></span>}
+        </div>;
+      })}
+      <div className="flex min-h-13 flex-wrap items-center gap-3 text-sm">
+        <label className="flex min-w-0 flex-1 items-center gap-3" title="A folder with a Whisper or Moonshine model in ONNX format"><input type="radio" className="size-4 accent-foreground" name="speech_local_model_choice" checked={selected === CUSTOM} onChange={() => choose(CUSTOM)} />
+          <span className="min-w-0">Your own<span className="ml-2 break-all text-[13px] text-muted-foreground">{info?.desktop && customPath ? customPath : "Whisper or Moonshine, ONNX"}</span></span></label>
+        {info?.desktop ? <button type="button" className={ghostButton} onClick={() => void pickFolder()}><FolderOpen className="size-4" aria-hidden="true" />Choose folder</button>
+          : <input className={`${control} ${rowControl}`} aria-label="Model folder path" placeholder="/path/to/model" value={customPath} spellCheck={false} autoComplete="off" maxLength={1000}
+            onChange={event => { setCustomPath(event.target.value); if (selected !== CUSTOM) setSelected(CUSTOM); onChange(); }} onBlur={event => checkFolder(event.target.value)} />}
+        {selected === CUSTOM && customPath && custom !== undefined && <p className={`basis-full pb-2 text-[13px] ${custom ? "text-success" : "text-danger"}`} role="status">{custom ? `Found a ${custom.family === "moonshine" ? "Moonshine" : "Whisper"} model (${custom.dtype})` : "No Whisper or Moonshine model in this folder"}</p>}
+      </div>
+      {loadError && <p role="alert" className="pb-2 text-[13px] text-danger">{loadError}</p>}
     </fieldset>
-    <div className="flex flex-wrap items-center gap-3">
-      <button type="button" className={button} disabled={!ready || !info?.supported || trial.state === "working"} onClick={() => void tryIt()}>
-        {trial.state === "recording" ? <><Square className="size-4" aria-hidden="true" />Stop</> : trial.state === "working" ? <><Loader2 className="size-4 animate-spin" aria-hidden="true" />Transcribing…</> : <><Mic className="size-4" aria-hidden="true" />Try it</>}
-      </button>
-      {trial.state === "recording" && <span className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-        <span className="h-2 w-16 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-ai" style={{ width: `${Math.round(trial.level * 100)}%` }} /></span>Say a sentence, then tap Stop.</span>}
-      {trial.state === "idle" && <span className="text-sm text-muted-foreground">{ready ? "Say a sentence and see what the model hears." : "Download or choose a model to try it."}</span>}
-      {trial.state === "heard" && <p className="min-w-0 text-sm" role="status"><span className="text-muted-foreground">Heard in {trial.seconds} s: </span>{trial.text ? `“${trial.text}”` : "nothing. Try speaking a little louder."}</p>}
-      {trial.state === "failed" && <p role="alert" className="text-sm text-danger">{trial.error}</p>}
+    <div className="flex min-h-15 flex-wrap items-center justify-between gap-3 text-sm">
+      <span className="min-w-0">{trial.state === "heard" ? <span role="status">{trial.text ? `“${trial.text}”` : "Heard nothing"}<span className="ml-2 text-muted-foreground">{trial.seconds} s</span></span> : trial.state === "failed" ? <span role="alert" className="text-danger">{trial.error}</span>
+        : trial.state === "recording" ? <span className="flex items-center gap-2 text-muted-foreground" role="status">Say something<span className="h-1.5 w-16 overflow-hidden rounded-full bg-muted"><span className="block h-full bg-foreground" style={{ width: `${Math.round(trial.level * 100)}%` }} /></span></span> : <span title={info ? `Saved in ${info.folder}` : undefined}>Test it</span>}</span>
+      <button type="button" className={outlineButton} disabled={!ready || !info?.supported || trial.state === "working"} onClick={() => void tryIt()}>
+        {trial.state === "recording" ? <><Square className="size-4" aria-hidden="true" />Stop</> : trial.state === "working" ? <><Loader2 className="size-4 animate-spin" aria-hidden="true" />Listening…</> : <><Mic className="size-4" aria-hidden="true" />Try</>}</button>
     </div>
   </div>;
 }
