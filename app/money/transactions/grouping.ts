@@ -1,3 +1,4 @@
+import type { RateBook } from "@/lib/finance/fx";
 import type { TransactionGroup } from "./filters";
 
 type GroupRow = { category_id: string | null; merchant_id: string | null; posted_on: string; amount_minor: string; currency_code: string };
@@ -8,13 +9,18 @@ export function groupKey(row: Pick<GroupRow, "category_id" | "merchant_id" | "po
   return (by === "category" ? row.category_id : row.merchant_id) ?? "none";
 }
 
-export function summarizeGroups(rows: GroupRow[], by: TransactionGroup): Map<string, GroupSummary> {
+export function addConverted(totals: Record<string, string>, row: Pick<GroupRow, "posted_on" | "amount_minor" | "currency_code">, book: RateBook) {
+  const amount = BigInt(row.amount_minor), converted = book.convert(amount, row.currency_code, row.posted_on), currency = converted === null ? row.currency_code : book.currency;
+  totals[currency] = (BigInt(totals[currency] ?? "0") + (converted ?? amount)).toString();
+}
+
+export function summarizeGroups(rows: GroupRow[], by: TransactionGroup, book: RateBook): Map<string, GroupSummary> {
   const groups = new Map<string, GroupSummary>();
   for (const row of rows) {
     const key = groupKey(row, by);
     const group = groups.get(key) ?? { count: 0, totals: {} };
     group.count += 1;
-    group.totals[row.currency_code] = (BigInt(group.totals[row.currency_code] ?? "0") + BigInt(row.amount_minor)).toString();
+    addConverted(group.totals, row, book);
     groups.set(key, group);
   }
   return groups;

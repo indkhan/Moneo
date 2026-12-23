@@ -3,6 +3,7 @@ import { z } from "zod";
 import { allPages } from "@/lib/all-pages";
 import { perClient } from "@/lib/per-client";
 import { investigate, investigationIdentity, investigationSpan, investigationSchema, resolveInvestigation, type InvestigationEntities, type InvestigationRow, type InvestigationSpec } from "./investigation";
+import { loadRates } from "./rates";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "./source-coverage";
 
 type Context = { supabase: ReadonlyDb; workspace: { id: string } };
@@ -29,8 +30,6 @@ type LedgerRow = {
 };
 const sourcesFor = perClient((supabase: ReadonlyDb, workspaceId: string) =>
   allRows<Source>(count => supabase.from("source_transactions").select("id, import_id, status, review_reasons, normalized_row, fee_evidence, imports(run_version, status, undone_at), transaction_sources(transaction_id)", counted(count)).eq("workspace_id", workspaceId).order("id")));
-const ratesFor = perClient((supabase: ReadonlyDb, workspaceId: string) =>
-  allRows<{ id: string; from_currency: string; to_currency: string; rate_text: string; rate_date: string; source: string }>(count => supabase.from("fx_rates").select("id, from_currency, to_currency, rate_text, rate_date, source", counted(count)).eq("workspace_id", workspaceId).order("id")));
 type Source = { id: string; import_id: string; status: string; review_reasons: string[]; normalized_row: unknown; fee_evidence: unknown;
   imports: { run_version: number; status: string; undone_at: string | null } | null; transaction_sources: { transaction_id: string }[] | { transaction_id: string } | null };
 
@@ -76,15 +75,14 @@ export async function loadInvestigationDataset(input: unknown, context: Context,
   const spec = resolveInvestigation(input, entities);
   const canReadImports = options.canReadImports ?? true;
   const [rows, metadata, rates] = await Promise.all([loadRows(ctx, spec, options.includeAll ?? false, canReadImports, canReadImports && (options.sourceVersions ?? true)), loadSourceCoverageMetadata(ctx.supabase, ctx.workspace.id, canReadImports),
-    spec.currencyPolicy.mode === "base" ? ratesFor(ctx.supabase, ctx.workspace.id) : []]);
+    spec.currencyPolicy.mode === "base" ? loadRates(ctx.supabase, ctx.workspace.id, spec.currencyPolicy.currency, investigationSpan(spec)) : []]);
   const accountIds = spec.accounts?.include?.flatMap(ref => "id" in ref ? [ref.id] : []);
   const scope = { ...(accountIds?.length ? { accountIds } : {}), ...(spec.currencyPolicy.mode === "original" && spec.currencyPolicy.currencies?.length === 1 ? { currencyCode: spec.currencyPolicy.currencies[0] } : {}) };
   const effective = rows.map(r => ({ account_id: r.accountId, posted_on: r.date, currency_code: r.currency, status: r.status, kind: r.kind, review_reasons: r.reviewReasons }));
   const sourceCoverage = { current: buildSourceCoverage({ ...spec.period, ...scope }, effective, metadata?.imports, metadata?.sources),
     comparison: spec.comparison ? buildSourceCoverage({ ...spec.comparison, ...scope }, effective, metadata?.imports, metadata?.sources) : null,
     attribution: "Period/account source coverage spans all categories; query filters and eligibility are reported separately." };
-  return { spec, rows, context: { workspaceId: ctx.workspace.id, capturedAt: new Date().toISOString(), sourceCoverage, entities,
-    rates: rates.map(r => ({ id: r.id, fromCurrency: r.from_currency, toCurrency: r.to_currency, rateText: r.rate_text, rateDate: r.rate_date, source: r.source })) },
+  return { spec, rows, context: { workspaceId: ctx.workspace.id, capturedAt: new Date().toISOString(), sourceCoverage, entities, rates },
     sourceRevision: investigationIdentity({ rows, metadata, rates, entities }) };
 }
 export async function runInvestigation(input: unknown, context: Context, options: { canReadImports?: boolean; entities?: Promise<InvestigationEntities>; sourceVersions?: boolean } = {}) {

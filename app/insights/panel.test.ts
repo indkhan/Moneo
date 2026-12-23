@@ -10,7 +10,7 @@ it("loads insight evidence in parallel batches without losing refund categories 
     effective_transactions: originals.map((original, index) => ({ id: `refund-${index}`, refund_of_id: original.id, posted_on: "2026-10-01" })),
     transactions: [{ id: "recent", posted_on: "2026-10-01" }, { id: "old-1", posted_on: "2025-01-01" }, ...originals],
   };
-  const db = { from: (table: string) => {
+  const db = { rpc: async () => ({ data: [], error: null }), from: (table: string) => {
     const filters: { gte?: string; ids?: string[] } = {};
     const rows = () => (tables[table] ?? []).filter(row => (!filters.gte || String(row.posted_on) >= filters.gte) && (!filters.ids || filters.ids.includes(String(row.id))));
     const query = { select: () => query, eq: () => query, is: () => query, limit: () => query, order: () => query, lte: () => query,

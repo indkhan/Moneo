@@ -15,7 +15,7 @@ const schedules = [
 ];
 const query = (data: unknown[]) => { const q = { select: () => q, eq: () => q, is: () => q, in: () => q, order: () => q, limit: () => q, then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data, error: null }).then(resolve) }; return q; };
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id: "w", locale: "en-GB", display_currency: "EUR", timezone: "UTC" },
-  supabase: { from: (table: string) => query(table === "accounts" ? [{ id: "acc", name: "Checking" }] : schedules) } }) }));
+  supabase: { rpc: async () => ({ data: [], error: null }), from: (table: string) => query(table === "accounts" ? [{ id: "acc", name: "Checking" }] : schedules) } }) }));
 const { default: BillsPage } = await import("./page");
 
 it("lists bills by next date with an exact monthly total that leaves ended ones out", async () => {

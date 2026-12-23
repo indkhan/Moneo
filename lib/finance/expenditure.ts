@@ -1,8 +1,7 @@
 import { z } from "zod";
-import { convertFx, minorDigits } from "./fx";
+import { convertFx, minorDigits, rateBook, type StoredRate } from "./fx";
 
 export type ExpenditurePosting = { id: string; parentTransactionId?: string; amountMinor: bigint; currencyCode: string; postedOn: string; status: string; kind: string; reviewReasons?: string[]; version?: number; accountId?: string; personId?: string | null };
-export type ExpenditureRate = { id: string; fromCurrency: string; toCurrency: string; rateText: string; rateDate: string; source: string };
 export function expenditurePosting(row: { id: string; parent_transaction_id?: string; account_id: string; posted_on: string; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons?: string[]; version?: number; person_id?: string | null }): ExpenditurePosting {
   return { id: row.id, parentTransactionId: row.parent_transaction_id, accountId: row.account_id, postedOn: row.posted_on, amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, version: row.version, personId: row.person_id ?? null };
 }
@@ -17,12 +16,13 @@ function add(totals: Totals, amount: bigint, kind: string) {
   else totals.spendingMinor -= amount;
 }
 
-export function reportExpenditure(rows: ExpenditurePosting[], rates: ExpenditureRate[], input: ExpenditureOptions) {
+export function reportExpenditure(rows: ExpenditurePosting[], rates: StoredRate[], input: ExpenditureOptions) {
   const options = expenditureInput.parse(input);
+  const book = rateBook(rates, options.currencyCode);
   const perCurrency: Record<string, Totals> = {};
   const available = empty();
   const exclusions: { id: string; reason: string; currencyCode: string; postedOn: string; originalAmountMinor: string }[] = [];
-  const postings: { id: string; parentTransactionId?: string; parentAmountMinor: string | null; parentAmountBasis: "canonical-record" | "effective-components" | "unavailable"; sourcePostings: { id: string; originalAmountMinor: string }[]; accountId?: string; kind: string; version?: number; postedOn: string; originalAmountMinor: string; originalCurrencyCode: string; reportingAmountMinor: string | null; rate: { id: string | null; source: string; date: string; numerator: string; denominator: string } | null; rounding: { scaledNumerator: string; scaledDenominator: string; roundedMinor: string } | null }[] = [];
+  const postings: { id: string; parentTransactionId?: string; parentAmountMinor: string | null; parentAmountBasis: "canonical-record" | "effective-components" | "unavailable"; sourcePostings: { id: string; originalAmountMinor: string }[]; accountId?: string; kind: string; version?: number; postedOn: string; originalAmountMinor: string; originalCurrencyCode: string; reportingAmountMinor: string | null; rate: { ids: string[]; source: string; date: string; numerator: string; denominator: string } | null; rounding: { scaledNumerator: string; scaledDenominator: string; roundedMinor: string } | null }[] = [];
   let incomplete = false;
   let scopedTransactionCount = 0;
   const groups = new Map<string, ExpenditurePosting & { sourcePostings: { id: string; originalAmountMinor: string }[] }>();
@@ -76,30 +76,25 @@ export function reportExpenditure(rows: ExpenditurePosting[], rates: Expenditure
       postings.push({ ...evidence, reportingAmountMinor: row.currencyCode === options.currencyCode ? row.amountMinor.toString() : null, rate: null, rounding: null });
       continue;
     }
-    const matching = rates.filter(rate => rate.fromCurrency === row.currencyCode && rate.toCurrency === options.currencyCode && rate.rateDate === row.postedOn);
-    const sameCurrency = row.currencyCode === options.currencyCode;
-    const rate = matching.length === 1 ? matching[0] : undefined;
-    let conversion;
-    try {
-      conversion = convertFx({ amountMinor: row.amountMinor, from: row.currencyCode, to: options.currencyCode, rate: rate?.rateText, source: sameCurrency ? "identity" : rate?.source ?? "missing", date: row.postedOn });
-    } catch { conversion = null; }
-    if (!conversion || conversion.status !== "available" || (!sameCurrency && !rate?.id)) {
-      exclude(matching.length > 1 ? "ambiguous-rate" : rate ? "invalid-rate" : "missing-rate"); incomplete = true;
+    const quote = book.quote(row.currencyCode, row.postedOn);
+    const conversion = quote && convertFx({ amountMinor: row.amountMinor, from: row.currencyCode, to: options.currencyCode, rate: quote, source: quote.source, date: quote.date });
+    if (!conversion || conversion.status !== "available") {
+      exclude("missing-rate"); incomplete = true;
       postings.push({ ...evidence, reportingAmountMinor: null, rate: null, rounding: null });
       continue;
     }
     const converted = conversion.converted.amountMinor;
     add(available, converted, row.kind);
-    postings.push({ ...evidence, reportingAmountMinor: converted.toString(), rate: { id: sameCurrency ? null : rate?.id ?? null, source: conversion.source, date: conversion.date, numerator: conversion.rate.numerator.toString(), denominator: conversion.rate.denominator.toString() }, rounding: {
+    postings.push({ ...evidence, reportingAmountMinor: converted.toString(), rate: { ids: quote.ids, source: conversion.source, date: conversion.date, numerator: conversion.rate.numerator.toString(), denominator: conversion.rate.denominator.toString() }, rounding: {
       scaledNumerator: (row.amountMinor * conversion.rate.numerator * 10n ** BigInt(minorDigits(options.currencyCode))).toString(),
       scaledDenominator: (conversion.rate.denominator * 10n ** BigInt(minorDigits(row.currencyCode))).toString(), roundedMinor: converted.toString(),
     } });
   }
   return { ...options, status: incomplete ? "incomplete" as const : "complete" as const, totals: incomplete ? null : serialize(available), availableTotals: serialize(available), perCurrency: Object.fromEntries(Object.entries(perCurrency).map(([currency, total]) => [currency, serialize(total)])), postings, exclusions,
     resultBasis: "accepted reviewed postings; statement completeness is not established" as const,
-    conversionCoverage: { status: incomplete ? "incomplete" as const : "complete" as const, missingRateCount: exclusions.filter(row => row.reason === "missing-rate").length, invalidRateCount: exclusions.filter(row => row.reason === "invalid-rate").length, ambiguousRateCount: exclusions.filter(row => row.reason === "ambiguous-rate").length, excludedClassificationCount: exclusions.filter(row => row.reason === "classification-review").length },
+    conversionCoverage: { status: incomplete ? "incomplete" as const : "complete" as const, missingRateCount: exclusions.filter(row => row.reason === "missing-rate").length, excludedClassificationCount: exclusions.filter(row => row.reason === "classification-review").length },
     scopedTransactionCount, includedTransactionCount: postings.filter(row => options.view === "original" || row.reportingAmountMinor !== null).reduce((count, row) => count + row.sourcePostings.length, 0),
     includedCanonicalPostingCount: postings.filter(row => options.view === "original" || row.reportingAmountMinor !== null).length,
-    policy: { rateDate: "exact-posting-date" as const, pair: "direct" as const, rounding: "per-posting-half-away-from-zero" as const, aggregation: "canonical-parent-financial-kind" as const },
+    policy: { rateDate: "in-force-on-posting-date" as const, pair: "direct-or-through-euro" as const, rounding: "per-posting-half-away-from-zero" as const, aggregation: "canonical-parent-financial-kind" as const },
     limitation: incomplete ? "Missing conversion evidence or excluded classifications are unknown; partial totals are not upper or lower bounds." : null };
 }

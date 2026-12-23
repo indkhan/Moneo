@@ -1,4 +1,4 @@
-﻿import { expect, it } from "vitest";
+import { expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { evaluatePlanForWorkspace } from "./model";
 import { accountLiquidity, withInternalFunding, type ForecastInput } from "./calculations";
@@ -6,7 +6,7 @@ import { accountLiquidity, withInternalFunding, type ForecastInput } from "./cal
 it.each([false, true])("loads workspace buffer without inventing account ownership (reversed=%s)", async reverse => {
   const accounts = [{ id: "empty", name: "Empty", type: "checking", currency_code: "EUR" }, { id: "funded", name: "Funded", type: "savings", currency_code: "EUR" }];
   if (reverse) accounts.reverse();
-  const db = { from: (table: string) => {
+  const db = { rpc: async () => ({ data: [], error: null }), from: (table: string) => {
     const query = { select: () => query, in: () => query, eq: () => query, is: () => query, not: () => query, order: () => query, range: async () => ({ data: [], error: null }),
       maybeSingle: async () => ({ data: table === "forecast_preferences" ? { currency_code: "EUR", safety_buffer_minor: "10000", daily_spending_minor: "0", uncertainty_bps: 0, spending_account_id: null, spending_starts_on: null } : null, error: null }) };
     return query;

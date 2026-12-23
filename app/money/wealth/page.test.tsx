@@ -38,7 +38,7 @@ const query = (data: unknown[]) => { const q = { select: () => q, eq: () => q, i
   maybeSingle: async () => ({ data: data[0] ?? null, error: null }),
   then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data, error: null }).then(resolve) }; return q; };
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id: "w", locale: "en-US", timezone: "UTC", display_currency: "EUR" },
-  supabase: { from: (table: string) => query(tables[table] ?? []) } }) }));
+  supabase: { rpc: async () => ({ data: [], error: null }), from: (table: string) => query(tables[table] ?? []) } }) }));
 const { default: WealthPage } = await import("./page");
 
 async function render() {

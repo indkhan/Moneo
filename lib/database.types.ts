@@ -2561,14 +2561,14 @@ isOneToOne: false
                   ]
                 },"workspace_settings": {
                   Row: {
-                    "ai_data_scopes": (string)[],"ai_models": NonNullable<Json>,"ai_setup_skipped_at": string | null,"artifact_scalable_data": string,"locale": string,"log_retention": string,"muted_insight_types": (string)[],"summary_cadence": string,"summary_time": string,"theme": string,"timezone": string,"uncategorized_skipped_at": string | null,"updated_at": string,"voice": string,"workspace_id": string
+                    "ai_data_scopes": (string)[],"ai_models": NonNullable<Json>,"ai_setup_skipped_at": string | null,"artifact_scalable_data": string,"exchange_rates": string,"locale": string,"log_retention": string,"muted_insight_types": (string)[],"summary_cadence": string,"summary_time": string,"theme": string,"timezone": string,"uncategorized_skipped_at": string | null,"updated_at": string,"voice": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_data_scopes"?: (string)[],"ai_models"?: NonNullable<Json>,"ai_setup_skipped_at"?: string | null,"artifact_scalable_data"?: string,"locale"?: string,"log_retention"?: string,"muted_insight_types"?: (string)[],"summary_cadence"?: string,"summary_time"?: string,"theme"?: string,"timezone": string,"uncategorized_skipped_at"?: string | null,"updated_at"?: string,"voice"?: string,"workspace_id": string
+                    "ai_data_scopes"?: (string)[],"ai_models"?: NonNullable<Json>,"ai_setup_skipped_at"?: string | null,"artifact_scalable_data"?: string,"exchange_rates"?: string,"locale"?: string,"log_retention"?: string,"muted_insight_types"?: (string)[],"summary_cadence"?: string,"summary_time"?: string,"theme"?: string,"timezone": string,"uncategorized_skipped_at"?: string | null,"updated_at"?: string,"voice"?: string,"workspace_id": string
                   }
                   Update: {
-                    "ai_data_scopes"?: (string)[],"ai_models"?: NonNullable<Json>,"ai_setup_skipped_at"?: string | null,"artifact_scalable_data"?: string,"locale"?: string,"log_retention"?: string,"muted_insight_types"?: (string)[],"summary_cadence"?: string,"summary_time"?: string,"theme"?: string,"timezone"?: string,"uncategorized_skipped_at"?: string | null,"updated_at"?: string,"voice"?: string,"workspace_id"?: string
+                    "ai_data_scopes"?: (string)[],"ai_models"?: NonNullable<Json>,"ai_setup_skipped_at"?: string | null,"artifact_scalable_data"?: string,"exchange_rates"?: string,"locale"?: string,"log_retention"?: string,"muted_insight_types"?: (string)[],"summary_cadence"?: string,"summary_time"?: string,"theme"?: string,"timezone"?: string,"uncategorized_skipped_at"?: string | null,"updated_at"?: string,"voice"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2961,6 +2961,11 @@ isOneToOne: false
 "create_organization_review":
 { Args: { "p_evidence": Json,"p_merchant_name": string,"p_patch": Json,"p_request_id": string,"p_rows": Json,"p_rule_key": string }; Returns: Json
                            },
+"currencies_in_use":
+{ Args: { "p_workspace_id": string }; Returns: {
+              "currency_code": string,"last_official_on": string
+            }[]
+                           },
 "currency_minor_digits":
 { Args: { "code": string }; Returns: number
                            },
@@ -3028,6 +3033,11 @@ isOneToOne: false
                            },
 "edit_wealth_item":
 { Args: { "p_expected_version": number,"p_id": string,"p_record": Json,"p_remove": boolean,"p_request_id": string }; Returns: Json
+                           },
+"exchange_rates_for":
+{ Args: { "p_currency": string,"p_from": string,"p_to": string,"p_workspace_id": string }; Returns: {
+              "from_currency": string,"id": string,"rate_date": string,"rate_text": string,"source": string,"to_currency": string
+            }[]
                            },
 "fail_financial_review":
 { Args: { "p_error": string,"p_job_id": string,"p_run_id": string,"p_stage": string,"p_workspace_id": string }; Returns: string
@@ -3342,6 +3352,9 @@ isOneToOne: false
                            },
 "raise_organize_question":
 { Args: { "p_created_by": string,"p_identity_id": string,"p_identity_key": string,"p_question": string,"p_transaction_ids": (string)[],"p_workspace": string }; Returns: string
+                           },
+"rate_in_force":
+{ Args: { "p_from": string,"p_on": string,"p_to": string,"p_workspace_id": string }; Returns: number
                            },
 "read_import_stage":
 { Args: { "p_import_id": string,"p_run_version": number,"p_workspace_id": string }; Returns: number

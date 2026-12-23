@@ -14,7 +14,7 @@ describe("ReadonlyDb", () => {
   });
 
   it("calls only the RPCs listed as read-only", () => {
-    expectTypeOf<ReadRpc>().toEqualTypeOf<"data_query" | "similar_transaction_ids">();
+    expectTypeOf<ReadRpc>().toEqualTypeOf<"data_query" | "similar_transaction_ids" | "exchange_rates_for">();
     expectTypeOf<"create_manual_transaction">().not.toExtend<ReadRpc>();
     expectTypeOf<"apply_ai_organization">().not.toExtend<ReadRpc>();
   });

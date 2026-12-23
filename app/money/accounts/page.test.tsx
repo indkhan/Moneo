@@ -14,7 +14,7 @@ const portfolio = { asOf: "2026-11-06", currency: "EUR", totalMinor: "1234500", 
   performance: [{ timeframe: "ONE_MONTH", returnMinor: "-4200" }] };
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({
   workspace: { id: "w", locale: "en-US", timezone: "UTC", display_currency: "EUR" }, settings: { artifact_scalable_data: "snapshot" },
-  supabase: { from: (table: string) => query(table === "money_metadata_events" ? [
+  supabase: { rpc: async () => ({ data: [], error: null }), from: (table: string) => query(table === "money_metadata_events" ? [
     { id: "e1", entity_type: "account", entity_id: "imported", before: { name: "Old", version: 1 }, after: { name: "Checking", version: 2 }, created_at: "2026-10-01T00:00:00Z", undone_at: null, undo_of: null },
   ] : table === "bank_connection_accounts" ? [{ connection_id: "c1", account_name: "Cash jar", currency_code: "EUR", iban: "DE89370400440532013000", last_booked_on: "2026-10-15", bank_connections: { status: "active" } }]
     : table === "own_account_identifiers" ? [{ id: "i1", account_id: null, iban: "DE02120300000000202051", label: "Savings at DKB" }]

@@ -1,4 +1,4 @@
-import { atLatestRate, type StoredRate } from "./fx";
+import type { RateBook } from "./fx";
 import type { NetWorthPoint } from "./net-worth";
 
 export type WorthDay = { date: string; cash: string; invested: string; people: string; things: string; debts: string; uncertain?: string };
@@ -9,9 +9,9 @@ export function worthDates(earliest: string, today: string, dailyDays = 366) {
   return dates.reverse();
 }
 
-export function worthHistory(points: NetWorthPoint[], rates: StoredRate[], currency: string, items: { loans: Set<string>; things: Set<string> }): WorthDay[] {
-  const convert = atLatestRate(rates, currency);
+export function worthHistory(points: NetWorthPoint[], book: RateBook, items: { loans: Set<string>; things: Set<string> }): WorthDay[] {
   return points.filter(point => point.known).map(point => {
+    const convert = (amounts: Iterable<readonly [string, bigint]>) => book.total(amounts, point.date);
     const held = [...point.itemValues ?? []], worthOfItems = (ids: Set<string>, keep: (minor: bigint) => boolean) => convert(held.filter(([id, value]) => ids.has(id) && keep(value.minor)).map(([, value]) => [value.currency, value.minor] as const));
     const lent = convert([...point.people].filter(([, minor]) => minor > 0n)) + worthOfItems(items.loans, minor => minor > 0n), borrowed = convert([...point.people].filter(([, minor]) => minor < 0n)) + worthOfItems(items.loans, minor => minor < 0n);
     const things = worthOfItems(items.things, minor => minor > 0n);

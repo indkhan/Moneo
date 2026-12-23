@@ -6,7 +6,7 @@ import { defined } from "@/lib/testing";
 
 const fixture = vi.hoisted(() => ({ asOf: "2026-09-28T12:00:00Z", allocations: 0, pending: false, includeAssumptions: false, debt: false, archived: false, peopleRows: [] as Record<string, unknown>[], peopleAllocations: [] as Record<string, unknown>[], preferences: null as null | { currency_code: string; safety_buffer_minor: string; daily_spending_minor: string; uncertainty_bps: number; spending_account_id: string | null; spending_starts_on: string | null; version: number } }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id: "workspace", display_currency: "EUR", timezone: "Europe/Berlin" },
-  supabase: { from: (table: string) => {
+  supabase: { rpc: async () => ({ data: [], error: null }), from: (table: string) => {
     const filters = new Map<string, unknown>();
     const data = table === "goal_allocations" ? Array.from({ length: fixture.allocations }, (_, i) => ({ account_id: "00000000-0000-4000-8000-000000000001", amount_minor: i === 1000 ? "9999" : "1" })) : table === "accounts" ? [{ id: "00000000-0000-4000-8000-000000000001", name: "Cash", type: "checking", currency_code: "EUR", archived_at: fixture.archived ? "2026-10-01T10:00:00Z" : null }] :
       table === "balance_snapshots" ? [{ id: "balance", account_id: "00000000-0000-4000-8000-000000000001", amount_minor: "10000", currency_code: "EUR", as_of: fixture.asOf, provenance: "manual" }] :

@@ -5,7 +5,7 @@ import { describeMissingInputs } from "@/lib/finance/format";
 
 export type Blocker = { key: string; text: string; action: string; href: string };
 
-const RATES = { action: "Add rate", href: "/plan/currency" };
+const RATES = { action: "Add rate", href: "/plan/currency#add-rate" };
 const WEALTH = { action: "Review wealth", href: "/money/wealth" };
 
 function accountProblem(key: string, id: string) {

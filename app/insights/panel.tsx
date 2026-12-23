@@ -11,7 +11,9 @@ import { currentModelId, getModel } from "@/lib/ai/provider";
 import { describeMissingInputs, formatInputAmount } from "@/lib/finance/format";
 import { type ReviewTransaction } from "@/lib/finance/review";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
-import { budgetProgress, type MonthlyLimit } from "@/lib/finance/spending-plans";
+import { rateBook } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
+import { budgetProgress, inPlanCurrency, type MonthlyLimit } from "@/lib/finance/spending-plans";
 import { requireAiScope, type WorkspaceSettings } from "@/lib/settings";
 import type { evaluatePlanForWorkspace } from "@/lib/finance/model";
 import { dismissInsight, dismissInsights, muteInsightType } from "./actions";
@@ -67,10 +69,11 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
     const recurringEvidence = new Map(canonical.map(row => [row.id, row]));
     const missingBaselineIds = [...new Set(recurring.flatMap(series => (series.evidence_baseline ?? []).map(row => row.id)))].filter(id => !recurringEvidence.has(id));
     if (missingBaselineIds.length > 10000) throw new Error("Recurring insight evidence exceeds the current bound");
-    const [effective, older, loans] = await Promise.all([
+    const [effective, older, loans, rates] = await Promise.all([
       rows<ReviewTransaction & { account_id: string }>("effective_transactions", columns, first),
       byIds<ReviewTransaction & { account_id: string }>(canonicalColumns, missingBaselineIds),
       loanPayouts,
+      loadRates(db, workspaceId, currency, { from: first, to: today }),
     ]);
     const transactions = effective.map(row => loans.has(row.parent_transaction_id ?? row.id) ? { ...row, kind: "transfer" as const } : row);
     for (const row of older) recurringEvidence.set(row.id, row);
@@ -84,23 +87,24 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
       for (const item of data ?? []) if (item.person_id) sharedRefunds.add(item.parent_transaction_id);
     }
     for (const row of transactions) if (row.refund_of_id) row.refund_category_id = sharedRefunds.has(row.refund_of_id) && row.category_id ? row.category_id : originals.find(original => original.id === row.refund_of_id)?.category_id ?? row.refund_category_id;
-    return { preferences, budgets, categories, goals, recurring, limits, dismissals, canonical, sourceMetadata, first, transactions, recurringEvidence };
+    return { preferences, budgets, categories, goals, recurring, limits, dismissals, canonical, sourceMetadata, first, transactions, recurringEvidence, rates };
 });
 
 type InsightEvidence = Awaited<ReturnType<typeof loadInsightEvidence>>;
-export const budgetsThisMonth = cache(({ budgets, categories, limits, transactions, sourceMetadata }: InsightEvidence, today: string) => {
+export const budgetsThisMonth = cache(({ budgets, categories, limits, transactions, sourceMetadata, rates }: InsightEvidence, today: string) => {
   const spendingRows = transactions.map(row => ({ amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, postedOn: row.posted_on, categoryId: row.category_id,
     ...(row.refund_of_id ? { refundOfCategoryId: row.refund_category_id ?? null } : {}) }));
   return budgets.filter(budget => budget.enabled).map(budget => {
     const sourceCoverage = buildSourceCoverage({ from: budget.rollover ? budget.rollover_from : `${today.slice(0, 7)}-01`, to: today, currencyCode: budget.currency_code }, transactions, sourceMetadata?.imports, sourceMetadata?.sources);
-    const progress = budgetProgress(spendingRows, budget.category_id, budget.currency_code, today.slice(0, 7), BigInt(budget.limit_minor), budget.rollover ? { startsMonth: budget.rollover_from.slice(0, 7), history: limits.filter(limit => limit.plan_id === budget.id) } : undefined, sourceCoverage);
+    const progress = budgetProgress(inPlanCurrency(spendingRows, rateBook(rates, budget.currency_code)), budget.category_id, budget.currency_code, today.slice(0, 7), BigInt(budget.limit_minor), budget.rollover ? { startsMonth: budget.rollover_from.slice(0, 7), history: limits.filter(limit => limit.plan_id === budget.id) } : undefined, sourceCoverage);
     return { budget, name: categories.find(category => category.id === budget.category_id)?.name ?? "Category", progress, sourceCoverage };
   });
 });
 
 async function loadInsights({ db, workspaceId, currency, today, settings, projection, missingInputs, names, wealth, evidence: pendingEvidence }: InsightPanelProps) {
     const evidence = await (pendingEvidence ?? loadInsightEvidence(db, workspaceId, currency, today));
-    const { preferences, categories, goals, recurring, dismissals, sourceMetadata, first, transactions, recurringEvidence } = evidence;
+    const { preferences, categories, goals, recurring, dismissals, sourceMetadata, first, transactions, recurringEvidence, rates } = evidence;
+    const book = rateBook(rates, preferences.currency_code), converted = transactions.map(row => { const minor = book.convert(BigInt(row.amount_minor), row.currency_code, row.posted_on); return minor === null ? row : { ...row, amount_minor: minor.toString(), currency_code: book.currency }; });
     const sourceCoverage = buildSourceCoverage({ from: first, to: today }, transactions, sourceMetadata?.imports, sourceMetadata?.sources);
     const warnings = describeMissingInputs([...missingInputs, ...(projection.input.missingInputs ?? [])], names);
     if (transactions.some(row => row.status === "posted" && row.review_reasons?.length)) warnings.push("Some financial classifications need review; comparisons omit uncertain rows");
@@ -116,7 +120,7 @@ async function loadInsights({ db, workspaceId, currency, today, settings, projec
       const id = `${event.accountId}:${event.date}`, previous = obligations.get(id);
       obligations.set(id, { id, name: "Confirmed payments", date: event.date, amountMinor: ((previous ? BigInt(previous.amountMinor) : 0n) + event.expectedMinor).toString(), currency });
     }
-    const insights = buildInsights({ today, currency, locale: settings.locale, transactions, canonicalTransactions: transactions, categories, budgets: budgetEvidence, sourceCoverage, forecastSourceCoverage: projection.sourceCoverage,
+    const insights = buildInsights({ today, currency, locale: settings.locale, transactions: converted, canonicalTransactions: transactions, categories, budgets: budgetEvidence, sourceCoverage, forecastSourceCoverage: projection.sourceCoverage,
       recurring: recurring.map(series => ({ ...series, evidence: [series.invalidated_assumption_version, series.evidence_baseline, (series.evidence_baseline ?? []).map(row => recurringEvidence.get(row.id) ?? null)] })),
       obligations: [...obligations.values()],
       goals: goals.filter(goal => goal.status === "active").map(goal => ({ id: goal.id, name: goal.name, targetMinor: goal.target_minor, savedMinor: goal.recorded_saved_minor, savedAsOf: goal.saved_as_of })),

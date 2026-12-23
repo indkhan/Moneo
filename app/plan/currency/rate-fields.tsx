@@ -27,7 +27,6 @@ export function RateFields({ from: initialFrom, to: initialTo, today, locale }: 
     <label className={fieldLabel}>To<CurrencySelect name="to" label="To currency" defaultValue={initialTo} locale={locale} onChange={setTo} className="w-full" /></label>
     <label className={fieldLabel}>Rate<input name="rate" required placeholder="1.08" inputMode="decimal" aria-label="Rate" value={rate} onChange={event => setRate(event.target.value)} className={control} /></label>
     <label className={fieldLabel}>On<input name="rateDate" required type="date" defaultValue={today} max={today} aria-label="Rate date" className={control} /></label>
-    <label className={`${fieldLabel} col-span-2`}>Source<input name="source" defaultValue="manual" maxLength={120} aria-label="Rate source" className={control} /></label>
     <p aria-live="polite" className="col-span-2 min-h-5 text-sm">{preview}</p>
     <button className={`${primaryButton} col-span-2`}>Add</button>
   </div>;

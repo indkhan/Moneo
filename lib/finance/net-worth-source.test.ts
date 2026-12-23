@@ -3,6 +3,7 @@ import { netWorth } from "@/lib/finance/net-worth";
 import { buildReviewEvidence } from "./review";
 import { resolveBalances } from "./balances";
 import { convertedNetWorth, describeMonthSplit, loadNetWorthEvidence, netWorthModel, readNetWorth } from "./net-worth-source";
+import { rateBook, type StoredRate } from "./fx";
 import { defined } from "@/lib/testing";
 
 const WS = "w", TODAY = "2026-11-08";
@@ -24,7 +25,9 @@ function from(name: string) {
   };
   return query;
 }
-const db = { from } as never;
+const euros = rateBook([], "EUR");
+let rates: StoredRate[] = [];
+const db = { from, rpc: async () => ({ data: rates, error: null }) } as never;
 const snapshot = (account_id: string, amount_minor: string, as_of: string, over: Row = {}) => ({ id: `${account_id}:${as_of}`, account_id, amount_minor, currency_code: "EUR", as_of, provenance: "bank:CLBD", boundary_kind: "date_only", created_at: as_of, ...over });
 const posting = (id: string, account_id: string, amount_minor: string, posted_on: string, over: Row = {}) => ({ id, account_id, amount_minor, currency_code: "EUR", posted_on, status: "posted", kind: "ordinary", description: id, version: 1, transaction_sources: [], ...over });
 const item = (id: string, name: string, kind: string, amount_minor: string, as_of: string, over: Row = {}) => ({ id, name, kind, amount_minor, as_of, currency_code: "EUR", linked_account_id: null, removed_at: null, version: 1, quantity_text: null, unit_price_text: null, cost_basis_minor: null, payment_account_id: null, annual_rate_text: null, monthly_payment_minor: null, next_payment_on: null, payment_assumption_id: null, payment_transaction_id: null, ...over });
@@ -32,12 +35,13 @@ const event = (row: ReturnType<typeof item>, created_at: string) => ({ id: `e:${
 
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`));
+  rates = [];
   tables = { accounts: [{ id: "bank", name: "Bank", type: "checking", currency_code: "EUR", archived_at: null, version: 1 }], balance_snapshots: [snapshot("bank", "100000", "2026-10-01T00:00:00Z")], transactions: [], wealth_items: [], wealth_events: [] };
 });
 afterEach(() => vi.useRealTimers());
 
 const load = async () => netWorthModel(await loadNetWorthEvidence(db, workspace));
-const headline = async () => convertedNetWorth(await load(), [], "EUR").totalMinor;
+const headline = async () => convertedNetWorth(await load(), euros).totalMinor;
 
 describe("one source", () => {
   it("gives Home, Wealth and chat the same total on the same data, ending the graph on it", async () => {
@@ -45,7 +49,7 @@ describe("one source", () => {
     const fund = item("fund", "Fund", "asset", "50000", "2026-10-01"), owed = item("loan", "Car loan", "debt", "-10000", "2026-10-01", { annual_rate_text: "0", monthly_payment_minor: "0" });
     tables.wealth_items = [fund, owed]; tables.wealth_events = [event(fund, "2026-10-01T00:00:00Z"), event(owed, "2026-10-01T00:00:00Z")];
     const model = await load();
-    const home = convertedNetWorth(model, [], "EUR").totalMinor;
+    const home = convertedNetWorth(model, euros).totalMinor;
     const wealth = netWorth(model.now).get("EUR");
     const chat = await readNetWorth({ supabase: db, workspace }, {});
     const graph = netWorth(defined(model.points([`2026-11-07`, TODAY]).at(-1))).get("EUR");
@@ -117,7 +121,7 @@ describe("money shared with people", () => {
     expect(points.map(point => netWorth(point).get("EUR"))).toEqual([17000n, 17000n, 17000n]);
     expect(model.now.accounts.get("EUR")).toBe(17000n);
     expect(model.now.people.size).toBe(0);
-    expect(convertedNetWorth(model, [], "EUR")).toMatchObject({ totalMinor: 17000n, parts: { cash: 17000n, people: 0n } });
+    expect(convertedNetWorth(model, euros)).toMatchObject({ totalMinor: 17000n, parts: { cash: 17000n, people: 0n } });
   });
 
   it("shows the provisional €200 while Ali's payment awaits its decision, with €0 recognised income", async () => {
@@ -132,7 +136,7 @@ describe("money shared with people", () => {
     expect(model.now.accounts.get("EUR")).toBe(14000n);
     expect(model.now.people.get("EUR")).toBe(6000n);
     expect(netWorth(model.now).get("EUR")).toBe(20000n);
-    const converted = convertedNetWorth(model, [], "EUR");
+    const converted = convertedNetWorth(model, euros);
     expect(converted).toMatchObject({ totalMinor: 20000n, parts: { cash: 14000n, assets: 6000n, people: 6000n } });
     tables.effective_transactions = [
       { id: "ali-share", parent_transaction_id: "dinner", person_id: "00000000-0000-4000-8000-0000000000aa", amount_minor: "-3000", currency_code: "EUR", posted_on: "2026-10-02", refund_of_id: null, status: "posted", kind: "transfer" },
@@ -160,7 +164,7 @@ describe("money shared with people", () => {
     expect(model.now.people.get("EUR")).toBe(3000n);
     expect(model.now.assets.get("EUR")).toBe(8000n);
     expect(netWorth(model.now).get("EUR")).toBe(17000n);
-    expect(convertedNetWorth(model, [], "EUR").totalMinor).toBe(17000n);
+    expect(convertedNetWorth(model, euros).totalMinor).toBe(17000n);
   });
 
   it("applies the proportional refund: Sara still owes €20 and Ali's remainder clears", async () => {
@@ -226,7 +230,7 @@ describe("this month, split", () => {
     table("accounts").push({ id: "new", name: "New bank", type: "checking", currency_code: "EUR", archived_at: null, version: 1 });
     table("balance_snapshots").push(snapshot("new", "250000", "2026-11-05T00:00:00Z"));
     tables.transactions = [posting("rent", "bank", "-30000", "2026-11-01")];
-    const split = defined((await load()).monthSplit("EUR"));
+    const split = defined((await load()).monthSplit(euros));
     expect(await headline()).toBe(320000n);
     expect(split).toMatchObject({ baseMinor: 100000n, totalChangeMinor: 220000n, newlyAddedMinor: 250000n, changeMinor: -30000n, moneyMinor: -30000n, investmentsMinor: 0n });
   });
@@ -234,7 +238,7 @@ describe("this month, split", () => {
   it("shows a hand-added item as newly added, and a later revaluation as a real move", async () => {
     const first = item("car", "Car", "asset", "800000", "2026-11-03"), later = { ...first, amount_minor: "750000", as_of: "2026-11-06" };
     tables.wealth_items = [later]; tables.wealth_events = [event(first, "2026-11-03T10:00:00Z"), event(later, "2026-11-06T10:00:00Z")];
-    expect((await load()).monthSplit("EUR")).toMatchObject({ newlyAddedMinor: 800000n, investmentsMinor: -50000n, moneyMinor: 0n, changeMinor: -50000n, totalChangeMinor: 750000n });
+    expect((await load()).monthSplit(euros)).toMatchObject({ newlyAddedMinor: 800000n, investmentsMinor: -50000n, moneyMinor: 0n, changeMinor: -50000n, totalChangeMinor: 750000n });
   });
 
   it("treats a market move as investments, and moving your own money as neither", async () => {
@@ -244,7 +248,7 @@ describe("this month, split", () => {
     tables.scalable_value_history = [{ on_date: "2026-09-30", currency_code: "EUR", total_minor: "1" }];
     tables.scalable_transfers = [{ provider_id: "D", type: "DEPOSIT", amount_minor: "6000", currency_code: "EUR", on_date: "2026-11-02", occurred_at: "2026-11-02T00:00:00Z", status: "SETTLED", is_cancellation: false, returns_provider_id: null, description: null }];
     tables.transactions = [posting("pay", "bank", "-6000", "2026-11-02", { kind: "transfer" })];
-    const split = defined((await load()).monthSplit("EUR"));
+    const split = defined((await load()).monthSplit(euros));
     expect(split).toMatchObject({ investmentsMinor: 59000n, moneyMinor: 0n, newlyAddedMinor: 0n, changeMinor: 59000n });
   });
 
@@ -252,24 +256,36 @@ describe("this month, split", () => {
     const fund = item("car", "Car", "asset", "100000", "2026-10-01");
     tables.wealth_items = [fund]; tables.wealth_events = [event(fund, "2026-10-01T10:00:00Z")];
     tables.scalable_transfers = [{ provider_id: "D", type: "DEPOSIT", amount_minor: "7700", currency_code: "EUR", on_date: "2026-11-07", occurred_at: "2026-11-07T10:00:00Z", status: "SETTLED", is_cancellation: false, returns_provider_id: null, description: null }];
-    expect((await load()).monthSplit("EUR")).toMatchObject({ investmentsMinor: 0n, moneyMinor: 0n, changeMinor: 0n });
+    expect((await load()).monthSplit(euros)).toMatchObject({ investmentsMinor: 0n, moneyMinor: 0n, changeMinor: 0n });
   });
 
   it("keeps a loan and its bank payment out of newly added: they net out in money in and out", async () => {
     const loan = item("iou", "Lent to Sam", "asset", "20000", "2026-11-03");
     tables.wealth_items = [loan]; tables.wealth_events = [event(loan, "2026-11-03T10:00:00Z")];
     tables.transactions = [posting("lend", "bank", "-20000", "2026-11-03")];
-    expect((await load()).monthSplit("EUR")).toMatchObject({ newlyAddedMinor: 0n, moneyMinor: 0n, investmentsMinor: 0n, changeMinor: 0n });
+    expect((await load()).monthSplit(euros)).toMatchObject({ newlyAddedMinor: 0n, moneyMinor: 0n, investmentsMinor: 0n, changeMinor: 0n });
+  });
+
+  it("values each day at its own rate and names what the rate alone did to the month", async () => {
+    table("accounts").push({ id: "dollars", name: "Dollars", type: "checking", currency_code: "USD", archived_at: null, version: 1 });
+    table("balance_snapshots").push(snapshot("dollars", "100000", "2026-10-01T00:00:00Z", { currency_code: "USD" }));
+    tables.transactions = [posting("lunch", "dollars", "-10000", "2026-11-04", { currency_code: "USD" })];
+    const rate = (rate_text: string, rate_date: string) => ({ id: rate_date, from_currency: "EUR", to_currency: "USD", rate_text, rate_date, source: "synthetic" });
+    rates = [rate("1.25", "2026-10-30"), rate("1", "2026-11-06")];
+    const model = await load();
+    expect(convertedNetWorth(model, rateBook(rates, "EUR"))).toMatchObject({ totalMinor: 190000n, missingInputs: [] });
+    expect(model.monthSplit(rateBook(rates, "EUR"))).toMatchObject({ baseMinor: 180000n, changeMinor: 10000n, ratesMinor: 20000n, moneyMinor: -10000n, investmentsMinor: 0n, newlyAddedMinor: 0n });
+    expect(await readNetWorth({ supabase: db, workspace }, { date: "2026-10-31" })).toMatchObject({ amountMinor: "180000" });
   });
 
   it("has nothing to compare with before last month's end is on record", async () => {
     tables.balance_snapshots = [snapshot("bank", "100000", "2026-11-05T00:00:00Z")];
-    expect((await load()).monthSplit("EUR")).toBeNull();
+    expect((await load()).monthSplit(euros)).toBeNull();
   });
 });
 
 describe("describeMonthSplit", () => {
-  const split = { base: "2026-10-31", baseMinor: 0n, totalChangeMinor: 0n, changeMinor: 0n, moneyMinor: 0n, investmentsMinor: 0n, newlyAddedMinor: 0n };
+  const split = { base: "2026-10-31", baseMinor: 0n, totalChangeMinor: 0n, changeMinor: 0n, moneyMinor: 0n, investmentsMinor: 0n, ratesMinor: 0n, newlyAddedMinor: 0n };
   const money = (minor: bigint) => `${minor}`;
   it("says nothing when the month changed nothing", () => {
     expect(describeMonthSplit(null, money)).toBeNull();

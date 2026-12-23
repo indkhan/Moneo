@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { reportExpenditure, type ExpenditureRate } from "./expenditure";
-import { minorDigits } from "./fx";
+import { reportExpenditure } from "./expenditure";
+import { minorDigits, type StoredRate } from "./fx";
 
 import { investigationSchema, type InvestigationSpec } from "./investigation-schema";
 export { investigationSchema, type InvestigationSpec } from "./investigation-schema";
@@ -78,9 +78,9 @@ export function investigationGroup(row: InvestigationRow, dimensions: Investigat
       d === "tag" ? [...new Set(row.tags)].sort() : d === "event" ? row.event : d === "date" ? row.date : d === "month" ? row.date.slice(0, 7) : row[d],
   ]));
 }
-export type InvestigationContext = { workspaceId: string; capturedAt: string; sourceCoverage?: unknown; rates?: ExpenditureRate[]; entities?: InvestigationEntities };
+export type InvestigationContext = { workspaceId: string; capturedAt: string; sourceCoverage?: unknown; rates?: StoredRate[]; entities?: InvestigationEntities };
 
-function allocatedReporting(rows: InvestigationRow[], spec: InvestigationSpec, rates: ExpenditureRate[]) {
+function allocatedReporting(rows: InvestigationRow[], spec: InvestigationSpec, rates: StoredRate[]) {
   if (spec.currencyPolicy.mode !== "base") return null;
   if (spec.statuses.some(s => s !== "posted") || spec.classifications !== "resolved" || spec.kinds.includes("transfer")) throw new Error("Base currency accounting requires posted, resolved ordinary/refund records; use original currency for provisional or transfer analysis");
   const { from, to } = investigationSpan(spec);

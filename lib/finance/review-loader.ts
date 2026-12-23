@@ -6,6 +6,7 @@ import { loadBalanceEvidence } from "./balances";
 import { calendarDate } from "./calendar";
 import { buildReviewEvidence, buildPlanningReview, type ReviewTransaction } from "./review";
 import { evaluatePlanForWorkspace } from "./model";
+import { loadRates } from "./rates";
 import { loadWealthItems, wealthEvidence } from "./wealth";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "./source-coverage";
 import { investigationSchema } from "./investigation";
@@ -62,17 +63,17 @@ export async function loadFinancialReviewEvidence(db: ReadonlyDb, workspace: { i
   const investigation = { ...queryInvestigation, entities: { accounts: balances.accounts.map(a => ({ id: a.id, name: a.name })), categories, merchants } };
   const calculationEvidence = { balances: { accounts: balances.accounts, snapshots: balances.snapshots, ledger: balances.ledger }, transactions, categories, merchants, budgets, sourceMetadata };
   if (!input.scopes.includes("planning")) return { ...base, investigation, queryInvestigation, calculationEvidence, sourceVersion: toolSourceVersion(calculationEvidence), planning: { unavailable: "AI access to planning is disabled in Settings" } };
-  const [goals, allocations, budgetHistory, assumptions, wealth, plan] = await Promise.all([
+  const [goals, allocations, budgetHistory, assumptions, wealth, rates, plan] = await Promise.all([
     rows<Parameters<typeof buildPlanningReview>[0]["goals"][number]>("goals", "id, name, currency_code, target_minor::text, recorded_saved_minor::text, saved_as_of, planned_monthly_minor::text, contribution_starts_on, target_date, status, version"),
-    rows<{ goal_id: string; amount_minor: string }>("goal_allocations", "id, goal_id, account_id, amount_minor::text, version"),
+    rows<{ goal_id: string; account_id: string; amount_minor: string }>("goal_allocations", "id, goal_id, account_id, amount_minor::text, version"),
     rows<NonNullable<Parameters<typeof buildPlanningReview>[0]["budgetHistory"]>[number]>("spending_plan_limits", "id, plan_id, limit_minor::text, enabled, version, effective_month"),
     rows<{ id: string; name: string; account_id: string | null; amount_minor: string; currency_code: string; cadence: string; starts_on: string; schedule_anchor_on: string | null; source: string; ends_on: string | null; confirmed: boolean; enabled: boolean; removed_at: string | null; version: number }>("financial_assumptions", "id, name, account_id, amount_minor::text, currency_code, cadence, starts_on, schedule_anchor_on, source, ends_on, confirmed, enabled, removed_at, version"),
-    loadWealthItems(db, workspace.id), evaluatePlanForWorkspace(db, { ...workspace, timezone: input.timezone }, 90, undefined,
+    loadWealthItems(db, workspace.id), loadRates(db, workspace.id, workspace.display_currency, { from: transactions.reduce((first, row) => row.posted_on < first ? row.posted_on : first, from), to }), evaluatePlanForWorkspace(db, { ...workspace, timezone: input.timezone }, 90, undefined,
       { canReadImports: input.scopes.includes("imports"), sourceMetadata: Promise.resolve(sourceMetadata), people: peoplePromise }),
   ]);
   const datedWealth = wealthEvidence(wealth, to);
   const budgetCoverage = Object.fromEntries(budgets.map(budget => [budget.id, coverage({ from: budget.rollover && budget.rollover_from ? budget.rollover_from : `${to.slice(0, 7)}-01`, to, currencyCode: budget.currency_code })]));
-  const planning = { ...buildPlanningReview({ today: to, goals, allocations, budgets, budgetHistory, budgetCoverage, transactions, categories }),
+  const planning = { ...buildPlanningReview({ today: to, goals, allocations: allocations.map(item => ({ ...item, currency_code: balances.accounts.find(account => account.id === item.account_id)?.currency_code })), rates, budgets, budgetHistory, budgetCoverage, transactions, categories }),
     obligations: assumptions.filter(row => row.confirmed && row.enabled && !row.removed_at).map(row => ({ ...row, link: "/money/recurring" })),
     wealth: { included: datedWealth.included, excludedLinked: datedWealth.excludedLinked, missingInputs: datedWealth.missingInputs, outdated: datedWealth.outdated, sourceCoverage: datedWealth.sourceCoverage, manualRecords: datedWealth.manualRecords, people: sharedPeopleTotals(worth.people, to), link: "/money/wealth" },
     forecast: { evaluatedOn: to, horizonDays: 90, currency: workspace.display_currency, sourceVersion: plan.sourceVersion, sourceCoverage: plan.sourceCoverage, resultBasis: plan.resultBasis, available: plan.available, daily: plan.forecast, obligations: plan.input.events, link: "/plan" } };

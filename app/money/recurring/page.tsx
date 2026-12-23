@@ -18,10 +18,13 @@ import { displayFormat } from "@/lib/display-format";
 import { recurringCadences } from "@/lib/finance/cadences";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatInputAmount } from "@/lib/finance/format";
+import { rateBook } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
 import { expandSchedule } from "@/lib/finance/model";
 import { loadPriceChanges } from "@/lib/finance/price-changes";
 import { monthlyEquivalent } from "@/lib/recurring/series";
 import { cn } from "@/lib/utils";
+import { MissingRates } from "@/app/plan/currency/missing-rates";
 import { DetectedPatterns } from "./detected";
 import { OccurrenceReview } from "./occurrences";
 import { RecurringReview } from "./review";
@@ -47,24 +50,23 @@ export default async function BillsPage({ searchParams }: { searchParams?: Promi
   let context: Context;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
   const { supabase, workspace } = context, { locale, display_currency: currency } = workspace, today = calendarDate(new Date(), workspace.timezone);
-  const [bills, accountRows, categoryRows, priceChanges, params] = await Promise.all([loadBills(context, today),
+  const [bills, accountRows, categoryRows, priceChanges, params, rates] = await Promise.all([loadBills(context, today),
     supabase.from("accounts").select("id, name, currency_code, archived_at").eq("workspace_id", workspace.id).order("name"),
     supabase.from("categories").select("name").eq("workspace_id", workspace.id).order("name").limit(500),
-    loadPriceChanges(supabase, workspace.id).catch(billsShowNoPriceChangeWhenLookupFails), searchParams]);
+    loadPriceChanges(supabase, workspace.id).catch(billsShowNoPriceChangeWhenLookupFails), searchParams, loadRates(supabase, workspace.id, currency, { from: today, to: today })]);
   if (accountRows.error) throw accountRows.error;
   if (categoryRows.error) throw categoryRows.error;
   const categories = categoryRows.data.map(row => row.name), names = new Map(accountRows.data.map(account => [account.id, account.name]));
   const accounts = accountRows.data.filter(account => !account.archived_at).map(account => ({ id: account.id, name: account.name, currencyCode: account.currency_code }));
   const { money, dayMonth, date } = displayFormat(locale);
 
-  const totals = new Map<string, { out: bigint; in: bigint }>();
+  const book = rateBook(rates, currency), withoutRate = new Set<string>(), perMonth = { out: 0n, in: 0n };
   for (const bill of bills) {
     if (!bill.active) continue;
-    const total = totals.get(bill.currency_code) ?? { out: 0n, in: 0n }, monthly = bill.cadence === "daily" ? bill.amount * 365n / 12n : bill.repeats ? monthlyEquivalent(bill.amount, bill.cadence) : 0n;
-    if (monthly < 0n) total.out -= monthly; else total.in += monthly;
-    totals.set(bill.currency_code, total);
+    const monthly = bill.cadence === "daily" ? bill.amount * 365n / 12n : bill.repeats ? monthlyEquivalent(bill.amount, bill.cadence) : 0n;
+    const converted = book.total([[bill.currency_code, monthly]], today, withoutRate);
+    if (converted < 0n) perMonth.out -= converted; else perMonth.in += converted;
   }
-  const perMonth = [...totals].filter(([, total]) => total.out || total.in).sort(([a], [b]) => Number(b === currency) - Number(a === currency));
   const active = bills.filter(bill => bill.active), rest = bills.filter(bill => !bill.active);
 
   const row = (bill: Bill) => {
@@ -90,9 +92,10 @@ export default async function BillsPage({ searchParams }: { searchParams?: Promi
     <PageHeader path="/money/recurring" actions={accounts.length > 0 && <Drawer trigger={<><Plus className="size-4" aria-hidden="true" />Bill</>} triggerLabel="Add a bill or income" triggerClassName={primaryButton} title="New bill or income" initiallyOpen={params?.add === "1"}>
       <SafeForm action={addAssumptionSafely} className="grid grid-cols-2 gap-x-3 gap-y-4"><ScheduleFields ends accounts={accounts} categories={categories} defaults={{ name: "", amount: "", direction: "out", cadence: "monthly", startsOn: today, category: "" }} /><button className={`${primaryButton} col-span-2 mt-2`}>Add</button></SafeForm></Drawer>} />
     <PageSections page="bills" context={context} sections={{
-    totals: perMonth.length > 0 && <Figures>{perMonth.flatMap(([code, total], index) => [
-      total.out > 0n && <Figure key={`${code}out`} size={index ? "small" : "large"} label="Out per month" value={money(-total.out, code)} note={code === currency ? `${money(total.out * 12n, code)} a year` : undefined} />,
-      total.in > 0n && <Figure key={`${code}in`} size={index ? "small" : "large"} label="In per month" value={`+${money(total.in, code)}`} tone="text-success" />])}</Figures>,
+    totals: (perMonth.out > 0n || perMonth.in > 0n || withoutRate.size > 0) && <><Figures>
+      {perMonth.out > 0n && <Figure label="Out per month" value={money(-perMonth.out, currency)} note={`${money(perMonth.out * 12n, currency)} a year`} />}
+      {perMonth.in > 0n && <Figure label="In per month" value={`+${money(perMonth.in, currency)}`} tone="text-success" />}</Figures>
+      <MissingRates currencies={[...withoutRate]} to={currency} className="mt-3" /></>,
     review: <Suspense fallback={null}><RecurringReview supabase={supabase} workspace={workspace} prices /></Suspense>,
     bills: out.length ? list("Bills", out, match) : <Section title="Bills" action={match}><Empty>{accounts.length ? "No bills yet." : "Bills need an account first."}</Empty></Section>,
     income: list("Income", income),

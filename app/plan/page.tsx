@@ -6,7 +6,6 @@ import { z } from "zod";
 import { ForecastChart } from "@/components/forecast-chart";
 import { segment, segmentedGroup } from "@/components/segmented";
 import { Skeleton } from "@/components/skeleton";
-import { CoverageNote } from "@/components/coverage-note";
 import { PageSections } from "@/components/customize/page-sections";
 import { Amount } from "@/components/ui/amount";
 import { Figure, Figures } from "@/components/ui/figure";
@@ -82,7 +81,7 @@ async function Forecast({ context, params: given, horizon }: { context: Context;
   const usable = scenario ? fromUsableAccounts(full) : realUsable, input = usable.input, code = input.currencyCode;
   const leftOut = full.input.accounts.filter(account => !input.accounts.some(used => used.id === account.id));
   const result = planLiquidity(input, params), { liquidity, forecast } = result;
-  const blockers = forecastBlockers([...(full.input.missingInputs ?? []), ...leftOut.filter(account => account.availableMinor == null && account.balanceMinor === null).map(account => `balance:${account.id}`), ...(liquidity.status === "unavailable" ? liquidity.missingInputs : [])], full.input.accounts, names);
+  const blockers = forecastBlockers([...(full.input.missingInputs ?? []), ...leftOut.filter(account => account.availableMinor == null && account.balanceMinor === null && !full.input.missingInputs?.some(key => key.includes(account.id))).map(account => `balance:${account.id}`), ...(liquidity.status === "unavailable" ? liquidity.missingInputs : [])], full.input.accounts, names);
   const days = forecast.status === "available" ? forecast.days : [], last = days.at(-1);
   const baseline = scenario && realUsable.forecast.status === "available" ? { days: realUsable.forecast.days, spare: realUsable.available.status === "available" ? realUsable.available.amountMinor : null } : undefined;
   const signed = (minor: bigint) => `${minor > 0n ? "+" : ""}${money(minor, code)}`;
@@ -107,8 +106,7 @@ async function Forecast({ context, params: given, horizon }: { context: Context;
       {liquidity.workspaceBufferPressureMinor > 0n && <p role="alert" className="mt-4 text-sm text-warning">{money(liquidity.workspaceBufferPressureMinor, code)} of your safety buffer is used by {dayMonth(liquidity.aggregate.limitingDate)}.</p>}
       <div className="mt-7"><ForecastChart currency={code} locale={locale} lowest={liquidity.aggregate.limitingDate} days={days.map(day => ({ date: day.date, expected: day.expectedMinor.toString(), low: day.conservativeMinor.toString(), high: day.optimisticMinor.toString() }))}
         movements={planned.map(event => ({ date: event.date, name: event.name ?? "Planned", minor: event.expectedMinor.toString() }))} compare={baseline && { name: "As planned", values: baseline.days.map(day => day.expectedMinor.toString()) }} /></div></>,
-    problems: (leftOut.length > 0 || blockers.length > 0) && <div className="space-y-3">{leftOut.length > 0 && <CoverageNote counted={input.accounts.length} total={full.input.accounts.length} />}
-      {blockers.length > 0 && <ForecastBlockers blockers={blockers} unavailable={liquidity.status === "unavailable"} />}</div>,
+    problems: blockers.length > 0 && <ForecastBlockers blockers={blockers} unavailable={liquidity.status === "unavailable"} />,
     changes: scenario && <ScenarioChanges scenario={scenario} accounts={activeAccounts} today={today} />,
     upcoming: <Section title="Coming up" action={<Link href="/money/recurring" className={quietAction}>Bills<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>
           {planned.length ? <ul>{planned.slice(0, shown).map(row)}</ul> : <Empty action={<Link href="/money/recurring?add=1" className="font-medium text-foreground underline underline-offset-4">Add a bill</Link>}>Nothing planned.</Empty>}

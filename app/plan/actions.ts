@@ -99,10 +99,10 @@ export async function setAllocation(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const goalId = z.uuid().parse(form.get("goalId"));
   const accountId = z.uuid().parse(form.get("accountId"));
-  const { data: goal } = await supabase.from("goals").select("currency_code")
-    .eq("workspace_id", workspace.id).eq("id", goalId).maybeSingle();
-  if (!goal) throw new Error("Goal not found");
-  const amount = parseManualAmount(String(form.get("amount") ?? ""), goal.currency_code);
+  const { data: account } = await supabase.from("accounts").select("currency_code")
+    .eq("workspace_id", workspace.id).eq("id", accountId).maybeSingle();
+  if (!account) throw new Error("Account not found");
+  const amount = parseManualAmount(String(form.get("amount") ?? ""), account.currency_code);
   if (amount < 0n) throw new Error("Allocation cannot be negative");
   const { error } = await supabase.rpc("reserve_goal_funds", {
     p_goal_id: goalId, p_account_id: accountId, p_amount_minor: amount.toString(),

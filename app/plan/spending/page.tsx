@@ -21,7 +21,10 @@ import { calendarDate } from "@/lib/finance/calendar";
 import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { loadMonthSpending, monthStart } from "@/lib/finance/month-spending";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "@/lib/finance/source-coverage";
-import { budgetProgress, monthPrefix, nextMonthStart, type MonthlyLimit, type SpendingPlanTransaction } from "@/lib/finance/spending-plans";
+import { rateBook } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
+import { MissingRates } from "../currency/missing-rates";
+import { budgetProgress, inPlanCurrency, monthPrefix, nextMonthStart, type MonthlyLimit, type SpendingPlanTransaction } from "@/lib/finance/spending-plans";
 import { optionsOf } from "@/lib/customize/layout";
 import { loadCustomization } from "@/lib/customize/store";
 import { cn } from "@/lib/utils";
@@ -102,13 +105,14 @@ async function loadLimits({ supabase, workspace }: Context, month: string, thisM
   if (error) throw error;
   if (!data.length) return [];
   const earliest = data.filter(plan => plan.rollover).map(plan => plan.rollover_from.slice(0, 7)).sort()[0];
-  const [{ rows, coverageRows }, limitHistory, sources] = await Promise.all([loadSpending(supabase, workspace.id, earliest && earliest < month ? `${earliest}-01` : from, next), loadLimitHistory(supabase, workspace.id, from), loadSourceCoverageMetadata(supabase, workspace.id, true)]);
+  const rowsFrom = earliest && earliest < month ? `${earliest}-01` : from;
+  const [{ rows, coverageRows }, limitHistory, sources, rates] = await Promise.all([loadSpending(supabase, workspace.id, rowsFrom, next), loadLimitHistory(supabase, workspace.id, from), loadSourceCoverageMetadata(supabase, workspace.id, true), loadRates(supabase, workspace.id, workspace.display_currency, { from: rowsFrom, to: next })]);
   const to = new Date(Date.parse(`${next}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   return data.map(plan => {
     const history = limitHistory.filter(item => item.plan_id === plan.id).sort((a, b) => a.effective_month.localeCompare(b.effective_month) || a.version - b.version), known = history.at(-1);
     const limit = month === thisMonth ? BigInt(plan.limit_minor) : known ? BigInt(known.limit_minor) : null;
     const coverage = buildSourceCoverage({ from: plan.rollover ? plan.rollover_from : from, to, currencyCode: plan.currency_code }, coverageRows, sources?.imports, sources?.sources);
-    const result = budgetProgress(rows, plan.category_id, plan.currency_code, month, limit, plan.rollover ? { startsMonth: plan.rollover_from.slice(0, 7), history } : undefined, coverage);
+    const result = budgetProgress(inPlanCurrency(rows, rateBook(rates, plan.currency_code)), plan.category_id, plan.currency_code, month, limit, plan.rollover ? { startsMonth: plan.rollover_from.slice(0, 7), history } : undefined, coverage);
     return { ...plan, coverage, result, limit, active: (month === thisMonth ? plan.enabled : known?.enabled) ?? false, cap: result.allowanceMinor ?? limit };
   });
 }
@@ -138,7 +142,8 @@ async function Month({ context, month, thisMonth, name }: { context: Context; mo
   return <PageSections page="spending" context={context} sections={{
     months: <><MonthBars currency={currency} locale={locale} note={compared} totals={{ in: data.total.incomeMinor.toString(), out: data.total.spendingMinor.toString(), name }} months={data.months.map(item => ({ key: item.month, label: label(item.month, "short"), name: label(item.month, "long"),
       inMinor: item.incomeMinor.toString(), outMinor: item.spendingMinor.toString(), href: monthHref(item.month), selected: item.month === month }))} />
-    {data.total.partial && <p role="status" className="mt-3 text-[13px] text-warning">Some amounts have no exchange rate or need checking. <Link href="/plan/currency" className="underline">Rates</Link> · <Link href="/inbox" className="underline">Inbox</Link></p>}</>,
+    {data.total.partial && !data.total.missing.length && <p role="status" className="mt-3 text-[13px] text-warning">Some payments still need checking. <Link href="/inbox" className="underline">Inbox</Link></p>}
+    <MissingRates currencies={data.total.missing} to={currency} className="mt-3" /></>,
     pace: <PaceChart now={data.pace} before={data.before} nowName={label(month, "short")} beforeName={label(data.previous, "short")} currency={currency} locale={locale} />,
     categories: <Section title="Categories" action={categories.length > 0 && <Drawer trigger={<><Plus className="size-3.5" aria-hidden="true" />Limit</>} triggerLabel="Add a limit" triggerClassName={quietAction} title="Monthly limit"><NewLimit categories={categories} currency={currency} locale={locale} /></Drawer>}>
         {rows.length ? <ul>{rows.map(({ key, id, minor, limit }) => {

@@ -40,7 +40,7 @@ export type { Json };
 
 type Schema = Database["public"];
 type Relations = Schema["Tables"] & Schema["Views"];
-type ReadRpc = "data_query" | "similar_transaction_ids";
+type ReadRpc = "data_query" | "similar_transaction_ids" | "exchange_rates_for";
 type ReadonlyClient = SupabaseClient<{ public: Omit<Schema, "Functions"> & { Functions: Pick<Schema["Functions"], ReadRpc> } }>;
 export type ReadonlyDb = {
   from<Name extends string & keyof Relations>(relation: Name): Pick<PostgrestQueryBuilder<{ PostgrestVersion: "12" }, Schema, Relations[Name], Name>, "select">;

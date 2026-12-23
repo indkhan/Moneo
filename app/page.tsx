@@ -23,7 +23,9 @@ import { describeOutdated } from "@/lib/finance/format";
 import { evaluatePlanForWorkspace } from "@/lib/finance/model";
 import { dayRange, firstRealValue, loadWealthEvents, monthEnds } from "@/lib/finance/net-worth";
 import { checksNotice, loadImportStates, loadRepaymentLinks, netWorthFindings } from "@/lib/finance/net-worth-checks";
-import { convertedNetWorth, loadFxRates, loadNetWorthEvidence, netWorthModel } from "@/lib/finance/net-worth-source";
+import { convertedNetWorth, currenciesWithoutRate, loadNetWorthEvidence, netWorthModel } from "@/lib/finance/net-worth-source";
+import { rateBook } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
 import { loadPriceChanges } from "@/lib/finance/price-changes";
 import { buildRibbon } from "@/lib/finance/ribbon";
 import { loadSharedPeopleMovements } from "@/lib/finance/shared-expenses";
@@ -39,6 +41,7 @@ import { HomeGrid } from "./home-grid";
 import { HomeNotices } from "./home-notices";
 import { HomeOrganize } from "./home-organize";
 import { loadInsightEvidence, WeeklyBriefing } from "./insights/panel";
+import { MissingRates } from "./plan/currency/missing-rates";
 import { GoalsList, InboxStrip, Latest, MonthSpending, NextBills } from "./today-sections";
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
@@ -79,9 +82,10 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   const activeWealth = awaitedLater(allWealth.then(items => items.filter(item => !item.removed_at)));
   const projection = awaitedLater(evaluatePlanForWorkspace(supabase, workspace, 30, undefined, { balanceEvidence: balances, wealth: activeWealth, sourceMetadata: loadSourceCoverageMetadata(supabase, workspace.id, true), people }));
   const model = awaitedLater(loadNetWorthEvidence(supabase, workspace, { balances, items: allWealth, events: loadWealthEvents(supabase, workspace.id), people }).then(evidence => ({ evidence, worth: netWorthModel(evidence) })));
-  const converted = awaitedLater(Promise.all([model, loadFxRates(supabase, workspace.id, currency)]).then(([{ worth }, rates]) => ({ rates, ...convertedNetWorth(worth, rates, currency) })));
-  const ribbon = awaitedLater(Promise.all([model, converted, projection]).then(([{ evidence, worth }, total, plan]) => buildRibbon({ today, currency, points: worth.points(dayRange(monthEnds(today, 12)[0] ?? today, today)), rates: total.rates,
-    accountCurrencies: new Map(evidence.balances.accounts.map(account => [account.id, account.currency_code])), worthNowMinor: total.convertedCount ? total.totalMinor : null, worthMonthChangeMinor: worth.monthSplit(currency)?.changeMinor ?? null, plan: plan.input })));
+  const since = monthEnds(today, 12)[0] ?? today;
+  const converted = awaitedLater(Promise.all([model, loadRates(supabase, workspace.id, currency, { from: since, to: today })]).then(([{ worth }, rates]) => { const book = rateBook(rates, currency); return { book, ...convertedNetWorth(worth, book) }; }));
+  const ribbon = awaitedLater(Promise.all([model, converted, projection]).then(([{ evidence, worth }, total, plan]) => buildRibbon({ today, points: worth.points(dayRange(since, today)), book: total.book,
+    accountCurrencies: new Map(evidence.balances.accounts.map(account => [account.id, account.currency_code])), worthNowMinor: total.convertedCount ? total.totalMinor : null, worthMonthChangeMinor: worth.monthSplit(total.book)?.changeMinor ?? null, plan: plan.input })));
   const names = awaitedLater(balances.then(evidence => new Map(evidence.accounts.map(account => [account.id, account.name]))));
 
   async function waiting() {
@@ -89,9 +93,10 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
     return <InboxStrip count={count} review={review} proposals={proposals} />;
   }
   async function money() {
-    const drawn = await ribbon, known = await names;
+    const [drawn, known, { missingInputs }] = await Promise.all([ribbon, names, converted]);
     return <><MoneyRibbon key={`${ribbonOptions.text("figure")}${ribbonOptions.text("period")}`} ribbon={drawn} locale={locale} figure={ribbonOptions.text("figure") as "cash" | "worth" | "free"} period={ribbonOptions.number("period")} />
-      {drawn.leftOut.length > 0 && <p className="-mt-1 text-xs text-warning"><IntentLink href="/money/accounts#needs-balance" className="underline-offset-2 hover:underline">Without {drawn.leftOut.map(id => known.get(id) ?? "an account").join(", ")}: no balance yet</IntentLink></p>}</>;
+      {drawn.leftOut.length > 0 && <p className="-mt-1 text-xs text-warning"><IntentLink href="/money/accounts#needs-balance" className="underline-offset-2 hover:underline">Without {drawn.leftOut.map(id => known.get(id) ?? "an account").join(", ")}: no balance yet</IntentLink></p>}
+      <MissingRates currencies={currenciesWithoutRate(missingInputs)} to={currency} className="mt-1" /></>;
   }
   async function bills() {
     const [drawn, priceChanges] = await Promise.all([ribbon, loadPriceChanges(supabase, workspace.id).catch(billsShowNoPriceChangeWhenLookupFails)]);
@@ -123,7 +128,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
       bills: <Suspense fallback={<Skeleton className="h-80" />}>{awaitedLater(bills())}</Suspense>,
       briefing: <Suspense fallback={null}>{awaitedLater(headsUp())}</Suspense>,
       latest: <Suspense fallback={<Skeleton className="h-80" />}><Latest db={supabase} workspaceId={workspace.id} locale={locale} today={today} count={optionsOf(document, "today", "latest").number("rows")} /></Suspense>,
-      goals: <Suspense fallback={null}><GoalsList db={supabase} workspaceId={workspace.id} locale={locale} /></Suspense>,
+      goals: <Suspense fallback={null}><GoalsList db={supabase} workspaceId={workspace.id} currency={currency} today={today} locale={locale} /></Suspense>,
       pinned: <Suspense fallback={null}><Pinned context={context} resetLayout={resetLayout} /></Suspense>,
     }} />
     <Suspense fallback={null}>{awaitedLater(notices())}</Suspense>

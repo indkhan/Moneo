@@ -38,7 +38,7 @@ const tables: Record<string, unknown> = {
 };
 const calls: unknown[][] = [];
 function client() {
-  return { from: (table: string) => {
+  return { rpc: async () => ({ data: [], error: null }), from: (table: string) => {
     let single = false;
     const chain: Record<string, unknown> = {};
     for (const method of ["select", "eq", "neq", "is", "order", "limit", "range", "or", "ilike", "contains", "gte", "lte", "gt", "lt", "in"]) chain[method] = (...args: unknown[]) => { calls.push([table, method, ...args]); return chain; };

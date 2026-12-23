@@ -15,7 +15,7 @@ vi.mock("@/lib/ai/briefing", async original => ({ ...await original<typeof impor
 vi.mock("@/lib/finance/insights", async original => ({ ...await original<typeof import("@/lib/finance/insights")>(), buildInsights: () => fixture.insights }));
 beforeEach(() => { fixture.insights = []; fixture.wording = new Map(); });
 
-const db = { from: () => {
+const db = { rpc: async () => ({ data: [], error: null }), from: () => {
   const query = { select: () => query, eq: () => query, is: () => query, limit: () => query, order: () => query, lte: () => query, gte: () => query, in: () => query,
     range: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
   return query;

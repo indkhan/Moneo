@@ -89,18 +89,90 @@ export function convertFx(input: FxInput): FxResult {
     rate: { numerator, denominator }, source, date };
 }
 
-export type StoredRate = { from_currency: string; rate_text: string; rate_date: string; source: string };
+export function impliedRate(fromMinor: bigint, from: string, toMinor: bigint, to: string): string {
+  const digits = 4, scaled = divRoundHalfUp(toMinor * pow10(minorDigits(from) + digits), fromMinor * pow10(minorDigits(to))).toString().padStart(digits + 1, "0");
+  return `${scaled.slice(0, -digits)}.${scaled.slice(-digits)}`;
+}
 
-export function atLatestRate(rates: StoredRate[], currency: string) {
-  return (amounts: Iterable<readonly [string, bigint]>) => {
-    let total = 0n;
-    for (const [from, amountMinor] of amounts) {
-      if (from === currency) { total += amountMinor; continue; }
-      const rate = rates.find(row => row.from_currency === from);
-      if (!rate) continue;
-      const result = convertFx({ amountMinor, from, to: currency, rate: rate.rate_text, source: rate.source, date: String(rate.rate_date).slice(0, 10) });
-      if (result.status === "available") total += result.converted.amountMinor;
-    }
-    return total;
+export const OFFICIAL_RATE_SOURCE = "European Central Bank";
+const PIVOT = "EUR";
+
+export type StoredRate = { id: string; from_currency: string; to_currency: string; rate_text: string; rate_date: string; source: string };
+export type Quote = { numerator: bigint; denominator: bigint; date: string; source: string; ids: string[] };
+export type RateBook = {
+  currency: string;
+  quote(from: string, date: string): Quote | null;
+  convert(amountMinor: bigint, from: string, date: string): bigint | null;
+  total(amounts: Iterable<readonly [string, bigint]>, date: string, missing?: Set<string>): bigint;
+};
+
+type Candidate = Quote & { byHand: boolean };
+
+function closest(candidates: (Candidate | null)[], date: string): Candidate | null {
+  return candidates.reduce<Candidate | null>((best, next) => {
+    if (!best || !next) return best ?? next;
+    const inForce = next.date <= date, bestInForce = best.date <= date;
+    if (inForce !== bestInForce) return inForce ? next : best;
+    if (next.date === best.date) return next.byHand && !best.byHand ? next : best;
+    return next.date > best.date === inForce ? next : best;
+  }, null);
+}
+
+function onDate(rows: Candidate[], date: string): Candidate | null {
+  let low = 0, high = rows.length;
+  while (low < high) { const middle = (low + high) >> 1; if ((rows[middle]?.date ?? "") <= date) low = middle + 1; else high = middle; }
+  return rows[low - 1] ?? rows[0] ?? null;
+}
+
+const booksByRates = new WeakMap<StoredRate[], Map<string, RateBook>>();
+
+export function rateBook(rates: StoredRate[], currency: string): RateBook {
+  const known = booksByRates.get(rates)?.get(currency);
+  if (known) return known;
+  const pairs = new Map<string, Candidate[]>();
+  for (const row of rates) {
+    if (!/^\d+(\.\d+)?$/.test(row.rate_text) || !/[1-9]/.test(row.rate_text)) continue;
+    const key = `${row.from_currency}${row.to_currency}`, list = pairs.get(key) ?? [];
+    list.push({ ...parseRate(row.rate_text), date: String(row.rate_date).slice(0, 10), source: row.source, ids: [row.id], byHand: row.source !== OFFICIAL_RATE_SOURCE });
+    pairs.set(key, list);
+  }
+  for (const list of pairs.values()) list.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  const leg = (from: string, to: string, date: string) => {
+    const inverse = onDate(pairs.get(`${to}${from}`) ?? [], date);
+    return closest([onDate(pairs.get(`${from}${to}`) ?? [], date), inverse && { ...inverse, numerator: inverse.denominator, denominator: inverse.numerator }], date);
   };
+  const crossed = (from: string, date: string): Candidate | null => {
+    if (from === PIVOT || currency === PIVOT) return null;
+    const first = leg(from, PIVOT, date), second = leg(PIVOT, currency, date);
+    if (!first || !second) return null;
+    return { numerator: first.numerator * second.numerator, denominator: first.denominator * second.denominator, date: first.date < second.date ? first.date : second.date,
+      source: [...new Set([first.source, second.source])].join(", "), ids: [...first.ids, ...second.ids], byHand: false };
+  };
+  const quotes = new Map<string, Quote | null>();
+  const quote = (from: string, date: string) => {
+    if (from === currency) return { numerator: 1n, denominator: 1n, date, source: "identity", ids: [] };
+    const key = `${from}${date}`, seen = quotes.get(key);
+    if (seen !== undefined) return seen;
+    const found = closest([leg(from, currency, date), crossed(from, date)], date);
+    quotes.set(key, found);
+    return found;
+  };
+  const convert = (amountMinor: bigint, from: string, date: string) => {
+    const rate = quote(from, date);
+    if (!rate) return null;
+    const result = convertFx({ amountMinor, from, to: currency, rate, source: rate.source, date: rate.date });
+    return result.status === "available" ? result.converted.amountMinor : null;
+  };
+  const book: RateBook = { currency, quote, convert, total(amounts, date, missing) {
+    let sum = 0n;
+    for (const [from, amountMinor] of amounts) {
+      if (amountMinor === 0n) continue;
+      const converted = convert(amountMinor, from, date);
+      if (converted === null) missing?.add(from); else sum += converted;
+    }
+    return sum;
+  } };
+  const books = booksByRates.get(rates) ?? new Map<string, RateBook>();
+  books.set(currency, book); booksByRates.set(rates, books);
+  return book;
 }

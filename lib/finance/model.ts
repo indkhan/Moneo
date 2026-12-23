@@ -1,6 +1,7 @@
 import type { ReadonlyDb } from "@/lib/database";
 import { accountLiquidity, availableToSpend, forecastDaily, type ForecastEvent, type ForecastInput } from "./calculations";
-import { convertFx } from "./fx";
+import { convertFx, rateBook } from "./fx";
+import { loadRates } from "./rates";
 import { loadBalanceEvidence, resolveBalances } from "./balances";
 import { calendarDate } from "./calendar";
 import { buildDebtForecast, loadWealthItems } from "./wealth";
@@ -77,8 +78,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
       allRows(supabase.from("goal_allocations").select("id, goal_id, account_id, amount_minor::text, version").eq("workspace_id", workspace.id).order("id")),
       allRows(supabase.from("financial_assumptions").select("id, name, source, account_id, amount_minor::text, currency_code, cadence, starts_on, schedule_anchor_on, recurring_evidence_eligible, ends_on, enabled, confirmed, version")
         .eq("workspace_id", workspace.id).eq("enabled", true).eq("confirmed", true).is("removed_at", null).order("id")),
-      allRows(supabase.from("fx_rates").select("id, from_currency, to_currency, rate_text, rate_date, source, created_at")
-        .eq("workspace_id", workspace.id).eq("to_currency", workspace.display_currency).order("id")),
+      loadRates(supabase, workspace.id, workspace.display_currency, { from: calendarDate(new Date(), workspace.timezone), to: calendarDate(new Date(), workspace.timezone) }),
       allRows(supabase.from("recurring_series").select("id, assumption_id, recurring_series_transactions(transaction_id)")
         .eq("workspace_id", workspace.id).in("status", ["confirmed", "dismissed"]).eq("evidence_invalidated", false).order("id")),
       allRows<OccurrenceSettlement>(supabase.from("recurring_occurrence_settlements")
@@ -90,14 +90,13 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
   if (preferencesResult.error) throw preferencesResult.error;
   const preferences = preferencesResult.data ? forecastPreferencesSchema.parse(preferencesResult.data) : defaultForecastPreferences(workspace.display_currency);
   const preferencesVersion = preferencesResult.data?.version ?? 0;
+  const book = rateBook(rates, workspace.display_currency);
   const conversions: { input: Parameters<typeof convertFx>[0]; requestedDate: string; selectedRate: unknown; result: ReturnType<typeof convertFx> }[] = [];
   const convert = (amount: bigint, from: string, date: string) => {
-    const rate = (rates ?? []).filter(row => row.from_currency === from && row.rate_date <= date)
-      .sort((a, b) => b.rate_date.localeCompare(a.rate_date))[0];
-    const input = { amountMinor: amount, from, to: workspace.display_currency,
-      rate: rate?.rate_text, source: rate?.source ?? "forecast", date: rate?.rate_date ?? date };
+    const rate = book.quote(from, date);
+    const input = { amountMinor: amount, from, to: workspace.display_currency, rate, source: rate?.source ?? "forecast", date: rate?.date ?? date };
     const result = convertFx(input);
-    conversions.push({ input, requestedDate: date, selectedRate: rate ?? null, result });
+    conversions.push({ input, requestedDate: date, selectedRate: from === workspace.display_currency ? null : rate, result });
     return result.status === "available" ? result.converted.amountMinor : null;
   };
   const reserved = new Map<string, bigint>();

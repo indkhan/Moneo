@@ -10,6 +10,8 @@ import { Ring } from "@/components/ui/ring";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { calendarDate } from "@/lib/finance/calendar";
+import { rateBook, type StoredRate } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
 import { goalContributionProjection, goalProgress } from "@/lib/finance/goals";
 import { cn } from "@/lib/utils";
 import { GoalHistory } from "../history";
@@ -32,16 +34,17 @@ export default async function GoalsPage() {
 }
 
 async function Goals({ context }: { context: Context }) {
-  const { supabase, workspace } = context;
-  const [goalRows, allocationRows, accountRows] = await Promise.all([
+  const { supabase, workspace } = context, today = calendarDate(new Date(), workspace.timezone);
+  const [goalRows, allocationRows, accountRows, rates] = await Promise.all([
     supabase.from("goals").select("id, name, target_minor::text, currency_code, target_date, priority, status, notes, version, planned_monthly_minor::text, contribution_starts_on, recorded_saved_minor::text, saved_as_of").eq("workspace_id", workspace.id).order("priority").order("created_at", { ascending: false }),
     supabase.from("goal_allocations").select("id, goal_id, account_id, amount_minor::text, version").eq("workspace_id", workspace.id),
     supabase.from("accounts").select("id, name, currency_code, type, archived_at").eq("workspace_id", workspace.id).order("name"),
+    loadRates(supabase, workspace.id, workspace.display_currency, { from: today, to: today }),
   ]);
   const error = goalRows.error ?? allocationRows.error ?? accountRows.error;
   if (error) throw error;
-  const goals = goalRows.data as Goal[], allocations = allocationRows.data as Allocation[], accounts = accountRows.data as Account[], today = calendarDate(new Date(), workspace.timezone);
-  const card = (goal: Goal) => <GoalCard key={goal.id} goal={goal} allocations={allocations.filter(item => item.goal_id === goal.id)} accounts={accounts} locale={workspace.locale} today={today} />;
+  const goals = goalRows.data as Goal[], allocations = allocationRows.data as Allocation[], accounts = accountRows.data as Account[];
+  const card = (goal: Goal) => <GoalCard key={goal.id} goal={goal} allocations={allocations.filter(item => item.goal_id === goal.id)} accounts={accounts} locale={workspace.locale} today={today} rates={rates} />;
   const active = goals.filter(goal => goal.status === "active"), rest = goals.filter(goal => goal.status !== "active");
   return <PageSections page="goals" context={context} sections={{
     active: active.length ? <ul className="grid gap-4 sm:grid-cols-2">{active.map(card)}</ul> : <Empty>Nothing to save for yet.</Empty>,
@@ -50,13 +53,13 @@ async function Goals({ context }: { context: Context }) {
   }} />;
 }
 
-function GoalCard({ goal, allocations, accounts, locale, today }: { goal: Goal; allocations: Allocation[]; accounts: Account[]; locale: string; today: string }) {
+function GoalCard({ goal, allocations, accounts, locale, today, rates }: { goal: Goal; allocations: Allocation[]; accounts: Account[]; locale: string; today: string; rates: StoredRate[] }) {
   const format = displayFormat(locale), money = (minor: bigint | string) => format.money(minor, goal.currency_code);
-  const comparable = allocations.every(item => accounts.find(account => account.id === item.account_id)?.currency_code === goal.currency_code), reserved = allocations.reduce((sum, item) => sum + BigInt(item.amount_minor), 0n);
+  const withoutRate = new Set<string>(), reserved = rateBook(rates, goal.currency_code).total(allocations.map(item => [accounts.find(account => account.id === item.account_id)?.currency_code ?? goal.currency_code, BigInt(item.amount_minor)]), today, withoutRate), comparable = !withoutRate.size;
   const { savedMinor, share } = goalProgress(goal, comparable ? reserved : null), monthly = BigInt(goal.planned_monthly_minor);
   const { completionDate, remainingMinor } = goalContributionProjection({ targetMinor: BigInt(goal.target_minor), savedMinor: goal.recorded_saved_minor === null ? null : BigInt(goal.recorded_saved_minor), monthlyMinor: monthly, startsOn: goal.contribution_starts_on }, today);
   const done = remainingMinor === 0n, late = !done && !!(goal.target_date && completionDate && completionDate > goal.target_date);
-  const reservable = accounts.filter(account => allocations.some(item => item.account_id === account.id) || (goal.status === "active" && !account.archived_at && account.currency_code === goal.currency_code && LIQUID.includes(account.type)));
+  const reservable = accounts.filter(account => allocations.some(item => item.account_id === account.id) || (goal.status === "active" && !account.archived_at && LIQUID.includes(account.type)));
   const facts = [goal.status !== "active" && goal.status.charAt(0).toUpperCase() + goal.status.slice(1), monthly > 0n && `${money(monthly)} a month`, comparable && reserved > 0n && `${money(reserved)} set aside`].filter(Boolean);
   return <li><Drawer title={goal.name} triggerLabel={`Edit ${goal.name}`} triggerClassName="flex size-full items-center gap-6 rounded-2xl border border-border p-6 text-left transition-colors hover:border-input hover:bg-muted/40" trigger={<>
     <span className="relative grid shrink-0 place-items-center"><Ring share={share} tone={late ? "stroke-warning" : "stroke-foreground"} className="size-24" /><span className="absolute text-[17px] font-semibold tracking-[-0.02em]">{share}%</span></span>

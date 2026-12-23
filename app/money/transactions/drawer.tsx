@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requireWorkspace } from "@/lib/auth";
 import { formatMoney } from "@/lib/finance/format";
+import { rateBook } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
 import { applyCategoryToSimilarSafely, clearLinkSafely, undoManualTransactionSafely, markOwnAccountTransferSafely, markRefundSafely, undoCorrectionSafely, undoTransactionSplitsSafely, undoVerifiedLinkSafely } from "./actions";
 import { SafeForm } from "@/components/safe-form";
 import { MessageCircleQuestion } from "lucide-react";
@@ -31,7 +33,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   const { supabase, workspace } = await requireWorkspace();
   const money = (amount: string | bigint, currency: string) => formatMoney(amount, currency, workspace.locale);
   const ws = workspace.id;
-  const [selectedResult, sources, manualSource, splitSet, history, inboundRefunds, inboundTransfer, receipt, rates] = await Promise.all([
+  const [selectedResult, sources, manualSource, splitSet, history, inboundRefunds, inboundTransfer, receipt] = await Promise.all([
     supabase.from("transactions").select("*, amount_minor::text").eq("workspace_id", ws).eq("id", id).maybeSingle(),
     supabase.from("transaction_sources").select("source_transactions(original_row, fee_evidence, import_id, row_number)").eq("transaction_id", id),
     supabase.from("manual_transaction_entries").select("id, version, undone_at, original_record, created_at").eq("workspace_id", ws).eq("transaction_id", id).maybeSingle(),
@@ -41,9 +43,8 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
     supabase.from("transactions").select("id, description, posted_on").eq("workspace_id", ws).eq("transfer_id", id).limit(5),
     supabase.from("transaction_links").select("id, operation, fx_evidence, original_equivalent_minor::text").eq("workspace_id", ws).is("undone_at", null)
       .or(`primary_transaction_id.eq.${id},and(operation.eq.transfer,counterpart_transaction_id.eq.${id})`).maybeSingle(),
-    supabase.from("fx_rates").select("id, from_currency, to_currency, rate_text, rate_date, source").eq("workspace_id", ws).order("rate_date", { ascending: false }).limit(100),
   ]);
-  for (const result of [selectedResult, splitSet, receipt, rates]) if (result.error) throw result.error;
+  for (const result of [selectedResult, splitSet, receipt]) if (result.error) throw result.error;
   const selected = selectedResult.data;
   const closeHref = `/money/transactions${query ? `?${query}` : ""}`;
   if (!selected) return <Inspector label="Transaction details" closeHref={closeHref}><p role="alert" className="text-sm">This transaction isn’t available.</p></Inspector>;
@@ -57,7 +58,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   const refundQuery = () => { let q = candidateBase().filter("review_reasons", "eq", "{}").lte("posted_on", selected.posted_on).lt("amount_minor", 0); if (linkSearch) q = q.ilike("description", `%${escapeLike(linkSearch)}%`); return q.order("posted_on", { ascending: false }).order("id").limit(100); };
   const none = { data: null, error: null };
   const canMarkOwnTransfer = canLinkTransfer && !splitSet.data && amount !== 0n && (selected.review_reasons ?? []).every((reason: string) => reason === "source_transfer");
-  const [splitRows, counterpart, refundOriginal, fees, transferCandidates, refundCandidates, untrackedOwn] = await Promise.all([
+  const [splitRows, counterpart, refundOriginal, fees, transferCandidates, refundCandidates, untrackedOwn, rates] = await Promise.all([
     splitSet.data ? supabase.from("transaction_splits").select("id, amount_minor::text, category_id, note, ordinal").eq("workspace_id", ws).eq("split_set_id", splitSet.data.id).order("ordinal") : none,
     selected.transfer_id ? supabase.from("transactions").select("id, description, posted_on, version, currency_code").eq("workspace_id", ws).eq("id", selected.transfer_id).maybeSingle() : none,
     selected.refund_of_id ? supabase.from("transactions").select("id, description, posted_on").eq("workspace_id", ws).eq("id", selected.refund_of_id).maybeSingle() : none,
@@ -65,6 +66,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
     canLinkTransfer ? transferQuery() : none,
     canLinkRefund ? refundQuery() : none,
     canMarkOwnTransfer ? supabase.from("own_account_identifiers").select("id, label").eq("workspace_id", ws).is("account_id", null).order("label") : none,
+    loadRates(supabase, ws, workspace.display_currency, { from: selected.posted_on, to: selected.posted_on }),
   ]);
   for (const result of [splitRows, fees, transferCandidates, refundCandidates, untrackedOwn]) if (result.error) throw result.error;
   const similar = splitSet.data ? [] : (await similarRows(supabase, ws, selected)).rows;
@@ -86,6 +88,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   const targetShare = paybackShares.find(share => share.id === paybackShareId && share.currencyCode === selected.currency_code
     && settleableMinor(share, { amountMinor: selected.amount_minor, postedOn: selected.posted_on }) > 0n);
 
+  const inBase = selected.currency_code === workspace.display_currency ? null : rateBook(rates, workspace.display_currency).convert(amount, selected.currency_code, selected.posted_on);
   const categoryNames = Object.fromEntries(categories.map(row => [row.id, row.name]));
   const merchantNames = Object.fromEntries(merchants.map(row => [row.id, row.name]));
   const names = { categories: categoryNames, merchants: merchantNames };
@@ -111,6 +114,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
       <header>
         <CategoryTile name={categoryName || null} className="size-11 rounded-xl [&_svg]:size-5" />
         <p className={`display-figure mt-4 text-[34px] ${amount > 0n && selected.kind !== "transfer" ? "text-success" : ""}`}>{money(amount, selected.currency_code)}</p>
+        {inBase !== null && <p className="mt-0.5 text-sm text-muted-foreground">≈ {money(inBase, workspace.display_currency)}</p>}
         <h2 className="mt-1.5 text-[17px] font-semibold tracking-[-0.015em]">{merchantName ?? selected.description}</h2>
         {merchantName && merchantName.toLowerCase() !== selected.description.toLowerCase() && <p className="mt-0.5 break-words text-sm text-muted-foreground">{selected.description}</p>}
         <p className="mt-2 text-sm text-muted-foreground">{[date(selected.posted_on), accountNames[selected.account_id] ?? "Unknown account", selected.status !== "posted" && statusLabel(selected.status), selected.kind !== "ordinary" && kindLabel(selected.kind)].filter(Boolean).join(" · ")}</p>
@@ -177,8 +181,8 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
             {receipt.data.fx_evidence ? <details><summary className="cursor-pointer text-muted-foreground">Exchange rate used</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(receipt.data.fx_evidence, null, 2)}</pre></details> : null}
             <SafeForm action={undoVerifiedLinkSafely}>{hidden("id", selected.id)}{hidden("linkId", receipt.data.id)}{hidden("query", query)}{hidden("rows", versionRows)}<button className={`${ghostButton} -ml-3`}>Unlink</button></SafeForm>
           </div> : <LinkChoices initial={linkPanel ?? (linkSearch ? canLinkTransfer ? "transfer" : "refund" : undefined)} options={[
-            ...(canLinkTransfer ? [{ key: "transfer", label: "Link transfer", panel: <>{search("transfer")}<VerifiedLinkEditor locale={workspace.locale} operation="transfer" primary={selected} candidates={(transferCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} /></> }] : []),
-            ...(canLinkRefund ? [{ key: "refund", label: "Link refund", panel: <>{search("refund")}<VerifiedLinkEditor locale={workspace.locale} operation="refund" primary={selected} candidates={(refundCandidates.data ?? []) as LinkPosting[]} rates={rates.data ?? []} categories={categories} query={query} />
+            ...(canLinkTransfer ? [{ key: "transfer", label: "Link transfer", panel: <>{search("transfer")}<VerifiedLinkEditor locale={workspace.locale} operation="transfer" primary={selected} candidates={(transferCandidates.data ?? []) as LinkPosting[]} rates={rates} categories={categories} query={query} /></> }] : []),
+            ...(canLinkRefund ? [{ key: "refund", label: "Link refund", panel: <>{search("refund")}<VerifiedLinkEditor locale={workspace.locale} operation="refund" primary={selected} candidates={(refundCandidates.data ?? []) as LinkPosting[]} rates={rates} categories={categories} query={query} />
               <SafeForm action={markRefundSafely}>{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className={quietLink}>Mark as a refund without a purchase</button></SafeForm></> }] : []),
             ...(untrackedOwn.data?.length ? [{ key: "own", label: "My other account", panel: <SafeForm action={markOwnAccountTransferSafely} className="flex flex-col gap-3">{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}
               <label className={fieldLabel}>{amount < 0n ? "Moved to" : "Moved from"}<select name="identifierId" required className={`${control} w-full`}>{untrackedOwn.data.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>

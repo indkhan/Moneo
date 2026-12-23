@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/database";
-import type { ExpenditureRate } from "@/lib/finance/expenditure";
+import type { StoredRate } from "@/lib/finance/fx";
 import { loadSpendingRows, periodTotal, type SpendingRow } from "@/lib/finance/dashboard-spending";
 
 const MONTHS = 12;
@@ -11,7 +11,7 @@ const monthEnd = (month: string) => new Date(Date.parse(`${monthStart(month, 1)}
 const earlier = (a: string, b: string) => a < b ? a : b;
 type Metric = "spendingMinor" | "incomeMinor";
 
-export function summarizeMonth(rows: SpendingRow[], rates: ExpenditureRate[], currency: string, month: string, today: string) {
+export function summarizeMonth(rows: SpendingRow[], rates: StoredRate[], currency: string, month: string, today: string) {
   const byDay = Map.groupBy(rows, row => row.posted_on);
   const within = (from: string, to: string) => [...byDay].flatMap(([day, items]) => day >= from && day <= to ? items : []);
   const sum = (items: SpendingRow[], from: string, to: string) => periodTotal(items, rates, currency, from, to);

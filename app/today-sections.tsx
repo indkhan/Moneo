@@ -10,7 +10,9 @@ import { displayFormat } from "@/lib/display-format";
 import { Amount } from "@/components/ui/amount";
 import { CategoryTile, hue } from "@/components/ui/category";
 import { Ring } from "@/components/ui/ring";
+import { rateBook } from "@/lib/finance/fx";
 import { goalProgress } from "@/lib/finance/goals";
+import { loadRates } from "@/lib/finance/rates";
 import { Empty, quietAction, Section, listRow } from "@/components/ui/page";
 
 const more = (href: string, label: string) => <Link href={href} aria-label={label} className={quietAction}>All<ChevronRight className="size-3.5" aria-hidden="true" /></Link>;
@@ -78,10 +80,11 @@ export async function Latest({ db, workspaceId, locale, today, count }: { db: Db
   </Section>;
 }
 
-export async function GoalsList({ db, workspaceId, locale }: { db: Db; workspaceId: string; locale: string }) {
-  const [goals, allocations] = await Promise.all([
+export async function GoalsList({ db, workspaceId, currency, today, locale }: { db: Db; workspaceId: string; currency: string; today: string; locale: string }) {
+  const [goals, allocations, rates] = await Promise.all([
     db.from("goals").select("id, name, target_minor::text, currency_code, target_date, recorded_saved_minor::text").eq("workspace_id", workspaceId).eq("status", "active").order("priority").limit(6),
     db.from("goal_allocations").select("goal_id, amount_minor::text, accounts(currency_code)").eq("workspace_id", workspaceId),
+    loadRates(db, workspaceId, currency, { from: today, to: today }),
   ]);
   if (goals.error) throw goals.error;
   if (allocations.error) throw allocations.error;
@@ -90,8 +93,8 @@ export async function GoalsList({ db, workspaceId, locale }: { db: Db; workspace
   const reservations = allocations.data as unknown as { goal_id: string; amount_minor: string; accounts: { currency_code: string } | null }[];
   return <Section title="Goals" action={more("/plan/goals", "All goals")}>
     <ul>{(goals.data as unknown as { id: string; name: string; target_minor: string; currency_code: string; target_date: string | null; recorded_saved_minor: string | null }[]).map(goal => {
-      const mine = reservations.filter(item => item.goal_id === goal.id), comparable = mine.every(item => item.accounts?.currency_code === goal.currency_code);
-      const { savedMinor, share } = goalProgress(goal, comparable ? mine.reduce((sum, item) => sum + BigInt(item.amount_minor), 0n) : null);
+      const withoutRate = new Set<string>(), reserved = rateBook(rates, goal.currency_code).total(reservations.filter(item => item.goal_id === goal.id).map(item => [item.accounts?.currency_code ?? goal.currency_code, BigInt(item.amount_minor)]), today, withoutRate);
+      const { savedMinor, share } = goalProgress(goal, withoutRate.size ? null : reserved);
       return <li key={goal.id}><Link href="/plan/goals" className={listRow}>
         <Ring share={share} />
         <span className="min-w-0 flex-1"><span className="block truncate font-medium">{goal.name}</span>{goal.target_date && <span className="block text-xs text-muted-foreground">{monthYear(goal.target_date)}</span>}</span>

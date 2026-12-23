@@ -5,6 +5,7 @@ import { Ring } from "@/components/ui/ring";
 import { listRow, quietAction, Section } from "@/components/ui/page";
 import { displayFormat } from "@/lib/display-format";
 import { calendarDate } from "@/lib/finance/calendar";
+import type { RateBook } from "@/lib/finance/fx";
 import type { WealthItem } from "@/lib/finance/wealth";
 import { PERIODS, toMinor } from "@/lib/scalable/live";
 import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
@@ -13,11 +14,11 @@ import { gainOf, gainTone, percentText, WealthItemRow, type FormChoices } from "
 
 const share = (part: bigint, whole: bigint) => whole > 0n ? Number(part * 10000n / whole) / 100 : 0;
 
-export function Investments({ portfolio, positions, others, choices, history, calculatedBefore, historyFailed, syncedAt, active, locale, timeZone }: {
-  portfolio: ScalablePortfolio | null; positions: { item: WealthItem; href: string }[]; others: WealthItem[]; choices: FormChoices; history: { date: string; value: bigint }[];
+export function Investments({ portfolio, positions, others, choices, book, history, calculatedBefore, historyFailed, syncedAt, active, locale, timeZone }: {
+  portfolio: ScalablePortfolio | null; positions: { item: WealthItem; href: string }[]; others: WealthItem[]; choices: FormChoices; book: RateBook; history: { date: string; value: bigint }[];
   calculatedBefore: string | null; historyFailed: boolean; syncedAt: string | null; active: boolean; locale: string; timeZone: string;
 }) {
-  const rest = others.map(item => <WealthItemRow key={item.id} item={item} choices={choices} />);
+  const rest = others.map(item => <WealthItemRow key={item.id} item={item} choices={choices} book={book} />);
   if (!portfolio) return <Section title="Investments"><ul>{rest}</ul></Section>;
   const { money, date, dayMonth, dateTime } = displayFormat(locale, timeZone), currency = portfolio.currency, show = (minor: bigint | string) => money(minor, currency);
   const signed = (minor: bigint, code = currency) => `${minor > 0n ? "+" : ""}${money(minor, code)}`;

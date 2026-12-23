@@ -15,7 +15,7 @@ it("funds forecast from reviewed cash with later postings, pending holds and res
       range: async () => ({ data, error: null }), then: (resolve: (result: unknown) => unknown) => Promise.resolve({ data, error: null }).then(resolve) };
     return query;
   };
-  const result = await evaluatePlanForWorkspace({ from } as unknown as Parameters<typeof evaluatePlanForWorkspace>[0],
+  const result = await evaluatePlanForWorkspace({ from, rpc: async () => ({ data: [], error: null }) } as unknown as Parameters<typeof evaluatePlanForWorkspace>[0],
     { id: "synthetic", display_currency: "EUR", timezone: "Europe/Berlin" }, 2, undefined,
     { balanceEvidence: Promise.resolve({ ...evidence, ledger: evidence.ledger.map(row => ({ ...row, source_transaction_ids: [] })) }), wealth: Promise.resolve([]) });
   expect(defined(result.input.accounts[0]).balanceMinor).toBe(9750n);
@@ -32,7 +32,7 @@ it.each(["0", "500", "2000"])("deducts only the pending remainder after a %s min
       range: async () => ({ data: [], error: null }), then: (resolve: (result: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve) };
     return query;
   };
-  const result = await evaluatePlanForWorkspace({ from } as unknown as Parameters<typeof evaluatePlanForWorkspace>[0],
+  const result = await evaluatePlanForWorkspace({ from, rpc: async () => ({ data: [], error: null }) } as unknown as Parameters<typeof evaluatePlanForWorkspace>[0],
     { id: "synthetic", display_currency: "EUR", timezone: "Europe/Berlin" }, 2, undefined,
     { balanceEvidence: Promise.resolve({ accounts: [account], ledger, snapshots: [{ account_id: account.id, amount_minor: "8000", currency_code: "EUR", as_of: "2026-10-07T10:00:00Z", provenance: "manual", boundary_kind: "reviewed_activity", covered_transactions: [] }], asOf: "2026-10-07T12:00:00Z" }), wealth: Promise.resolve([]) });
   expect(defined(result.input.accounts[0]).pendingHoldMinor).toBe(2000n - BigInt(released));

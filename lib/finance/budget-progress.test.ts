@@ -25,7 +25,7 @@ it.each(["ordinary", "transfer", "refund"])("withholds remaining and over-limit 
   expect(progress([known, { ...unknown, kind }])).toMatchObject({ spentMinor: 1000n, allowanceMinor: 10000n, remainingMinor: null, overLimit: null, partial: true });
 });
 it.each([
-  [{ categoryId: null }, true], [{ categoryId: "other" }, false], [{ currencyCode: "USD" }, false],
+  [{ categoryId: null }, true], [{ categoryId: "other" }, false], [{ currencyCode: "USD" }, true],
   [{ status: "pending" }, false], [{ postedOn: "2026-09-01" }, false],
   [{ kind: "refund", categoryId: null, refundOfCategoryId: "other" }, false],
   [{ kind: "refund", categoryId: "other", refundOfCategoryId: "food" }, true],

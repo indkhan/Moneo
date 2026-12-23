@@ -18,6 +18,7 @@ export const settingsSchema = z.object({
   summary_time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).default("09:00"),
   artifact_scalable_data: z.enum(["snapshot", "live"]).default("snapshot"),
   log_retention: z.enum(LOG_RETENTIONS).default(DEFAULT_LOG_RETENTION),
+  exchange_rates: z.enum(["daily", "manual"]).default("daily"),
 });
 export type WorkspaceSettings = z.infer<typeof settingsSchema>;
 export const DEFAULT_SETTINGS = settingsSchema.parse({});

@@ -6,7 +6,7 @@ import type { FinanceContext } from "./finance-context";
 import { loadBalanceEvidence, resolveBalances } from "./balances";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "./source-coverage";
 import { expenditurePosting, reportExpenditure } from "./expenditure";
-import { loadExpenditureRates } from "./expenditure-rates";
+import { loadRates } from "./rates";
 import {forecastInput} from "./forecast-schema";
 import { loadWealthItems, wealthOverview } from "./wealth";
 import { calendarDate } from "./calendar";
@@ -49,7 +49,7 @@ export async function cashflow(input: unknown, context: FinanceContext, canReadI
     });
   }
   const [rows, sourceMetadata, rates] = await Promise.all([loadRows(), loadSourceCoverageMetadata(supabase, workspace.id, canReadImports),
-    view === "base" ? loadExpenditureRates(supabase, workspace.id, { from, to, currencyCode }) : []]);
+    view === "base" ? loadRates(supabase, workspace.id, currencyCode, { from, to }) : []]);
   const sourceCoverage = buildSourceCoverage({ from, to, ...(view ? {} : { currencyCode }), ...(accountIds ? { accountIds } : {}) }, rows, sourceMetadata?.imports, sourceMetadata?.sources);
   if (view) {
     const reporting = reportExpenditure(rows.map(expenditurePosting), rates, { from, to, currencyCode, view, accountIds });

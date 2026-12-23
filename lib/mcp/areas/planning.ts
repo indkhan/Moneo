@@ -2,6 +2,7 @@ import { z } from "zod";
 import { recurringCadences, scheduleCadences } from "@/lib/finance/cadences";
 import { monthStart, loadMonthSpending } from "@/lib/finance/month-spending";
 import { defaultForecastPreferences, forecastPreferencesSchema } from "@/lib/finance/preferences";
+import { saveOwnRate } from "@/lib/exchange-rates";
 import { createSchedule } from "@/lib/recurring/schedules";
 import { loadSuggestions, seriesDecision } from "@/lib/recurring/suggestions";
 import { decideCurrentSeries } from "@/lib/ai/recurring-proposals";
@@ -56,8 +57,8 @@ export const goals: McpArea = {
   goals_reserve: writeTool({ description: "Set how much of an account's cash is kept for a goal. Moves no money", scopes: ["accounts", "planning"],
     input: z.object({ goal_id: id, account: byName, amount: amount.describe("The new total to keep; 0 releases it"), version: version.default(0).describe("The reservation's version, or 0 for the first one") }).strict(),
     plan: async (input, context) => {
-      const goal = await goalOf(context, input.goal_id), account = await accountOf(context, input.account, goal.currency_code), value = minor(input.amount, goal.currency_code);
-      return { title: `Keep ${money(context, value, goal.currency_code)} in ${account.name} for ${goal.name}`, href: "/plan/goals",
+      const goal = await goalOf(context, input.goal_id), account = await accountOf(context, input.account), value = minor(input.amount, account.currency_code);
+      return { title: `Keep ${money(context, value, account.currency_code)} in ${account.name} for ${goal.name}`, href: "/plan/goals",
         run: async requestId => {
           const saved = z.object({ eventId: id, version: z.number() }).parse(checked(await context.supabase.rpc("reserve_goal_funds", { p_goal_id: input.goal_id, p_account_id: account.id, p_amount_minor: value.toString(), p_expected_version: input.version, p_request_id: requestId })));
           return { data: { goal_id: input.goal_id, account_id: account.id, version: saved.version }, undo: [{ rpc: "undo_goal_reservation", args: { p_event_id: saved.eventId, p_expected_version: saved.version } }] };
@@ -235,7 +236,7 @@ export const forecast: McpArea = {
           return { data: { version: result.version }, undo: [{ rpc: "undo_forecast_preferences", args: { p_event_id: result.eventId, p_expected_version: result.version } }] };
         } };
     } }),
-  rates_list: listTool({ description: "Saved exchange rates, newest first", input: listInput.extend({ from_currency: currency.optional(), to_currency: currency.optional() }), scopes: ["transactions"],
+  rates_list: listTool({ description: "Saved exchange rates, newest first: daily ones from the European Central Bank as EUR to each currency in use, and the owner's own. Filter by currency and use a small limit; Moneo converts through EUR by itself", input: listInput.extend({ from_currency: currency.optional(), to_currency: currency.optional() }), scopes: ["transactions"],
     run: async (input, { supabase, workspace }) => {
       const { rows, nextCursor } = await page(input, (from, to) => {
         let query = supabase.from("fx_rates").select("id, from_currency, to_currency, rate_text, rate_date, source").eq("workspace_id", workspace.id);
@@ -251,8 +252,9 @@ export const forecast: McpArea = {
       minor("0", input.from_currency); minor("0", input.to_currency); notInFuture(context, input.date);
       return { title: `1 ${input.from_currency} = ${input.rate} ${input.to_currency} on ${input.date}`, detail: input.source, href: "/plan/currency",
         run: async requestId => {
-          insertedOnce(await context.supabase.from("fx_rates").insert({ id: requestId, workspace_id: context.workspace.id, from_currency: input.from_currency, to_currency: input.to_currency, rate_text: input.rate, rate_date: input.date, source: input.source }), "A rate for this pair and day is already saved");
-          return { data: { rate_id: requestId } };
+          const rateId = await saveOwnRate(context.supabase, context.workspace.id, { from_currency: input.from_currency, to_currency: input.to_currency, rate_text: input.rate, rate_date: input.date, source: input.source }, requestId);
+          if (!rateId) throw new Error("A rate for this pair and day is already saved");
+          return { data: { rate_id: rateId } };
         } };
     } }),
 };

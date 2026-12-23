@@ -1,7 +1,8 @@
 import { netWorth, summarizeCashflow, type CashflowTransaction } from "./calculations";
 import { resolveBalances, type BalanceTransaction, type BalanceSnapshot } from "./balances";
 import { goalContributionProjection } from "./goals";
-import { budgetProgress, type MonthlyLimit } from "./spending-plans";
+import { rateBook, type StoredRate } from "./fx";
+import { budgetProgress, inPlanCurrency, type MonthlyLimit } from "./spending-plans";
 import { buildSourceCoverage, type SourceCoverage, type loadSourceCoverageMetadata } from "./source-coverage";
 
 type Account = { id: string; name: string; currency_code: string };
@@ -11,7 +12,8 @@ export type ReviewTransaction = Transaction & { id: string; account_id?: string;
 export function buildPlanningReview(input: {
   today: string;
   goals: { id: string; name: string; currency_code: string; target_minor: string; recorded_saved_minor: string | null; saved_as_of: string | null; planned_monthly_minor: string; contribution_starts_on: string | null; target_date: string | null; status: string }[];
-  allocations: { goal_id: string; amount_minor: string }[];
+  allocations: { goal_id: string; amount_minor: string; currency_code?: string }[];
+  rates?: StoredRate[];
   budgets: { id: string; category_id: string; currency_code: string; limit_minor: string; enabled: boolean; rollover?: boolean; rollover_from?: string }[];
   budgetHistory?: (MonthlyLimit & { plan_id: string })[];
   budgetCoverage?: Record<string, SourceCoverage>;
@@ -25,7 +27,7 @@ export function buildPlanningReview(input: {
       return { id: goal.id, name: goal.name, currency: goal.currency_code, targetMinor: goal.target_minor,
         sourceCoverage: buildSourceCoverage({ from: goal.saved_as_of && goal.saved_as_of <= input.today ? goal.saved_as_of : input.today, to: input.today, currencyCode: goal.currency_code, recordBasis: "manual_goals" }, []),
         recordedSavedMinor: saved?.toString() ?? null, savedAsOf: goal.saved_as_of,
-        reservedMinor: input.allocations.filter(allocation => allocation.goal_id === goal.id).reduce((sum, allocation) => sum + BigInt(allocation.amount_minor), 0n).toString(),
+        reservedMinor: rateBook(input.rates ?? [], goal.currency_code).total(input.allocations.filter(allocation => allocation.goal_id === goal.id).map(allocation => [allocation.currency_code ?? goal.currency_code, BigInt(allocation.amount_minor)]), input.today).toString(),
         remainingMinor: projection.remainingMinor?.toString() ?? null, plannedMonthlyMinor: goal.planned_monthly_minor,
         contributionStartsOn: goal.contribution_starts_on, completionDate: projection.completionDate, targetDate: goal.target_date,
         targetConflict: projection.completionDate && goal.target_date ? projection.completionDate > goal.target_date : null, link: "/plan/goals" };
@@ -33,7 +35,7 @@ export function buildPlanningReview(input: {
     budgets: input.budgets.filter(budget => budget.enabled).map(budget => {
       const rows = input.transactions.map(row => ({ amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, postedOn: row.posted_on, categoryId: row.category_id, ...(row.refund_of_id ? { refundOfCategoryId: row.refund_category_id ?? null } : {}) }));
       const month = input.today.slice(0, 7);
-      const progress = budgetProgress(rows, budget.category_id, budget.currency_code, month, BigInt(budget.limit_minor), budget.rollover ? { startsMonth: budget.rollover_from?.slice(0, 7) ?? null, history: (input.budgetHistory ?? []).filter(item => item.plan_id === budget.id) } : undefined, input.budgetCoverage?.[budget.id]);
+      const progress = budgetProgress(inPlanCurrency(rows, rateBook(input.rates ?? [], budget.currency_code)), budget.category_id, budget.currency_code, month, BigInt(budget.limit_minor), budget.rollover ? { startsMonth: budget.rollover_from?.slice(0, 7) ?? null, history: (input.budgetHistory ?? []).filter(item => item.plan_id === budget.id) } : undefined, input.budgetCoverage?.[budget.id]);
       return { id: budget.id, category: input.categories.find(category => category.id === budget.category_id)?.name ?? "Unknown", currency: budget.currency_code,
         month, limitMinor: budget.limit_minor, spentMinor: progress.spentMinor.toString(), remainingMinor: progress.remainingMinor?.toString() ?? null, overLimit: progress.overLimit,
         carriedMinor: progress.carriedMinor?.toString() ?? null, allowanceMinor: progress.allowanceMinor?.toString() ?? null,

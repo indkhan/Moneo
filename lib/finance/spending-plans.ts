@@ -1,4 +1,5 @@
 import { datePart } from "./calendar";
+import type { RateBook } from "./fx";
 import { sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";
 
 export type SpendingPlanTransaction = {
@@ -21,6 +22,19 @@ export function monthPrefix(today: Date, timeZone: string): string {
 export function nextMonthStart(month: string): string {
   const [year = NaN, mon = NaN] = month.split("-").map(Number);
   return new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 10);
+}
+
+export function inPlanCurrency<Row extends SpendingPlanTransaction>(transactions: Row[], book: RateBook): Row[] {
+  return transactions.map(row => {
+    if (row.currencyCode === book.currency) return row;
+    const amountMinor = book.convert(row.amountMinor, row.currencyCode, row.postedOn);
+    return amountMinor === null ? row : { ...row, amountMinor, currencyCode: book.currency };
+  });
+}
+
+function withoutRate(transactions: SpendingPlanTransaction[], categoryId: string, currency: string, month: string) {
+  return transactions.find(row => row.status === "posted" && row.kind !== "transfer" && row.currencyCode !== currency && row.postedOn.startsWith(month)
+    && (row.kind === "refund" && row.refundOfCategoryId !== undefined ? row.refundOfCategoryId : row.categoryId) === categoryId)?.currencyCode;
 }
 
 export function spendingForCategory(
@@ -64,8 +78,9 @@ export function budgetProgress(transactions: SpendingPlanTransaction[], category
   const spentMinor = spendingForCategory(transactions, categoryId, currency, month);
   const rolloverResult = rollover && limit !== null ? rollover.startsMonth ? rolloverBudget(transactions, categoryId, currency, rollover.startsMonth, month, limit, rollover.history) : { status: "unavailable" as const, reason: "history" as const, missingInput: "Rollover start month is missing" } : null;
   const classificationPartial = classificationNeedsReview(transactions, categoryId, currency, month);
+  const unconverted = withoutRate(transactions, categoryId, currency, month);
   const sourcePartial = sourceCoverage && sourceCoverageNeedsReview(sourceCoverage);
-  const limitation = limit === null ? "Historical target unavailable" : rolloverResult?.status === "unavailable" ? rolloverResult.missingInput : classificationPartial ? "Current-month financial classification needs review" : sourcePartial ? "Source observations or import coverage need review" : null;
+  const limitation = limit === null ? "Historical target unavailable" : rolloverResult?.status === "unavailable" ? rolloverResult.missingInput : classificationPartial ? "Current-month financial classification needs review" : unconverted ? `No exchange rate for ${unconverted}` : sourcePartial ? "Source observations or import coverage need review" : null;
   const carriedMinor = rollover ? rolloverResult?.status === "available" ? rolloverResult.carriedMinor : null : 0n;
   const allowanceMinor = rollover ? rolloverResult?.status === "available" ? rolloverResult.allowanceMinor : null : limit;
   const remainingMinor = limitation === null && allowanceMinor !== null ? allowanceMinor - spentMinor : null;

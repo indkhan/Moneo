@@ -1,5 +1,5 @@
 import { availableToSpend, forecastDaily, usableForecastInput, type ForecastInput } from "./calculations";
-import { atLatestRate, type StoredRate } from "./fx";
+import type { RateBook } from "./fx";
 import { monthEndBefore, netWorth, type NetWorthPoint } from "./net-worth";
 
 export type RibbonDay = { date: string; minor: string; low?: string; high?: string };
@@ -10,11 +10,11 @@ export type Ribbon = {
   worth: RibbonSeries | null; cash: RibbonSeries | null; free: (RibbonSeries & { limitingDate: string }) | null;
 };
 
-export function buildRibbon({ today, currency, points, rates, accountCurrencies, worthNowMinor, worthMonthChangeMinor, plan }: {
-  today: string; currency: string; points: NetWorthPoint[]; rates: StoredRate[]; accountCurrencies: Map<string, string>;
+export function buildRibbon({ today, points, book, accountCurrencies, worthNowMinor, worthMonthChangeMinor, plan }: {
+  today: string; points: NetWorthPoint[]; book: RateBook; accountCurrencies: Map<string, string>;
   worthNowMinor: bigint | null; worthMonthChangeMinor: bigint | null; plan: ForecastInput | null;
 }): Ribbon {
-  const convert = atLatestRate(rates, currency);
+  const { currency } = book;
   const known = points.filter(point => point.known && point.date < today);
   const monthStart = monthEndBefore(today, 0);
   const changeSince = (past: RibbonDay[], now: bigint) => {
@@ -23,22 +23,23 @@ export function buildRibbon({ today, currency, points, rates, accountCurrencies,
   };
   const worth = worthNowMinor === null ? null : {
     nowMinor: worthNowMinor.toString(), monthChangeMinor: worthMonthChangeMinor?.toString() ?? null, future: [],
-    past: [...known.map(point => ({ date: point.date, minor: convert(netWorth(point)).toString() })), { date: today, minor: worthNowMinor.toString() }],
+    past: [...known.map(point => ({ date: point.date, minor: book.total(netWorth(point), point.date).toString() })), { date: today, minor: worthNowMinor.toString() }],
   };
   const usable = plan && usableForecastInput(plan);
+  const leftOut = usable ? usable.excluded.filter(id => book.quote(accountCurrencies.get(id) ?? currency, today)) : [];
   const forecast = usable && forecastDaily(usable.input), available = usable && availableToSpend(usable.input);
-  if (!usable || forecast?.status !== "available" || available?.status !== "available") return { today, currency, events: [], leftOut: usable?.excluded ?? [], worth, cash: null, free: null };
+  if (!usable || forecast?.status !== "available" || available?.status !== "available") return { today, currency, events: [], leftOut, worth, cash: null, free: null };
   const included = new Set(usable.input.accounts.map(account => account.id)), opening = forecast.opening.conservativeMinor;
-  const past = known.map(point => ({ date: point.date, minor: convert([...point.accountValues ?? []].flatMap(([id, amount]) => {
+  const past = known.map(point => ({ date: point.date, minor: book.total([...point.accountValues ?? []].flatMap(([id, amount]) => {
     const from = accountCurrencies.get(id);
     return from && included.has(id) ? [[from, amount] as const] : [];
-  })).toString() }));
+  }), point.date).toString() }));
   const now = { date: today, minor: opening.toString() };
   const ahead = forecast.days.filter(day => day.date > today);
   const freeMinor = available.amountMinor, lowest = [forecast.opening, ...forecast.days].find(day => day.date === available.limitingDate);
   const protectedMinor = (lowest?.conservativeMinor ?? opening) - freeMinor;
   return {
-    today, currency, leftOut: usable.excluded, worth,
+    today, currency, leftOut, worth,
     events: usable.input.events.filter(event => event.source !== "estimated" && event.date >= today).sort((a, b) => a.date.localeCompare(b.date))
       .map(event => ({ date: event.date, accountId: event.accountId, name: event.name ?? "", minor: event.expectedMinor.toString() })),
     cash: { nowMinor: opening.toString(), monthChangeMinor: changeSince(past, opening), past: [...past, now],

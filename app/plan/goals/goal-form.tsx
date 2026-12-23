@@ -34,12 +34,12 @@ export function GoalForm({ goal, today }: { goal: Goal; today: string }) {
 
 export type Allocation = { id: string; goal_id: string; account_id: string; amount_minor: string; version: number };
 
-export function SetAside({ goal, accounts, allocations }: { goal: Goal; accounts: { id: string; name: string }[]; allocations: Allocation[] }) {
+export function SetAside({ goal, accounts, allocations }: { goal: Goal; accounts: { id: string; name: string; currency_code: string }[]; allocations: Allocation[] }) {
   return <div className="space-y-3">{accounts.map(account => {
     const existing = allocations.find(item => item.account_id === account.id);
     return <SafeForm key={`${account.id}:${existing?.version ?? 0}`} action={setAllocationSafely} className="grid grid-cols-[1fr_9rem_auto] items-center gap-3 text-sm">
       <input type="hidden" name="goalId" value={goal.id} /><input type="hidden" name="accountId" value={account.id} /><input type="hidden" name="version" value={existing?.version ?? 0} /><input type="hidden" name="requestId" value={crypto.randomUUID()} />
-      <span className="truncate">{account.name}</span><input name="amount" required inputMode="decimal" aria-label={`Set aside in ${account.name} (${goal.currency_code})`} defaultValue={formatInputAmount(existing?.amount_minor ?? "0", goal.currency_code)} className={`${control} text-right`} /><button className={outlineButton}>Set</button>
+      <span className="truncate">{account.name}{account.currency_code !== goal.currency_code && <span className="text-muted-foreground"> {account.currency_code}</span>}</span><input name="amount" required inputMode="decimal" aria-label={`Set aside in ${account.name} (${account.currency_code})`} defaultValue={formatInputAmount(existing?.amount_minor ?? "0", account.currency_code)} className={`${control} text-right`} /><button className={outlineButton}>Set</button>
     </SafeForm>;
   })}</div>;
 }

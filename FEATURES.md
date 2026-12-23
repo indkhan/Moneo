@@ -156,7 +156,7 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `people_list` | read | People the owner shares expenses or loans with | `lib/mcp/areas/wealth.ts` |
 | `people_set_iban` | write | Save the IBAN a person pays from, so their paybacks are recognised. | `lib/mcp/areas/wealth.ts` |
 | `rates_add` | write | Save an exchange rate for a day. | `lib/mcp/areas/planning.ts` |
-| `rates_list` | read | Saved exchange rates, newest first | `lib/mcp/areas/planning.ts` |
+| `rates_list` | read | Saved exchange rates, newest first: daily ones from the European Central Bank as EUR to each curr… | `lib/mcp/areas/planning.ts` |
 | `recurring_decide` | write | Confirm or dismiss a detected recurring payment (a suggestion from recurring_list) | `lib/mcp/areas/planning.ts` |
 | `recurring_record_payment` | write | Say which transaction paid a planned payment's date | `lib/mcp/areas/planning.ts` |
 | `rules_list` | read | Rules that label new transactions by their description | `lib/mcp/areas/organize.ts` |
@@ -294,6 +294,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `/api/cron/agent-backlog` | `app/api/cron/agent-backlog/route.ts` |
 | `/api/cron/bank-sync` | `app/api/cron/bank-sync/route.ts` |
 | `/api/cron/chat-titles` | `app/api/cron/chat-titles/route.ts` |
+| `/api/cron/exchange-rates` | `app/api/cron/exchange-rates/route.ts` |
 | `/api/cron/log-cleanup` | `app/api/cron/log-cleanup/route.ts` |
 | `/api/cron/reviews` | `app/api/cron/reviews/route.ts` |
 | `/api/cron/scalable-history` | `app/api/cron/scalable-history/route.ts` |
@@ -366,6 +367,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `/api/cron/agent-backlog` | GET | `app/api/cron/agent-backlog/route.ts` |
 | `/api/cron/bank-sync` | GET | `app/api/cron/bank-sync/route.ts` |
 | `/api/cron/chat-titles` | GET | `app/api/cron/chat-titles/route.ts` |
+| `/api/cron/exchange-rates` | GET | `app/api/cron/exchange-rates/route.ts` |
 | `/api/cron/log-cleanup` | GET | `app/api/cron/log-cleanup/route.ts` |
 | `/api/cron/reviews` | GET | `app/api/cron/reviews/route.ts` |
 | `/api/cron/scalable-history` | GET | `app/api/cron/scalable-history/route.ts` |

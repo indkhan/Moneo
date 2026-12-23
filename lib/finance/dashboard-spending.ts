@@ -1,24 +1,26 @@
 import { cache } from "react";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import type { Db } from "@/lib/database";
-import { expenditurePosting, reportExpenditure, type ExpenditureRate } from "@/lib/finance/expenditure";
-import { loadExpenditureRates } from "@/lib/finance/expenditure-rates";
+import { expenditurePosting, reportExpenditure } from "@/lib/finance/expenditure";
+import type { StoredRate } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
 import { allPages } from "@/lib/all-pages";
 
 export type SpendingRow = Parameters<typeof expenditurePosting>[0] & { category_id: string | null; merchant_id: string | null };
-type Total = { incomeMinor: bigint; spendingMinor: bigint; partial: boolean };
+type Total = { incomeMinor: bigint; spendingMinor: bigint; partial: boolean; missing: string[] };
 
 const day = (year: number, monthIndex: number, date: number) => new Date(Date.UTC(year, monthIndex, date)).toISOString().slice(0, 10);
 const min = (a: string, b: string) => a < b ? a : b;
 const MONTHS = 6;
 const ROW_LIMIT = 50_000;
 
-export function periodTotal(rows: SpendingRow[], rates: ExpenditureRate[], currencyCode: string, from: string, to: string): Total {
+export function periodTotal(rows: SpendingRow[], rates: StoredRate[], currencyCode: string, from: string, to: string): Total {
   const report = reportExpenditure(rows.map(expenditurePosting), rates, { view: "base", currencyCode, from, to });
-  return { incomeMinor: BigInt(report.availableTotals.incomeMinor), spendingMinor: BigInt(report.availableTotals.spendingMinor), partial: report.status === "incomplete" };
+  return { incomeMinor: BigInt(report.availableTotals.incomeMinor), spendingMinor: BigInt(report.availableTotals.spendingMinor), partial: report.status === "incomplete",
+    missing: [...new Set(report.exclusions.flatMap(row => row.reason === "missing-rate" ? [row.currencyCode] : []))] };
 }
 
-export function summarizeSpending(rows: SpendingRow[], rates: ExpenditureRate[], currencyCode: string, today: string) {
+export function summarizeSpending(rows: SpendingRow[], rates: StoredRate[], currencyCode: string, today: string) {
   const [year = NaN, month = NaN, date = NaN] = today.split("-").map(Number);
   const monthTotal = (offset: number) => {
     const from = day(year, month - 1 - offset, 1), to = min(day(year, month - offset, 0), today);
@@ -57,7 +59,7 @@ export async function loadSpendingRows(db: Db, workspaceId: string, currencyCode
     if (rows.length > ROW_LIMIT) throw new Error("Spending history exceeds the summary limit");
     return rows;
   }
-  const [rows, rates, loans] = await Promise.all([loadRows(), loadExpenditureRates(db, workspaceId, { currencyCode, from, to }), loadLoanPayoutIds(db, workspaceId)]);
+  const [rows, rates, loans] = await Promise.all([loadRows(), loadRates(db, workspaceId, currencyCode, { from, to }), loadLoanPayoutIds(db, workspaceId)]);
   return { rows: rows.map(row => loans.has(row.parent_transaction_id ?? row.id) ? { ...row, kind: "transfer" } : row), rates };
 }
 

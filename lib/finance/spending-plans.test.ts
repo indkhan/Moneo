@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { monthPrefix, nextMonthStart, spendingForCategory, type SpendingPlanTransaction } from "./spending-plans";
+import { rateBook } from "./fx";
+import { budgetProgress, inPlanCurrency, monthPrefix, nextMonthStart, spendingForCategory, type SpendingPlanTransaction } from "./spending-plans";
 
 const MONTH = "2026-09";
 const CATEGORY = "groceries";
@@ -54,4 +55,11 @@ describe("monthly category spending", () => {
     const transactions = [row({ amountMinor: -9007199254740993n }), row({ amountMinor: 7n, kind: "refund", categoryId: null, refundOfCategoryId: CATEGORY, refundOfCurrencyCode: EUR })];
     expect(spendingForCategory(transactions, CATEGORY, EUR, MONTH)).toBe(9007199254740986n);
   });
+});
+
+it("counts a purchase abroad against a limit at its day's rate, and won't call a limit safe while one has no rate", () => {
+  const book = rateBook([{ id: "r", from_currency: "USD", to_currency: EUR, rate_text: "0.9", rate_date: `${MONTH}-01`, source: "synthetic" }], EUR);
+  const abroad = row({ amountMinor: -1000n, currencyCode: "USD" }), unknown = row({ amountMinor: -500n, currencyCode: "CHF" });
+  expect(budgetProgress(inPlanCurrency([row({ amountMinor: -4000n }), abroad], book), CATEGORY, EUR, MONTH, 10000n)).toMatchObject({ spentMinor: 4900n, remainingMinor: 5100n });
+  expect(budgetProgress(inPlanCurrency([abroad, unknown], book), CATEGORY, EUR, MONTH, 10000n)).toMatchObject({ spentMinor: 900n, remainingMinor: null, partial: true });
 });

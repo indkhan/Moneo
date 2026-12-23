@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { rateBook } from "./fx";
 import type { NetWorthPoint } from "./net-worth";
 import { worthDates, worthHistory, worthOf } from "./worth-history";
 
@@ -9,7 +10,7 @@ it("splits a day into parts that add up to the net worth, counting each loan onc
     accounts: new Map([["EUR", 100_00n]]), transit: new Map([["EUR", 5_00n]]), people: new Map([["EUR", 30_00n], ["USD", -10_00n]]),
     assets: new Map([["EUR", 80_00n]]), debts: new Map([["EUR", -20_00n], ["USD", -10_00n]]),
     itemValues: new Map([["loan", { currency: "EUR", minor: 15_00n }], ["bike", { currency: "EUR", minor: 5_00n }], ["fund", { currency: "EUR", minor: 30_00n }]]),
-  })], [{ from_currency: "USD", rate_text: "0.5", rate_date: "2026-05-01", source: "ecb" }], "EUR", { loans: new Set(["loan"]), things: new Set(["bike"]) });
+  })], rateBook([{ id: "r", from_currency: "USD", to_currency: "EUR", rate_text: "0.5", rate_date: "2026-05-01", source: "synthetic" }], "EUR"), { loans: new Set(["loan"]), things: new Set(["bike"]) });
   expect(day).toMatchObject({ cash: "10500", invested: "3000", people: "4000", things: "500", debts: "-2000" });
   expect(day && worthOf(day)).toBe(160_00n);
 });

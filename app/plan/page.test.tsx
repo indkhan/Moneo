@@ -71,7 +71,6 @@ it("keeps the tried transfer and the forecast length when the owner changes some
 it("leaves an account without a usable balance out and links to it", async () => {
   planOf({ ...input, missingInputs: ["balance:checking:boundary evidence unavailable"] });
   const html = await render();
-  expect(html).toContain("1 of 2");
   expect(html).toContain('href="/money/accounts#account-checking"');
   expect(html).not.toContain("Short €400.00");
 });

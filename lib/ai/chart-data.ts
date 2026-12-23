@@ -4,7 +4,8 @@ import { archiveDates, dayRange, netWorthSeries } from "@/lib/finance/net-worth"
 import { loadBalanceEvidence, resolveBalances } from "@/lib/finance/balances";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
-import { minorDigits } from "@/lib/finance/fx";
+import { minorDigits, rateBook } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
 import { investigate } from "@/lib/finance/investigation";
 import { loadInvestigationDataset } from "@/lib/finance/investigation-reader";
 import { readNetWorth } from "@/lib/finance/net-worth-source";
@@ -96,13 +97,14 @@ async function byMonth(context: Context, input: ChartDataInput, code: string, wi
   const income = run("income");
   const incomeBy = totals(income), spendingBy = totals(spending);
   const balances = await balanceSeries(context, months.map(month => monthEnd(month, today)), today);
+  const book = rateBook(await loadRates(context.supabase, context.workspace.id, context.workspace.display_currency, { from: input.from, to: today }), code);
   return { dataset: { columns: { month: { kind: "date" }, income: { kind: "money", currency: code }, spending: { kind: "money", currency: code }, net: { kind: "money", currency: code }, balance: { kind: "money", currency: code } },
     rows: months.map((month, index) => {
       const inflow = incomeBy.get(month) ?? 0n, outflow = spendingBy.get(month) ?? 0n;
-      const balance = balances.points[index]?.accounts.get(code);
+      const point = balances.points[index], balance = point?.accounts.size ? book.total(point.accounts, point.date) : undefined;
       return { month, income: inflow.toString(), spending: outflow.toString(), net: (inflow - outflow).toString(), balance: balance === undefined ? null : balance.toString() };
     }) },
-  note: [limitation(spending) ?? limitation(income), "balance is the cash in accounts held in this currency at each month's end (today for the current month); it is empty before account data starts."].filter(Boolean).join(" ") };
+  note: [limitation(spending) ?? limitation(income), "balance is the cash in every account, converted at that day's rate, at each month's end (today for the current month); it is empty before account data starts."].filter(Boolean).join(" ") };
 }
 
 async function spendingByDay(context: Context, input: ChartDataInput, code: string, canReadImports: boolean): Promise<Loaded> {
@@ -156,7 +158,7 @@ async function netWorthTrend(context: Context, input: ChartDataInput, today: str
   const read = await readNetWorth(context, { days });
   const trend = (read.trend ?? []).filter(point => point.date <= input.to);
   return { dataset: { columns: { date: { kind: "date" }, netWorth: { kind: "money", currency: code } }, rows: trend.map(point => ({ date: point.date, netWorth: point.amountMinor })) },
-    note: `Same calculation as the net_worth tool's trend: ${code} amounts as recorded, without converting other currencies; days before data starts are left out.${trend.some(point => point.notProven) ? " Some days can't be fully proven." : ""}` };
+    note: `Same calculation as the net_worth tool's trend: in ${code}, other currencies converted at each day's rate; days before data starts are left out.${trend.some(point => point.notProven) ? " Some days can't be fully proven." : ""}` };
 }
 
 export async function loadChartData(context: Context, raw: unknown, options: { canReadImports: boolean }): Promise<Loaded> {

@@ -65,7 +65,7 @@ describe("deterministic investigations", () => {
     const rows = [{ ...row("a", "-1"), currency: "USD", parentId: "parent" },
       { ...row("b", "-1"), currency: "USD", parentId: "parent", categoryId: null }];
     const args = { ...query, categories: undefined, currencyPolicy: { mode: "base", currency: "EUR" }, groupBy: ["category"] };
-    const rates = [{ id: "rate", fromCurrency: "USD", toCurrency: "EUR", rateText: "0.5", rateDate: "2026-09-01", source: "synthetic" }];
+    const rates = [{ id: "rate", from_currency: "USD", to_currency: "EUR", rate_text: "0.5", rate_date: "2026-09-01", source: "synthetic" }];
     const result = investigate(args, rows, { ...context, rates });
     expect(result.groups.map(g => g.currentMinor).sort()).toEqual(["0", "1"]);
     expect(result.reporting?.policy.aggregation).toBe("canonical-parent-financial-kind");
@@ -82,7 +82,7 @@ describe("deterministic investigations", () => {
       { ...row("sara", "-3000"), currency: "USD", parentId: "dinner", kind: "transfer" as const, categoryId: null, personId: "sara" },
     ];
     const args = { ...query, categories: undefined, currencyPolicy: { mode: "base", currency: "EUR" }, groupBy: ["category"] };
-    const rates = [{ id: "rate", fromCurrency: "USD", toCurrency: "EUR", rateText: "0.5", rateDate: "2026-09-01", source: "synthetic" }];
+    const rates = [{ id: "rate", from_currency: "USD", to_currency: "EUR", rate_text: "0.5", rate_date: "2026-09-01", source: "synthetic" }];
     const result = investigate(args, rows, { ...context, rates });
     expect(result.groups.map(group => group.currentMinor)).toEqual(["1500"]);
     expect(result.records.total).toBe(1);

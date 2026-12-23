@@ -11,7 +11,7 @@ async function evaluateFixture(item = assumption, ledger: BalanceTransaction[] =
     financial_assumptions: [item], recurring_occurrence_settlements: settlements,
     recurring_series: [{ id: "series", assumption_id: "assumption", status: seriesStatus, evidence_invalidated: !validSeries, recurring_series_transactions: [{ transaction_id: "observed" }] }],
   };
-  const db = { from: (table: string) => {
+  const db = { rpc: async () => ({ data: [], error: null }), from: (table: string) => {
     let rows=tables[table] ?? [];
     const query = { select: () => query, eq: (key:string,value:unknown) => {
       if(table==="recurring_series" && ["status","evidence_invalidated"].includes(key)) rows=rows.filter(row=>(row as Record<string,unknown>)[key]===value);

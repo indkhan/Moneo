@@ -99,6 +99,8 @@ While Moneo runs it does its background work by itself: scheduled summaries, and
 
 Opening Moneo or coming back to it also syncs in the background (Scalable at most every 15 minutes, banks at most every hour): you see the last numbers right away and the page updates when the sync lands. If a value can't be refreshed, it still counts in your net worth and Wealth marks it as not from today. A short message in the corner of Today tells you once about old values and about a connection that failed or needs reconnecting.
 
+Money in several currencies adds up in the one you choose. Once a second currency is in use, Moneo downloads the public daily rates of the European Central Bank (the same file for everyone; the request says nothing about you) and values each payment at the rate of its day. A rate you add yourself wins on that day. **Plan → Currency** shows the rates and turns the download off; a currency without a rate is named, never counted as zero.
+
 New transactions are organized for you. Moneo first uses what your bank sent (merchant codes, counterparty, your own accounts for transfers and currency exchanges) and what you have already confirmed; the AI labels the rest. Labels the AI is sure about are applied right away and marked as AI; it never asks you to label anything, and rows it isn't sure about stay unlabelled. **Activity → AI labels** lists every decision: confirm or undo any of them, and edit what Moneo remembers. You can also ask about them in chat.
 
 ## Keys and connections
