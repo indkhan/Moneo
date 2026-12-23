@@ -43,7 +43,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <GeneralSettings updateChecks={updateChecks} settings={settings} currency={workspace.display_currency} timeZones={[...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])]} />
           <AiAccess status={status} keys={keys} claude={claude} message={query.chatgpt} claudeMessage={query.claude} />
           <AiModelSettings settings={settings} aiSource={status.source} connections={connections} />
-          <VoiceSettings settings={settings} connections={connections} />
+          <VoiceSettings settings={settings} ready={Boolean(keys.openai_api_key.source)} />
           <InsightSwitches settings={settings}><Suspense fallback={<SkeletonCard lines={4} />}><InsightSettings /></Suspense></InsightSwitches>
         </SettingsAutosave>
         <Suspense fallback={<SkeletonCard lines={2} />}><ConnectionsSection /></Suspense>

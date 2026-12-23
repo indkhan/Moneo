@@ -9,7 +9,6 @@ const RETURN_PATH = /^\/(money\/accounts\?(bank=(connected|error|invalid)#connec
 export type BridgeHandlers = {
   onReturn(path: string): Promise<void>;
   update: { status(): UpdateStatus; check(): Promise<UpdateStatus>; install(): Promise<UpdateStatus> };
-  chooseFolder(): Promise<string | null>;
   render(request: RenderRequest): Promise<Rendered>;
 };
 
@@ -39,7 +38,6 @@ export async function startBridge(handlers: BridgeHandlers) {
       if (route === "GET /update") return json(200, handlers.update.status());
       if (route === "POST /update/check") return json(200, await handlers.update.check());
       if (route === "POST /update/install") return json(200, await handlers.update.install());
-      if (route === "POST /choose-folder") return json(200, { path: await handlers.chooseFolder() });
       if (route === "POST /render") {
         const request = renderRequest(await readJson(req));
         return request ? json(200, await handlers.render(request)) : json(400);

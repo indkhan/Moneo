@@ -1,56 +1,35 @@
 import { expect, it } from "vitest";
 import { PREVIEW_COLUMN, spanPixels } from "@/lib/home-pack";
-import { builtinCells, CARD_SMALLEST, HOME_COLUMNS, cardIdFromKey, cardWidgetKey, dashboardItems, dashboardLayoutSchema, homeLayout, phoneCells, setWidget, suggestedCells, widgetCells, widgetCellsSchema } from "@/lib/finance/dashboard";
+import { CARD_SMALLEST, HOME_COLUMNS, cardIdFromKey, cardWidgetKey, dashboardItems, dashboardLayoutSchema, homeLayout, phoneCells, setWidget, suggestedCells, widgetCells } from "@/lib/finance/dashboard";
 
-const id = "11111111-1111-4111-8111-111111111111";
+const id = "11111111-1111-4111-8111-111111111111", card = `card:${id}`, other = "card:22222222-2222-4222-8222-222222222222";
 
-it("ignores retired artifact widgets without rejecting the saved Home layout", () => {
-  expect(dashboardLayoutSchema.parse(["overview", `artifact:${id}`, "accounts"])).toEqual(["overview", "accounts"]);
+it("drops the built-in widgets of earlier versions without rejecting the saved layout", () => {
+  expect(dashboardLayoutSchema.parse(["overview", `artifact:${id}`, card, "accounts"])).toEqual([card]);
   expect(dashboardLayoutSchema.safeParse(["artifact:invalid"]).success).toBe(false);
-});
-
-it("keeps saved widget order and visibility and drops unknown widgets", () => {
-  expect(dashboardItems(["unknown", "accounts", "accounts", "goals"])).toEqual(["accounts", "goals"]);
-  expect(dashboardItems([])).toEqual([]);
-  expect(dashboardItems(null)).toContain("overview");
   expect(dashboardLayoutSchema.safeParse(["constructor"]).success).toBe(false);
-  expect(dashboardLayoutSchema.safeParse(["tool:11111111-1111-4111-8111-111111111111"]).success).toBe(false);
+  expect(dashboardLayoutSchema.safeParse([card, card]).success).toBe(false);
 });
 
-it("stores artifact cards beside built-in widgets", () => {
-  const key = cardWidgetKey(id.toUpperCase());
-  expect(key).toBe(`card:${id}`);
-  expect(cardIdFromKey(key)).toBe(id);
+it("reads a card's key whatever its case, and nothing else", () => {
+  expect(cardWidgetKey(id.toUpperCase())).toBe(card);
+  expect(cardIdFromKey(card)).toBe(id);
   expect(cardIdFromKey("accounts")).toBeNull();
-  expect(dashboardItems(["accounts", key, "card:nope"])).toEqual(["accounts", key]);
-  expect(dashboardLayoutSchema.safeParse([key, "goals"]).success).toBe(true);
-  expect(dashboardLayoutSchema.safeParse([key, key]).success).toBe(false);
+  expect(dashboardItems([card, "card:nope", card])).toEqual([card]);
 });
 
-it("pins a widget just below the overview and unpins it", () => {
-  const key = cardWidgetKey(id);
-  expect(setWidget(["overview", "spending"], key, true)).toEqual(["overview", key, "spending"]);
-  expect(setWidget(["spending", "goals"], key, true)).toEqual([key, "spending", "goals"]);
-  expect(setWidget(["overview", key], key, true)).toEqual(["overview", key]);
-  expect(setWidget(["overview", key, "goals"], key, false)).toEqual(["overview", "goals"]);
+it("pins a new card first, once, and unpins it", () => {
+  expect(setWidget([other], card, true)).toEqual([card, other]);
+  expect(setWidget([other, card], card, true)).toEqual([other, card]);
+  expect(setWidget([other, card], card, false)).toEqual([other]);
 });
 
-it("keeps saved cells only for real widgets and whole cells inside the grid", () => {
-  const card = cardWidgetKey(id);
-  expect(widgetCellsSchema.parse({ accounts: { w: 6, h: 4 }, [card]: { w: 12, h: 12 }, goals: { w: 13, h: 4 }, budgets: { w: 2.5, h: 3 }, recent: { w: 4 }, unknown: { w: 4, h: 4 }, history: "XL" }))
-    .toEqual({ accounts: { w: 6, h: 4 }, [card]: { w: 12, h: 12 } });
-  expect(widgetCellsSchema.safeParse(["accounts"]).success).toBe(false);
-});
-
-it("reads a saved layout row the way Home shows it, falling back to defaults for invalid cells and dropping invalid card customizations", () => {
-  expect(homeLayout(null)).toMatchObject({ version: 0, cells: {} });
-  expect(homeLayout(null)?.items).toContain("overview");
-  const card = "card:00000000-0000-4000-8000-000000000001", broken = "card:00000000-0000-4000-8000-000000000002";
-  const custom = { [card]: { parts: { trend: "pin" }, chart: "bar" }, [broken]: { chart: "pie" }, recent: { accent: "blue" } };
-  const saved = homeLayout({ items: ["goals", "accounts", "recent"], cells: { accounts: { w: 0, h: 4 }, recent: { w: 6, h: 2 } }, custom, version: 7 });
-  expect(saved).toEqual({ items: ["goals", "accounts", "recent"], cells: { recent: { w: 6, h: 2 } }, custom: { [card]: { parts: { trend: "pin" }, chart: "bar" } }, version: 7 });
-  expect(widgetCells("accounts", saved?.cells ?? {})).toEqual(builtinCells("accounts"));
-  expect(homeLayout({ items: ["goals", "goals"], version: 2 })).toBeNull();
+it("reads a saved layout, falling back to defaults for cells outside the grid and dropping customizations it cannot read", () => {
+  expect(homeLayout(null)).toEqual({ items: [], cells: {}, custom: {}, version: 0 });
+  const saved = homeLayout({ items: [card, other], cells: { [card]: { w: 13, h: 4 }, [other]: { w: 6, h: 2 }, accounts: { w: 4, h: 4 } }, custom: { [card]: { parts: { trend: "pin" }, chart: "bar" }, [other]: { chart: "pie" }, recent: { accent: "blue" } }, version: 7 });
+  expect(saved).toEqual({ items: [card, other], cells: { [other]: { w: 6, h: 2 } }, custom: { [card]: { parts: { trend: "pin" }, chart: "bar" } }, version: 7 });
+  expect(widgetCells(card, saved?.cells ?? {}, { w: 8, h: 4 })).toEqual({ w: 8, h: 4 });
+  expect(homeLayout({ items: [card, card], version: 2 })).toBeNull();
 });
 
 it("sizes AI cards from their version's suggestion, or the default until a version has one", () => {

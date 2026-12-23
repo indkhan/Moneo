@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { control, ghostButton, primaryButton } from "@/components/form-styles";
-import { saveAiKey, type AiKeyState } from "./ai-key-actions";
+import { saveAiKey, type AiKeyState } from "@/lib/ai/key-actions";
 import type { AiKeyName } from "@/lib/ai/keys";
 import type { ServiceKeyStatus } from "@/lib/service-keys";
 

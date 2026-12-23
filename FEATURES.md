@@ -42,10 +42,10 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 
 | Tool | Surface | Does | File |
 | --- | --- | --- | --- |
-| `card_preset` | artifact builder | Make or change a Home card from one of our preset shapes, when one fits exactly. config paths poi… | `lib/ai/artifact-agent.ts` |
-| `remove_card` | artifact builder | Delete one of this artifact's Home cards (it also leaves Home). | `lib/ai/artifact-agent.ts` |
-| `resize_card` | artifact builder | Change the Home size a card suggests ("make it 8×4", "wider"), with the same content. | `lib/ai/artifact-agent.ts` |
-| `write_card` | artifact builder | Make or change a Home card with its own design: a designer model writes the card's React from you… | `lib/ai/artifact-agent.ts` |
+| `card_preset` | artifact builder | Make or change a Today card from one of our preset shapes, when one fits exactly. config paths po… | `lib/ai/artifact-agent.ts` |
+| `remove_card` | artifact builder | Delete one of this artifact's Today cards (it also leaves Today). | `lib/ai/artifact-agent.ts` |
+| `resize_card` | artifact builder | Change the Today size a card suggests ("make it 8×4", "wider"), with the same content. | `lib/ai/artifact-agent.ts` |
+| `write_card` | artifact builder | Make or change a Today card with its own design: a designer model writes the card's React from yo… | `lib/ai/artifact-agent.ts` |
 | `write_page` | artifact builder | Build or change the artifact's full interactive Page. | `lib/ai/artifact-agent.ts` |
 | `accounts_getBalances` | chat | Get dated balances, provenance and source coverage | `lib/ai/read-tools.ts` |
 | `accounts_list` | chat | List the user's accounts | `lib/ai/read-tools.ts` |
@@ -78,7 +78,7 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 | `investments_watchlist` | chat | The user's Scalable watchlist with live prices. | `lib/ai/investment-tools.ts` |
 | `iou_findRepayments` | chat | Check recent bank transactions for money people paid back, or the user paid back, on loans and sh… | `app/api/chat/route.ts` |
 | `iou_propose` | chat | The user says they lent or gave money to a person, or borrowed or received money from one. | `app/api/chat/route.ts` |
-| `net_worth` | chat | The user's net worth, today or on any past date, from the same calculation as Home and Wealth: th… | `lib/ai/read-tools.ts` |
+| `net_worth` | chat | The user's net worth, today or on any past date, from the same calculation as Today and Wealth: t… | `lib/ai/read-tools.ts` |
 | `organize_propose` | chat | The user says what their payments to a payee are (a category and/or merchant that already exist). | `app/api/chat/route.ts` |
 | `organize_review` | chat | Read what the organizer (the AI that labels categories and merchants) has done: decisions lists r… | `lib/ai/read-tools.ts` |
 | `plan_investigation` | chat | Optional: show the user 2-5 short steps you will take for a multi-part question, and up to 3 foll… | `app/api/chat/route.ts` |
@@ -183,20 +183,14 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `wealth_records` | read | Assets, holdings, debts and loans with the version each edit needs | `lib/mcp/areas/wealth.ts` |
 
 ## Voice
-Call code: `lib/ai/use-voice-call.ts`, `lib/ai/use-voice-input.ts`, `lib/ai/voice-access.ts`, `lib/ai/voice-call-audio.ts`, `lib/ai/voice-call-controller.ts`, `lib/ai/voice-call-history.ts`, `lib/ai/voice-call-record.ts`, `lib/ai/voice-call.ts`, `lib/ai/voice-context.ts`, `lib/ai/voice-playback.ts`, `lib/ai/voice-record-queue.ts`, `lib/ai/voice-recorder.ts`, `lib/ai/voice-usage-server.ts`, `lib/ai/voice-usage.ts`, `lib/ai/voice-vocabulary.ts`.
+Call code: `lib/ai/use-voice-call.ts`, `lib/ai/use-voice-input.ts`, `lib/ai/voice-access.ts`, `lib/ai/voice-call-audio.ts`, `lib/ai/voice-call-controller.ts`, `lib/ai/voice-call-history.ts`, `lib/ai/voice-call-record.ts`, `lib/ai/voice-call.ts`, `lib/ai/voice-context.ts`, `lib/ai/voice-hints.ts`, `lib/ai/voice-playback.ts`, `lib/ai/voice-record-queue.ts`, `lib/ai/voice-recorder.ts`, `lib/ai/voice-usage-server.ts`, `lib/ai/voice-usage.ts`, `lib/ai/voice-vocabulary.ts`.
 
 | Route | Methods | File |
 | --- | --- | --- |
 | `/api/voice/call` | POST | `app/api/voice/call/route.ts` |
 | `/api/voice/calls` | POST | `app/api/voice/calls/route.ts` |
-| `/api/voice/interim` | POST | `app/api/voice/interim/route.ts` |
-| `/api/voice/models` | GET, POST | `app/api/voice/models/route.ts` |
-| `/api/voice/models/folder` | POST | `app/api/voice/models/folder/route.ts` |
-| `/api/voice/models/try` | POST | `app/api/voice/models/try/route.ts` |
-| `/api/voice/openrouter-models` | GET | `app/api/voice/openrouter-models/route.ts` |
 | `/api/voice/sample` | GET | `app/api/voice/sample/route.ts` |
 | `/api/voice/session` | POST | `app/api/voice/session/route.ts` |
-| `/api/voice/transcribe` | POST | `app/api/voice/transcribe/route.ts` |
 | `/api/voice/usage` | PATCH | `app/api/voice/usage/route.ts` |
 
 ## Page sections
@@ -293,7 +287,6 @@ Every page with a navigation label in Pages is also a palette command in group P
 ## Undo and reverse paths
 | File | Undo functions |
 | --- | --- |
-| `app/actions.ts` | `undoManualBalance` |
 | `app/ai/activity/agent-actions.ts` | `undoAgentChange` |
 | `app/ai/activity/undo-agent-change.tsx` | `UndoAgentChange` |
 | `app/import/[id]/review/actions.tsx` | `UndoRowDecision` |
@@ -387,14 +380,8 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `/api/sync/open` | POST | `app/api/sync/open/route.ts` |
 | `/api/voice/call` | POST | `app/api/voice/call/route.ts` |
 | `/api/voice/calls` | POST | `app/api/voice/calls/route.ts` |
-| `/api/voice/interim` | POST | `app/api/voice/interim/route.ts` |
-| `/api/voice/models` | GET, POST | `app/api/voice/models/route.ts` |
-| `/api/voice/models/folder` | POST | `app/api/voice/models/folder/route.ts` |
-| `/api/voice/models/try` | POST | `app/api/voice/models/try/route.ts` |
-| `/api/voice/openrouter-models` | GET | `app/api/voice/openrouter-models/route.ts` |
 | `/api/voice/sample` | GET | `app/api/voice/sample/route.ts` |
 | `/api/voice/session` | POST | `app/api/voice/session/route.ts` |
-| `/api/voice/transcribe` | POST | `app/api/voice/transcribe/route.ts` |
 | `/api/voice/usage` | PATCH | `app/api/voice/usage/route.ts` |
 | `/artifact-lib/[file]` | GET | `app/artifact-lib/[file]/route.ts` |
 | `/mcp/authorize/decision` | POST | `app/mcp/authorize/decision/route.ts` |

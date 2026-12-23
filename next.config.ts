@@ -15,14 +15,12 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["**.ts.net"],
   headers: async () => [{ source: "/mcp/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }, { key: "X-Frame-Options", value: "DENY" }, { key: "Cache-Control", value: "no-store" }] }],
   experimental: { staleTimes: { dynamic: 30, static: 30 }, proxyClientMaxBodySize: "26mb" },
-  serverExternalPackages: ["quickjs-emscripten-core", "@jitl/quickjs-wasmfile-release-sync", "ai-sdk-provider-claude-code", "@anthropic-ai/claude-agent-sdk", "unpdf", "@napi-rs/canvas", "@huggingface/transformers"],
+  serverExternalPackages: ["quickjs-emscripten-core", "@jitl/quickjs-wasmfile-release-sync", "ai-sdk-provider-claude-code", "@anthropic-ai/claude-agent-sdk", "unpdf", "@napi-rs/canvas"],
   ...(desktop && {
     output: "standalone" as const,
     outputFileTracingIncludes: {
       "/*": ["node_modules/echarts/dist/echarts.min.js", "node_modules/@jitl/quickjs-wasmfile-release-sync/dist/**/*", "node_modules/@workflow/*/package.json",
-        `node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}*/**/*`,
-        "node_modules/onnxruntime-node/package.json", "node_modules/onnxruntime-node/dist/**/*", `node_modules/onnxruntime-node/bin/napi-v6/${process.platform}/${process.arch}/*`,
-        "node_modules/onnxruntime-common/package.json", "node_modules/onnxruntime-common/dist/cjs/**/*"],
+        `node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}*/**/*`],
     },
   }),
 };

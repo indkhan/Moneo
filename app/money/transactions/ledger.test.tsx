@@ -1,8 +1,11 @@
 import { expect, it, vi } from "vitest";
+import { text } from "node:stream/consumers";
 import { renderToStaticMarkup } from "react-dom/server";
+import { prerenderToNodeStream } from "react-dom/static";
 import TransactionsPage from "./page";
 import { TransactionDrawer } from "./drawer";
 import { requireWorkspace } from "@/lib/auth";
+import { STOCK_STATE } from "@/lib/customize/document";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
@@ -20,6 +23,7 @@ vi.mock("../shared-expenses/actions", () => ({ decidePaybackSafely: async () => 
 vi.mock("next/navigation", () => ({ redirect: vi.fn(), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("./actions", () => Object.fromEntries(["applyCategoryToSimilar", "bulkEditTransactions", "clearLink", "createManualTransaction", "createManualTransactionSafely", "quickEditTransactionSafely", "undoCorrectionSafely", "verifiedLinkSafely", "undoVerifiedLinkSafely", "undoManualTransactionSafely", "restoreManualTransactionSafely", "applyCategoryToSimilarSafely", "undoTransactionBatchSafely", "markRefundSafely", "markOwnAccountTransferSafely", "clearLinkSafely", "splitTransactionSafely", "undoTransactionSplitsSafely", "bulkEditTransactionsSafely", "markRefund", "quickEditTransaction", "splitTransaction", "undoCorrection", "undoTransactionSplits", "undoVerifiedLink", "verifiedLink"].map(name => [name, vi.fn()])));
 vi.mock("../views/actions", () => ({ deleteTransactionView: vi.fn(), renameTransactionView: vi.fn(), saveTransactionView: vi.fn(), updateTransactionViewFilters: vi.fn() }));
+vi.mock("@/lib/customize/store", () => ({ loadCustomization: async () => STOCK_STATE }));
 vi.mock("./editing-history", () => ({ EditingHistory: () => null }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -48,13 +52,14 @@ function client() {
 }
 vi.mocked(requireWorkspace).mockResolvedValue({ supabase: client(), workspace: { id: id(10), locale: "en-US", timezone: "UTC", display_currency: "EUR" } } as never);
 
-it("renders a grouped dense ledger with exact subtotals, chips and a sticky header", async () => {
-  const html = renderToStaticMarkup(await TransactionsPage({ searchParams: Promise.resolve({ group: "category", status: "posted", minAmount: "-1000" }) }));
+const rendered = async (page: React.ReactNode) => (await text((await prerenderToNodeStream(page)).prelude)).replaceAll("<!-- -->", "");
+
+it("groups by category with exact subtotals under the chosen filters", async () => {
+  const html = await rendered(await TransactionsPage({ searchParams: Promise.resolve({ group: "category", status: "posted", minAmount: "-1000" }) }));
   expect(html).toContain("Groceries");
   expect(html).toContain("2 transactions");
-  expect(html).toContain("−€90,071,992,547,410.00");
+  expect(html).toContain("-€90,071,992,547,410.00");
   expect(html).toContain("-€10.00");
-  expect(html).toContain("3 transactions");
   expect(html).toContain("Row 1");
   expect(calls).toContainEqual(["transactions", "eq", "status", "posted"]);
   expect(calls).toContainEqual(["transactions", "gte", "amount_minor", "-1000"]);

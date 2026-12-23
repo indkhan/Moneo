@@ -80,11 +80,6 @@ function main() {
             await showReturn(window, returnPath);
           },
           update: updater,
-          chooseFolder: async () => {
-            const options = { title: "Choose a speech-to-text model folder", properties: ["openDirectory" as const] };
-            const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options);
-            return picked.canceled ? null : picked.filePaths[0] ?? null;
-          },
           render: request => renderPage(port, request),
         });
         const bridgeUrl = bridge.url;
