@@ -23,12 +23,12 @@ async function categoryId({ supabase, workspace }: Context, name: string | null 
   return data.id as string;
 }
 
-export async function createSchedule(context: Context, accountId: string, fields: ScheduleFields) {
+export async function createSchedule(context: Context, accountId: string, fields: ScheduleFields, id: string = crypto.randomUUID()) {
   const { supabase, workspace } = context;
   const { data: account, error: accountError } = await supabase.from("accounts").select("currency_code").eq("workspace_id", workspace.id).eq("id", accountId).is("archived_at", null).maybeSingle();
   if (accountError || !account) throw new Error("Account not found");
   const { data, error } = await supabase.from("financial_assumptions").insert({
-    workspace_id: workspace.id, account_id: accountId, name: fields.name, kind: BigInt(fields.amountMinor) > 0n ? "income" : "expense",
+    id, workspace_id: workspace.id, account_id: accountId, name: fields.name, kind: BigInt(fields.amountMinor) > 0n ? "income" : "expense",
     amount_minor: fields.amountMinor, currency_code: account.currency_code, cadence: fields.cadence, starts_on: fields.startsOn,
     category_id: await categoryId(context, fields.category), source: "user", confirmed: true, enabled: true,
   }).select("id").single();

@@ -1,10 +1,10 @@
 import { z } from "zod";
-import type { requireWorkspace } from "@/lib/auth";
+import type { WorkspaceContext } from "@/lib/auth";
 import { decideProposals } from "@/lib/ai/agent-apply";
 import { explicitSharedSplitConfirmation, loadSharedSplitProposal, sharedSplitPayloadSchema } from "@/lib/ai/shared-split";
 import { listSharedExpensePeople } from "@/lib/finance/shared-expenses";
 
-type Context = Awaited<ReturnType<typeof requireWorkspace>>;
+type Context = WorkspaceContext;
 
 const minorSigned = z.string().regex(/^-?(0|[1-9]\d{0,18})$/);
 
