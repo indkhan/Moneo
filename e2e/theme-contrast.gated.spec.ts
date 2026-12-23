@@ -104,7 +104,7 @@ test("money and import text stays readable in persisted light, dark and system t
       await expectReadable(page, page.getByRole("link", { name: outDesc }), `${theme} description`);
       await expectReadable(page, outRow.locator("td").last(), `${theme} negative amount`);
       await expectReadable(page, inRow.locator("td").last(), `${theme} positive amount`);
-      await expectReadable(page, page.getByLabel("Describe what to find"), `${theme} filter input`);
+      await expectReadable(page, page.getByRole("searchbox", { name: "Find transactions" }), `${theme} filter input`);
       await expectReadable(page, page.getByRole("rowheader").first(), `${theme} day heading`);
       await expectReadable(page, outRow.getByRole("button", { name: /^Category for / }), `${theme} category label`);
       await expectReadable(page, page.getByText("View", { exact: true }), `${theme} toolbar`);

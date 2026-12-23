@@ -125,6 +125,7 @@ test("an artifact card lands on Home at its suggested size, reacts to its contro
 
     await page.goto("/ai/artifacts");
     page.once("dialog", dialog => dialog.accept());
+    await tile.hover();
     await page.getByRole("button", { name: `Delete ${title}` }).click();
     await expect(page.getByRole("link", { name: title, exact: true })).toHaveCount(0, { timeout: 30_000 });
     await expect(tile).toHaveCount(0);

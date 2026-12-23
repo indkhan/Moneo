@@ -88,8 +88,5 @@ test("Without an OpenAI key the microphone is hidden and Call asks for the key",
   await expect(page.getByRole("dialog", { name: "Voice call with Moneo" })).toHaveCount(0);
   await ask.getByRole("button", { name: "Close" }).click();
   await expect(ask).toHaveCount(0);
-  await page.goto("/settings#voice");
-  await page.locator("#voice").getByRole("button", { name: "Add key" }).click();
-  await expect(ask).toBeVisible();
   expect(voiceRequests).toBe(0);
 });

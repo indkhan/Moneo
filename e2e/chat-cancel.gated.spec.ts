@@ -20,7 +20,7 @@ for (const panel of [false, true]) {
         await route.fulfill({ json: { answer: "Late answer must stay hidden" } }).catch(() => {});
       }
     });
-    await page.goto("/ai?conversation=new");
+    await page.goto(panel ? "/plan" : "/ai?conversation=new");
     if (panel) await page.getByRole("button", { name: "Ask Moneo", exact: true }).click();
     const scope = panel ? page.getByRole("dialog", { name: "AI assistant" }) : page.locator("main");
     await scope.getByLabel(panel ? "Question" : "Ask about your finances").fill("What changed this month?");

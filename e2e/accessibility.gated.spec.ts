@@ -30,25 +30,26 @@ test("core screens fit mobile and the contextual assistant supports keyboard dis
   await page.getByRole("combobox", { name: "Model", exact: true }).press("ArrowDown");
   await page.getByRole("combobox", { name: "Model", exact: true }).press("Enter");
   await page.getByText("Model per task", { exact: true }).click();
-  await page.getByRole("combobox", { name: "Chat titles model", exact: true }).fill("gpt-custom-title");
+  await page.getByRole("combobox", { name: "Chat titles", exact: true }).fill("gpt-custom-title");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Model", exact: true })).toHaveValue("gpt-6-luna");
-  await expect(page.getByRole("combobox", { name: "Chat titles model", exact: true })).toHaveValue("gpt-custom-title");
-  await page.getByRole("combobox", { name: "Chat titles model", exact: true }).fill("");
+  await expect(page.getByRole("combobox", { name: "Chat titles", exact: true })).toHaveValue("gpt-custom-title");
+  await page.getByRole("combobox", { name: "Chat titles", exact: true }).fill("");
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Chat titles model", { exact: true })).toHaveValue("");
+  await page.getByText("Model per task", { exact: true }).click();
+  await expect(page.getByRole("combobox", { name: "Chat titles", exact: true })).toHaveValue("");
   expect((await db.from("accounts").insert({ id: accountId, workspace_id: workspace!.id, name: accountName, currency_code: "EUR", type: "checking" })).error).toBeNull();
   for (const route of ["/", "/money/transactions", "/money/accounts", "/money/wealth", "/plan", "/plan?horizon=365", "/plan/spending", "/money/recurring", "/inbox", "/import", "/settings", "/ai"]) {
     await page.goto(route);
     await expect(page).not.toHaveURL(/setup/);
-    await expect(page.locator("h1").first()).toBeVisible();
+    await expect(page.locator("h1:visible").first()).toBeVisible();
     if (route === "/money/accounts") await expect(page.getByRole("link", { name: accountName, exact: true })).toBeVisible();
     const overflow = await page.evaluate(() => [...document.querySelectorAll("main *")].filter(element => element.getBoundingClientRect().right > innerWidth)
       .map(element => ({ tag: element.tagName, class: element.className, right: Math.round(element.getBoundingClientRect().right) })).slice(0, 15));
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${route}: ${JSON.stringify(overflow)}`).toBe(true);
-    await expect(page.locator("h1").first()).toBeVisible();
+    await expect(page.locator("h1:visible").first()).toBeVisible();
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
   }
   await page.setViewportSize({ width: 320, height: 568 });

@@ -62,7 +62,7 @@ test("a split dinner and a loan to the same person are owed in Wealth, paid back
     await aliDrawer.getByRole("link", { name: "Find the payback" }).click();
     await page.getByRole("link", { name: `${ali} dinner payback ${tag}`, exact: true }).click();
     const prepared = drawer.getByRole("region", { name: "Payback question" });
-    await expect(prepared.getByRole("group", { name: "Who sent this?" }).getByRole("button", { name: ali, exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+    await expect(prepared.getByRole("group", { name: "Whose share does this cover?" }).getByRole("button", { name: ali, exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
     await expect(prepared.getByRole("checkbox", { name: new RegExp(`Team dinner ${tag}`) })).toBeChecked();
     await (await openPerson(ali)).getByRole("link", { name: new RegExp(`Team dinner ${tag}`) }).click();
     await expect(drawer.getByRole("region", { name: "Shared with people" })).toBeVisible({ timeout: 30_000 });

@@ -404,7 +404,7 @@ export default function ImportPage() {
           {sourceAmount && <span>Your file has <span className="font-mono text-foreground">{sourceAmount}</span></span>}
         </label>
         {result?.timestampReviewRequired && <div className="grid gap-2">
-          <label className={fieldLabel}>Timezone used by the statement<input className={input} list="import-timezones" placeholder="Europe/Berlin" value={mapping.timestampTimezone ?? ""} onChange={event => edit({ timestampTimezone: event.target.value, timestampTimezoneConfirmed: false })} /></label>
+          <label className={fieldLabel}>Timezone used by the statement<input className={input} list="import-timezones" placeholder="Choose a time zone" value={mapping.timestampTimezone ?? ""} onChange={event => edit({ timestampTimezone: event.target.value, timestampTimezoneConfirmed: false })} /></label>
           <datalist id="import-timezones">{Intl.supportedValuesOf("timeZone").map(zone => <option key={zone} value={zone} />)}</datalist>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mapping.timestampTimezoneConfirmed ?? false} onChange={event => setMapping({ ...mapping, timestampTimezoneConfirmed: event.target.checked })} />This timezone matches the statement.</label>
         </div>}

@@ -178,7 +178,7 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
         <ChatQueue items={queue} canSteer={canSteer} onSteer={item => void steer(item)} onRemove={remove} />
         <ChatComposer compact id="panel-question" label="Question" value={question} onChange={setQuestion} onSubmit={ask} onStop={() => void cancel()} busy={busy} disabled={loading || !!historyError} placeholder="Ask about this page…" busyText="Request running · waiting for response" attachments={files} voice={{ onSend: sendSpoken }} />
         {error && <p role="alert" className="mt-2 px-2 text-sm text-danger">{error}</p>}
-        {status === "canceled" && <p role="status" className="mt-2 px-2 text-sm text-muted-foreground">Canceled. Completed edits remain in transaction history.</p>}
+        {status === "canceled" && <p role="status" className="mt-2 px-2 text-sm text-muted-foreground">Stopped</p>}
         <Link href={historyError ? "/ai" : `/ai?conversation=${conversationId ?? "new"}`} onClick={onClose} className="mt-2 block text-center text-xs text-muted-foreground hover:text-foreground">Continue in AI workspace ↗</Link>
       </div>
     </div>

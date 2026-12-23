@@ -78,12 +78,13 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
     await expect(page.locator("body")).toContainText(secret);
     await page.goto("/money/accounts");
     const panel = page.locator("aside[data-inspector]"), renamed = `${secret} renamed`;
-    await page.getByRole("link", { name: secret, exact: true }).first().click();
+    const openAccount = (name: string) => page.locator(`#account-${account}`).getByRole("link", { name, exact: true }).click();
+    await openAccount(secret);
     await panel.getByRole("textbox", { name: "Name" }).fill(renamed);
     await panel.getByRole("button", { name: "Save", exact: true }).last().click();
-    await expect(panel.getByRole("heading", { name: renamed, exact: true })).toBeVisible();
+    await openAccount(renamed);
     await panel.getByRole("button", { name: `Archive ${renamed}`, exact: true }).click();
-    await expect(panel.getByRole("button", { name: `Restore ${renamed}`, exact: true })).toBeVisible();
+    await expect(page.getByText("Archived 1", { exact: true })).toBeVisible();
     const undoLatest = async () => {
       await page.goto("/money/accounts", { waitUntil: "networkidle" });
       await page.getByText("History", { exact: true }).click();
@@ -125,7 +126,7 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
     expect(foreignDismissals.data).toEqual([]);
     expect((await sessions[1].from("insight_dismissals").insert({ workspace_id: workspace, evidence_key: "b".repeat(64), insight_type: "data_quality" })).error).not.toBeNull();
     await page.goto("/settings");
-    await page.getByLabel("Spending is up by at least", { exact: true }).fill("90071992547409.93");
+    await page.getByLabel(/^Spending is up by at least/).fill("90071992547409.93");
     await page.getByLabel("Days ahead for payments", { exact: true }).fill("30");
     await page.getByLabel("Show at most", { exact: true }).fill("20");
     await expect.poll(async () => (await db`select minimum_change_minor::text,upcoming_days,max_items from public.insight_preferences where workspace_id=${workspace}`)[0]).toMatchObject({ minimum_change_minor: "9007199254740993", upcoming_days: 30, max_items: 20 });

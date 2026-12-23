@@ -158,7 +158,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
     <nav aria-label="Main" data-part="sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-59 flex-col bg-ground px-3 pb-3 pt-4 lg:flex">
       <div className="mb-3 flex items-center gap-1.5 pl-2.5">
         <Link href="/" aria-label="Moneo home" className="mr-auto flex items-center gap-2 text-[15px] font-bold tracking-[-0.03em]"><span className="grid size-6 place-items-center rounded-[7px] bg-lime text-[14px] font-extrabold leading-none" aria-hidden="true">m</span>Moneo</Link>
-        <AiPanel />
+        <span className={cn(chat && "hidden")}><AiPanel /></span>
       </div>
       <button type="button" onClick={() => setPalette(true)} aria-label="Search or ask Moneo" className="mb-3 flex h-8.5 items-center gap-2.5 rounded-lg border border-input/70 px-2.5 text-[13.5px] text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground">
         <Search className="size-4 shrink-0" strokeWidth={1.9} aria-hidden="true" /><span className="mr-auto">Search</span><span aria-hidden="true" className="text-[11.5px] text-subtle">{apple ? "⌘K" : "Ctrl K"}</span>

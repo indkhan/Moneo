@@ -29,7 +29,6 @@ import { ScenarioChanges, ScenarioTabs } from "./what-if";
 export const metadata = { title: "Forecast" };
 
 type Plan = Awaited<ReturnType<typeof evaluatePlanForWorkspace>>;
-type Workspace = Awaited<ReturnType<typeof requireWorkspace>>;
 function fromUsableAccounts(plan: Plan): Plan {
   const { input, excluded } = usableForecastInput(plan.input);
   return excluded.length ? { ...plan, input, forecast: forecastDaily(input), available: availableToSpend(input), liquidity: accountLiquidity(input) } : plan;

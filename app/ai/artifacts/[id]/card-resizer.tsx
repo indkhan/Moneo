@@ -10,7 +10,7 @@ import { cellPixels, GRID_GAP, GRID_ROW, PREVIEW_COLUMN, spanPixels } from "@/li
 import { resizeCardVersion } from "../actions";
 
 const PHONE_COLUMNS = 4;
-const PHONE_BELOW = 640;
+const PHONE_BELOW = 480;
 const same = (a: Cells, b: Cells) => a.w === b.w && a.h === b.h;
 const clamp = (value: number, least: number, most: number) => Math.max(least, Math.min(most, value));
 const STEPS: Partial<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
