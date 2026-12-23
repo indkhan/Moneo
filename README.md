@@ -199,6 +199,7 @@ Use `npm run dev` instead of build and start. See [AGENTS.md](AGENTS.md) for how
 
 | Command | Purpose |
 | --- | --- |
+| `npm run check` | Lint, types, dead code, guides and unit tests, side by side |
 | `npm test` | Unit tests |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |

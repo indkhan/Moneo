@@ -17,16 +17,16 @@ This applies to the product as well. When the assistant in the app gets a reques
    - **A type.** Make the wrong code fail to compile: a required parameter instead of a default, a narrowed or branded type, a function that only accepts the safe input.
    - **A lint rule** in `eslint.config.mjs`, when wrong code still compiles. `moneo/import-boundaries` covers "this may not import that"; `no-restricted-syntax` with an AST selector covers "this call or shape is not allowed"; `no-restricted-properties` covers one member. Add a rule to the `moneo` plugin only when a selector cannot express it.
    - **A test**, when the rule is about behaviour. Follow AGENTS.md Tests.
-   - **Prose in AGENTS.md**, last, only for judgment calls. Nothing fails when an agent skips it.
+   - **Prose**, last, only for judgment calls, in the `AGENTS.md` of the area it is about. Nothing fails when an agent skips it.
 
    In your reply, say which level you picked and why the one above it did not work.
-3. **Write the error for an agent.** It says what is wrong, why, and the file, type or function to use instead, and it names the AGENTS.md section. "Don't do X" alone gets an `eslint-disable`.
+3. **Write the error for an agent.** It says what is wrong, why, and the file, type or function to use instead, so it needs no second document. "Don't do X" alone gets an `eslint-disable`.
 4. **Fix every existing violation in the same change.** A rule with a pile of disables teaches that disabling is normal. If there are too many, scope the rule to the folders that are already clean, or make it fail only when a change adds more, and open an issue for the rest.
 5. **Prove the check fails on the real mistake.** Reproduce the original mistake (the old line, the old import) and watch the check reject it; then confirm the fixed code passes.
-   `printf '%s\n' 'import { a } from "@/app/page"; export const b = a;' | npx eslint --stdin --stdin-filename lib/sample.ts`
+   `printf '%s\n' 'import { a } from "@/app/page"; export const b = a;' | npx eslint --stdin --stdin-filename lib/utils.ts` (name a file that exists: typed rules need it in the project)
    Two config blocks that match one file replace each other's options for the same rule, so try a file from every folder the rule should cover.
-6. **Update the rule table** in AGENTS.md ("Rules and what enforces them"): add the rule with its check. If the rule was there as a sentence, replace the sentence with the table row. Remove a row once the mistake can no longer be written at all.
-7. Run `npm run lint`, `npm run typecheck` and `npm test`.
+6. **Delete the prose.** If the rule was a sentence in an `AGENTS.md`, remove it: the check now says it. Do not list checks in a guide.
+7. Run `npm run check`.
 
 ## Do not
 

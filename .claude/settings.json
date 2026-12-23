@@ -1,4 +1,26 @@
 {
+  "permissions": {
+    "deny": [
+      "Bash(docker compose down -v*)",
+      "Bash(docker compose down --volumes*)",
+      "Bash(docker compose -p moneo down*)",
+      "Bash(docker volume rm moneo_*)",
+      "Bash(taskkill /IM *)",
+      "Bash(taskkill /F /IM *)",
+      "Bash(pkill *)",
+      "Bash(killall *)",
+      "PowerShell(docker compose down -v*)",
+      "PowerShell(docker compose down --volumes*)",
+      "PowerShell(docker compose -p moneo down*)",
+      "PowerShell(docker volume rm moneo_*)",
+      "PowerShell(taskkill /IM *)",
+      "PowerShell(taskkill /F /IM *)",
+      "PowerShell(pkill *)",
+      "PowerShell(killall *)",
+      "PowerShell(Stop-Process -Name *)",
+      "Edit(./.env)"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
