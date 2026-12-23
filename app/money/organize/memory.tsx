@@ -5,6 +5,7 @@ import { CategoryTile } from "@/components/ui/category";
 import { Drawer } from "@/components/ui/drawer";
 import { iconButton } from "@/components/ui/inspector";
 import { Empty, Section, listRow } from "@/components/ui/page";
+import { MEANING_LABELS, type Meaning } from "@/lib/organize/meaning";
 import type { MemoryEntry } from "@/lib/organize/surfaces";
 import { editMemorySafely, removeMemorySafely } from "./actions";
 import { Action, Pick } from "./parts";
@@ -21,7 +22,7 @@ export function Memory({ entries, categories, merchants, aiCategories, aiMerchan
     {entries.length === 0 ? <Empty>Tell Moneo what a payee is and it remembers it here.</Empty>
       : <ul aria-label="Remembered payees">{entries.map(entry => {
         const category = name(entry.categoryId, categories), merchant = name(entry.merchantId, merchants);
-        const summary = [category, merchant === entry.identityName ? null : merchant, entry.purpose].filter(Boolean).join(" · ");
+        const summary = [category, merchant === entry.identityName ? null : merchant, entry.incoming && `Money in: ${MEANING_LABELS[entry.incoming as Meaning].toLowerCase()}`, entry.purpose].filter(Boolean).join(" · ");
         return <li key={entry.id}><section aria-label={`Memory for ${entry.identityName}`} className={`group ${listRow} py-2`}>
           <CategoryTile name={category} />
           <div className="min-w-0 flex-1" title={entry.examples.join("\n")}>

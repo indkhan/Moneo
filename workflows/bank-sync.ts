@@ -174,10 +174,10 @@ async function stageBankImports(connectionId: string, workspaceId: string, lease
         }
       }
       staged.failed++;
-      const limited = error instanceof EnableBankingError && error.rateLimited;
-      const nextAllowed = now + ((error instanceof EnableBankingError ? error.retryAfter : undefined) ?? (limited ? 3600 : 900)) * 1000;
+      const limited = error instanceof EnableBankingError && error.rateLimited, asksToWait = error instanceof EnableBankingError ? error.retryAfter : undefined;
+      const nextAllowed = now + (asksToWait ?? (limited ? 3600 : 0)) * 1000;
       const reason = limited ? "The bank rate limit was reached; Moneo retries by itself." : String(error instanceof Error ? error.message : error);
-      await saveAccount({ next_allowed_at: new Date(nextAllowed).toISOString(), last_error: reason.slice(0, 1000) });
+      await saveAccount({ next_allowed_at: nextAllowed > now ? new Date(nextAllowed).toISOString() : null, last_error: reason.slice(0, 1000) });
       if (!account.last_booked_on && transient(error))
         staged.retryAt = new Date(Math.max(nextAllowed, now + FIRST_SYNC_RETRY_MS, staged.retryAt ? Date.parse(staged.retryAt) : 0)).toISOString();
     }
@@ -197,7 +197,7 @@ async function stageImport(db: ReturnType<typeof serviceDb>, workspaceId: string
   const upload = await db.storage.from("imports").upload(storagePath, bytes, { contentType: "text/csv", upsert: false });
   if (upload.error && !/already exists|duplicate/i.test(upload.error.message)) throw new Error(upload.error.message);
   const inserted = await db.from("imports").insert({ workspace_id: workspaceId, filename: `${account.accountName} bank sync ${today}.csv`, storage_path: storagePath,
-    file_hash: hash, status: "queued", mapping: statement.mapping, route_accounts: { [`[${JSON.stringify(account.accountName)}, ${JSON.stringify(account.currencyCode)}]`]: account.accountId }, total_rows: statement.rowCount }).select("id").single();
+    file_hash: hash, origin: "bank", status: "queued", mapping: statement.mapping, route_accounts: { [`[${JSON.stringify(account.accountName)}, ${JSON.stringify(account.currencyCode)}]`]: account.accountId }, total_rows: statement.rowCount }).select("id").single();
   let importId = inserted.data?.id as string | undefined;
   if (inserted.error) {
     if (inserted.error.code !== "23505") throw new Error(inserted.error.message);

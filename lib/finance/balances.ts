@@ -129,6 +129,13 @@ export function resolveBalances<T extends BalanceAccount>(accounts: T[], snapsho
   }, ledger.map(row => ({ ...row, kind: row.kind ?? "ordinary" })), sourceMetadata?.imports, sourceMetadata?.sources) }));
 }
 
+export function shownBalance(balance: ReturnType<typeof resolveBalances>[number]["balance"]) {
+  if (balance.status === "current") return { amount: balance.amount_minor, label: balance.unconfirmed_rows ? "Unconfirmed" : "Current" };
+  if (balance.status === "stale") return { amount: balance.estimated_amount_minor, label: "Estimated" };
+  if (balance.status === "ambiguous") return { amount: balance.snapshot_amount_minor, label: "Check the balance" };
+  return { amount: null, label: "No balance" };
+}
+
 export function balanceWindows(accounts: Pick<BalanceAccount, "id">[], snapshots: BalanceSnapshot[], asOf: string) {
   return accounts.flatMap(({ id }) => {
     const [latest] = snapshots.filter(item => item.account_id === id && !item.undone_at && Date.parse(item.as_of) <= Date.parse(asOf)).sort(latestSnapshotFirst);

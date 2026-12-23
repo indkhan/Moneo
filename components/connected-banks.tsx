@@ -23,7 +23,6 @@ type Connection = {
   sync: { running: boolean; imports: SyncImport[] };
 };
 const RESULTS: Record<string, string> = {
-  connected: "Bank connected.",
   error: "The bank didn’t connect. Try again.",
   invalid: "That sign-in expired. Try again.",
 };
@@ -139,18 +138,6 @@ export function ConnectedArea({ initial, feeds, scalable, result, openedAt, loca
   const [requested, setRequested] = useState<Record<string, number>>({});
 
   const load = useCallback(() => fetchConnections().then(setData, () => setError("Your banks could not be loaded.")), []);
-  useEffect(() => {
-    if (result !== "connected") return;
-    let live = true;
-    fetchConnections().then(loaded => {
-      const newest = loaded.connections[0];
-      if (!live) return;
-      setData(loaded);
-      if (newest) setRequested({ [newest.id]: Date.now() });
-    }, () => { if (live) setError("Your banks could not be loaded."); });
-    return () => { live = false; };
-  }, [result]);
-
   const [now, setNow] = useState(() => Date.parse(openedAt));
   const running = (connection: Connection) => {
     const asked = requested[connection.id];
@@ -203,6 +190,7 @@ export function ConnectedArea({ initial, feeds, scalable, result, openedAt, loca
             <dl className="divide-y divide-border text-sm">{[["Last sync", connection.last_synced_at ? dateTime(connection.last_synced_at) : "Never"], ...(connection.next_sync_at && status.tone !== "bad" ? [["Next sync", dateTime(connection.next_sync_at)]] : []), ...(connection.valid_until ? [["Signed in until", date(connection.valid_until)]] : []), ["Country", countryName(connection.aspsp_country, locale)]].map(([label, value]) =>
               <div key={label} className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl>
             {summary && <p className="mt-4 text-sm text-muted-foreground">{summary.text}{summary.href && <> <Link href={summary.href} className="text-foreground underline underline-offset-2">Rows</Link></>}</p>}
+            <Link href={`/money/arrivals/bank/${connection.id}`} className={`${ghostButton} -ml-3 mt-2`}>What came in</Link>
             {connection.last_error && <p className="mt-4 break-words rounded-lg bg-muted px-3 py-2 text-[13px] text-muted-foreground">{connection.last_error}</p>}
             <div className="mt-6 grid justify-items-start gap-3">{signIn}<ConfirmButton label="Disconnect" confirm={`Disconnect ${connection.aspsp_name}`} note="Transactions stay." disabled={!!busy}
               onConfirm={() => void act(`delete:${connection.id}`, () => fetch(`/api/bank/connections/${connection.id}`, { method: "DELETE" }), `${connection.aspsp_name} disconnected.`)} /></div>

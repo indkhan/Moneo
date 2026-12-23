@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { nameList } from "../shared-expenses/name-list";
 import { Avatar } from "../shared-expenses/people-ui";
 import { setTransactionCategory } from "./actions";
-import { kindLabel, statusLabel } from "./labels";
+import { counts, kindLabel, kindOf, statusLabel } from "./labels";
 import { useWindowEvent } from "@/lib/use-window-event";
 
 const BulkBar = dynamic(() => import("./bulk-bar").then(module => module.BulkBar), {
@@ -21,7 +21,7 @@ const BulkBar = dynamic(() => import("./bulk-bar").then(module => module.BulkBar
 });
 
 export type LedgerRow = {
-  id: string; version: number; posted_on: string; description: string; amount_minor: string; currency_code: string; status: string; kind: string; note: string | null;
+  id: string; version: number; posted_on: string; description: string; amount_minor: string; currency_code: string; status: string; kind: string; meaning: string | null; note: string | null;
   account_id: string; category_id: string | null; merchant_id: string | null; tags: string[] | null; event_name: string | null; review_reasons: string[] | null;
 };
 export type LedgerHeading = { label: string; detail?: string };
@@ -90,7 +90,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
         {rows.map((row, index) => {
           const heading = headings[index], checked = selected.includes(row.id), category = categoryOf(row), merchant = row.merchant_id ? merchantNames[row.merchant_id] : undefined;
           const uncategorized = row.kind === "transfer" ? "Transfer" : "Categorize";
-          const status = [row.kind !== "ordinary" && (row.kind !== "transfer" || category) && kindLabel(row.kind), row.status !== "posted" && statusLabel(row.status)].filter(Boolean).join(" · ");
+          const kind = kindOf(row), status = [kind !== "ordinary" && (kind !== "transfer" || category) && kindLabel(kind), row.status !== "posted" && statusLabel(row.status)].filter(Boolean).join(" · ");
           return <Fragment key={row.id}>
             {heading && <tr><th colSpan={5} scope="rowgroup" className={cn("px-2 pb-1.5 text-left font-normal", index ? "pt-5" : "pt-0")}>
               <span className="flex items-baseline justify-between gap-3 border-b border-border pb-2"><span className="text-[13px] font-medium">{heading.label}</span>{heading.detail && <span className="text-[13px] text-muted-foreground">{heading.detail}</span>}</span>
@@ -119,7 +119,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
                 className={cn("-ml-2 hidden h-8 max-w-full items-center gap-1 rounded-lg px-2 text-[13px] hover:bg-foreground/[0.07]", showsCategory && "@2xl:inline-flex", category ? "text-muted-foreground hover:text-foreground" : "text-subtle hover:text-foreground")}>
                 <span className="truncate">{category || uncategorized}</span><ChevronDown className="size-3.5 shrink-0 opacity-0 group-hover/row:opacity-60" aria-hidden="true" /></CategoryPicker></td>
               <td className="overflow-hidden"><span className={cn("hidden truncate text-[13px] text-muted-foreground", showsAccount && "@4xl:block")}>{accountNames[row.account_id] ?? "Unknown"}</span></td>
-              <td className="rounded-r-lg pr-2 text-right font-medium"><Amount minor={row.amount_minor} currency={row.currency_code} locale={locale} className={row.kind === "transfer" ? "text-muted-foreground" : undefined} /></td>
+              <td className="rounded-r-lg pr-2 text-right font-medium"><Amount minor={row.amount_minor} currency={row.currency_code} locale={locale} className={counts(row) ? undefined : "text-muted-foreground"} /></td>
             </tr>
           </Fragment>;
         })}

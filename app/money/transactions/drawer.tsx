@@ -8,13 +8,14 @@ import { SafeForm } from "@/components/safe-form";
 import { MessageCircleQuestion } from "lucide-react";
 import { CategoryTile } from "@/components/ui/category";
 import { iconButton, Inspector } from "@/components/ui/inspector";
+import { MeaningChoice } from "./meaning-choice";
 import { QuickEdit } from "./quick-edit";
 import { SplitEditor } from "./split-editor";
 import { AskAbout } from "@/components/ask-about";
 import { VerifiedLinkEditor, type LinkPosting } from "./verified-link-editor";
 import { PendingHoldPanel } from "./pending-hold-panel";
 import { similarRows } from "./similar";
-import { describeChanges, kindLabel, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
+import { describeChanges, kindLabel, kindOf, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
 import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { PaybackReview } from "../shared-expenses/payback-review";
 import { loadPaybackRates } from "../shared-expenses/payback-rates";
@@ -39,7 +40,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   const money = (amount: string | bigint, currency: string) => formatMoney(amount, currency, workspace.locale);
   const ws = workspace.id;
   const [selectedResult, sources, manualSource, splitSet, history, inboundRefunds, inboundTransfer, receipt] = await Promise.all([
-    supabase.from("transactions").select("*, amount_minor::text").eq("workspace_id", ws).eq("id", id).maybeSingle(),
+    supabase.from("transactions").select("*, amount_minor::text, organize_identities(display_name)").eq("workspace_id", ws).eq("id", id).maybeSingle(),
     supabase.from("transaction_sources").select("source_transactions(original_row, fee_evidence, import_id, row_number)").eq("transaction_id", id),
     supabase.from("manual_transaction_entries").select("id, version, undone_at, original_record, created_at").eq("workspace_id", ws).eq("transaction_id", id).maybeSingle(),
     supabase.from("transaction_split_sets").select("id").eq("workspace_id", ws).eq("transaction_id", id).is("undone_at", null).maybeSingle(),
@@ -101,6 +102,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   const hidden = (name: string, value: string | number) => <input type="hidden" name={name} value={value} />;
   const categoryName = selected.category_id ? categoryNames[selected.category_id] ?? "" : "";
   const latestUndoable = history.data?.findIndex(item => !item.undone) ?? -1;
+  const lastEdit = history.data?.[latestUndoable], meaningEdit = lastEdit && (lastEdit.after as { operation?: string }).operation === "meaning" ? lastEdit.id : null;
   const ownAccountTransfer = selected.kind === "transfer" && !selected.transfer_id
     ? history.data?.find(item => !item.undone && (item.after as { operation?: string }).operation === "own_account_transfer") : undefined;
   const originals = (sources.data ?? []).flatMap(source => [source.source_transactions].flat().filter(Boolean)) as { import_id: string; row_number: number }[];
@@ -117,11 +119,11 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
     <div className="space-y-6">
       <header>
         <CategoryTile name={categoryName || null} className="size-11 rounded-xl [&_svg]:size-5" />
-        <p className={`display-figure mt-4 text-[34px] ${amount > 0n && selected.kind !== "transfer" ? "text-success" : ""}`}>{money(amount, selected.currency_code)}</p>
+        <p className={`display-figure mt-4 text-[34px] ${amount > 0n && !["transfer", "neither", "unsure"].includes(kindOf(selected)) ? "text-success" : ""}`}>{money(amount, selected.currency_code)}</p>
         {inBase !== null && <p className="mt-0.5 text-sm text-muted-foreground">≈ {money(inBase, workspace.display_currency)}</p>}
         <h2 className="mt-1.5 text-[17px] font-semibold tracking-[-0.015em]">{merchantName ?? selected.description}</h2>
         {merchantName && merchantName.toLowerCase() !== selected.description.toLowerCase() && <p className="mt-0.5 break-words text-sm text-muted-foreground">{selected.description}</p>}
-        <p className="mt-2 text-sm text-muted-foreground">{[date(selected.posted_on), accountNames[selected.account_id] ?? "Unknown account", selected.status !== "posted" && statusLabel(selected.status), selected.kind !== "ordinary" && kindLabel(selected.kind)].filter(Boolean).join(" · ")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{[date(selected.posted_on), accountNames[selected.account_id] ?? "Unknown account", selected.status !== "posted" && statusLabel(selected.status), kindOf(selected) !== "ordinary" && kindLabel(kindOf(selected))].filter(Boolean).join(" · ")}</p>
         {(selected.tags?.length || selected.event_name) ? <p className="mt-2 flex flex-wrap gap-1.5">{[...(selected.tags ?? []).map(tag => `#${tag}`), ...(selected.event_name ? [selected.event_name] : [])].map(item => <span key={item} className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">{item}</span>)}</p> : null}
       </header>
 
@@ -134,6 +136,9 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
         <p>Check: {selected.review_reasons.map(reviewReasonLabel).join("; ")}.</p>
         {originals.map(original => <Link key={`${original.import_id}-${original.row_number}`} href={`/import/${original.import_id}/review`} className="mr-3 underline">Open row {original.row_number}</Link>)}
       </div> : null}
+
+      {selected.kind === "ordinary" && selected.status === "posted" && amount !== 0n && !selected.review_reasons?.length && <MeaningChoice key={meaningEdit} id={selected.id} meaning={selected.meaning} incoming={amount > 0n}
+        payee={selected.identity_id ? { id: selected.identity_id, name: merchantName ?? selected.organize_identities?.display_name ?? selected.description } : null} {...(meaningEdit ? { before: { kind: "payment", event: meaningEdit, transaction: selected.id, version: selected.version } } : {})} />}
 
       <section aria-label="Quick edit"><QuickEdit key={`${selected.id}:${selected.version}`} id={selected.id} version={selected.version} query={query} requestId={crypto.randomUUID()} category={categoryName} note={selected.note ?? ""} merchantId={selected.merchant_id ?? ""} categories={categories} merchants={merchants} categoryLocked={!!splitSet.data} /></section>
 

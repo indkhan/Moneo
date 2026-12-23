@@ -373,7 +373,7 @@ export async function linkOwnTransfers(db: Db, workspaceId: string, context: Tra
     count(error);
     handled.add(id);
   }
-  await closeAnswered(db, workspaceId, new Set(open().map(row => row.id)));
+  await closeAnswered(db, workspaceId, new Set(rows.filter(row => !handled.has(row.id)).map(row => row.id)));
   const unproven = uncertainPairs(open());
   for (const pair of unproven) { handled.add(pair.outId); handled.add(pair.inId); }
   const suggested = await proposeOwnTransfers(db, workspaceId, open(), candidates.concat(transfers.filter(row => row.transferId), rows), own, unproven, id => accounts.find(account => account.id === id)?.name ?? "another account", context.locale);

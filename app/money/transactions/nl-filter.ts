@@ -83,7 +83,8 @@ export function compileFilterQuery(input: string, options: { today: string; curr
 
   take(/\bpending\b/, () => { params.status = "pending"; return "Pending"; });
   take(/\btransfers?\b/, () => { params.kind = "transfer"; return "Transfers"; });
-  take(/\brefunds?\b/, () => { params.kind = "refund"; return "Refunds"; });
+  take(/\brefunds?\b|\bmoney back\b/, () => { params.kind = "refund"; return "Money back"; });
+  take(/\bnot sure\b|\bunsure\b/, () => { params.kind = "unsure"; return "Not sure"; });
   take(/\buncategori[sz]ed\b/, () => { params.category = "none"; return "Uncategorized"; });
   take(/\bunknown merchants?\b/, () => { params.merchant = "none"; return "Unknown merchant"; });
   take(/#([\p{L}\p{N}_-]{1,40})/u, match => { params.tag = match[1]; return `Tag ${match[1]}`; });

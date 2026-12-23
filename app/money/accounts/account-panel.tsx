@@ -7,12 +7,12 @@ import { Inspector } from "@/components/ui/inspector";
 import { quietAction } from "@/components/ui/page";
 import { displayFormat } from "@/lib/display-format";
 import { closingTargets } from "@/lib/finance/account-closing";
-import { balanceReviewRows, type BalanceSnapshot, type loadBalanceEvidence, type resolveBalances } from "@/lib/finance/balances";
+import { balanceReviewRows, shownBalance, type BalanceSnapshot, type loadBalanceEvidence, type resolveBalances } from "@/lib/finance/balances";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatInputAmount } from "@/lib/finance/format";
 import { AccountForm, BalanceForm, RenameSuggestion } from "./account-form";
 import { undoBalanceSafely } from "./actions";
-import { balanceTrend, shownBalance } from "./history";
+import { balanceTrend } from "./history";
 import { suggestAccountName, typeLabel } from "./naming";
 
 export type Resolved = ReturnType<typeof resolveBalances>[number];

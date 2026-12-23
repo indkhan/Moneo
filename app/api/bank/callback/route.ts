@@ -13,7 +13,7 @@ import { logError } from "@/lib/log";
 const querySchema = z.object({ state: z.string().uuid(), code: z.string().min(1).max(2000).optional(), error: z.string().max(200).optional() });
 
 export async function GET(request: Request) {
-  const back = (result: string) => connectionReturn(request.url, `/money/accounts?bank=${result}#connected`);
+  const back = (result: "invalid" | "error") => connectionReturn(request.url, `/money/accounts?bank=${result}#connected`);
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try { context = await requireWorkspace(); } catch { return NextResponse.redirect(new URL("/setup", request.url), 303); }
   const query = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     await db.from("bank_connections").update({ status: "revoked", session_id_encrypted: null }).eq("workspace_id", workspaceId)
       .eq("aspsp_name", pending.data.aspsp_name).in("status", ["active", "expired", "error"]).neq("id", connectionId);
     await startBankSync(connectionId, workspaceId, psu);
-    return back("connected");
+    return connectionReturn(request.url, `/money/arrivals/bank/${connectionId}`);
   } catch (error) {
     logError("sync", "bank_session_failed", "bank session failed", error instanceof EnableBankingError ? error.message : error instanceof Error ? error.name : "unknown error");
     return fail(enableBankingErrorMessage(error, "The bank session could not be created"));

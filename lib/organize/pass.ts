@@ -2,7 +2,7 @@ import { NoObjectGeneratedError, NoOutputGeneratedError, Output, generateText, s
 import { aiConfigured } from "@/lib/ai/configured";
 import { modelForSettings } from "@/lib/ai/provider";
 import { syncRecurringProposals } from "@/lib/ai/recurring-proposals";
-import type { Db } from "@/lib/database";
+import { checked, type Db } from "@/lib/database";
 import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import type { Finding } from "@/lib/finance/finding";
 import { formatMoney } from "@/lib/finance/format";
@@ -28,9 +28,6 @@ type Guess = { category?: string | null; meaning?: string | null };
 export type Guesses = Record<string, Guess>;
 
 const MOST_CALLS = 200, MOST_NEW_CATEGORIES = 8, LABELS_AT_ONCE = 200;
-type Answer = { data: unknown; error: { message: string } | null };
-type Data<R> = Extract<R, { error: null }> extends { data: infer D } ? D : never;
-const checked = <R extends Answer>(result: R): Data<R> => { if (result.error) throw new Error(result.error.message); return result.data as Data<R>; };
 const withoutAModel = () => null;
 
 async function open(runId: string, workspaceId: string): Promise<Pass | null> {

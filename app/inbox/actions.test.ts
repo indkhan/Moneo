@@ -21,7 +21,7 @@ const group = { rows: [row], categoryId: "00000000-0000-4000-8000-000000000002",
 beforeEach(() => {
   fixture.existingCategory = null;
   fixture.upsert.mockReset();
-  fixture.rpc.mockReset().mockResolvedValue({ data: { id: "review" }, error: null });
+  fixture.rpc.mockReset().mockResolvedValue({ data: { id: "review", batchId: "00000000-0000-4000-8000-00000000000b" }, error: null });
   fixture.suggestions.mockReset().mockResolvedValue({ proposals: [{ transactionId: row.id, version: 1, descriptionKey: "coffee shop", evidence: [] }] });
 });
 

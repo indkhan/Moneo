@@ -117,7 +117,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
   const commands: Command[] = [
     { id: "add-transaction", label: "Add a transaction", group: "Actions", keywords: "new expense income manual", run: () => router.push("/money/transactions?add=1#add-transaction") },
     { id: "import", label: "Import a statement", group: "Actions", keywords: "upload csv xlsx file", run: () => router.push("/import") },
-    { id: "add-account", label: "Add an account", group: "Actions", keywords: "new bank wallet cash", run: () => router.push("/money/accounts") },
+    { id: "add-account", label: "Add an account", group: "Actions", keywords: "new bank wallet cash", run: () => router.push("/money/accounts#add-account") },
     { id: "set-limit", label: "Set a spending limit", group: "Actions", keywords: "budget plan", run: () => router.push("/plan/spending") },
     { id: "new-chat", label: "New chat", group: "Actions", keywords: "ask ai conversation assistant", run: () => router.push("/ai?conversation=new") },
     { id: "call", label: "Call Moneo", group: "Actions", keywords: "voice talk microphone", run: () => router.push("/ai?conversation=new&call=1") },

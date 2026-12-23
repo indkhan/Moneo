@@ -1,3 +1,4 @@
+import { absMinor } from "@/lib/finance/minor";
 import { organizationDescriptionKey, organizationDisplayName } from "@/lib/import/organization";
 
 export type UncategorizedGroup = { key: string; label: string; count: number; rows: { id: string; version: number }[]; suggested: string | null;
@@ -16,7 +17,8 @@ export function groupUncategorized(rows: UncategorizedRow[], picked: Map<string,
     group.suggested ??= picked.get(row.id) ?? null;
     groups.set(key, group);
   }
-  const all = [...groups.values()].sort((a, b) => b.count - a.count);
+  const money = new Map([...Map.groupBy(rows, row => organizationDescriptionKey(row.description) || row.description)].map(([key, items]) => [key, items.reduce((sum, row) => sum + absMinor(BigInt(row.amount_minor)), 0n)]));
+  const all = [...groups.values()].sort((a, b) => Number((money.get(b.key) ?? 0n) - (money.get(a.key) ?? 0n)) || b.count - a.count);
   const named = Map.groupBy(all, group => group.label);
   for (const group of all) if (named.get(group.label)!.length > 1) group.label = organizationDisplayName(group.key);
   return all;

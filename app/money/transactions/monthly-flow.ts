@@ -1,7 +1,7 @@
 import type { RateBook } from "@/lib/finance/fx";
 import { dayTime } from "@/lib/finance/calendar";
 
-type FlowRow = { posted_on: string; amount_minor: string; currency_code: string };
+type FlowRow = { posted_on: string; amount_minor: string; currency_code: string; kind: string };
 type Sums = { in: bigint; out: bigint };
 const MONTHS = 12;
 
@@ -15,7 +15,7 @@ const lastDay = (month: string) => {
   date.setUTCMonth(date.getUTCMonth() + 1, 0);
   return date.toISOString().slice(0, 10);
 };
-const add = (sums: Sums, minor: bigint) => { if (minor > 0n) sums.in += minor; else sums.out -= minor; };
+const add = (sums: Sums, minor: bigint, kind: string) => { if (minor > 0n && kind !== "refund") sums.in += minor; else sums.out -= minor; };
 const shown = (sums: Sums) => ({ in: sums.in.toString(), out: sums.out.toString() });
 
 export function monthlyFlow(rows: FlowRow[], { today, from, to, book }: { today: string; from?: string; to?: string; book: RateBook }) {
@@ -27,9 +27,9 @@ export function monthlyFlow(rows: FlowRow[], { today, from, to, book }: { today:
   const months = new Map(keys.map(key => [key, { in: 0n, out: 0n }])), totals: Sums = { in: 0n, out: 0n }, missing = new Set<string>();
   for (const row of rows) {
     const minor = book.total([[row.currency_code, BigInt(row.amount_minor)]], row.posted_on, missing), month = months.get(row.posted_on.slice(0, 7));
-    if (month) add(month, minor);
+    if (month) add(month, minor, row.kind);
     if ((first && row.posted_on < first) || (final && row.posted_on > final)) continue;
-    add(totals, minor);
+    add(totals, minor, row.kind);
   }
   const month = from?.slice(0, 7);
   return {

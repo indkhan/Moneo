@@ -957,14 +957,14 @@ isOneToOne: false
                   ]
                 },"imports": {
                   Row: {
-                    "attention_dismissed_at": string | null,"classification_review_rows": number,"created_at": string,"error": string | null,"file_hash": string,"filename": string,"id": string,"mapping": Json | null,"matched_rows": number,"new_rows": number,"rejected_rows": number,"review_rows": number,"route_accounts": NonNullable<Json>,"run_version": number,"source_id": string | null,"status": string,"storage_path": string,"total_rows": number,"undone_at": string | null,"undone_by": string | null,"workspace_id": string
+                    "attention_dismissed_at": string | null,"classification_review_rows": number,"created_at": string,"error": string | null,"file_hash": string,"filename": string,"id": string,"mapping": Json | null,"matched_rows": number,"new_rows": number,"origin": string,"rejected_rows": number,"review_rows": number,"route_accounts": NonNullable<Json>,"run_version": number,"source_id": string | null,"status": string,"storage_path": string,"total_rows": number,"undone_at": string | null,"undone_by": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attention_dismissed_at"?: string | null,"classification_review_rows"?: number,"created_at"?: string,"error"?: string | null,"file_hash": string,"filename": string,"id"?: string,"mapping"?: Json | null,"matched_rows"?: number,"new_rows"?: number,"rejected_rows"?: number,"review_rows"?: number,"route_accounts"?: NonNullable<Json>,"run_version"?: number,"source_id"?: string | null,"status"?: string,"storage_path": string,"total_rows"?: number,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id": string
+                    "attention_dismissed_at"?: string | null,"classification_review_rows"?: number,"created_at"?: string,"error"?: string | null,"file_hash": string,"filename": string,"id"?: string,"mapping"?: Json | null,"matched_rows"?: number,"new_rows"?: number,"origin"?: string,"rejected_rows"?: number,"review_rows"?: number,"route_accounts"?: NonNullable<Json>,"run_version"?: number,"source_id"?: string | null,"status"?: string,"storage_path": string,"total_rows"?: number,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "attention_dismissed_at"?: string | null,"classification_review_rows"?: number,"created_at"?: string,"error"?: string | null,"file_hash"?: string,"filename"?: string,"id"?: string,"mapping"?: Json | null,"matched_rows"?: number,"new_rows"?: number,"rejected_rows"?: number,"review_rows"?: number,"route_accounts"?: NonNullable<Json>,"run_version"?: number,"source_id"?: string | null,"status"?: string,"storage_path"?: string,"total_rows"?: number,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id"?: string
+                    "attention_dismissed_at"?: string | null,"classification_review_rows"?: number,"created_at"?: string,"error"?: string | null,"file_hash"?: string,"filename"?: string,"id"?: string,"mapping"?: Json | null,"matched_rows"?: number,"new_rows"?: number,"origin"?: string,"rejected_rows"?: number,"review_rows"?: number,"route_accounts"?: NonNullable<Json>,"run_version"?: number,"source_id"?: string | null,"status"?: string,"storage_path"?: string,"total_rows"?: number,"undone_at"?: string | null,"undone_by"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -1643,9 +1643,9 @@ isOneToOne: false
                   ]
                 },"recurring_series": {
                   Row: {
-                    "account_id": string,"amount_max_minor": number,"amount_min_minor": number,"assumption_id": string | null,"assumption_restore": Json | null,"cadence": string,"confidence": number | null,"created_at": string,"currency_code": string,"evidence_baseline": Json | null,"evidence_invalidated": boolean,"id": string,"invalidated_assumption_version": number | null,"label": string,"merchant_identity": string | null,"normalized_label": string,"occurrences": number,"run_anchor_id": string | null,"status": string,"workspace_id": string
+                    "account_id": string,"amount_max_minor": number,"amount_min_minor": number,"assumption_id": string | null,"assumption_restore": Json | null,"cadence": string,"confidence": number | null,"created_at": string,"currency_code": string,"evidence_baseline": Json | null,"evidence_invalidated": boolean,"id": string,"invalidated_assumption_version": number | null,"label": string,"merchant_identity": string | null,"normalized_label": string,"occurrences": number,"run_anchor_id": string | null,"status": string,"workspace_id": string,"automatic_series": boolean | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "automatic_series"
                   Insert: {
                     "account_id": string,"amount_max_minor": number,"amount_min_minor": number,"assumption_id"?: string | null,"assumption_restore"?: Json | null,"cadence": string,"confidence"?: number | null,"created_at"?: string,"currency_code": string,"evidence_baseline"?: Json | null,"evidence_invalidated"?: boolean,"id"?: string,"invalidated_assumption_version"?: number | null,"label": string,"merchant_identity"?: string | null,"normalized_label": string,"occurrences": number,"run_anchor_id"?: string | null,"status"?: string,"workspace_id": string
                   }
@@ -2726,7 +2726,7 @@ isOneToOne: false
                   ]
                 },"transaction_category_ledger": {
                   Row: {
-                    "account_id": string,"amount_minor": number,"category_id": string | null,"created_at": string,"currency_code": string,"description": string,"event_name": string | null,"id": string,"kind": string,"merchant_id": string | null,"note": string | null,"posted_at": string | null,"posted_on": string,"refund_of_id": string | null,"review_reasons": (string)[],"source_category_id": string | null,"status": string,"tags": (string)[],"transfer_id": string | null,"version": number,"workspace_id": string
+                    "account_id": string,"amount_minor": number,"category_id": string | null,"created_at": string,"currency_code": string,"description": string,"event_name": string | null,"id": string,"kind": string,"meaning": string | null,"merchant_id": string | null,"note": string | null,"posted_at": string | null,"posted_on": string,"refund_of_id": string | null,"review_reasons": (string)[],"source_category_id": string | null,"status": string,"tags": (string)[],"transfer_id": string | null,"version": number,"workspace_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -2818,6 +2818,12 @@ isOneToOne: false
                            },
 "apply_organization_review":
 { Args: { "p_review_id": string,"p_save_rule": boolean }; Returns: Json
+                           },
+"arrival_counts":
+{ Args: { "p_accounts": (string)[],"p_today": string }; Returns: Json
+                           },
+"automatic_series":
+{ Args: { "s": Omit<Database["public"]['Tables']["recurring_series"]['Row'], Database["public"]['Tables']["recurring_series"]['ComputedFields']> }; Returns: boolean
                            },
 "automatically_linked":
 { Args: { "p_transaction_id": string }; Returns: boolean
@@ -3132,6 +3138,7 @@ isOneToOne: false
 "mapping": Json | null,
 "matched_rows": number,
 "new_rows": number,
+"origin": string,
 "rejected_rows": number,
 "review_rows": number,
 "route_accounts": NonNullable<Json>,
@@ -3928,6 +3935,9 @@ isOneToOne: false
                            },
 "unpublish_home_card":
 { Args: { "p_card_id": string,"p_expected_layout_version"?: number }; Returns: number
+                           },
+"unsettle_bank_account":
+{ Args: { "p_asks": string,"p_connection_id": string,"p_matches": number,"p_provider_account_uid": string }; Returns: undefined
                            },
 "wealth_record":
 { Args: { "item": Omit<Database["public"]['Tables']["wealth_items"]['Row'], Database["public"]['Tables']["wealth_items"]['ComputedFields']> }; Returns: Json

@@ -12,10 +12,11 @@ export function MonthBars({ months, totals, currency, locale, note }: { months: 
   const most = Math.max(1, ...months.flatMap(month => [Number(month.inMinor), Number(month.outMinor)]));
   const month = months.find(item => item.key === hovered), any = months.some(item => item.selected);
   const shown = month ? { in: month.inMinor, out: month.outMinor, name: month.name } : totals;
-  const height = (minor: string) => minor === "0" ? 0 : Math.max(2, (Number(minor) / most) * 52);
+  const out = (minor: string) => minor.startsWith("-") ? `+${formatMoney(minor.slice(1), currency, locale)}` : `−${formatMoney(minor, currency, locale)}`;
+  const height = (minor: string) => minor === "0" || minor.startsWith("-") ? 0 : Math.max(2, (Number(minor) / most) * 52);
   return <section aria-label="Money in and out" className="@container">
     <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4"><div><p className="text-[13px] text-muted-foreground">{shown.name}</p>
-      <dl className="mt-1.5 flex gap-8"><div><dt className="sr-only">Out</dt><dd className="display-figure text-2xl">−{formatMoney(shown.out, currency, locale)}</dd></div>
+      <dl className="mt-1.5 flex gap-8"><div><dt className="sr-only">Out</dt><dd className="display-figure text-2xl">{out(shown.out)}</dd></div>
         <div><dt className="sr-only">In</dt><dd className="display-figure text-2xl text-success">+{formatMoney(shown.in, currency, locale)}</dd></div></dl>
       {note && <p className="mt-2 text-[13px] text-muted-foreground">{month ? "\u00a0" : note}</p>}</div>
     <ol className="flex min-w-0 flex-1 basis-full items-end justify-end gap-0.5 @xl:gap-1 @3xl:basis-0" onPointerLeave={() => setHovered(null)}>{months.map(item => <li key={item.key} className="max-w-12 flex-1">

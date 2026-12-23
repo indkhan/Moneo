@@ -13,7 +13,7 @@ import { useBusy } from "@/components/use-busy";
 import { displayFormat } from "@/lib/display-format";
 import type { UncategorizedGroup } from "@/lib/import/uncategorized-groups";
 import { cn } from "@/lib/utils";
-import { categorizeGroups, refreshAfterReview, skipUncategorized, type loadUncategorizedGroups } from "./actions";
+import { categorizeGroups, refreshAfterReview, skipUncategorized, undoCategorized, type loadUncategorizedGroups } from "./actions";
 
 const CALL_GROUPS = 30, MAX_ROWS_PER_GROUP = 1000, FIRST_SHOWN = 8;
 type Loaded = Awaited<ReturnType<typeof loadUncategorizedGroups>>;
@@ -25,6 +25,7 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [done, setDone] = useState<Record<string, "saved" | "skipped">>({});
   const [fresh, setFresh] = useState<Record<string, UncategorizedGroup["rows"]>>({});
+  const [batches, setBatches] = useState<Record<string, string[]>>({});
   const [remember, setRemember] = useState(false);
   const [all, setAll] = useState(false);
   const [error, setError] = useState<string>();
@@ -49,6 +50,7 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
           return { rows, key: group.key, ...(choice && "id" in choice ? { categoryId: choice.id } : { newCategory: choice?.name }) };
         }), remember);
         setCategories(current => [...current, ...result.categories.filter(category => !current.some(known => known.id === category.id))].sort((a, b) => a.name.localeCompare(b.name)));
+        setBatches(current => ({ ...current, ...Object.fromEntries(Object.entries(result.batches).map(([key, made]) => [key, [...current[key] ?? [], ...made]])) }));
         setFresh(current => ({ ...current, ...Object.fromEntries(Object.entries(result.rows).filter(([, rows]) => rows.length)) }));
         for (const item of batch) if (item.last && item.group.key in result.applied) settled.add(item.group.key);
         failed = result.error;
@@ -61,6 +63,14 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
       return next;
     });
     setError(failed);
+    startTransition(refreshAfterReview);
+  });
+  const forget = <T,>(all: Record<string, T>, key: string) => Object.fromEntries(Object.entries(all).filter(([name]) => name !== key));
+  const undo = (key: string, made: string[]) => start(async () => {
+    setError(undefined);
+    const failed = await undoCategorized(made).catch(() => "Could not undo. Try again.");
+    if (failed) { setError(failed); return; }
+    setBatches(current => forget(current, key)); setFresh(current => forget(current, key)); setDone(current => forget(current, key)); setChosen(current => forget(current, key));
     startTransition(refreshAfterReview);
   });
   const skipAll = () => start(async () => {
@@ -95,6 +105,7 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
           <ul className="pb-2">{group.recent.map(row => <li key={row.id}><Link href={`/money/transactions?transaction=${row.id}`} className="flex max-w-sm justify-between gap-4 rounded-md py-1 text-[13px] text-muted-foreground hover:text-foreground"><span>{date(row.date)}</span><span>{money(row.amountMinor, row.currency)}</span></Link></li>)}
             {group.count > group.recent.length && <li className="py-1 text-[13px] text-muted-foreground">+{group.count - group.recent.length} more</li>}</ul></details>
         {state && <span role="status" className="text-[13px] text-muted-foreground max-sm:sr-only">{state === "saved" ? "Saved" : "Skipped"}</span>}
+        {state === "saved" && batches[group.key]?.length ? <button type="button" disabled={pending} aria-label={`Undo: ${group.label}`} onClick={() => undo(group.key, batches[group.key] ?? [])} className={quietAction}>Undo</button> : null}
         <CategoryPicker value={name || null} options={categories} disabled={pending} label={`Category for ${group.label}`} onPick={picked => { if (picked) apply([group], { [group.key]: picked }); }}
           className={cn(outlineButton, "max-w-44 shrink-0 justify-between lg:min-h-8", !name && "text-muted-foreground")}><span className="truncate">{name || "Choose"}</span><ChevronDown className="size-3.5 shrink-0 opacity-60" aria-hidden="true" /></CategoryPicker>
         {!state && <span className="flex w-17 shrink-0 justify-end gap-1">

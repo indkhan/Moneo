@@ -1,5 +1,5 @@
 
-import { DEFAULT_SORT, TRANSACTION_SORTS, normalizeEventName, normalizeTag, parseMinorUnits, type ParsedTransactionParams, type TransactionSort } from "../transactions/filters";
+import { DEFAULT_SORT, TRANSACTION_SORTS, normalizeEventName, normalizeTag, isTransactionKind, parseMinorUnits, type ParsedTransactionParams, type TransactionKind, type TransactionSort } from "../transactions/filters";
 import { isCalendarDate } from "@/lib/finance/calendar";
 
 type SavedViewFilters = {
@@ -8,7 +8,7 @@ type SavedViewFilters = {
   to?: string;
   accountId?: string;
   status?: "posted" | "pending";
-  kind?: "ordinary" | "transfer" | "refund";
+  kind?: TransactionKind;
   direction?: "income" | "outflow";
   categoryId?: string;
   uncategorized?: boolean;
@@ -106,7 +106,7 @@ export function buildSavedFilters(input: SaveInput): SavedViewFilters {
   }
   const kind = emptyToUndefined(input.kind);
   if (kind !== undefined) {
-    if (kind !== "ordinary" && kind !== "transfer" && kind !== "refund") throw new Error("Invalid type");
+    if (!isTransactionKind(kind)) throw new Error("Invalid type");
     filters.kind = kind;
   }
   const direction = emptyToUndefined(input.direction);
@@ -192,7 +192,7 @@ export function parseStoredFilters(raw: unknown): SavedViewFilters {
   if (typeof input.to === "string" && isCalendarDate(input.to)) filters.to = input.to;
   if (typeof input.accountId === "string" && UUID_PATTERN.test(input.accountId)) filters.accountId = input.accountId;
   if (input.status === "posted" || input.status === "pending") filters.status = input.status;
-  if (input.kind === "ordinary" || input.kind === "transfer" || input.kind === "refund") filters.kind = input.kind;
+  if (isTransactionKind(input.kind)) filters.kind = input.kind;
   if (input.direction === "income" || input.direction === "outflow") filters.direction = input.direction;
   if (input.uncategorized === true) {
     filters.uncategorized = true;

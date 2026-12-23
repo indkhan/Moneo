@@ -131,7 +131,7 @@
   },
   "components/connected-banks.tsx": {
     "moneo/no-effect": {
-      "count": 3
+      "count": 2
     }
   },
   "components/currency-select.tsx": {

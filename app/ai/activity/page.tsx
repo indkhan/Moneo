@@ -51,7 +51,7 @@ async function Paybacks({ context: { supabase, workspace } }: { context: Context
 async function Feed({ filter, context: { supabase, workspace } }: { filter: Exclude<Filter, "paybacks">; context: Context }) {
   const wants = (kind: Filter) => filter === "all" || filter === kind, none = Promise.resolve({ data: null, error: null });
   const [imports, jobs, replies, agents] = await Promise.all([
-    wants("imports") ? supabase.from("imports").select("id, filename, status, new_rows, review_rows, classification_review_rows, created_at").eq("workspace_id", workspace.id).neq("status", "undone").order("created_at", { ascending: false }).limit(LIMIT) : none,
+    wants("imports") ? supabase.from("imports").select("id, filename, origin, status, new_rows, review_rows, classification_review_rows, created_at").eq("workspace_id", workspace.id).neq("status", "undone").order("created_at", { ascending: false }).limit(LIMIT) : none,
     wants("analyses") ? supabase.from("background_jobs").select("id, status, updated_at, saved_analyses(title)").eq("workspace_id", workspace.id).eq("kind", "financial_review").order("created_at", { ascending: false }).limit(LIMIT) : none,
     wants("chats") ? supabase.from("chat_requests").select("id, conversation_id, status, usage, updated_at, conversations(title)").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(LIMIT) : none,
     wants("agents") ? supabase.from("mcp_activity").select("id, tool, summary, status, href, undo, created_at, mcp_connections(name)").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(LIMIT) : none,
@@ -60,7 +60,7 @@ async function Feed({ filter, context: { supabase, workspace } }: { filter: Excl
   const chats = (replies.data ?? []).filter((row, index, all) => filter === "chats" || all.findIndex(other => other.conversation_id === row.conversation_id) === index);
   const items: Item[] = [
     ...(imports.data ?? []).map(row => {
-      const check = row.review_rows + (row.classification_review_rows ?? 0), failed = row.status === "failed", sync = SYNC_FILE.test(row.filename);
+      const check = row.review_rows + (row.classification_review_rows ?? 0), failed = row.status === "failed", sync = row.origin === "bank";
       return { key: `import:${row.id}`, icon: sync ? Landmark : FileText, at: row.created_at, title: row.filename.replace(SYNC_FILE, ""), failed, quiet: row.status === "completed" && !row.new_rows && !check,
         detail: failed ? "Failed" : row.status !== "completed" ? "Working" : check ? `${check} to check` : row.new_rows ? `${row.new_rows} new` : "Nothing new",
         href: row.status === "completed" && check ? `/import/${row.id}/review` : `/import#${row.id}` };

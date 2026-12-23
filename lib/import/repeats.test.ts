@@ -24,8 +24,8 @@ it("needs the same day, amount, description, currency and account, a posted ledg
 });
 
 it("only trusts bank windows, new or old", () => {
-  expect(isBankWindow({ filename: "x.csv", mapping: { completeWindow: true } })).toBe(true);
-  expect(isBankWindow({ filename: "Bank ••1 bank sync 2026-11-08.csv", mapping: { externalIdColumn: "id" } })).toBe(true);
-  expect(isBankWindow({ filename: "statement.csv", mapping: { externalIdColumn: "id" } })).toBe(false);
-  expect(isBankWindow({ filename: "Bank ••1 bank sync 2026-11-08.csv", mapping: {} })).toBe(false);
+  expect(isBankWindow({ origin: "file", mapping: { completeWindow: true } })).toBe(true);
+  expect(isBankWindow({ origin: "bank", mapping: { externalIdColumn: "id" } })).toBe(true);
+  expect(isBankWindow({ origin: "file", mapping: { externalIdColumn: "id" } })).toBe(false);
+  expect(isBankWindow({ origin: "bank", mapping: {} })).toBe(false);
 });

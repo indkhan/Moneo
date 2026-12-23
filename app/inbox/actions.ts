@@ -8,8 +8,12 @@ import { groupUncategorized, type UncategorizedRow } from "@/lib/import/uncatego
 
 const groupsStayUnsuggestedWhenHistoryIsUnavailable = () => null;
 const failedGroupKeepsPriorVersions = () => undefined;
+import { undoAnswer } from "@/lib/organize/owner";
+import { readableError } from "@/lib/readable-error";
 import { loadGuesses } from "@/lib/organize/pass";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
+import { needsCategory } from "@/lib/finance/needs-category";
+import { loadMoveQuestionPayments } from "@/lib/questions";
 import { logError } from "@/lib/log";
 import { categoryByName } from "@/lib/category-by-name";
 
@@ -18,15 +22,16 @@ const SUGGESTION_BATCH = 50;
 
 export async function loadUncategorizedGroups() {
   const { supabase, workspace } = await requireWorkspace();
-  const [rows, categories, guesses, loans] = await Promise.all([
+  const [rows, categories, guesses, loans, asked] = await Promise.all([
     loadAllUncategorized(supabase, workspace.id),
     supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("name").limit(500),
     loadGuesses(supabase, workspace.id),
     loadLoanPayoutIds(supabase, workspace.id),
+    loadMoveQuestionPayments(supabase, workspace.id),
   ]);
   if (categories.error) throw new Error(categories.error.message);
   const picked = new Map(Object.entries(guesses).flatMap(([id, guess]) => guess.category ? [[id, guess.category] as const] : []));
-  const spending = rows.filter(row => !loans.has(row.id));
+  const spending = rows.filter(row => !loans.has(row.id) && !asked.has(row.id));
   const groups = groupUncategorized(spending, picked);
   const open = groups.filter(group => !group.suggested);
   for (let offset = 0; offset < open.length; offset += SUGGESTION_BATCH) {
@@ -43,7 +48,7 @@ export async function loadUncategorizedGroups() {
 async function loadAllUncategorized(supabase: Awaited<ReturnType<typeof requireWorkspace>>["supabase"], workspaceId: string) {
   const rows: UncategorizedRow[] = [];
   for (let offset = 0; ; offset += PAGE) {
-    const page = await supabase.from("transactions").select("id, version, description, posted_on, amount_minor::text, currency_code, merchants(name)").eq("workspace_id", workspaceId).eq("status", "posted").is("category_id", null).neq("kind", "transfer")
+    const page = await needsCategory(supabase.from("transactions").select("id, version, description, posted_on, amount_minor::text, currency_code, merchants(name)").eq("workspace_id", workspaceId).eq("status", "posted"))
       .order("posted_on", { ascending: false }).order("id", { ascending: false }).range(offset, offset + PAGE - 1);
     if (page.error) throw new Error(page.error.message);
     rows.push(...page.data);
@@ -70,12 +75,13 @@ const groupInput = z.object({ rows: z.array(z.object({ id: z.uuid(), version: z.
   newCategory: z.string().trim().min(1).max(100).optional(), key: z.string().max(1000) }).refine(group => !!group.categoryId !== !!group.newCategory);
 
 export async function categorizeGroups(inputs: z.input<typeof groupInput>[], remember = false): Promise<{
-  applied: Record<string, number>; rows: Record<string, { id: string; version: number }[]>; categories: { id: string; name: string }[]; error?: string;
+  applied: Record<string, number>; batches: Record<string, string[]>; rows: Record<string, { id: string; version: number }[]>; categories: { id: string; name: string }[]; error?: string;
 }> {
   const groups = z.array(groupInput).min(1).max(30).safeParse(inputs);
-  if (!groups.success) return { applied: {}, rows: {}, categories: [], error: "These transactions could not be categorized. Reload and try again." };
+  if (!groups.success) return { applied: {}, batches: {}, rows: {}, categories: [], error: "These transactions could not be categorized. Reload and try again." };
   const context = await requireWorkspace();
   const applied: Record<string, number> = {};
+  const batches: Record<string, string[]> = {};
   const rows: Record<string, { id: string; version: number }[]> = {};
   const categories: { id: string; name: string }[] = [];
   let error: string | undefined;
@@ -91,7 +97,8 @@ export async function categorizeGroups(inputs: z.input<typeof groupInput>[], rem
         if (!created.has(key)) { created.set(key, existing); categories.push(existing); }
         categoryId = existing.id;
       }
-      applied[group.key] = await categorize(context, { ...group, categoryId }, remember === true);
+      await categorize(context, { ...group, categoryId }, remember === true, batches[group.key] ??= []);
+      applied[group.key] = group.rows.length;
       rows[group.key] = await currentVersions(context, group.rows);
       activeGroup = undefined;
     }
@@ -103,7 +110,7 @@ export async function categorizeGroups(inputs: z.input<typeof groupInput>[], rem
     logError("ai", "categorizegroups_failed", "categorizeGroups failed", cause);
     error = cause instanceof z.ZodError || !(cause instanceof Error) ? "Could not categorize these transactions. Reload and try again." : cause.message;
   }
-  return { applied, rows, categories, error };
+  return { applied, batches, rows, categories, error };
 }
 
 async function currentVersions({ supabase, workspace }: Awaited<ReturnType<typeof requireWorkspace>>, rows: { id: string }[]) {
@@ -116,7 +123,8 @@ async function currentVersions({ supabase, workspace }: Awaited<ReturnType<typeo
   return versions;
 }
 
-async function categorize({ supabase, workspace }: Awaited<ReturnType<typeof requireWorkspace>>, { rows, categoryId, key }: { rows: { id: string; version: number }[]; categoryId: string; key: string }, remember: boolean) {
+const applied = z.object({ batchId: z.uuid() });
+async function categorize({ supabase, workspace }: Awaited<ReturnType<typeof requireWorkspace>>, { rows, categoryId, key }: { rows: { id: string; version: number }[]; categoryId: string; key: string }, remember: boolean, batches: string[]) {
   for (let offset = 0; offset < rows.length; offset += 50) {
     const batch = rows.slice(offset, offset + 50);
     const current = await loadOrganizationSuggestions(supabase, workspace.id, batch);
@@ -126,6 +134,13 @@ async function categorize({ supabase, workspace }: Awaited<ReturnType<typeof req
     if (created.error) throw new Error(created.error.message);
     const done = await supabase.rpc("apply_organization_review", { p_review_id: created.data.id, p_save_rule: rule !== null });
     if (done.error) throw new Error(done.error.message);
+    batches.push(applied.parse(done.data).batchId);
   }
-  return rows.length;
+}
+
+export async function undoCategorized(input: string[]): Promise<string | undefined> {
+  const { supabase, workspace } = await requireWorkspace();
+  try { for (const batch of z.array(z.uuid()).min(1).max(100).parse(input).reverse()) await undoAnswer(supabase, workspace.id, batch); }
+  catch (cause) { return readableError(cause); }
+  return undefined;
 }

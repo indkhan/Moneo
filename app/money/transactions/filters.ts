@@ -17,13 +17,18 @@ export const SORT_ORDER: Record<TransactionSort, { column: "posted_on" | "amount
 const TRANSACTION_GROUPS = ["category", "merchant", "month"] as const;
 export type TransactionGroup = (typeof TRANSACTION_GROUPS)[number];
 
+const TRANSACTION_KINDS = ["ordinary", "transfer", "refund", "unsure", "neither"] as const;
+export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
+
+export const isTransactionKind = (value: unknown): value is TransactionKind => (TRANSACTION_KINDS as readonly unknown[]).includes(value);
+
 export type ParsedTransactionParams = {
   q?: string;
   from?: string;
   to?: string;
   accountId?: string;
   status?: "posted" | "pending";
-  kind?: "ordinary" | "transfer" | "refund";
+  kind?: TransactionKind;
   direction?: "income" | "outflow";
   categoryId?: string;
   uncategorized?: boolean;
@@ -114,7 +119,7 @@ export function parseTransactionParams(
     ...(to && isCalendarDate(to) ? { to } : {}),
     ...(accountId && UUID_PATTERN.test(accountId) ? { accountId } : {}),
     ...(status === "posted" || status === "pending" ? { status } : {}),
-    ...(kind === "ordinary" || kind === "transfer" || kind === "refund" ? { kind } : {}),
+    ...(isTransactionKind(kind) ? { kind } : {}),
     ...(direction === "income" || direction === "outflow" ? { direction } : {}),
     ...(category === "none"
       ? { uncategorized: true }

@@ -4,16 +4,29 @@ import { loadFindings } from "@/lib/ai/findings";
 import { openStandaloneProposals } from "@/lib/ai/open-proposals";
 import { loadAttention } from "@/lib/attention";
 import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { MEANING_LABELS } from "@/lib/organize/meaning";
+import { answerMeaning, meaningQuestions } from "@/lib/questions";
 import { TRADE_KINDS } from "@/lib/scalable/orders";
 import { listTool, writeTool, type McpArea } from "../registry";
 import { undoActivity } from "../run";
 import { done, found, id, listInput, noInput, page } from "../support";
 
 export const inbox: McpArea = {
-  inbox_list: listTool({ description: "What waits for the owner: suggested changes, what Moneo noticed, paybacks to confirm and failed or unfinished work. Only the owner confirms paybacks and trades, in Moneo", input: noInput, scopes: ["accounts", "transactions", "planning"],
+  inbox_list: listTool({ description: "What waits for the owner: suggested changes, questions about incoming money, what Moneo noticed, paybacks to confirm and failed or unfinished work. Only the owner confirms paybacks and trades, in Moneo", input: noInput, scopes: ["accounts", "transactions", "planning"],
     run: async (_input, { supabase, workspace }) => {
-      const [cards, { findings }, paybacks, attention] = await Promise.all([openStandaloneProposals(supabase, workspace.id), loadFindings(supabase, workspace.id), listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }), loadAttention(supabase, workspace.id)]);
-      return { suggestions: cards.map(({ id, kind, title, detail, status }) => ({ id, kind, title, detail, status })), findings, paybacks, attention: attention.map(({ id, title, detail, href, dismissible }) => ({ ...(dismissible ? { id } : {}), title, detail, link: href })), link: "/inbox" };
+      const [cards, questions, { findings }, paybacks, attention] = await Promise.all([openStandaloneProposals(supabase, workspace.id), meaningQuestions({ supabase, workspace }), loadFindings(supabase, workspace.id), listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }), loadAttention(supabase, workspace.id)]);
+      return { suggestions: cards.map(({ id, kind, title, detail, status }) => ({ id, kind, title, detail, status })), questions: questions.map(({ key, title, detail, options, payments }) => ({ key, title, detail, answers: options.map(option => option.value), payments })), findings, paybacks, attention: attention.map(({ id, title, detail, href, dismissible }) => ({ ...(dismissible ? { id } : {}), title, detail, link: href })), link: "/inbox" };
+    } }),
+  inbox_answer: writeTool({ description: "Answer a question from inbox_list. The answer covers all its payments and later ones from the same payee", input: z.object({ key: z.string().startsWith("meaning:").max(100), answer: z.enum(["earned", "back", "neither"]) }).strict(), scopes: ["transactions"], needs: "write",
+    plan: async (input, context) => {
+      const question = (await meaningQuestions(context)).find(item => item.key === input.key);
+      if (!question) throw new Error("This question was already answered");
+      return { title: `${question.title}: ${MEANING_LABELS[input.answer]}`, detail: question.detail, href: "/inbox",
+        run: async () => {
+          const { undo, applied } = await answerMeaning(context, input.key, input.answer);
+          return { data: { payments: applied }, undo: [undo.kind === "payee" ? { rpc: "undo_payee_answer", args: { p_answer: undo.answer } }
+            : { rpc: "undo_transaction_correction", args: { p_event_id: undo.event, p_expected_version: undo.version } }] };
+        } };
     } }),
   inbox_decide: writeTool({ description: "Accept or dismiss a suggestion or finding from inbox_list, or dismiss a failed item that has an id", input: z.object({ id, decision: z.enum(["accept", "dismiss"]) }).strict(), scopes: ["accounts", "transactions", "planning"], needs: "write",
     plan: async (input, context) => {

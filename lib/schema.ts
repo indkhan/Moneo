@@ -199,6 +199,7 @@ export const imports = pgTable("imports", {
   filename: text("filename").notNull(),
   storagePath: text("storage_path").notNull(),
   fileHash: text("file_hash").notNull(),
+  origin: text("origin").notNull().default("file"),
   status: text("status").notNull().default("pending"),
   runVersion: integer("run_version").notNull().default(1),
   routeAccounts: jsonb("route_accounts").notNull().default({}),
@@ -219,6 +220,7 @@ export const imports = pgTable("imports", {
   check("imports_classification_review_rows_check", sql`${table.classificationReviewRows} >= 0`),
   check("imports_run_version_check", sql`${table.runVersion} > 0`),
   check("imports_route_accounts_check", sql`jsonb_typeof(${table.routeAccounts}) = 'object'`),
+  check("imports_origin_check", sql`${table.origin} in ('file','bank')`),
 ]);
 
 export const bankConnections = pgTable("bank_connections", {

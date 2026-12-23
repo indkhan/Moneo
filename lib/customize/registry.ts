@@ -21,6 +21,7 @@ const PAGES = {
     pinned: { label: "Pinned" },
   } },
   inbox: { label: "Inbox", href: "/inbox", sections: {
+    questions: { label: "Questions", keep: true },
     paybacks: { label: "Paid back?", keep: true },
     needs: { label: "Needs you", keep: true },
     proposals: { label: "Suggestions", keep: true },

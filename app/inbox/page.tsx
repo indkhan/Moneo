@@ -8,12 +8,14 @@ import { loadPaybackRates } from "@/app/money/shared-expenses/payback-rates";
 import { dedupePaybackReviews } from "@/app/money/shared-expenses/share-view";
 import { outlineButton } from "@/components/form-styles";
 import { PageSections } from "@/components/customize/page-sections";
+import { Questions } from "@/components/questions";
 import { RecurringDetection } from "@/components/recurring-detection";
 import { Page, PageHeader, Section } from "@/components/ui/page";
 import { loadReview, loadWaitingCards } from "@/lib/ai/inbox-cards";
 import { loadAttention } from "@/lib/attention";
 import { requireWorkspace } from "@/lib/auth";
 import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { loadQuestions } from "@/lib/questions";
 import { loadUncategorizedGroups } from "./actions";
 import { Categorize } from "./categorize";
 import { Findings } from "./findings";
@@ -46,19 +48,20 @@ async function loadPaybacks({ supabase, workspace }: Context) {
 
 async function Inbox({ context }: { context: Context }) {
   const { supabase, workspace } = context, { id, locale } = workspace;
-  const [review, proposals, paybacks, attention, questions] = await Promise.all([
-    loadReview(supabase, id), loadWaitingCards(supabase, id), loadPaybacks(context).catch(failed), loadAttention(supabase, id).catch(failed),
+  const [review, cards, paybacks, attention, questions, prepared] = await Promise.all([
+    loadReview(supabase, id), loadWaitingCards(supabase, id), loadPaybacks(context).catch(failed), loadAttention(supabase, id).catch(failed), loadQuestions(context).catch(failed),
     supabase.from("organization_reviews").select("id, selection, rule_key, merchant_name").eq("workspace_id", id).eq("status", "pending").order("created_at", { ascending: false }).limit(20),
   ]);
-  const groups = review?.uncategorized ? await loadUncategorizedGroups().catch(failed) : null;
-  const incomplete = !review || !proposals || groups === "failed" || paybacks === "failed" || attention === "failed" || questions.error;
-  const rules = questions.data ?? [];
-  const empty = !incomplete && !groups?.groups.length && !review.findings.length && !proposals.length && !paybacks && !attention.length && !rules.length;
+  const proposals = cards?.filter(card => card.kind !== "own_transfer"), groups = review?.uncategorized ? await loadUncategorizedGroups().catch(failed) : null;
+  const incomplete = !review || !proposals || groups === "failed" || paybacks === "failed" || attention === "failed" || questions === "failed" || prepared.error;
+  const rules = prepared.data ?? [];
+  const empty = !incomplete && !groups?.groups.length && !review.findings.length && !proposals.length && !paybacks && !attention.length && !rules.length && !questions.length;
   const allClear = <div className="grid place-items-center gap-4 group-has-[[data-review]]:hidden pb-24 pt-[16vh] text-center"><span className="grid size-14 place-items-center rounded-full bg-lime"><Check className="size-6" strokeWidth={2.5} aria-hidden="true" /></span><p className="text-lg font-semibold tracking-[-0.02em]">All clear</p></div>;
   return <div className="group max-w-[860px]">
     {empty && allClear}
     {incomplete && <p role="alert" className="mb-11 text-sm text-danger">Some of this could not load. <Link href="/inbox" className="underline">Try again</Link></p>}
     <PageSections page="inbox" context={context} sections={{
+      questions: questions !== "failed" && <Questions questions={questions} locale={locale} />,
       paybacks: paybacks && paybacks !== "failed" && <Section title="Paid back?"><div className="divide-y divide-border">{paybacks.reviews.map(({ review: item, rates }) => <div key={`${item.paymentId}:${item.paymentVersion}`} className="py-5 first:pt-2">
       <PaybackReview review={item} rates={rates} people={paybacks.people} shares={paybacks.shares} allocations={paybacks.allocations.filter(allocation => allocation.paymentId === item.paymentId)} locale={locale} /></div>)}</div></Section>,
       needs: attention !== "failed" && (attention.length > 0 || rules.length > 0) && <Section title="Needs you"><ul className="divide-y divide-border">

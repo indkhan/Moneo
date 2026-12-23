@@ -60,9 +60,12 @@ export async function applyProposal(context: Context, proposal: StoredProposal, 
       return applyScalableProposal(proposal.kind, proposal.payload, connectionId => work => withScalable(connectionId, workspace.id, work));
     case "own_transfer": {
       const payload = readOwnTransferPayload(proposal.payload);
-      if ("pairs" in payload) await confirmOwnMoves(supabase, workspace.id, payload.pairs);
-      else for (const [first] of [payload.transactionIds]) if (first) await confirmOwnAccount(supabase, workspace.id, first, payload.name, { locale: workspace.locale, timezone: workspace.timezone, now: new Date() });
-      return { href: "/money/transactions?kind=transfer", undo: "Undo from the transaction" };
+      const applied = { href: "/money/transactions?kind=transfer", undo: "Undo from the transaction" };
+      if ("pairs" in payload) { await confirmOwnMoves(supabase, workspace.id, payload.pairs); return applied; }
+      const [first] = payload.transactionIds;
+      if (!first) return applied;
+      const { identifierId } = await confirmOwnAccount(supabase, workspace.id, first, payload.name, { locale: workspace.locale, timezone: workspace.timezone, now: new Date() });
+      return { ...applied, identifierId };
     }
     case "finding":
       payloadSchemas.finding.parse(proposal.payload);

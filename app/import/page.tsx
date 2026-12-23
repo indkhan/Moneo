@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useHydrated } from "@/lib/use-hydrated";
 import { usePolling } from "@/lib/use-polling";
 import type { ImportMapping, SourceRow, WorkbookScope } from "@/lib/import/csv";
@@ -96,7 +97,7 @@ function dayLabel(iso: string) {
 }
 
 export default function ImportPage() {
-  const hydrated = useHydrated();
+  const hydrated = useHydrated(), router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
   const [index, setIndex] = useState(0);
   const [inspection, setInspection] = useState<Inspection | null>(null);
@@ -253,6 +254,7 @@ export default function ImportPage() {
       const response = await fetch("/api/imports/confirm", { method: "POST", body: form, signal: AbortSignal.timeout(45_000) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Import failed");
+      if (result.importId && files.length === 1) { setEdited(false); router.push(`/money/arrivals/file/${result.importId}`); return; }
       if (result.importId) setConfirmedIds(ids => [result.importId, ...ids.filter(id => id !== result.importId)]);
       await loadHistory();
       setEdited(false);
@@ -481,7 +483,7 @@ export default function ImportPage() {
           const recent = confirmedIds.includes(item.id);
           return <article key={item.id} id={item.id} className="group scroll-mt-20 target:[&>div]:bg-muted">
             <div className={`${listRow} relative`}>
-              <Link href={`/import/${item.id}/review`} className="min-w-0 flex-1 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-brand" title={item.filename}>
+              <Link href={waiting || item.status === "failed" ? `/import/${item.id}/review` : `/money/arrivals/file/${item.id}`} className="min-w-0 flex-1 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-brand" title={item.filename}>
                 <span className={`block truncate ${item.new_rows || waiting || item.status !== "completed" ? "font-medium" : "text-muted-foreground"}`}>{statementName(item.filename)}</span>
                 <span className="block text-[13px] text-muted-foreground">{active(item.status) ? item.status === "queued" ? "Waiting to start" : `${processed} of ${item.total_rows}` : outcome(item)}<span className="sm:hidden"> · {dayLabel(item.created_at)}</span></span>
               </Link>

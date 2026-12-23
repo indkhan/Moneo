@@ -12,7 +12,7 @@ import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/compon
 import { requireWorkspace } from "@/lib/auth";
 import { loadBankConnections } from "@/lib/bank/connections";
 import { displayFormat } from "@/lib/display-format";
-import { loadBalanceEvidence, resolveBalances } from "@/lib/finance/balances";
+import { loadBalanceEvidence, resolveBalances, shownBalance } from "@/lib/finance/balances";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
 import { rateBook } from "@/lib/finance/fx";
@@ -24,7 +24,7 @@ import { MissingRates } from "../../plan/currency/missing-rates";
 import { AccountPanel, type Resolved } from "./account-panel";
 import { addAccountSafely, undoMoneyMetadataSafely } from "./actions";
 import { AddAccountPanel } from "./add-account-panel";
-import { balanceTrend, shownBalance } from "./history";
+import { balanceTrend } from "./history";
 import { accountTypes, typeLabel } from "./naming";
 import { OwnAccounts } from "./own-accounts";
 import { ScalableLiveToggle } from "./scalable-live-toggle";
@@ -51,7 +51,7 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
   const params = (await searchParams) ?? {}, context = await requireWorkspace(), { supabase, workspace, settings } = context, { id, timezone: timeZone, locale, display_currency: base } = workspace;
   const [evidence, { data: bankAccounts, error: bankError }, { data: identifiers, error: identifierError }, { data: scalable }, { data: fileSources, error: sourceError }, connections] = await Promise.all([
     loadBalanceEvidence(supabase, id, new Date().toISOString()),
-    supabase.from("bank_connection_accounts").select("connection_id,provider_account_uid,account_id,account_name,currency_code,iban,last_booked_on,bank_connections(status)").eq("workspace_id", id),
+    supabase.from("bank_connection_accounts").select("connection_id,provider_account_uid,account_id,asks_account_id,account_name,currency_code,iban,last_booked_on,bank_connections(status)").eq("workspace_id", id),
     supabase.from("own_account_identifiers").select("id,account_id,iban,label").eq("workspace_id", id).order("created_at"),
     supabase.from("scalable_connections").select("portfolio").eq("workspace_id", id).in("status", ["active", "expired", "error"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("data_sources").select("account_id").eq("workspace_id", id).eq("kind", "file").not("account_id", "is", null),
@@ -91,7 +91,7 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
   const fedIds = new Set<string>();
   const feeds = Object.fromEntries([...new Set(live.map(connected => connected.connection_id))].map(connectionId => [connectionId, <ul key={connectionId}>{live.filter(connected => connected.connection_id === connectionId).map(connected => {
     const account = accounts.find(item => item.id === connected.account_id), number = connected.iban ? maskAccountNumber(connected.iban) : "";
-    if (!account) return <li key={connected.provider_account_uid} className="flex min-h-12 items-center justify-between gap-3 text-sm"><span className="truncate font-medium">{connected.account_name}</span><span className="text-muted-foreground">Waiting for the first sync</span></li>;
+    if (!account) return <li key={connected.provider_account_uid} className="flex min-h-12 items-center justify-between gap-3 text-sm"><span className="truncate font-medium">{connected.account_name}</span>{connected.asks_account_id ? <Link href={`/money/arrivals/bank/${connectionId}`} className={quietAction}>1 question<ChevronRight className="size-3.5" aria-hidden="true" /></Link> : <span className="text-muted-foreground">Waiting for the first sync</span>}</li>;
     fedIds.add(account.id);
     return row(account, account.name.includes(number) ? "" : number);
   })}</ul>]));

@@ -23,7 +23,7 @@ import { barButton, FilterBar } from "./filter-bar";
 import { DEFAULT_SORT, SORT_ORDER, parseTransactionParams, toQueryParams, type ParsedTransactionParams, type TransactionGroup, type TransactionSort } from "./filters";
 import { LedgerFlow } from "./flow";
 import { addConverted, groupKey, orderByGroup, summarizeGroups } from "./grouping";
-import { kindLabel, statusLabel } from "./labels";
+import { counts, kindLabel, statusLabel } from "./labels";
 import { LedgerTable, type LedgerHeading, type LedgerRow } from "./ledger-table";
 import { ManualTransactionForm } from "./manual-form";
 import { LedgerPagination } from "./pagination";
@@ -49,12 +49,12 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const loadLedger = (filters: ParsedTransactionParams) => {
     const table = ledgerTable(filters);
     const { column, ascending } = SORT_ORDER[filters.sort];
-    const query = scopeLedger(supabase.from(table).select("id, version, posted_on, description, amount_minor::text, currency_code, status, kind, note, account_id, category_id, merchant_id, tags, event_name, review_reasons", { count: "exact" })
+    const query = scopeLedger(supabase.from(table).select("id, version, posted_on, description, amount_minor::text, currency_code, status, kind, meaning, note, account_id, category_id, merchant_id, tags, event_name, review_reasons", { count: "exact" })
       .eq("workspace_id", workspace.id), filters).order(column, { ascending }).order("id", { ascending });
     const offset = ((filters.page ?? 1) - 1) * PAGE_SIZE;
     return Promise.all([
       query.range(offset, offset + PAGE_SIZE - 1),
-      filters.group ? scopeLedger(supabase.from(table).select("category_id, merchant_id, posted_on, amount_minor::text, currency_code").eq("workspace_id", workspace.id), filters)
+      filters.group ? scopeLedger(supabase.from(table).select("category_id, merchant_id, posted_on, amount_minor::text, currency_code, kind, meaning").eq("workspace_id", workspace.id), filters)
         .order("posted_on", { ascending: false }).order("id").limit(GROUP_SCAN_LIMIT) : Promise.resolve(null),
     ]);
   };
@@ -109,11 +109,11 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const book = rateBook(rates, base);
   const rows = by ? orderByGroup(pageRows, by) : pageRows;
   const byDay = !by && filters.sort.startsWith("date");
-  const summaries = by && grouped?.data ? summarizeGroups(grouped.data, by, book) : new Map();
-  const groupLabel = (key: string) => by === "month" ? date(`${key}-01`, { month: "long", year: "numeric" }) : key === "none" ? (by === "category" ? "Uncategorized" : "Unknown merchant") : (by === "category" ? categoryNames : merchantNames)[key] ?? "Unknown";
+  const summaries = by && grouped?.data ? summarizeGroups(grouped.data, by, book, !!filters.kind) : new Map();
+  const groupLabel = (key: string) => by === "month" ? date(`${key}-01`, { month: "long", year: "numeric" }) : key === "transfer" ? "Transfers" : key === "none" ? (by === "category" ? "Uncategorized" : "Unknown merchant") : (by === "category" ? categoryNames : merchantNames)[key] ?? "Unknown";
   const dayTotals = (day: string) => {
     const totals: Record<string, string> = {};
-    for (const row of rows) if (row.posted_on === day && row.kind !== "transfer") addConverted(totals, row, book);
+    for (const row of rows) if (row.posted_on === day && counts(row)) addConverted(totals, row, book);
     return totals;
   };
   const cutDays = new Set([page > 1 ? rows[0]?.posted_on : undefined, page < pageCount ? rows.at(-1)?.posted_on : undefined]);

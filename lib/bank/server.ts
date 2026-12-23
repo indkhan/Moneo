@@ -15,7 +15,7 @@ export function enableBankingErrorMessage(error: unknown, fallback: string) {
   return error.code ? `${fallback} (Enable Banking said ${error.code}). Try again.` : fallback;
 }
 
-export function psuFrom(request: Request): PsuContext {
+export function psuFrom(request: { headers: Pick<Headers, "get"> }): PsuContext {
   return {
     ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "127.0.0.1",
     userAgent: (request.headers.get("user-agent") ?? "Moneo").slice(0, 500),

@@ -6,20 +6,19 @@ import { loadRates } from "@/lib/finance/rates";
 import { MissingRates } from "../../plan/currency/missing-rates";
 import type { ParsedTransactionParams } from "./filters";
 import { monthlyFlow } from "./monthly-flow";
-import { ledgerTable, scopeLedger } from "./scope";
+import { scopeLedger } from "./scope";
 import { dayTime } from "@/lib/finance/calendar";
 
-type FlowRow = { posted_on: string; amount_minor: string; currency_code: string };
+type FlowRow = { posted_on: string; amount_minor: string; currency_code: string; kind: string };
 
 export async function LedgerFlow({ db, workspaceId, filters, today, currency, locale, hrefFor }: {
   db: Db; workspaceId: string; filters: ParsedTransactionParams; today: string; currency: string; locale: string; hrefFor: (range: { from: string; to: string } | null) => string;
 }) {
+  if (filters.kind && filters.kind !== "ordinary" && filters.kind !== "refund") return null;
   const scope: ParsedTransactionParams = { ...filters, from: undefined, to: undefined };
   const window = monthlyFlow([], { today, from: filters.from, to: filters.to, book: rateBook([], currency) });
-  const rows = await allPages<FlowRow>((from, to, count) => {
-    const query = scopeLedger(db.from(ledgerTable(filters)).select("posted_on, amount_minor::text, currency_code", count ? { count } : undefined).eq("workspace_id", workspaceId), { ...scope, from: window.readFrom, to: window.readTo });
-    return (filters.kind ? query : query.neq("kind", "transfer")).order("posted_on").order("id").range(from, to);
-  });
+  const rows = await allPages<FlowRow>((from, to, count) => scopeLedger(db.from("effective_transactions").select("posted_on:counts_on, amount_minor::text, currency_code, kind", count ? { count } : undefined)
+    .eq("workspace_id", workspaceId).neq("status", "voided").neq("kind", "transfer"), { ...scope, from: window.readFrom, to: window.readTo }, "counts_on").order("counts_on").order("id").range(from, to));
   const [first] = rows, last = rows.at(-1);
   if (!first || !last) return null;
   const foreign = rows.some(row => row.currency_code !== currency);

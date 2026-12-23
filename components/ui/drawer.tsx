@@ -20,8 +20,10 @@ export function Drawer({ trigger, triggerLabel, triggerClassName, title, hash, i
     if (!hashes) return;
     const follow = () => { if (location.hash && hashes.split(" ").includes(location.hash.slice(1))) setOpen(true); };
     follow();
+    const moves = (window as { navigation?: EventTarget }).navigation;
+    moves?.addEventListener("currententrychange", follow);
     window.addEventListener("hashchange", follow);
-    return () => window.removeEventListener("hashchange", follow);
+    return () => { moves?.removeEventListener("currententrychange", follow); window.removeEventListener("hashchange", follow); };
   }, [hashes]);
   const afterSave = useEffectEvent(() => { setOpen(false); onSaved?.(); });
   useEffect(() => {

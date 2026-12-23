@@ -47,3 +47,7 @@ export type ReadonlyDb = {
   rpc: ReadonlyClient["rpc"];
 };
 export type WorkspaceRelation = { [Name in keyof Relations]: Relations[Name] extends { Row: { workspace_id: string | null } } ? Name : never }[keyof Relations] & string;
+
+type Answer = { data: unknown; error: { message: string } | null };
+type Data<R> = Extract<R, { error: null }> extends { data: infer D } ? D : never;
+export const checked = <R extends Answer>(result: R): Data<R> => { if (result.error) throw new Error(result.error.message); return result.data as Data<R>; };

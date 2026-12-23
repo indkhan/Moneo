@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Db } from "@/lib/database";
 import { loadRawContext } from "@/lib/bank/raw-context";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
@@ -16,11 +17,18 @@ async function pages<T>(page: (offset: number) => PromiseLike<Result<T[]>>) {
 const chunks = <T,>(items: T[], size = 200) => Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
 
 const NOT_AI = "organized_by.is.null,organized_by.neq.ai";
-const COLUMNS = "id, version, description, amount_minor::text, currency_code, posted_on, account_id, identity_id, category_id, merchant_id, kind, review_reasons, organized_by";
+const COLUMNS = "id, version, description, amount_minor::text, currency_code, posted_on, account_id, identity_id, category_id, merchant_id, kind, review_reasons, organized_by, refund_of_id";
 type Row = { id: string; version: number; description: string; amount_minor: string; currency_code: string; posted_on: string; account_id: string; identity_id: string | null;
-  category_id: string | null; merchant_id: string | null; kind: string; review_reasons: string[] | null; organized_by: string | null };
+  category_id: string | null; merchant_id: string | null; kind: string; review_reasons: string[] | null; organized_by: string | null; refund_of_id: string | null };
 const toHistory = (row: Row): HistoryRow => ({ id: row.id, version: row.version, description: row.description, amountMinor: BigInt(row.amount_minor), currency: row.currency_code,
   date: row.posted_on, identityId: row.identity_id, categoryId: row.category_id, merchantId: row.merchant_id, kind: row.kind, reviewReasons: row.review_reasons ?? [] });
+
+type Correction = { transaction_id: string; before: unknown; after: unknown };
+const labelled = z.object({ category_id: z.string().nullable().optional(), merchant_id: z.string().nullable().optional() });
+const relabelled = ({ before, after }: Correction) => {
+  const was = labelled.safeParse(before).data ?? {}, now = labelled.safeParse(after).data ?? {};
+  return (["category_id", "merchant_id"] as const).some(field => was[field] !== undefined && now[field] !== undefined && was[field] !== now[field]);
+};
 
 export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<OrganizeInput> {
   const [targets, recent, corrections, rules, memory, categories, merchants, accounts, suppressedOps, questions, loans] = await Promise.all([
@@ -28,7 +36,7 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
       .or("merchant_id.is.null,category_id.is.null").order("posted_on", { ascending: false }).order("id").range(offset, offset + 999)),
     db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").or(NOT_AI).not("category_id", "is", null)
       .order("posted_on", { ascending: false }).order("id", { ascending: false }).limit(2000),
-    pages<{ transaction_id: string }>(offset => db.from("correction_events").select("transaction_id").eq("workspace_id", workspaceId).eq("undone", false).eq("origin", "owner").order("id").range(offset, offset + 999)),
+    pages<Correction>(offset => db.from("correction_events").select("transaction_id, before, after").eq("workspace_id", workspaceId).eq("undone", false).eq("origin", "owner").order("id").range(offset, offset + 999)),
     db.from("organization_rules").select("id,version,description_key,merchant_id,category_id,approved_by,enabled").eq("workspace_id", workspaceId).order("description_key").limit(MAX_ORGANIZATION_RULES),
     db.from("organize_memory").select("identity_id, category_id, merchant_id, purpose, suppressed").eq("workspace_id", workspaceId).eq("source", "owner").limit(5000),
     db.from("categories").select("id, name").eq("workspace_id", workspaceId).order("name").limit(500),
@@ -38,7 +46,7 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
     db.from("organize_questions").select("transaction_ids").eq("workspace_id", workspaceId).in("status", ["open", "dismissed"]).limit(5000),
     loadLoanPayoutIds(db, workspaceId),
   ]);
-  const corrected = new Set(corrections.map(row => row.transaction_id));
+  const corrected = new Set(corrections.filter(relabelled).map(row => row.transaction_id));
   const asked = new Set((checked(questions) as { transaction_ids: string[] }[]).flatMap(row => row.transaction_ids));
   const paybackDeferred = targets.some(row => row.kind === "ordinary" && BigInt(row.amount_minor) > 0n)
     ? deferredPaybackIds(await listSharedPaybackReviews(db, workspaceId))
@@ -62,9 +70,13 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
   const history = [...new Map([...checked(recent) as Row[], ...ownHistory].map(row => [row.id, toHistory(row)])).values()]
     .sort((a, b) => b.date.localeCompare(a.date));
 
+  const purchases = new Map<string, string | null>();
+  for (const ids of chunks(eligible.flatMap(row => row.refund_of_id ?? [])))
+    for (const row of checked(await db.from("transactions").select("id, category_id").eq("workspace_id", workspaceId).in("id", ids))) purchases.set(row.id, row.category_id);
+
   const raw = await loadRawContext(db, workspaceId, eligible.map(row => row.id));
   const rows: OrganizeRow[] = eligible.map(row => ({ id: row.id, version: row.version, description: row.description, amountMinor: BigInt(row.amount_minor), currency: row.currency_code,
-    date: row.posted_on, accountId: row.account_id, identityId: row.identity_id, categoryId: row.category_id, merchantId: row.merchant_id, raw: raw.get(row.id) ?? null }));
+    date: row.posted_on, accountId: row.account_id, identityId: row.identity_id, categoryId: row.category_id, merchantId: row.merchant_id, raw: raw.get(row.id) ?? null, purchaseCategoryId: row.refund_of_id ? purchases.get(row.refund_of_id) ?? null : null }));
   const memories = checked(memory) as { identity_id: string; category_id: string | null; merchant_id: string | null; purpose: string | null; suppressed: string[] }[];
   const suppressed = new Map<string, Set<string>>();
   const suppress = (key: string, categoryId: string) => suppressed.set(key, (suppressed.get(key) ?? new Set()).add(categoryId));

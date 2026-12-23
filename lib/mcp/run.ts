@@ -5,6 +5,7 @@ import type { WorkspaceContext } from "@/lib/auth";
 import type { Json } from "@/lib/database";
 import type { Applied } from "@/lib/ai/agent-apply";
 import { stableId } from "@/lib/import/row";
+import { readMeanings } from "@/lib/organize/meanings";
 import { readableError } from "@/lib/readable-error";
 import { serviceDb } from "@/lib/service-db";
 import { REVERSALS, undoSchema, type McpCardTool, type McpContext, type McpWriteTool, type Plan } from "./registry";
@@ -127,6 +128,7 @@ export async function undoActivity(context: McpContext | WorkspaceContext, activ
     if ("rpc" in step) {
       const result = await supabase.rpc(step.rpc, { ...step.args, ...(REVERSALS[step.rpc] ? { p_request_id: requestId } : {}) } as never);
       if (result.error) throw new Error(readableError(result.error));
+      if (step.rpc === "undo_payee_answer") await readMeanings(supabase, workspace.id);
       continue;
     }
     const tool = await writeToolNamed(step.tool);

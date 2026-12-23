@@ -4,13 +4,14 @@ import { splitInput } from "@/lib/finance/transaction-input";
 import { applySharedSplitProposal, resolveSharedSplitDraft } from "@/lib/ai/shared-split";
 import { listSharedExpenseShares } from "@/lib/finance/shared-expenses";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
+import { MEANING_LABELS } from "@/lib/organize/meaning";
 import { undoAnswer } from "@/lib/organize/owner";
 import { logError } from "@/lib/log";
 import { listTool, writeTool, type McpArea, type McpContext, type UndoStep } from "../registry";
 import { accountOf, amount, byName, categoryOf, changed, checked, day, direction, done, found, given, id, insertedOnce, listInput, merchantOf, money, page, positive, recordedAs, signed, transactionLink, transactionOf, undoEvent, version, versionsOf } from "../support";
 import { containingText } from "@/lib/like-pattern";
 
-const ROW = "id, posted_on, description, amount_minor::text, currency_code, status, kind, account_id, category_id, merchant_id, tags, event_name, note, transfer_id, refund_of_id, review_reasons, version";
+const ROW = "id, posted_on, description, amount_minor::text, currency_code, status, kind, account_id, category_id, merchant_id, tags, event_name, note, transfer_id, refund_of_id, review_reasons, meaning, version";
 const target = { transaction_id: id, version };
 const picked = z.array(z.object({ id, version }).strict()).min(1).max(50).refine(rows => new Set(rows.map(row => row.id)).size === rows.length, "Name each transaction once");
 const tags = z.array(z.string().trim().toLowerCase().min(1).max(40)).max(20);
@@ -175,6 +176,17 @@ export const transactions: McpArea = {
           const ids = link.data.operation === "transfer" ? [link.data.primary_transaction_id, link.data.counterpart_transaction_id] : [link.data.primary_transaction_id];
           done(await context.supabase.rpc("undo_transaction_link", { p_link_id: link.data.id, p_rows: await versionsOf(context, ids) }));
           return {};
+        } };
+    } }),
+  transactions_counts_as: writeTool({ description: "Say what one payment counts as: earned, back (returned money, taken off spending) or neither (left out of both). Money out can only be neither. For every payment of a payee, answer its question with inbox_answer", scopes: ["transactions"],
+    input: z.object({ ...target, counts_as: z.enum(["earned", "back", "neither"]) }).strict(),
+    plan: async (input, context) => {
+      const row = await transactionOf(context, input.transaction_id);
+      return { title: `${row.description}: ${MEANING_LABELS[input.counts_as]}`, detail: row.posted_on, href: transactionLink(row.id),
+        run: async () => {
+          const { version: next } = checked(await context.supabase.rpc("set_payment_meaning", { p_transaction_id: row.id, p_expected_version: input.version, p_meaning: input.counts_as }));
+          const event = await latestCorrection(context, row.id);
+          return { data: { transaction_id: row.id, version: next }, undo: [{ rpc: "undo_transaction_correction", args: { p_event_id: event.id, p_expected_version: next } }] };
         } };
     } }),
   transactions_settle_kind: writeTool({ description: "Settle an unclear transaction (review_reasons is not empty) as ordinary, refund or transfer", scopes: ["transactions"],
