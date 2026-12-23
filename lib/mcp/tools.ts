@@ -3,6 +3,7 @@ import { READ_TOOLS } from "@/lib/ai/read-tools";
 import { requireAiScope } from "@/lib/settings";
 import { accounts } from "./areas/accounts";
 import { artifacts } from "./areas/artifacts";
+import { customize } from "./areas/customize";
 import { imports, sync } from "./areas/imports";
 import { history, inbox } from "./areas/inbox";
 import { investments } from "./areas/investments";
@@ -25,6 +26,6 @@ const query: McpArea = {
     run: async (input, { supabase, settings }) => { const { sql, maxRows } = dataQueryInput.parse(input); return dataQueryOutput(await runDataQuery(supabase, sql, settings.ai_data_scopes, maxRows)); } },
 };
 
-export const MCP_AREAS = { accounts, transactions, organize, recurring, spending, goals, forecast, wealth, people, investments, imports, sync, inbox, history, artifacts, query } satisfies Record<string, McpArea>;
+export const MCP_AREAS = { accounts, transactions, organize, recurring, spending, goals, forecast, wealth, people, investments, imports, sync, inbox, history, artifacts, customize, query } satisfies Record<string, McpArea>;
 
 export const MCP_TOOLS: Record<string, McpTool | undefined> = { ...fromChat, ...Object.assign({}, ...Object.values(MCP_AREAS)) as McpArea };

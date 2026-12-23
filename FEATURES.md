@@ -42,10 +42,10 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 
 | Tool | Surface | Does | File |
 | --- | --- | --- | --- |
-| `card_preset` | artifact builder | Make or change a Home card from one of our preset shapes, when one fits exactly. config paths poi… | `lib/ai/artifact-agent.ts` |
-| `remove_card` | artifact builder | Delete one of this artifact's Home cards (it also leaves Home). | `lib/ai/artifact-agent.ts` |
-| `resize_card` | artifact builder | Change the Home size a card suggests ("make it 8×4", "wider"), with the same content. | `lib/ai/artifact-agent.ts` |
-| `write_card` | artifact builder | Make or change a Home card with its own design: a designer model writes the card's React from you… | `lib/ai/artifact-agent.ts` |
+| `card_preset` | artifact builder | Make or change a Today card from one of our preset shapes, when one fits exactly. config paths po… | `lib/ai/artifact-agent.ts` |
+| `remove_card` | artifact builder | Delete one of this artifact's Today cards (it also leaves Today). | `lib/ai/artifact-agent.ts` |
+| `resize_card` | artifact builder | Change the Today size a card suggests ("make it 8×4", "wider"), with the same content. | `lib/ai/artifact-agent.ts` |
+| `write_card` | artifact builder | Make or change a Today card with its own design: a designer model writes the card's React from yo… | `lib/ai/artifact-agent.ts` |
 | `write_page` | artifact builder | Build or change the artifact's full interactive Page. | `lib/ai/artifact-agent.ts` |
 | `accounts_getBalances` | chat | Get dated balances, provenance and source coverage | `lib/ai/read-tools.ts` |
 | `accounts_list` | chat | List the user's accounts | `lib/ai/read-tools.ts` |
@@ -78,7 +78,7 @@ The voice call hands every request to the same chat (`/api/chat`), so these are 
 | `investments_watchlist` | chat | The user's Scalable watchlist with live prices. | `lib/ai/investment-tools.ts` |
 | `iou_findRepayments` | chat | Check recent bank transactions for money people paid back, or the user paid back, on loans and sh… | `app/api/chat/route.ts` |
 | `iou_propose` | chat | The user says they lent or gave money to a person, or borrowed or received money from one. | `app/api/chat/route.ts` |
-| `net_worth` | chat | The user's net worth, today or on any past date, from the same calculation as Home and Wealth: th… | `lib/ai/read-tools.ts` |
+| `net_worth` | chat | The user's net worth, today or on any past date, from the same calculation as Today and Wealth: t… | `lib/ai/read-tools.ts` |
 | `organize_propose` | chat | The user says what their payments to a payee are (a category and/or merchant that already exist). | `app/api/chat/route.ts` |
 | `organize_review` | chat | Read what the organizer (the AI that labels categories and merchants) has done: decisions lists r… | `lib/ai/read-tools.ts` |
 | `plan_investigation` | chat | Optional: show the user 2-5 short steps you will take for a multi-part question, and up to 3 foll… | `app/api/chat/route.ts` |
@@ -119,6 +119,8 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `categories_create` | write | Add a category | `lib/mcp/areas/organize.ts` |
 | `categories_list` | read | All categories | `lib/mcp/areas/organize.ts` |
 | `currency_set_display` | write | Choose the currency totals are shown in | `lib/mcp/areas/planning.ts` |
+| `customize_change` | write | Change how Moneo looks or what is on screen: theme, colors, fonts, spacing, the sidebar, a page's… | `lib/mcp/areas/customize.ts` |
+| `customize_read` | read | How Moneo looks and is arranged, and what can change. layout: one page's sections, the sidebar an… | `lib/mcp/areas/customize.ts` |
 | `forecast_edit_settings` | write | Change the forecast's safety buffer, estimated daily spending or uncertainty | `lib/mcp/areas/planning.ts` |
 | `forecast_settings` | read | The forecast's safety buffer, estimated daily spending and uncertainty | `lib/mcp/areas/planning.ts` |
 | `goals_create` | write | Add a savings goal | `lib/mcp/areas/planning.ts` |
