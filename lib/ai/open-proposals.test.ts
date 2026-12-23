@@ -5,7 +5,7 @@ function fakeDb(rows: Record<string, unknown[]>) {
   const calls: unknown[][] = [];
   const from = (table: string) => {
     const query: Record<string, unknown> = {};
-    for (const name of ["select", "eq", "is", "in", "order", "limit"]) query[name] = (...args: unknown[]) => { calls.push([table, name, ...args]); return query; };
+    for (const name of ["select", "eq", "is", "in", "or", "order", "limit"]) query[name] = (...args: unknown[]) => { calls.push([table, name, ...args]); return query; };
     query.then = (resolve: (value: unknown) => unknown) => Promise.resolve({ data: rows[table] ?? [], error: null }).then(resolve);
     return query;
   };
@@ -21,7 +21,7 @@ it("reads only this workspace's open cards outside agent runs, oldest first", as
   const { calls, db } = fakeDb({ agent_proposals: [] });
   expect(await openStandaloneProposals(db, "w")).toEqual([]);
   expect(calls).toEqual(expect.arrayContaining([["agent_proposals", "eq", "workspace_id", "w"], ["agent_proposals", "is", "run_id", null],
-    ["agent_proposals", "in", "status", ["proposed", "failed"]], ["agent_proposals", "in", "kind", ["iou_create", "transaction_create", "balance_set", "recurring_edit", "own_transfer", "cash_withdrawal", "organize_answer", "shared_split"]],
+    ["agent_proposals", "in", "status", ["proposed", "failed"]], ["agent_proposals", "or", "kind.in.(iou_create,transaction_create,balance_set,recurring_edit,own_transfer,cash_withdrawal,organize_answer,shared_split,mcp_action),and(agent.eq.mcp,kind.in.(scalable_order,scalable_cancel))"],
     ["agent_proposals", "order", "created_at"]]));
 });
 

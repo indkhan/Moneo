@@ -3,7 +3,8 @@ import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase-server";
 import { readSettings } from "@/lib/settings";
 import { sessionClaims } from "@/lib/session-claims";
-import type { ReadonlyDb } from "@/lib/database";
+import type { Db, ReadonlyDb } from "@/lib/database";
+import { ownerDb } from "@/lib/service-db";
 import { logWarn } from "@/lib/log";
 
 const CONFIRMED_MS = 60_000;
@@ -27,18 +28,8 @@ async function confirmUser(supabase: Awaited<ReturnType<typeof createClient>>, u
   return user;
 }
 
-export const requireWorkspace = cache(async () => {
-  const supabase = await createClient();
-  const { claims, error: claimsError } = await sessionClaims(supabase.auth);
-  const userId = claims?.sub;
-  if (!userId) {
-    logWarn("server", "workspace_access_claims_unavailable", "[workspace-access] claims-unavailable", { status: claimsError?.status ?? null });
-    throw new Error("Unauthorized");
-  }
-  const [user, { data, error }] = await Promise.all([
-    confirmUser(supabase, userId, claims.session_id),
-    supabase.from("workspaces").select("id, owner_id, display_currency, workspace_settings(*)").eq("owner_id", userId).maybeSingle(),
-  ]);
+async function loadWorkspace(supabase: Db, userId: string) {
+  const { data, error } = await supabase.from("workspaces").select("id, owner_id, display_currency, workspace_settings(*)").eq("owner_id", userId).maybeSingle();
   if (error || !data) {
     logWarn("server", "workspace_access_workspace_unavailable", "[workspace-access] workspace-unavailable", { queryFailed: !!error, workspaceMissing: !data });
     throw new Error("Workspace unavailable");
@@ -49,7 +40,23 @@ export const requireWorkspace = cache(async () => {
     const saved = await supabase.from("workspace_settings").upsert({ workspace_id: workspace.id, timezone: settings.timezone }, { onConflict: "workspace_id", ignoreDuplicates: true });
     if (saved.error) logWarn("server", "workspace_access_settings_not_saved", "[workspace-access] settings-not-saved", saved.error.code);
   }
-  return { supabase, user, settings, workspace: { ...workspace, timezone: settings.timezone, locale: settings.locale, settings } };
+  return { supabase, settings, workspace: { ...workspace, timezone: settings.timezone, locale: settings.locale, settings } };
+}
+
+export const workspaceOf = (ownerId: string) => loadWorkspace(ownerDb(ownerId), ownerId);
+
+export const requireWorkspace = cache(async () => {
+  const supabase = await createClient();
+  const { claims, error: claimsError } = await sessionClaims(supabase.auth);
+  const userId = claims?.sub;
+  if (!userId) {
+    logWarn("server", "workspace_access_claims_unavailable", "[workspace-access] claims-unavailable", { status: claimsError?.status ?? null });
+    throw new Error("Unauthorized");
+  }
+  const [user, loaded] = await Promise.all([confirmUser(supabase, userId, claims.session_id), loadWorkspace(supabase, userId)]);
+  return { ...loaded, user };
 });
 
-export type ReadonlyWorkspace = Omit<Awaited<ReturnType<typeof requireWorkspace>>, "supabase"> & { supabase: ReadonlyDb };
+export type WorkspaceContext = Awaited<ReturnType<typeof loadWorkspace>>;
+
+export type ReadonlyWorkspace = Omit<WorkspaceContext, "supabase"> & { supabase: ReadonlyDb };

@@ -168,6 +168,24 @@ Soon after the first sync, a background job works out your portfolio's past valu
 
 Artifact Pages and Home cards can show your Scalable portfolio, recent activity and watchlist. By default they use the last sync, the same figures as Wealth. Turn on **Live Scalable data in artifacts** on the Scalable card on Accounts to read Scalable each time one opens; that also allows quotes, charts and news for any security, but loads slower and needs Scalable to be reachable.
 
+### Connect your own agent (optional)
+
+Moneo is an MCP server, so Claude Code, Codex, OpenClaw and other agents can read your money and, if you allow it, change it. Open **Settings → Connections** and copy the setup for your agent; for Claude Code from a source installation it is:
+
+```
+claude mcp add --transport http moneo http://localhost:3000/api/mcp
+```
+
+The desktop app uses its own address, shown in the same place. Your agent then opens a page in Moneo where you choose what it may do:
+
+- **Read**: it changes nothing.
+- **Read and suggest**: its changes wait in your Inbox until you accept them.
+- **Read and write**: its changes apply at once. They are listed under Activity log → Agents, where most can be undone.
+
+If your agent only accepts a header, press **New token** and use `Authorization: Bearer <token>`. Moneo shows a token once and stores only its hash. You can change the access or revoke a connection at any time.
+
+An agent sees only the data you share with AI, and what it reads goes to the company that runs it. It can prepare a Scalable order, but only you can place it, in Moneo.
+
 ### Use it from your phone or tablet (optional)
 
 Your phone becomes another screen on the Moneo running on this computer: same data, same ChatGPT, Claude, bank and Scalable connections. It is off until you turn it on, and nothing changes on this computer.

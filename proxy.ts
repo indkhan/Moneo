@@ -7,6 +7,7 @@ import { supabaseFetch } from "@/lib/supabase-fetch";
 
 export async function proxy(request: NextRequest) {
   if (request.headers.has("tailscale-funnel-request")) return new NextResponse("Moneo is private to your own devices.", { status: 403 });
+  if (/^\/(?:api\/mcp|\.well-known\/oauth-[a-z-]+)(?:\/|$)/.test(request.nextUrl.pathname)) return NextResponse.next();
   let response = NextResponse.next({ request });
   if (!hasSupabase() || request.headers.has("authorization")) return response;
   const config = supabaseClientConfig();

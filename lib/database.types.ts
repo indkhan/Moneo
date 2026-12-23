@@ -1117,6 +1117,112 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"mcp_activity": {
+                  Row: {
+                    "connection_id": string,"created_at": string,"href": string | null,"id": string,"input_hash": string,"outcome": Json | null,"proposal_id": string | null,"request_key": string,"status": string,"summary": string,"tool": string,"undo": Json | null,"updated_at": string,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "connection_id": string,"created_at"?: string,"href"?: string | null,"id"?: string,"input_hash": string,"outcome"?: Json | null,"proposal_id"?: string | null,"request_key": string,"status": string,"summary": string,"tool": string,"undo"?: Json | null,"updated_at"?: string,"workspace_id": string
+                  }
+                  Update: {
+                    "connection_id"?: string,"created_at"?: string,"href"?: string | null,"id"?: string,"input_hash"?: string,"outcome"?: Json | null,"proposal_id"?: string | null,"request_key"?: string,"status"?: string,"summary"?: string,"tool"?: string,"undo"?: Json | null,"updated_at"?: string,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mcp_activity_connection_id_workspace_id_fkey"
+      columns: ["connection_id","workspace_id"]
+isOneToOne: false
+      referencedRelation: "mcp_connections"
+      referencedColumns: ["id","workspace_id"]
+    },{
+      foreignKeyName: "mcp_activity_proposal_id_fkey"
+      columns: ["proposal_id"]
+isOneToOne: false
+      referencedRelation: "agent_proposals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "mcp_activity_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mcp_clients": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string,"redirect_uris": (string)[]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id": string,"name": string,"redirect_uris": (string)[]
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string,"redirect_uris"?: (string)[]
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"mcp_codes": {
+                  Row: {
+                    "client_id": string,"code_challenge": string,"connection_id": string,"expires_at": string,"hash": string,"redirect_uri": string,"resource": string,"used_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "client_id": string,"code_challenge": string,"connection_id": string,"expires_at": string,"hash": string,"redirect_uri": string,"resource": string,"used_at"?: string | null
+                  }
+                  Update: {
+                    "client_id"?: string,"code_challenge"?: string,"connection_id"?: string,"expires_at"?: string,"hash"?: string,"redirect_uri"?: string,"resource"?: string,"used_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mcp_codes_connection_id_fkey"
+      columns: ["connection_id"]
+isOneToOne: false
+      referencedRelation: "mcp_connections"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mcp_connections": {
+                  Row: {
+                    "access": string,"client_id": string | null,"created_at": string,"id": string,"kind": string,"last_used_at": string | null,"name": string,"revoked_at": string | null,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "access": string,"client_id"?: string | null,"created_at"?: string,"id"?: string,"kind": string,"last_used_at"?: string | null,"name": string,"revoked_at"?: string | null,"workspace_id": string
+                  }
+                  Update: {
+                    "access"?: string,"client_id"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"last_used_at"?: string | null,"name"?: string,"revoked_at"?: string | null,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mcp_connections_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"mcp_tokens": {
+                  Row: {
+                    "connection_id": string,"created_at": string,"expires_at": string | null,"hash": string,"kind": string,"resource": string | null,"used_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "connection_id": string,"created_at"?: string,"expires_at"?: string | null,"hash": string,"kind": string,"resource"?: string | null,"used_at"?: string | null
+                  }
+                  Update: {
+                    "connection_id"?: string,"created_at"?: string,"expires_at"?: string | null,"hash"?: string,"kind"?: string,"resource"?: string | null,"used_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "mcp_tokens_connection_id_fkey"
+      columns: ["connection_id"]
+isOneToOne: false
+      referencedRelation: "mcp_connections"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"merchants": {
                   Row: {
                     "created_at": string,"created_by": string,"id": string,"name": string,"normalized_name": string,"owner_touched": boolean,"workspace_id": string

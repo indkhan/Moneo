@@ -142,6 +142,9 @@ begin
   insert into public.scalable_trade_details(workspace_id,provider_id,isin,price_text) values(workspace_b,'isolation-trade','XS0000000001','1.5');
   insert into public.scalable_security_charts(workspace_id,isin,timeframe,currency_code,points,fetched_at) values(workspace_b,'IE00B4L5Y983','one_month','EUR','[{"at":"2026-10-01T00:00:00Z","price":"1.5"}]','2026-10-02T00:00:00Z');
   insert into public.scalable_security_trades(workspace_id,provider_id,isin,side,occurred_at,quantity_text) values(workspace_b,'isolation-chart-trade','IE00B4L5Y983','BUY','2026-10-01T00:00:00Z','2');
+  insert into public.mcp_connections(id,workspace_id,name,kind,access) values(md5('mcp_connections'||workspace_b)::uuid,workspace_b,'Synthetic agent','token','write');
+  insert into public.mcp_activity(workspace_id,connection_id,request_key,input_hash,tool,status,summary)
+    values(workspace_b,md5('mcp_connections'||workspace_b)::uuid,'synthetic',repeat('a',64),'accounts_create','done','Synthetic change');
   foreign_account := md5('accounts'||workspace_b)::uuid;
   foreign_goal := md5('goals'||workspace_b)::uuid;
   foreign_import := md5('imports'||workspace_b)::uuid;
@@ -149,19 +152,23 @@ begin
   foreign_assumption := md5('financial_assumptions'||workspace_b)::uuid;
   foreign_plan := md5('spending_plans'||workspace_b)::uuid;
   foreign_event := md5('planning_events'||workspace_b)::uuid;
-  for target_table in select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=app_schema and c.relkind='r' and c.relname not in ('auth_users','service_keys') loop
+  for target_table in select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=app_schema and c.relkind='r' and c.relname not in ('auth_users','service_keys','mcp_clients','mcp_codes','mcp_tokens') loop
     if target_table='workspaces' then execute format('select count(*) from %I.workspaces where id=$1',app_schema) into total using workspace_b;
     elsif target_table='transaction_sources' then execute format('select count(*) from %I.transaction_sources where transaction_id=$1',app_schema) into total using foreign_transaction;
     else execute format('select count(*) from %I.%I where workspace_id=$1',app_schema,target_table) into total using workspace_b;
     end if;
     if total=0 then raise exception 'Missing foreign fixture for table %; update isolation coverage',target_table; end if;
   end loop;
+  foreach target_table in array array['mcp_clients','mcp_codes','mcp_tokens'] loop
+    if has_table_privilege('authenticated',format('%I.%I',app_schema,target_table),'select') or has_table_privilege('anon',format('%I.%I',app_schema,target_table),'select') then
+      raise exception 'Agent secrets in % must stay with the server',target_table; end if;
+  end loop;
   perform set_config('request.jwt.claim.sub', user_a::text, true);
   execute 'set local role authenticated';
   if public.owns_workspace(workspace_b) then raise exception 'Foreign workspace ownership leaked'; end if;
   if not public.owns_workspace(workspace_a) then raise exception 'Own workspace ownership unavailable'; end if;
   if (select count(*) from public.accounts where workspace_id=workspace_a) <> 1 then raise exception 'Own account must remain readable'; end if;
-  for target_table in select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=app_schema and c.relkind='r' and c.relname not in ('auth_users','service_keys') loop
+  for target_table in select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=app_schema and c.relkind='r' and c.relname not in ('auth_users','service_keys','mcp_clients','mcp_codes','mcp_tokens') loop
     begin
       if target_table='workspaces' then execute format('select count(*) from %I.workspaces where id=$1',app_schema) into total using workspace_b;
       elsif target_table='transaction_sources' then execute format('select count(*) from %I.transaction_sources where transaction_id=$1',app_schema) into total using foreign_transaction;

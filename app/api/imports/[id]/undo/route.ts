@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireWorkspace } from "@/lib/auth";
-import { serviceDb } from "@/lib/service-db";
-import { hasServiceRoleKey } from "@/lib/env";
+import { undoImport } from "@/lib/import/undo";
 
 type UndoPreview = {
   import_id: string;
@@ -60,21 +59,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   ) {
     return NextResponse.json({ error: "Confirm undo with current preview counts" }, { status: 400 });
   }
-  const result = await context.supabase.rpc("undo_import", {
-    p_import_id: id,
-    p_expected_transactions: input.expectedTransactions,
-    p_expected_balances: input.expectedBalances,
-  });
-  if (result.error) return NextResponse.json({ error: result.error.message }, { status: 400 });
-  await resetBankSyncWindow(context, id);
-  return NextResponse.json(result.data);
-}
-
-async function resetBankSyncWindow(context: Awaited<ReturnType<typeof requireWorkspace>>, importId: string) {
-  if (!hasServiceRoleKey()) return;
-  const imported = await context.supabase.from("imports").select("mapping").eq("id", importId).eq("workspace_id", context.workspace.id).maybeSingle();
-  const accountName = (imported.data?.mapping as { accountName?: unknown } | null)?.accountName;
-  if (typeof accountName !== "string") return;
-  await serviceDb().from("bank_connection_accounts").update({ last_booked_on: null })
-    .eq("workspace_id", context.workspace.id).eq("account_name", accountName);
+  try { return NextResponse.json(await undoImport(context, id, { transactions: input.expectedTransactions, balances: input.expectedBalances })); }
+  catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Could not undo this import" }, { status: 400 }); }
 }

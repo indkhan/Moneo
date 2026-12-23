@@ -1,7 +1,7 @@
 import { generateText, tool, type ModelMessage } from "ai";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { requireWorkspace } from "@/lib/auth";
+import type { WorkspaceContext } from "@/lib/auth";
 import { getModel, modelForSettings } from "@/lib/ai/provider";
 import { calendarDate } from "@/lib/finance/calendar";
 import { offeredQueriesSchema, offeredSources, sourceGuide, checkQueries, type ScalableArtifactAccess, resolveToken, runArtifactQueries, type ArtifactQuery } from "@/lib/ai/artifact-data";
@@ -19,7 +19,7 @@ import { dropDraft, keepDraft } from "@/lib/ai/artifact-drafts";
 import { draftCardPath, draftPagePath, type PreviewCells, type PreviewTheme } from "@/lib/draft-preview";
 import { logError } from "@/lib/log";
 
-type Context = Awaited<ReturnType<typeof requireWorkspace>>;
+type Context = WorkspaceContext;
 export type Run = { context: Context; artifactId: string; requestId: string; branch: Set<string>; model?: string; signal: AbortSignal; ensureActive: () => Promise<void>; scalable: ScalableArtifactAccess; ownerWords: string[]; session: Session };
 
 const SCALABLE_HELP: Record<"snapshot" | "live", string> = {

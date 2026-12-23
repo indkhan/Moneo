@@ -149,6 +149,11 @@ begin
     insert into public.customizations(workspace_id,document) values(seed_ws,'{"v":1,"look":{"accent":"#2563eb"},"nav":{},"pages":{},"own":[]}');
     insert into public.customization_versions(workspace_id,version,document,summary,source) select workspace_id,version,document,'Synthetic change','owner' from public.customizations where workspace_id=seed_ws;
   end if;
+  if to_regclass(format('%I.mcp_connections',app_schema)) is not null then
+    insert into public.mcp_connections(id,workspace_id,name,kind,access) values(md5('mcp_connections'||seed_ws)::uuid,seed_ws,'Synthetic agent','token','write');
+    insert into public.mcp_activity(workspace_id,connection_id,request_key,input_hash,tool,status,summary)
+      values(seed_ws,md5('mcp_connections'||seed_ws)::uuid,'synthetic',repeat('a',64),'accounts_create','done','Synthetic change');
+  end if;
   -- Links that the delete guards protect: a refund of the seeded transaction.
   perform set_config('moneo.link_edit','on',true);
   insert into public.transactions(id,workspace_id,account_id,posted_on,description,amount_minor,currency_code)

@@ -35,10 +35,10 @@ export const recurringEditSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("confirm"), series: seriesSchema, changes: scheduleFields.partial() }).strict(),
 ]);
 
-type Schedule = { id: string; name: string; amount_minor: string; currency_code: string; cadence: string; starts_on: string; schedule_anchor_on: string | null; account_id: string | null; category: { name: string } | null };
+type Schedule = { id: string; version: number; name: string; amount_minor: string; currency_code: string; cadence: string; starts_on: string; schedule_anchor_on: string | null; account_id: string | null; category: { name: string } | null };
 
 async function activeSchedules({ supabase, workspace }: ReadonlyContext) {
-  const { data, error } = await supabase.from("financial_assumptions").select("id, name, amount_minor::text, currency_code, cadence, starts_on, schedule_anchor_on, account_id, category:categories(name)")
+  const { data, error } = await supabase.from("financial_assumptions").select("id, version, name, amount_minor::text, currency_code, cadence, starts_on, schedule_anchor_on, account_id, category:categories(name)")
     .eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).is("removed_at", null).in("cadence", recurringCadences).order("name").limit(500).overrideTypes<Schedule[], { merge: false }>();
   if (error) throw new Error(error.message);
   return data ?? [];
@@ -58,7 +58,7 @@ export async function listRecurring(context: ReadonlyContext) {
   const money = (minor: string | bigint, currency: string) => formatMoney(minor, currency, context.workspace.locale);
   const [schedules, suggestions] = await Promise.all([activeSchedules(context), loadSuggestions(context.supabase, context.workspace)]);
   return {
-    schedules: schedules.map(item => ({ id: item.id, name: item.name, amount: money(item.amount_minor, item.currency_code), amount_minor: item.amount_minor, currency_code: item.currency_code, direction: item.amount_minor.startsWith("-") ? "out" : "in",
+    schedules: schedules.map(item => ({ id: item.id, version: item.version, name: item.name, amount: money(item.amount_minor, item.currency_code), amount_minor: item.amount_minor, currency_code: item.currency_code, direction: item.amount_minor.startsWith("-") ? "out" : "in",
       cadence: item.cadence, next: expandSchedule({ ...item, account_id: item.account_id ?? "unassigned", ends_on: null }, today, 400)[0]?.date ?? null, category: item.category?.name ?? null })),
     suggestions: suggestions.pending.filter(item => item.related.length <= 1).map(({ series }) => ({ id: series.runAnchorId, label: series.label, cadence: series.cadence,
       amount: series.amountMinMinor === series.amountMaxMinor ? money(series.amountMinMinor, series.currencyCode) : `${money(series.amountMinMinor, series.currencyCode)} to ${money(series.amountMaxMinor, series.currencyCode)}`,

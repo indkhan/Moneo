@@ -1,4 +1,4 @@
-import type { requireWorkspace } from "@/lib/auth";
+import type { WorkspaceContext } from "@/lib/auth";
 import { readableError } from "@/lib/readable-error";
 import { loadOrganizationSuggestions } from "@/lib/import/organization-loader";
 import { payloadSchemas, type ProposalKind } from "@/lib/ai/agent-team";
@@ -15,8 +15,8 @@ import { confirmOwnAccount, ownTransferPayloadSchema } from "@/lib/finance/own-t
 import { refreshPaybacksAfterLoanChange } from "@/lib/organize/shared-payback-review";
 import { applySharedSplitProposal } from "@/lib/ai/shared-split";
 
-type Context = Awaited<ReturnType<typeof requireWorkspace>>;
-export type StoredProposal = { id: string; kind: ProposalKind | "iou_create" | "transaction_create" | "balance_set" | "recurring_edit" | "scalable_order" | "scalable_cancel" | "own_transfer" | "cash_withdrawal" | "organize_answer" | "shared_split"; payload: unknown };
+type Context = WorkspaceContext;
+export type StoredProposal = { id: string; kind: ProposalKind | "iou_create" | "transaction_create" | "balance_set" | "recurring_edit" | "scalable_order" | "scalable_cancel" | "own_transfer" | "cash_withdrawal" | "organize_answer" | "shared_split" | "mcp_action"; payload: unknown };
 export type DecideOptions = { accountId?: string; recurring?: Partial<ScheduleFields> };
 export type Applied = { href: string; undo?: string; [key: string]: unknown };
 
@@ -68,6 +68,10 @@ export async function applyProposal(context: Context, proposal: StoredProposal, 
       return applyOrganizeAnswer(context, proposal.payload);
     case "shared_split":
       return applySharedSplitProposal(context, proposal.id, proposal.payload);
+    case "mcp_action": {
+      const { applySuggestion } = await import("@/lib/mcp/run");
+      return applySuggestion(context, proposal.payload);
+    }
     case "balance_set":
       return applyBalanceProposal(context, proposal.id, proposal.payload);
     case "recurring_edit":
