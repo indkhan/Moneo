@@ -155,7 +155,7 @@ export function HistoryPanel() {
   const when = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const save = async (at: number, name: string) => { setNaming(null); const { error } = await nameVersion(at, name.trim() || null).catch(() => ({ error: "The name could not be saved; try again" })); setProblem(error ?? null); reload(); };
   const reset = (label: string, run: () => void) => <button key={label} type="button" onClick={run} className="h-8 rounded-md border border-input px-2.5 text-[13px] hover:bg-muted max-lg:h-10">{label}</button>;
-  return <div className="grid gap-4">
+  return <div className="grid grid-cols-1 gap-4">
     {problem && <p role="alert" className="text-[13px] text-danger">{problem}</p>}
     {data?.versions.length === 0 && <p className="text-[13px] text-muted-foreground">No changes yet.</p>}
     <ul className="-mx-2">{data?.versions.map(item => <li key={item.version} className="group/version flex items-center rounded-lg hover:bg-muted">
