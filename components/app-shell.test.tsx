@@ -10,7 +10,7 @@ it("marks the most specific nav item active", () => {
   expect(activeItem("/")?.href).toBe("/");
   expect(activeItem("/ai/activity/123")?.href).toBe("/ai/activity");
   expect(activeItem("/ai/evidence/9")?.href).toBe("/ai");
-  expect(activeItem("/ai/artifacts/a1")?.href).toBe("/ai/artifacts");
+  expect(activeItem("/ai/library/a1")?.href).toBe("/ai/library");
   expect(activeItem("/plan/spending")?.href).toBe("/plan/spending");
   expect(activeItem("/import/abc/review")?.href).toBe("/import");
   expect(activeItem("/planner")).toBeUndefined();

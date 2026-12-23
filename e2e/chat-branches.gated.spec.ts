@@ -100,7 +100,7 @@ test("an artifact's page follows the reply on screen, and the next request conti
     const shown = page.getByRole("region", { name: "Page", exact: true }).frameLocator("iframe").frameLocator("iframe");
     const chat = page.getByLabel("Page chat messages");
 
-    await page.goto(`/ai/artifacts/${artifactId}`);
+    await page.goto(`/ai/library/${artifactId}`);
     await expect(shown.getByText("Weekly page")).toBeVisible({ timeout: 30_000 });
     await chat.getByRole("button", { name: "Previous answer" }).click();
     await expect(chat.getByText("Monthly built")).toBeVisible();

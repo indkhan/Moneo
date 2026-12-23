@@ -18,7 +18,7 @@ async function createArtifact(form: FormData) {
   if (artifact.error) throw new Error("Could not create the page; try again");
   const chat = await supabase.from("conversations").insert({ workspace_id: workspace.id, title, artifact_id: artifact.data.id, ...model && { model } });
   if (chat.error) throw new Error("Could not create the page; try again");
-  redirect(`/ai/artifacts/${artifact.data.id}`);
+  redirect(`/ai/library/${artifact.data.id}`);
 }
 
 export async function claimFirstPrompt(id: string) {
@@ -35,9 +35,9 @@ export async function deleteArtifact(id: string) {
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("artifacts").update({ deleted_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("id", artifactId);
   if (error) throw error;
-  revalidatePath("/ai/artifacts");
+  revalidatePath("/ai/library");
   revalidatePath("/");
-  redirect("/ai/artifacts");
+  redirect("/ai/library");
 }
 
 async function renameArtifact(form: FormData) {
@@ -45,8 +45,8 @@ async function renameArtifact(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("artifacts").update({ title }).eq("workspace_id", workspace.id).eq("id", id).is("deleted_at", null);
   if (error) throw new Error("Could not rename the page; try again");
-  revalidatePath(`/ai/artifacts/${id}`);
-  revalidatePath("/ai/artifacts");
+  revalidatePath(`/ai/library/${id}`);
+  revalidatePath("/ai/library");
 }
 
 export async function renameArtifactSafely(_state: SafeState, form: FormData) { return safely(form, renameArtifact); }
@@ -63,6 +63,6 @@ export async function resizeCardVersion(id: string, source: number, cells: unkno
   if (!card.data) return { error: "That card is not available" };
   const saved = await saveResizedVersion(supabase, { workspaceId: workspace.id, cardId, source: version, cells: size, requestId: null });
   if (!saved.saved) return { error: saved.errors.join("; ") };
-  revalidatePath(`/ai/artifacts/${card.data.artifact_id}`);
+  revalidatePath(`/ai/library/${card.data.artifact_id}`);
   return { version: saved.version };
 }

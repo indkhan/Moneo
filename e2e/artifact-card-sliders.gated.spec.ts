@@ -40,7 +40,7 @@ test("a card's slider and switch recalculate it in the browser, without asking t
     const total = card.getByRole("paragraph").first();
     const slider = card.getByRole("slider", { name: /^Each month/ });
     try {
-      await page.goto(`/ai/artifacts/${id}?tab=cards`, { waitUntil: "commit" });
+      await page.goto(`/ai/library/${id}?tab=cards`, { waitUntil: "commit" });
       await expect(slider).toBeDisabled({ timeout: 30_000 });
     } finally { releaseScripts(); }
     await expect(total).toHaveText(/200\.00/);

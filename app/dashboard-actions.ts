@@ -76,7 +76,7 @@ async function publishCard(id: string, version: number, shown: number | null) {
   const { error } = await supabase.rpc("publish_home_card", { p_card_id: cardId, p_target_version: target, ...previous !== null && { p_expected_published: previous } });
   if (error) throw homeError(error, "Card could not be published; try again");
   revalidatePath("/");
-  revalidatePath(`/ai/artifacts/${artifactId}`);
+  revalidatePath(`/ai/library/${artifactId}`);
 }
 
 async function unpublishCard(id: string) {
@@ -86,7 +86,7 @@ async function unpublishCard(id: string) {
   const { error } = await context.supabase.rpc("unpublish_home_card", { p_card_id: cardId });
   if (error) throw homeError(error, "Card could not be removed from Today; try again");
   revalidatePath("/");
-  revalidatePath(`/ai/artifacts/${artifactId}`);
+  revalidatePath(`/ai/library/${artifactId}`);
 }
 
 export async function publishCardSafely(_state: SafeState, form: FormData) {

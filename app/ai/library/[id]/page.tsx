@@ -60,11 +60,11 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
   const current = pages.find(item => String(item.version) === search.v) ?? onBranch;
   const latest = pages.at(-1)?.version ?? 0;
   const tab = search.tab === "cards" ? "cards" : "page";
-  const at = (query: Partial<Search>) => `/ai/artifacts/${id}?${new URLSearchParams(Object.entries({ tab, ...(search.branch ? { branch: search.branch } : {}), ...(current ? { v: String(current.version) } : {}), ...query }).filter((entry): entry is [string, string] => !!entry[1]))}`;
+  const at = (query: Partial<Search>) => `/ai/library/${id}?${new URLSearchParams(Object.entries({ tab, ...(search.branch ? { branch: search.branch } : {}), ...(current ? { v: String(current.version) } : {}), ...query }).filter((entry): entry is [string, string] => !!entry[1]))}`;
   const dataAsOf = new Intl.DateTimeFormat(workspace.locale, { dateStyle: "medium", timeStyle: "short", timeZone: workspace.timezone }).format(new Date());
   const older = !!current && current.version < (onBranch?.version ?? latest);
   const dataLabel = `${older ? "Older design, current data" : "Data"} as of ${dataAsOf}`;
-  const frame = current && <ArtifactFrame src={`/ai/artifacts/${id}/frame?v=${current.version}`} title={artifact.data.title} className="size-full" />;
+  const frame = current && <ArtifactFrame src={`/ai/library/${id}/frame?v=${current.version}`} title={artifact.data.title} className="size-full" />;
 
   if (search.full && frame) return <div className="fixed inset-0 z-50 flex flex-col bg-background">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-card px-3 py-1.5 text-xs">
@@ -132,7 +132,7 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
     <aside className="flex min-w-0 flex-col gap-3 max-lg:h-[70dvh] lg:min-h-0">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <h1 title={artifact.data.title} className="page-title truncate"><Link href="/ai/artifacts" className="text-muted-foreground/60 transition-colors hover:text-foreground">Library</Link><span aria-hidden="true" className="mx-2 font-normal text-muted-foreground/40">/</span>{artifact.data.title}</h1>
+          <h1 title={artifact.data.title} className="page-title truncate"><Link href="/ai/library" className="text-muted-foreground/60 transition-colors hover:text-foreground">Library</Link><span aria-hidden="true" className="mx-2 font-normal text-muted-foreground/40">/</span>{artifact.data.title}</h1>
           <RenameArtifact id={id} title={artifact.data.title} />
         </div>
         <DeleteArtifactButton id={id} title={artifact.data.title} label="" />

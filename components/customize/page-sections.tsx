@@ -27,7 +27,7 @@ async function Sections({ page, context, nodes }: { page: string; context: Conte
   const cards = await loadSlotCards(context, cardIds).catch(pageShowsWithoutTheCardsUntilTheNextVisit), shared: QueryShared = {};
   const kept: Record<string, ReactNode> = Object.fromEntries(shown.flatMap(({ id }): [string, ReactNode][] => {
     const card = cards.find(item => item.id === cardOfSection(id));
-    if (cardOfSection(id)) return [[id, card ? <Suspense key={id} fallback={<CardSkeleton title={card.title} />}><HomeCard card={card} context={context} shared={shared} ask={`/ai/artifacts/${card.artifact_id}?tab=cards&card=${card.id}`} /></Suspense> : null]];
+    if (cardOfSection(id)) return [[id, card ? <Suspense key={id} fallback={<CardSkeleton title={card.title} />}><HomeCard card={card} context={context} shared={shared} ask={`/ai/library/${card.artifact_id}?tab=cards&card=${card.id}`} /></Suspense> : null]];
     return Object.hasOwn(nodes, id) ? [[id, nodes[id] ?? null]] : [];
   }));
   const left = shown.map(section => section.id).filter(id => !Object.hasOwn(kept, id));

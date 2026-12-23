@@ -26,7 +26,7 @@ const value = z.union([z.string().max(20000), z.number().finite()]);
 const style = z.record(z.string().regex(/^(--)?[a-zA-Z][a-zA-Z0-9-]{0,60}$/), value).optional();
 const look = { className: z.string().max(2000).optional(), style };
 
-const ROUTES = ["transactions", "budgets", "recurring", "goals", "accounts", "wealth", "plan", "forecast", "artifacts"] as const;
+const ROUTES = ["transactions", "budgets", "recurring", "goals", "accounts", "wealth", "plan", "forecast", "library", "artifacts"] as const;
 export const linkTarget = z.object({
   page: z.enum(ROUTES),
   account: z.uuid().optional(), category: z.union([z.uuid(), z.literal("none")]).optional(), merchant: z.union([z.uuid(), z.literal("none")]).optional(),

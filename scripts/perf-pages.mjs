@@ -5,7 +5,7 @@ const [runsArg, ...targetArgs] = process.argv.slice(2);
 const targets = targetArgs.map(arg => { const [label, base] = [arg.slice(0, arg.indexOf("=")), arg.slice(arg.indexOf("=") + 1)]; return { label, base }; });
 if (!targets.length || !targets.every(target => target.label && target.base)) throw new Error("usage: node scripts/perf-pages.mjs <runs> <label=baseUrl>...");
 const runs = Number(runsArg);
-const PAGES = ["/", "/ai", "/ai/artifacts", "/ai/activity", "/money/accounts", "/money/transactions", "/money/recurring", "/money/wealth", "/plan", "/plan/spending", "/settings"];
+const PAGES = ["/", "/ai", "/ai/library", "/ai/activity", "/money/accounts", "/money/transactions", "/money/recurring", "/money/wealth", "/plan", "/plan/spending", "/settings"];
 const VIEWPORTS = { desktop: { viewport: { width: 1440, height: 900 } }, mobile: { ...devices["Pixel 7"] } };
 
 const probe = () => {

@@ -38,11 +38,11 @@ export function SavedVersion({ step, artifactId, home, regenerate, models }: { s
   const saved = savedVersion(step);
   if (!saved) return null;
   const branch = search.get("branch");
-  const open = (query: Record<string, string>) => `/ai/artifacts/${artifactId}?${new URLSearchParams({ ...branch && { branch }, ...query })}`;
+  const open = (query: Record<string, string>) => `/ai/library/${artifactId}?${new URLSearchParams({ ...branch && { branch }, ...query })}`;
   const again = regenerate && <span className="flex shrink-0 items-center"><RegenerateButtons regenerate={regenerate} models={models} label={`Retry this ${saved.kind}`} className={retry} /></span>;
   const by = saved.model && <span className="block truncate text-muted-foreground"><span className="sr-only">Written by </span>{saved.model}</span>;
   if (saved.kind === "page") return <div className={item}>
-    <span className="w-24 shrink-0 overflow-hidden rounded-md border border-border"><ArtifactThumbnail src={`/ai/artifacts/${artifactId}/frame?v=${saved.version}`} title={`Page version ${saved.version}`} /></span>
+    <span className="w-24 shrink-0 overflow-hidden rounded-md border border-border"><ArtifactThumbnail src={`/ai/library/${artifactId}/frame?v=${saved.version}`} title={`Page version ${saved.version}`} /></span>
     <span className="min-w-0 flex-1"><span className="block font-medium text-foreground">Page v{saved.version}</span>{by}</span>
     {again}
     <Link href={open({ tab: "page", v: String(saved.version) })} className={`${action} border border-border hover:bg-muted`}>Open</Link>

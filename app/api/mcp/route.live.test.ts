@@ -182,8 +182,8 @@ live("a held payment, a saved view and a card each go back to what they were wit
   await undone(await call(write, "views_save", { view_id: view, version: 1, name: "Coffee", filters: { text: "coffee" } }));
   expect(await db`select name, filters from public.transaction_views where workspace_id=${workspace}`).toEqual([{ name: "Teas", filters: { q: "tea" } }]);
   const code = (label: string) => ({ title: label, queries: [{ name: "all", source: "entities", input: {} }], source: `export const suggested = { w: 4, h: 3, why: "one figure" }; export default function Card() { return <Kit.Part id="headline" priority="always"><Kit.Stat label="${label}" value="1" /></Kit.Part>; }` });
-  const card = (await call(write, "artifacts_save_card", code("First"))).data.data?.card_id;
-  await undone(await call(write, "artifacts_save_card", { ...code("Second"), card_id: card, version: 1 }));
+  const card = (await call(write, "library_save_card", code("First"))).data.data?.card_id;
+  await undone(await call(write, "library_save_card", { ...code("Second"), card_id: card, version: 1 }));
   const versions = await db<{ title: string }[]>`select title from public.artifact_card_versions where workspace_id=${workspace} order by version`;
   expect(versions.map(row => row.title)).toEqual(["First", "Second", "First"]);
 });

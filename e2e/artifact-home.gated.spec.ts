@@ -38,11 +38,11 @@ test("an artifact card lands on Home at its suggested size, reacts to its contro
     await db`insert into public.artifact_card_versions (workspace_id, card_id, version, title, kind, source, compiled, queries, params, prompt, suggested_w, suggested_h)
       values (${workspaceId}, ${cardId}, 1, ${`${title} card`}, 'code', ${CARD}, ${compileCard(CARD)}, ${queries}, ${db.json(PARAMS)}, 'Count my accounts on Home', 4, 4)`;
 
-    await page.goto("/ai/artifacts");
+    await page.goto("/ai/library");
     const tile = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: title, exact: true }) });
     await expect(tile.frameLocator("iframe").frameLocator("iframe").getByText(/Accounts: \d+/)).toBeVisible({ timeout: 30_000 });
 
-    await page.goto(`/ai/artifacts/${id}?tab=cards`);
+    await page.goto(`/ai/library/${id}?tab=cards`);
     const preview = page.getByRole("region", { name: `${title} card`, exact: true });
     await expect(preview.getByText("Picked a")).toBeVisible({ timeout: 30_000 });
     await expect(preview.locator("iframe")).toHaveCount(0);
@@ -86,13 +86,13 @@ test("an artifact card lands on Home at its suggested size, reacts to its contro
         select workspace_id, card_id, 2, title, kind, source, compiled, queries, params, 'Resized to 8×4', 8, 4 from public.artifact_card_versions where card_id = ${cardId} and version = 1`;
       await route.fulfill({ json: { answer: "It now suggests 8×4; Update on Today applies it.", conversationId: body.conversationId } });
     });
-    await page.goto(`/ai/artifacts/${id}?tab=cards`);
+    await page.goto(`/ai/library/${id}?tab=cards`);
     await page.getByPlaceholder("Change the page or a card…").fill("Make the card 8×4");
     await page.keyboard.press("Enter");
     await expect(page.getByText("It now suggests 8×4; Update on Today applies it.")).toBeVisible({ timeout: 30_000 });
     expect(asked).toBe("Make the card 8×4");
     await page.unrouteAll({ behavior: "wait" });
-    await page.goto(`/ai/artifacts/${id}?tab=cards&card=${cardId}&cv=2`);
+    await page.goto(`/ai/library/${id}?tab=cards&card=${cardId}&cv=2`);
     await expect(page.getByText("Resized to 8×4", { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("group", { name: `Size of ${title} card` })).toContainText("Today shows it at 6×4");
     await page.getByRole("button", { name: "Update on Today" }).click();
@@ -123,7 +123,7 @@ test("an artifact card lands on Home at its suggested size, reacts to its contro
     await page.getByRole("list", { name: "Hidden widgets" }).getByRole("button", { name: `${title} card`, exact: true }).click();
     await expect(card.getByText("Picked a")).toBeVisible({ timeout: 30_000 });
 
-    await page.goto("/ai/artifacts");
+    await page.goto("/ai/library");
     page.once("dialog", dialog => dialog.accept());
     await tile.hover();
     await page.getByRole("button", { name: `Delete ${title}` }).click();
@@ -154,7 +154,7 @@ test("an empty Home cards tab sends the build request only after a press", async
     await route.fulfill({ json: { answer: "Build test complete", conversationId: route.request().postDataJSON().conversationId } });
   });
   try {
-    await page.goto(`/ai/artifacts/${id}?tab=cards&start=${encodeURIComponent("Sent by a link")}`);
+    await page.goto(`/ai/library/${id}?tab=cards&start=${encodeURIComponent("Sent by a link")}`);
     await expect(page.getByRole("button", { name: "Make a card", exact: true })).toBeVisible();
     // eslint-disable-next-line no-restricted-syntax -- proving that nothing is sent can only be observed over time
     await page.waitForTimeout(1000);
@@ -180,7 +180,7 @@ test("a new artifact sends its first request once, and a failed one takes a pres
   const requests: string[] = [];
   await page.route("**/api/chat", async route => { requests.push(route.request().postDataJSON().message); await route.fulfill({ status: 500, json: { error: "Synthetic failure" } }); });
   try {
-    await page.goto(`/ai/artifacts/${id}`);
+    await page.goto(`/ai/library/${id}`);
     await expect.poll(() => requests).toEqual(["Build the first page"]);
     await page.reload();
     const again = page.getByRole("button", { name: "Send it again", exact: true });
@@ -207,7 +207,7 @@ test("an unfinished artifact shows progress on return and keeps scrolling inside
   try {
     await db`insert into public.chat_requests (id, workspace_id, conversation_id, message, status) values (${requestId}, ${workspaceId}, ${conversationId}, 'Build my page', 'running')`;
     for (let i = 0; i < 12; i++) await db`insert into public.messages (workspace_id, conversation_id, role, content) values (${workspaceId}, ${conversationId}, 'user', ${`Message ${i}: ${'Long conversation content. '.repeat(30)}`})`;
-    await page.goto('/ai/artifacts');
+    await page.goto('/ai/library');
     const tile = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title, exact: true }) });
     await expect(tile.getByRole('status')).toHaveText('Building…');
     await expect(tile.locator('iframe')).toHaveCount(0);
@@ -220,7 +220,7 @@ test("an unfinished artifact shows progress on return and keeps scrolling inside
         return { pageFits: document.documentElement.scrollHeight <= innerHeight + 1, chatScrolls: chat.scrollHeight > chat.clientHeight };
       })).toEqual({ pageFits: true, chatScrolls: true });
     }
-    await page.goto('/ai/artifacts');
+    await page.goto('/ai/library');
     await db`insert into public.artifact_versions (workspace_id, artifact_id, version, prompt, html, queries) values (${workspaceId}, ${id}, 1, 'Build my page', '<html><body>Finished page</body></html>', '[]')`;
     await db`update public.chat_requests set status='completed' where id=${requestId}`;
     await expect(tile.frameLocator("iframe").frameLocator("iframe").getByText("Finished page")).toBeVisible({ timeout: 15000 });

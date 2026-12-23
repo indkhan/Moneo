@@ -9,7 +9,7 @@ it("recognizes a device coming in over Tailscale and nothing else", () => {
 });
 
 it("names the address the device used, so a phone's charts don't load from the phone itself", () => {
-  const remote = new Request("https://localhost:3000/ai/artifacts/1/frame", { headers: { host: "pc.example.ts.net", "x-forwarded-host": "pc.example.ts.net", "x-forwarded-proto": "https" } });
+  const remote = new Request("https://localhost:3000/ai/library/1/frame", { headers: { host: "pc.example.ts.net", "x-forwarded-host": "pc.example.ts.net", "x-forwarded-proto": "https" } });
   expect(requestOrigin(remote)).toBe("https://pc.example.ts.net");
-  expect(requestOrigin(new Request("http://localhost:3000/ai/artifacts/1/frame", { headers: { host: "localhost:3000" } }))).toBe("http://localhost:3000");
+  expect(requestOrigin(new Request("http://localhost:3000/ai/library/1/frame", { headers: { host: "localhost:3000" } }))).toBe("http://localhost:3000");
 });

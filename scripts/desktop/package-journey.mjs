@@ -75,7 +75,7 @@ try {
   await page.waitForTimeout(1_500);
 
   const pages = ["/money/transactions", "/money/organization", "/money/investigations", "/import", "/money/accounts", "/money/recurring",
-    "/plan", "/plan/spending", "/plan/currency", "/money/wealth", "/ai", "/ai/agents", "/ai/artifacts", "/ai/activity", "/settings", "/"];
+    "/plan", "/plan/spending", "/plan/currency", "/money/wealth", "/ai", "/ai/agents", "/ai/library", "/ai/activity", "/settings", "/"];
   const opened = [];
   for (let round = 0; round < 2; round++) for (const section of pages) {
     const started = Date.now();

@@ -77,7 +77,7 @@ const CARD_DESIGNER = `You write one Moneo Today widget as a TSX module with two
   <Kit.Chart type="line|area|bar|hbar|donut|sparkline" labels={string[]} series={[{ name, values: number[], color?, to? }]} stacked? axis? currency? minor? height? />  (in a grow part it takes the part's height; to as in Kit.Link; with currency, set minor when values are minor units such as cents, so €400.00 sent as 40000 shows as €400)
   <Kit.Tabs tabs={[{ label, content: <div>…</div> }]} />  (2–6 panels, switch instantly)
   <Kit.Param name="…" variant?="pills|select" />  (the control for a declared param: pills or a select for month/period/choice, which re-render the card with new data; a slider for a number param and a switch for a toggle, which rerun this code instantly. Every declared param needs one, in an always part, or the card is refused. Put sliders on their own full-width row)
-  <Kit.Link to={{ page: "transactions", category?, merchant?, account?, from?, to?, q?, direction? }}>…</Kit.Link>  (page also: budgets, recurring, goals, accounts, wealth, plan, forecast, artifacts)
+  <Kit.Link to={{ page: "transactions", category?, merchant?, account?, from?, to?, q?, direction? }}>…</Kit.Link>  (page also: budgets, recurring, goals, accounts, wealth, plan, forecast, library)
   <Kit.Style css={"…"} />
 - Text must fit: custom big figures get white-space: nowrap and a size the longest value fits; labels truncate with an ellipsis.
 - Default look: match Moneo — calm, generous whitespace, one big figure, one accent, quiet labels, no boxes inside the card. A widget answers one question at a glance and the Page holds the detail. If the brief asks for a particular style or something artistic, design exactly that.
