@@ -36,7 +36,7 @@ export function PaceChart({ now, before, nowName, beforeName, currency, locale }
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={{ height: HEIGHT }}>
         {active !== null && <span className="absolute inset-y-0 w-px bg-foreground/25" style={{ left: `${x(active)}%` }} />}
         {now[tip] !== undefined && <span className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-background bg-foreground" style={{ left: `${x(tip)}%`, top: y(Number(now[tip])) }} />}</div>
-      <div aria-hidden="true" className="relative mt-2 h-4 text-[11.5px] text-subtle">{[1, 8, 15, 22, 29].filter(day => day <= days).map(day => <span key={day} className={day === 1 ? "absolute" : "absolute -translate-x-1/2"} style={{ left: `${x(day - 1)}%` }}>{day}</span>)}</div>
+      <div aria-hidden="true" className="relative mt-2 h-4 text-[11.5px] text-subtle">{[1, 8, 15, 22, 29].filter(day => day <= days).map(day => <span key={day} className={day === 1 ? "absolute" : "absolute -translate-x-1/2 whitespace-nowrap"} style={{ left: `${x(day - 1)}%` }}>{day}</span>)}</div>
     </div>
   </div>;
 }

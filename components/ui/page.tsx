@@ -12,7 +12,7 @@ export function PageHeader({ path, title, back, actions, meta }: { path: string;
   const current = activeItem(path);
   const tabs = !title && !back ? sectionOf(current)?.tabs : undefined;
   return <header className="mb-6 flex min-h-9 flex-wrap items-center gap-x-6 gap-y-3 lg:mb-8">
-    {tabs ? <ScrollToCurrent label={sectionOf(current)?.label} className="-mx-5 min-w-0 overflow-x-auto px-5 sm:mx-0 sm:px-0"><ul className="flex w-max items-baseline gap-5">
+    {tabs ? <ScrollToCurrent label={sectionOf(current)?.label} className="-ml-5 min-w-0 grow basis-52 overflow-x-auto pl-5 sm:ml-0 sm:pl-0"><ul className="flex w-max items-baseline gap-5">
       {tabs.map(tab => <li key={tab.href}>{tab === current
         ? <h1 data-part="page-title" className="page-title"><span aria-current="page">{tab.label}</span></h1>
         : <IntentLink href={tab.href} className="page-title text-muted-foreground/60 transition-colors hover:text-foreground">{tab.label}</IntentLink>}</li>)}

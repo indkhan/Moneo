@@ -51,11 +51,11 @@ export default async function Today({ searchParams }: { searchParams?: Promise<{
   const start = params?.home || params?.layout ? null : startHref((await loadCustomization()).document);
   if (start) redirect(start);
   const { supabase, workspace } = context;
-  const { weekday, longDate } = displayFormat(workspace.locale, workspace.timezone);
+  const { weekday, longDate, dayMonth } = displayFormat(workspace.locale, workspace.timezone);
   const today = calendarDate(new Date(), workspace.timezone);
   return <Page>
     <header className="mb-7 flex items-center justify-between gap-4">
-      <h1 className="page-title">{weekday(today)}<span className="ml-2.5 font-normal text-muted-foreground/80">{longDate(today)}</span></h1>
+      <h1 className="page-title">{weekday(today)}<span className="ml-2.5 font-normal text-muted-foreground/80"><span className="sm:hidden">{dayMonth(today)}</span><span className="max-sm:hidden">{longDate(today)}</span></span></h1>
       <IntentLink href="/ai?conversation=new&call=1" aria-label="Call Moneo" title="Call Moneo" className="grid size-9 place-items-center rounded-full border border-input text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><Phone className="size-4" aria-hidden="true" /></IntentLink>
     </header>
     <Suspense fallback={<TodaySkeleton />}><TodayBody context={context} today={today} resetLayout={resetLayout} /></Suspense>

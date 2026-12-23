@@ -8,7 +8,8 @@ import { decidePaybackSafely, undoLoanRepaymentSafely, undoPaybackAllocationSafe
 import { isLoanLine, isLoanRepayment, type ExpensePerson, type LoanRepayment, type PersonLine, type SharedPaybackAllocation, type SharedPaybackReview } from "@/lib/finance/shared-expense-types";
 import { formatInputAmount, formatMoney, parseManualAmount } from "@/lib/finance/format";
 import { absMinor, defaultAllocations, lineHref, settleableMinor } from "./share-view";
-import { Avatar, ghostButton, outlineButton, primaryButton } from "./people-ui";
+import { ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
+import { Avatar } from "./people-ui";
 
 const transactionHref = (id: string) => `/money/transactions?transaction=${id}`;
 const shortDate = (iso: string, locale?: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, { day: "numeric", month: "short", timeZone: "UTC" });
