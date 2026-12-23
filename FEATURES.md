@@ -113,11 +113,10 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `accounts_remove_own_iban` | write | Forget a saved IBAN of the owner's. | `lib/mcp/areas/accounts.ts` |
 | `accounts_set_balance` | write | Record what an account held on a date. | `lib/mcp/areas/accounts.ts` |
 | `artifacts_card_guide` | read | How to make a card with artifacts_save_card: the ready shapes, the queries a card can read, and h… | `lib/mcp/areas/artifacts.ts` |
-| `artifacts_edit` | write | Rename an artifact, delete it or bring it back | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_edit` | write | Rename an artifact, delete it, bring it back, or go back to an earlier version of its page | `lib/mcp/areas/artifacts.ts` |
 | `artifacts_edit_card` | write | Delete a card, bring it back, or go back to an earlier version of it | `lib/mcp/areas/artifacts.ts` |
 | `artifacts_list` | read | Saved interactive pages about the owner's money | `lib/mcp/areas/artifacts.ts` |
 | `artifacts_read` | read | One artifact: its page with HTML and queries, its cards with their code, and, with with_data, wha… | `lib/mcp/areas/artifacts.ts` |
-| `artifacts_restore_page` | write | Bring back an earlier version of an artifact's page | `lib/mcp/areas/artifacts.ts` |
 | `artifacts_save_card` | write | Make a small live card, or change one, from a ready shape (preset and config) or your own code (s… | `lib/mcp/areas/artifacts.ts` |
 | `artifacts_save_page` | write | Create an artifact, or save a new version of one. | `lib/mcp/areas/artifacts.ts` |
 | `categories_create` | write | Add a category | `lib/mcp/areas/organize.ts` |
@@ -176,8 +175,7 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `sync_start` | write | Fetch new data from one connected bank or from Scalable. | `lib/mcp/areas/imports.ts` |
 | `sync_status` | read | Connected banks and Scalable: when each last synced and whether it needs the owner | `lib/mcp/areas/imports.ts` |
 | `transactions_create` | write | Add a transaction by hand | `lib/mcp/areas/transactions.ts` |
-| `transactions_edit` | write | Change a transaction's category, merchant, tags or event | `lib/mcp/areas/transactions.ts` |
-| `transactions_edit_many` | write | Set the same category, merchant, tags or event on up to 50 transactions | `lib/mcp/areas/transactions.ts` |
+| `transactions_edit` | write | Set the category, merchant, tags or event of one transaction, or the same ones on up to 50 | `lib/mcp/areas/transactions.ts` |
 | `transactions_history` | read | Every recorded change to one transaction, newest first | `lib/mcp/areas/transactions.ts` |
 | `transactions_link` | write | Link two transactions: transfer (first the money out, then the money in) or refund (first the ref… | `lib/mcp/areas/transactions.ts` |
 | `transactions_list` | read | Transactions, newest first, page by page, with the version each edit needs. | `lib/mcp/areas/transactions.ts` |

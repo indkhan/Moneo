@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { POST as consent } from "@/app/mcp/authorize/decision/route";
 import { serverOrigin, trustedOrigin } from "@/lib/mcp/address";
 import { allowedRedirect, isPublicAddress, redirectMatches } from "@/lib/mcp/clients";
@@ -51,6 +52,14 @@ describe("tools for agents", () => {
   it("lets no tool place or cancel an order directly", () => {
     const tools = Object.entries(MCP_TOOLS).filter(([name]) => /order|cancel|trade/.test(name));
     expect(tools.map(([name, tool]) => [name, tool?.kind]).sort()).toEqual([["investments_prepare_cancel", "card"], ["investments_prepare_order", "card"]]);
+  });
+
+  it("only points agents to tools that exist", () => {
+    const areas = new Set(Object.keys(MCP_TOOLS).map(name => name.split("_")[0]));
+    const text = Object.values(MCP_TOOLS).flatMap(tool => tool ? [typeof tool.description === "string" ? tool.description : tool.description(["accounts", "transactions", "imports", "planning"]), JSON.stringify(z.toJSONSchema(tool.input, { io: "input", unrepresentable: "any" }))] : []).join(" ");
+    const named = [...text.matchAll(/(?<=\b(?:with|use|from|see|by|Use|See) )[a-z]+(?:_[a-zA-Z]+)+/g)].map(([name]) => name).filter(name => areas.has(name.split("_")[0]));
+    expect(named.length).toBeGreaterThan(5);
+    expect([...new Set(named)].filter(name => !MCP_TOOLS[name])).toEqual([]);
   });
 
   it("lets no tool confirm a payback, or change what the owner shares with AI, their models or their keys", () => {

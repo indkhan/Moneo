@@ -25,7 +25,7 @@ async function savePage({ supabase, workspace }: McpContext, artifactId: string,
   const saved = await supabase.from("artifact_versions").insert({ id: requestId, workspace_id: workspace.id, artifact_id: artifactId, version: from + 1, prompt: content.prompt, html: content.html, queries: content.queries });
   insertedOnce(saved, "The page changed meanwhile; read it again first");
   done(await supabase.from("artifacts").update({ updated_at: new Date().toISOString() }).eq("workspace_id", workspace.id).eq("id", artifactId));
-  return { data: { artifact_id: artifactId, version: from + 1 }, ...(from ? { undo: [{ tool: "artifacts_restore_page", input: { artifact_id: artifactId, version: from } }] } : {}) };
+  return { data: { artifact_id: artifactId, version: from + 1 }, ...(from ? { undo: [{ tool: "artifacts_edit", input: { artifact_id: artifactId, restore_page_version: from } }] } : {}) };
 }
 
 async function createArtifact({ supabase, workspace }: McpContext, artifactId: string, name: string) {
@@ -77,12 +77,6 @@ export const artifacts: McpArea = {
           return { ...await savePage(context, artifactId, input.page_version, content, requestId), href: link(artifactId) };
         } };
     } }),
-  artifacts_restore_page: writeTool({ description: "Bring back an earlier version of an artifact's page", input: z.object({ artifact_id: id, version: z.number().int().min(1) }).strict(), scopes: ["accounts", "transactions", "planning"],
-    plan: async (input, context) => {
-      const artifact = await artifactOf(context, input.artifact_id), [old, current] = await Promise.all([pageOf(context, input.artifact_id, input.version), pageOf(context, input.artifact_id)]);
-      if (!old || !current) throw new Error("This version was not found");
-      return { title: `Restore version ${input.version} of ${artifact.title}`, href: link(artifact.id), run: requestId => savePage(context, artifact.id, current.version, { html: old.html, queries: old.queries, prompt: `Restored version ${input.version}` }, requestId) };
-    } }),
   artifacts_card_guide: listTool({ description: "How to make a card with artifacts_save_card: the ready shapes, the queries a card can read, and how to write one in code. Read it first", input: noInput, scopes: [], run: async () => cardGuide() }),
   artifacts_save_card: writeTool({ description: "Make a small live card, or change one, from a ready shape (preset and config) or your own code (source). It is checked against the owner's live data. Put it on a page with customize_change: place its section",
     input: z.object({ card_id: id.optional().describe("Leave out to make a new card"), version: z.number().int().min(1).optional().describe("The card version you read; needed with card_id"), title: z.string().trim().min(1).max(80), queries: artifactQueriesSchema, params: cardParamsSchema.default([]),
@@ -126,9 +120,15 @@ export const artifacts: McpArea = {
           return { undo: [{ tool: "artifacts_edit_card", input: { card_id: card.id, deleted: card.deleted_at !== null } }] };
         } };
     } }),
-  artifacts_edit: writeTool({ description: "Rename an artifact, delete it or bring it back", input: z.object({ artifact_id: id, title: title.optional(), deleted: z.boolean().optional() }).strict(), scopes: [], destructive: true,
+  artifacts_edit: writeTool({ description: "Rename an artifact, delete it, bring it back, or go back to an earlier version of its page", input: z.object({ artifact_id: id, title: title.optional(), deleted: z.boolean().optional(), restore_page_version: z.number().int().min(1).optional().describe("On its own, without title or deleted") }).strict(), scopes: ["accounts", "transactions", "planning"], destructive: true,
     plan: async (input, context) => {
       const { supabase, workspace } = context, before = await artifactOf(context, input.artifact_id);
+      if (input.restore_page_version !== undefined) {
+        if (input.title !== undefined || input.deleted !== undefined) throw new Error("Restore the page on its own");
+        const version = input.restore_page_version, [old, current] = await Promise.all([pageOf(context, before.id, version), pageOf(context, before.id)]);
+        if (!old || !current) throw new Error("This version was not found");
+        return { title: `Restore version ${version} of ${before.title}`, href: link(before.id), run: requestId => savePage(context, before.id, current.version, { html: old.html, queries: old.queries, prompt: `Restored version ${version}` }, requestId) };
+      }
       if (input.title === undefined && input.deleted === undefined) throw new Error("Say what to change");
       return { title: input.deleted === undefined ? `Rename ${before.title} to ${input.title}` : `${input.deleted ? "Delete" : "Bring back"} the artifact ${before.title}`, href: input.deleted ? "/ai/artifacts" : link(before.id),
         run: async () => {

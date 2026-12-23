@@ -142,9 +142,9 @@ live("a write keeps history, applies once per request id, refuses a stale versio
   expect((await call(write, "transactions_create", { ...tea, amount: "9", request_id: "one" })).error).toMatch(/different change/);
   const [transaction, ...others] = await booked();
   expect(others).toEqual([]);
-  const edit = await call(write, "transactions_edit", { transaction_id: transaction.id, version: 0, category: "Test food" });
+  const edit = await call(write, "transactions_edit", { transactions: [{ id: transaction.id, version: 0 }], category: "Test food" });
   expect((await booked())[0].category_id).toBe(food);
-  expect((await call(write, "transactions_edit", { transaction_id: transaction.id, version: 0, category: "Test food" })).error).toMatch(/changed/);
+  expect((await call(write, "transactions_edit", { transactions: [{ id: transaction.id, version: 0 }], category: "Test food" })).error).toMatch(/changed/);
   expect(await db`select 1 from public.correction_events where workspace_id=${workspace} and transaction_id=${transaction.id}`).toHaveLength(1);
   const [entry] = await db<{ tool: string; connection: string }[]>`select a.tool, c.name as connection from public.mcp_activity a join public.mcp_connections c on c.id=a.connection_id where a.id=${edit.data.activity_id!}`;
   expect(entry).toEqual({ tool: "transactions_edit", connection: "Test write" });

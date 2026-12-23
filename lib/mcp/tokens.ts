@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { serviceDb } from "@/lib/service-db";
 import { logError } from "@/lib/log";
 import { accessScope, type Access, type TokenLifetime } from "./access";
+import { sameResource } from "./address";
 
 const ACCESS_SECONDS = 3600;
 const REFRESH_MS = 60 * 86_400_000;
@@ -84,7 +85,7 @@ export async function exchangeCode(input: { code: string; clientId: string; redi
   const connection = claimed.mcp_connections;
   const proven = createHash("sha256").update(input.verifier).digest("base64url") === claimed.code_challenge;
   const valid = proven && !connection.revoked_at && Date.parse(claimed.expires_at) > Date.now() && claimed.client_id === input.clientId && claimed.redirect_uri === input.redirectUri;
-  const wrongTarget = input.resource !== undefined && input.resource !== claimed.resource;
+  const wrongTarget = input.resource !== undefined && !sameResource(input.resource, claimed.resource);
   if (!valid || wrongTarget) {
     await revokeConnection(claimed.connection_id);
     return { error: valid ? "invalid_target" : "invalid_grant" };
@@ -96,7 +97,7 @@ export async function refreshTokens(input: { refreshToken: string; clientId: str
   const db = serviceDb(), hash = hashSecret(input.refreshToken), now = new Date();
   const stored = ok(await db.from("mcp_tokens").select("connection_id, resource, expires_at, used_at, mcp_connections(access, client_id, revoked_at)").eq("hash", hash).eq("kind", "refresh").maybeSingle());
   if (!stored || !stored.resource || !stored.expires_at || Date.parse(stored.expires_at) <= now.getTime() || stored.mcp_connections.revoked_at || stored.mcp_connections.client_id !== input.clientId) return { error: "invalid_grant" };
-  if (input.resource !== undefined && input.resource !== stored.resource) return { error: "invalid_target" };
+  if (input.resource !== undefined && !sameResource(input.resource, stored.resource)) return { error: "invalid_target" };
   const claimed = ok(await db.from("mcp_tokens").update({ used_at: now.toISOString() }).eq("hash", hash).is("used_at", null).select("hash"));
   if (!claimed?.length) {
     const latest = ok(await db.from("mcp_tokens").select("used_at").eq("hash", hash).maybeSingle());

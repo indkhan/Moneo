@@ -67,7 +67,7 @@ async function refreshPaybacks(context: McpContext, change: { paymentId: string 
 }
 
 export const transactions: McpArea = {
-  transactions_list: listTool({ description: "Transactions, newest first, page by page, with the version each edit needs. Filters combine",
+  transactions_list: listTool({ description: "Transactions, newest first, page by page, with the version each edit needs. Filters combine. To find one from a loose name or an amount, use transactions_search",
     input: listInput.extend({ from: day.optional(), to: day.optional(), account: byName.optional(), category: byName.optional(), merchant: byName.optional(), uncategorized: z.boolean().optional(), text: z.string().trim().min(2).max(100).optional(),
       status: z.enum(["posted", "pending"]).optional(), kind: z.enum(["ordinary", "transfer", "refund"]).optional() }), scopes: ["transactions"],
     run: async (input, context) => {
@@ -103,15 +103,12 @@ export const transactions: McpArea = {
           return { data: { transaction_id: entry.id, version: row?.version ?? 0 }, href: transactionLink(entry.id), undo: [{ rpc: "undo_manual_transaction", args: { p_entry_id: entry.entryId, p_entry_version: entryVersion, p_expected_version: row?.version ?? 0 } }] };
         } };
     } }),
-  transactions_edit: writeTool({ description: "Change a transaction's category, merchant, tags or event", input: z.object({ ...target, ...labels }).strict(), scopes: ["transactions"],
+  transactions_edit: writeTool({ description: "Set the category, merchant, tags or event of one transaction, or the same ones on up to 50", input: z.object({ transactions: picked, ...labels }).strict(), scopes: ["transactions"],
     plan: async (input, context) => {
-      const row = await transactionOf(context, input.transaction_id), { words, run } = await relabel(context, [{ id: input.transaction_id, version: input.version }], input);
+      const [first, ...others] = input.transactions, { words, run } = await relabel(context, input.transactions, input);
+      if (!first || others.length) return { title: `${input.transactions.length} transactions: ${words}`, href: "/money/transactions", run };
+      const row = await transactionOf(context, first.id);
       return { title: `${row.description}: ${words}`, detail: `${row.posted_on} · ${money(context, row.amount_minor, row.currency_code)}`, href: transactionLink(row.id), run };
-    } }),
-  transactions_edit_many: writeTool({ description: "Set the same category, merchant, tags or event on up to 50 transactions", input: z.object({ transactions: picked, ...labels }).strict(), scopes: ["transactions"],
-    plan: async (input, context) => {
-      const { words, run } = await relabel(context, input.transactions, input);
-      return { title: `${input.transactions.length} transactions: ${words}`, href: "/money/transactions", run };
     } }),
   transactions_set_note: writeTool({ description: "Write or clear the note on a transaction", input: z.object({ ...target, note: z.string().max(2000) }).strict(), scopes: ["transactions"],
     plan: async (input, context) => {
