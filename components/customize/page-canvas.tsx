@@ -35,9 +35,9 @@ export function PageCanvas({ page, nodes, left, titles }: { page: string; nodes:
     const { id } = section, node = nodes[id], waiting = !Object.hasOwn(nodes, id);
     if (!editing && !waiting && (node === null || node === undefined || node === false)) return null;
     const chosen = pointed?.page === page && pointed.section === id;
-    return <div key={id} data-slot data-part="section" data-section={id} data-place={section.place} data-close={sectionInfo(page, id)?.close} data-label={label(id)} style={editing ? { viewTransitionName: `slot-${id.replace(/[^a-z0-9]/gi, "-")}` } as CSSProperties : undefined}
-      className={cn("min-w-0", editing && "group/slot relative cursor-grab rounded-xl outline-1 outline-offset-[11px] transition-[outline-color] outline-dashed", editing && (chosen ? "outline-2 outline-solid outline-brand" : "outline-input hover:outline-muted-foreground"))}>
-      <div data-slot-body inert={editing} className={editing ? "pointer-events-none select-none" : undefined}>
+    return <div key={id} data-slot data-part="section" data-section={id} data-place={section.place} data-close={sectionInfo(page, id)?.close} style={editing ? { viewTransitionName: `slot-${id.replace(/[^a-z0-9]/gi, "-")}` } as CSSProperties : undefined}
+      className={cn("min-w-0", editing && "group/slot relative cursor-grab rounded-sm outline-1 outline-offset-[11px] transition-[outline-color] outline-dashed", editing && (chosen ? "outline-2 outline-solid outline-brand" : "outline-input hover:outline-muted-foreground"))}>
+      <div data-slot-body data-label={label(id)} inert={editing} className={editing ? "pointer-events-none select-none" : undefined}>
         {waiting ? <Skeleton className="h-40" /> : cardOfSection(id) ? <CardSlot section={section} title={label(id)}>{node}</CardSlot> : node}
       </div>
       {editing && <Tools page={page} section={section} label={label(id)} />}

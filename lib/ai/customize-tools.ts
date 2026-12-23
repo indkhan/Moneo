@@ -46,10 +46,10 @@ async function read(run: CustomizeRun, input: z.infer<typeof customizeReadInput>
   }
   if (input.topic === "history") return { ...here, versions: (await listVersions(supabase)).slice(0, 25), guide: GUIDE.history };
   if (input.topic === "cards") {
-    const [cards, { queryHelp }, { PRESET_GUIDE }] = await Promise.all([supabase.from("artifact_cards").select("id, title, artifacts!inner(deleted_at)").eq("workspace_id", workspace.id).is("deleted_at", null).is("artifacts.deleted_at", null).order("updated_at", { ascending: false }).limit(60), import("@/lib/ai/artifact-agent"), import("@/lib/cards/presets")]);
+    const [cards, { queryHelp }, { PRESETS: SHAPES }] = await Promise.all([supabase.from("artifact_cards").select("id, title, artifacts!inner(deleted_at)").eq("workspace_id", workspace.id).is("deleted_at", null).is("artifacts.deleted_at", null).order("updated_at", { ascending: false }).limit(60), import("@/lib/ai/artifact-agent"), import("@/lib/cards/presets")]);
     if (cards.error) throw cards.error;
     return { ...here, cards: cards.data.map(card => ({ section: cardSection(card.id), title: card.title })),
-      guide: `To show an existing card, place its section on a page. To make one, build_card: use preset + config when a shape fits (seconds), otherwise brief (a designer writes it; minutes). Take field paths from what your finance tools returned.\nPresets:\n${PRESET_GUIDE}\n${queryHelp(run.build?.scalable ?? null)}` };
+      guide: `To show an existing card, place its section on a page. To make one, build_card: use preset + config when a shape fits (seconds), otherwise brief (a designer writes it; minutes). Take field paths from what your finance tools returned.\nPresets (config fields; ? is optional):\n${Object.entries(SHAPES).map(([name, shape]) => `- ${name}: ${shape.description} config: ${Object.entries(shape.config.shape).map(([key, field]) => `${key}${(field as z.ZodType).safeParse(undefined).success ? "?" : ""}`).join(", ")}`).join("\n")}\nPaths start with the query's name (bills.schedules); row fields are plain names (name, amount).\n${queryHelp(run.build?.scalable ?? null)}` };
   }
   const names = await cardNames(supabase, page ? resolvePage(page, document).map(section => section.id) : []);
   return { ...here, ...page && { page, places: pagePlaces(page), split: document.pages[page]?.split ?? "even", sections: resolvePage(page, document).map(({ id, place, rows, hidden }) => {

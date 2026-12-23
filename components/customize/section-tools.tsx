@@ -67,7 +67,7 @@ export function SectionTools({ page, section, label }: { page: string; section: 
 
   return <>
     <button type="button" aria-label={`Select ${label}`} aria-pressed={chosen} onPointerDown={event => { if (event.pointerType === "mouse") startDrag(event); }} onClick={() => point(chosen ? null : { page, section: id, label })} className="absolute -inset-[11px] z-10 cursor-grab rounded-xl" />
-    <div data-tools className={cn("absolute -top-6 left-0 z-20 flex max-w-full items-center rounded-lg border border-border bg-card p-0.5 shadow-md transition-opacity lg:opacity-0 lg:focus-within:opacity-100 lg:group-hover/slot:opacity-100", (chosen || open) && "lg:opacity-100")}>
+    <div data-tools className={cn("absolute -top-8.5 left-0 z-20 flex max-w-full items-center rounded-lg border border-border bg-card p-0.5 shadow-md transition-opacity lg:opacity-0 lg:focus-within:opacity-100 lg:group-hover/slot:opacity-100", (chosen || open) && "lg:opacity-100")}>
       <button type="button" aria-label={`Move ${label}`} title="Drag to move" onPointerDown={startDrag} onKeyDown={onKeyDown} className="flex h-7 min-w-0 cursor-grab touch-none items-center gap-1 rounded-md pl-1 pr-2 text-[12.5px] font-medium hover:bg-muted max-lg:h-10"><GripVertical className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{label}</span></button>
       <button type="button" aria-label={`Move ${label} up`} disabled={at < 1} onClick={() => beside(-1)} className={cn(button, "lg:hidden")}><ChevronUp className="size-4" aria-hidden="true" /></button>
       <button type="button" aria-label={`Move ${label} down`} disabled={at === order.length - 1} onClick={() => beside(1)} className={cn(button, "lg:hidden")}><ChevronDown className="size-4" aria-hidden="true" /></button>
@@ -75,7 +75,7 @@ export function SectionTools({ page, section, label }: { page: string; section: 
       {options.length > 0 && <button type="button" aria-label={`${label} options`} title="Options" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(button, open && "bg-muted text-foreground")}><SlidersHorizontal className="size-3.5" aria-hidden="true" /></button>}
       {!info?.keep && <button type="button" aria-label={card ? `Remove ${label}` : `Hide ${label}`} title={card ? "Remove" : "Hide"} onClick={() => { point(null); change([{ op: "hide", page, section: id }], { say: `${card ? "Removed" : "Hid"} ${label}` }); }} className={button}>{card ? <X className="size-3.5" aria-hidden="true" /> : <EyeOff className="size-3.5" aria-hidden="true" />}</button>}
     </div>
-    {open && <div role="group" aria-label={`${label} options`} className="absolute left-0 top-4 z-30 grid gap-3 rounded-xl border border-border bg-card p-3 shadow-xl">
+    {open && <div role="group" aria-label={`${label} options`} className="absolute left-0 top-1 z-30 grid gap-3 rounded-xl border border-border bg-card p-3 shadow-xl">
       {options.map(([key, option]) => {
         const value = sectionOption(page, id, key, document), many = Array.isArray(value);
         return <div key={key}><p className="mb-1.5 text-xs text-muted-foreground">{option.label}</p><div className="flex flex-wrap gap-1">{option.choices.map(([choice, name]) => {
@@ -84,8 +84,8 @@ export function SectionTools({ page, section, label }: { page: string; section: 
         })}</div></div>;
       })}
     </div>}
-    {columns && <span aria-hidden="true" onPointerDown={event => resize(event, place === "right" ? "left" : "right")} title="Drag to resize" className={cn("absolute top-1/2 z-20 hidden h-12 w-1.5 -translate-y-1/2 cursor-ew-resize touch-none rounded-full bg-chart-input opacity-0 transition-opacity group-hover/slot:opacity-70 hover:opacity-100! lg:block", place === "right" ? "-left-3.5" : "-right-3.5", chosen && "opacity-70")} />}
-    {card && <span aria-hidden="true" onPointerDown={event => resize(event, "bottom")} title="Drag to resize" className={cn("absolute -bottom-3.5 left-1/2 z-20 h-1.5 w-12 -translate-x-1/2 cursor-ns-resize touch-none rounded-full bg-chart-input opacity-0 transition-opacity group-hover/slot:opacity-70 hover:opacity-100! max-lg:opacity-70", chosen && "opacity-70")} />}
+    {columns && <span data-tools aria-hidden="true" className={cn("pointer-events-none absolute inset-y-2 z-20 hidden items-center lg:flex", place === "right" ? "-left-4.5" : "-right-4.5")}><span onPointerDown={event => resize(event, place === "right" ? "left" : "right")} title="Drag to resize" className={cn("pointer-events-auto sticky bottom-[45vh] top-[45vh] block h-12 w-3.5 cursor-ew-resize touch-none bg-chart-input bg-clip-content px-1 opacity-0 transition-opacity group-hover/slot:opacity-70 hover:opacity-100!", chosen && "opacity-70")} /></span>}
+    {card && <span data-tools aria-hidden="true" onPointerDown={event => resize(event, "bottom")} title="Drag to resize" className={cn("absolute -bottom-3.5 left-1/2 z-20 h-1.5 w-12 -translate-x-1/2 cursor-ns-resize touch-none rounded-full bg-chart-input opacity-0 transition-opacity group-hover/slot:opacity-70 hover:opacity-100! max-lg:opacity-70", chosen && "opacity-70")} />}
   </>;
 }
 

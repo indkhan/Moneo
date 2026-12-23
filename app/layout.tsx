@@ -36,10 +36,10 @@ type Theme = "light" | "dark" | "system";
 
 const themeStaysAtFallbackWithoutWorkspace = () => undefined;
 
-async function WorkspaceTheme({ fallback, chosen }: { fallback: Theme; chosen?: Theme }) {
+async function WorkspaceTheme({ fallback }: { fallback: Theme }) {
   let theme = fallback;
   try { theme = (await requireWorkspace()).settings.theme; } catch { themeStaysAtFallbackWithoutWorkspace(); }
-  return <ThemePreference preference={chosen ?? theme} />;
+  return <ThemePreference preference={theme} />;
 }
 
 async function CallRecordSync() {
@@ -50,17 +50,19 @@ async function CallRecordSync() {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [jar, customization] = await Promise.all([cookies(), hasSupabase() ? loadCustomization() : STOCK_STATE]);
-  const cookieTheme = jar.get("moneo-theme")?.value, { appearance } = customization.document.look;
-  const theme: Theme = appearance ?? (cookieTheme === "light" || cookieTheme === "dark" ? cookieTheme : "system");
+  const cookieTheme = jar.get("moneo-theme")?.value;
+  const theme: Theme = cookieTheme === "light" || cookieTheme === "dark" ? cookieTheme : "system";
   return (
-    <html lang="en" data-theme={theme} className={fontVariables} suppressHydrationWarning>
+    <html lang="en" data-theme={customization.document.look.appearance ?? theme} className={fontVariables} suppressHydrationWarning>
       <body className="min-h-screen font-sans text-foreground antialiased">
-        {hasSupabase() ? <Suspense fallback={<ThemePreference preference={theme} />}><WorkspaceTheme fallback={theme} chosen={appearance} /></Suspense> : <ThemePreference preference={theme} />}
         {hasSupabase() && <SyncOnOpen />}
         {hasSupabase() && <ClientErrorReporter />}
         {hasSupabase() && <Suspense fallback={null}><CallRecordSync /></Suspense>}
         <ServiceWorker />
-        <CustomizeProvider initial={customization}><AppShell shell={hasSupabase() ? loadShellData() : Promise.resolve(null)} balances={hasSupabase() ? loadShellBalances() : Promise.resolve(null)}>{children}</AppShell></CustomizeProvider>
+        <CustomizeProvider initial={customization}>
+          {hasSupabase() ? <Suspense fallback={<ThemePreference preference={theme} />}><WorkspaceTheme fallback={theme} /></Suspense> : <ThemePreference preference={theme} />}
+          <AppShell shell={hasSupabase() ? loadShellData() : Promise.resolve(null)} balances={hasSupabase() ? loadShellBalances() : Promise.resolve(null)}>{children}</AppShell>
+        </CustomizeProvider>
       </body>
     </html>
   );

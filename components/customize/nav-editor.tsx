@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Eye, EyeOff, GripVertical, House, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, GripVertical, House, Pencil, Pin, Plus, Trash2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { navIcon } from "@/components/nav-items";
@@ -14,7 +14,7 @@ const tool = "grid size-7 shrink-0 place-items-center rounded-md text-muted-fore
 export function NavEditor() {
   const { document: customization, change, openPanel } = useCustomize(), router = useRouter(), pathname = usePathname();
   const rows = resolveNav(customization), ids = rows.map(row => row.id);
-  const [order, setOrder] = useState<string[] | null>(null), [moving, setMoving] = useState<string | null>(null), [naming, setNaming] = useState<string | null>(null);
+  const [order, setOrder] = useState<string[] | null>(null), [moving, setMoving] = useState<string | null>(null), [naming, setNaming] = useState<string | null>(null), [pinning, setPinning] = useState(false);
   const list = useRef<HTMLUListElement>(null), stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), []);
   const shown = (order ?? ids).flatMap(id => rows.find(row => row.id === id) ?? []);
@@ -59,7 +59,7 @@ export function NavEditor() {
       const Icon = navIcon(row.id, customization.own), at = ids.indexOf(row.id), first = start === row.id;
       return <li key={row.id} data-nav-row={row.id} className={cn("group/row flex h-8.5 items-center rounded-lg transition-colors max-lg:h-11", moving === row.id ? "bg-background shadow-md" : "hover:bg-foreground/5")}>
         <button type="button" aria-label={`Move ${row.label}`} onPointerDown={event => drag(event, row.id)} onKeyDown={event => keys(event, row.id)} className="grid h-full w-5 shrink-0 cursor-grab touch-none place-items-center text-subtle hover:text-foreground max-lg:w-8"><GripVertical className="size-3.5" aria-hidden="true" /></button>
-        {naming === row.id ? <input autoFocus defaultValue={row.label} maxLength={40} aria-label={`Name for ${row.label}`} onBlur={event => rename(row, event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.preventDefault(); event.currentTarget.value = row.label; event.currentTarget.blur(); } }} className="h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 text-[13.5px] outline-none max-lg:text-base" />
+        {naming === row.id ? <input autoFocus defaultValue={row.label} maxLength={40} aria-label={`Name for ${row.label}`} onFocus={event => event.target.select()} onBlur={event => rename(row, event.target.value)} onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.preventDefault(); event.currentTarget.value = row.label; event.currentTarget.blur(); } }} className="h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 text-[13.5px] outline-none max-lg:text-base" />
           : <button type="button" onClick={() => router.push(row.href, { scroll: false })} className={cn("flex h-full min-w-0 flex-1 items-center gap-2 text-left text-[13.5px] font-medium", row.hidden && "opacity-40", pathname === row.href.split("?")[0] ? "text-foreground" : "text-muted-foreground")}><Icon className="size-[17px] shrink-0" strokeWidth={1.8} aria-hidden="true" /><span className="truncate">{row.label}</span></button>}
         <span className={cn("flex", naming === row.id && "hidden", "lg:hidden lg:group-focus-within/row:flex lg:group-hover/row:flex")}>
           <button type="button" aria-label={`Move ${row.label} up`} disabled={at < 1} onClick={() => step(row.id, -1)} className={cn(tool, "lg:hidden")}><ChevronUp className="size-4" aria-hidden="true" /></button>
@@ -72,7 +72,9 @@ export function NavEditor() {
         {first && start !== "today" && <House aria-label="Opens first" className="mr-2 size-3.5 shrink-0 text-subtle group-hover/row:hidden" />}
       </li>;
     })}</ul>
-    <div className="flex flex-wrap gap-1 pl-1">{pins.map(item => <button key={item.id} type="button" onClick={() => change([{ op: "nav", show: [item.id] }])} className="flex h-6.5 items-center gap-1 rounded-md border border-dashed border-input px-1.5 text-xs text-muted-foreground hover:border-muted-foreground hover:text-foreground max-lg:h-9 max-lg:px-2.5"><Plus className="size-3" aria-hidden="true" />{item.label}</button>)}
-      <button type="button" onClick={() => openPanel("add")} className="flex h-6.5 items-center gap-1 rounded-md bg-foreground px-2 text-xs font-medium text-background max-lg:h-9 max-lg:px-2.5"><Plus className="size-3" aria-hidden="true" />New page</button></div>
+    <div className="flex flex-wrap items-center gap-1 pl-1">
+      <button type="button" onClick={() => openPanel("add")} className="flex h-7 items-center gap-1 rounded-md bg-foreground px-2 text-xs font-medium text-background max-lg:h-9 max-lg:px-2.5"><Plus className="size-3" aria-hidden="true" />New page</button>
+      {pins.length > 0 && <button type="button" aria-expanded={pinning} onClick={() => setPinning(!pinning)} className="flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground max-lg:h-9"><Pin className="size-3" aria-hidden="true" />Pin a page</button>}
+      {pinning && pins.map(item => <button key={item.id} type="button" onClick={() => change([{ op: "nav", show: [item.id] }])} className="flex h-6.5 items-center gap-1 rounded-md border border-dashed border-input px-1.5 text-xs text-muted-foreground hover:border-muted-foreground hover:text-foreground max-lg:h-9 max-lg:px-2.5"><Plus className="size-3" aria-hidden="true" />{item.label}</button>)}</div>
   </div>;
 }

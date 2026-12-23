@@ -1,4 +1,4 @@
-import { contrast, leastContrast, readableOn, toHex, toOklch, type Oklch } from "./color";
+import { contrast, readableOn, toHex, toOklch, type Oklch } from "./color";
 import { categorySlug } from "@/lib/category-style";
 import { sanitizeCss } from "./css";
 import type { ColorRole, Font, Look, Shade } from "./document";
@@ -94,13 +94,6 @@ export function buildPalette(look: Look, theme: Theme): { palette: Required<Pale
   return { palette, changed, fixed: [...fixed] };
 }
 
-export const palettePairs = (palette: Required<Palette>) => {
-  const surfaces = SURFACES.map(role => palette[role]);
-  return { foreground: leastContrast(palette.foreground, surfaces), mutedForeground: leastContrast(palette.mutedForeground, surfaces), subtle: leastContrast(palette.subtle, surfaces),
-    primaryForeground: contrast(palette.primaryForeground, palette.primary), highlightText: contrast(palette.highlightText, palette.highlight), link: contrast(palette.link, palette.background),
-    markerText: contrast(palette.foreground, palette.marker), danger: leastContrast(palette.danger, [...surfaces, palette.dangerSoft]), success: leastContrast(palette.success, [...surfaces, palette.successSoft]), warning: leastContrast(palette.warning, [...surfaces, palette.warningSoft]) };
-};
-
 const ROLE_NAMES: Partial<Record<string, string>> = { mutedForeground: "secondary text", foreground: "text", subtle: "quiet text", primaryForeground: "button text", chartIn: "money in on charts", chartOut: "money out on charts", chartMuted: "quiet chart lines", primary: "buttons", link: "links" };
 
 export type CompiledLook = { css: string; notes: string[] };
@@ -117,7 +110,7 @@ export function compileLook(look: Look): CompiledLook {
   if (look.corners && look.corners !== "soft") ["md", "lg", "xl", "2xl"].forEach((size, index) => root.push(`--radius-${size}:${RADII[look.corners === "square" ? "square" : "round"][index]}`));
   if (look.corners === "square") rules.push(`[data-part="tile"]{border-radius:0}`);
   if (look.charts && look.charts !== "normal") { const [line, fill] = STROKES[look.charts]; root.push(`--chart-line:${line}`, `--chart-fill:${fill}`); }
-  if (look.density && look.density !== "normal") rules.push(`@media (min-width:1024px){:root{--spacing:${SPACING[look.density]}}}`);
+  if (look.density && look.density !== "normal") rules.push(`@media (min-width:1024px){[data-part="page"]{--spacing:${SPACING[look.density]}}}`);
   if (look.text && look.text !== "normal") rules.push(`[data-part="page"],[data-part="sidebar"]>*{zoom:${ZOOM[look.text]}}`);
   const extra = sanitizeCss(look.css ?? "");
   if (extra.errors.length) notes.push(...extra.errors);

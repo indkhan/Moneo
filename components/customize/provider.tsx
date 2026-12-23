@@ -115,8 +115,7 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
       show({ ...now, document: patched.document, css: patched.document.look === now.document.look ? now.css : compileLook(patched.document.look).css }, still);
       waiting.current.push(...changes);
       if (text) say(text, undo);
-      then?.(patched.document);
-      if (waiting.current.length > 30) flush(); else later(flush, still ? 500 : 60);
+      if (then) { flush(); void queue.current.then(() => then(patched.document)); } else if (waiting.current.length > 30) flush(); else later(flush, still ? 500 : 60);
     });
   }, [flush, later, remember, say, show, undo]);
   const draft = useCallback((changes: Change[] | null) => {

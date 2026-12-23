@@ -23,13 +23,14 @@ import { useEditData } from "./edit-data";
 const FONT_NAMES: [Font, string, string][] = [["hanken", "Hanken", "var(--font-hanken)"], ["inter", "Inter", "var(--font-inter)"], ["figtree", "Figtree", "var(--font-figtree)"], ["serif", "Serif", "var(--font-serif-text)"], ["mono", "Mono", "var(--font-mono-text)"], ["system", "System", "system-ui"]];
 const APPEARANCE_NAMES = { light: "Light", dark: "Dark", system: "Auto" } as const;
 const title = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const choiceNow = () => document.documentElement.dataset.themeChoice ?? "system";
 const themeNow = () => document.documentElement.dataset.theme === "dark" ? "dark" as const : "light" as const;
 
 export function PanelFrame({ title: heading, children }: { title: string; children: ReactNode }) {
   const { openPanel } = useCustomize();
   return <section aria-label={heading} className="pointer-events-auto flex max-h-[min(62dvh,640px)] w-full flex-col overflow-hidden border border-border bg-card shadow-[0_16px_48px_-12px_rgb(0_0_0/0.35)] max-lg:max-h-[52dvh] max-lg:rounded-2xl lg:mr-6 lg:w-86 lg:self-end lg:rounded-2xl">
     <div className="flex shrink-0 items-center justify-between py-2.5 pl-4 pr-2.5"><h2 className="text-sm font-semibold">{heading}</h2><button type="button" aria-label={`Close ${heading}`} onClick={() => openPanel(null)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" aria-hidden="true" /></button></div>
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{children}</div>
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1">{children}</div>
   </section>;
 }
 
@@ -68,7 +69,7 @@ export function LookPanel() {
   return <div className="grid gap-4">
     <div className="grid grid-cols-4 gap-2">{PRESET_IDS.map(id => <PresetTile key={id} id={id} theme={theme} on={(look.preset ?? "moneo") === id} onClick={() => change([{ op: "preset", preset: id }])} />)}</div>
     <div className="grid gap-1.5">
-      <Row label="Theme">{APPEARANCES.map(choice => <Choice key={choice} on={look.appearance === choice} onClick={() => set({ appearance: look.appearance === choice ? null : choice })}>{APPEARANCE_NAMES[choice]}</Choice>)}</Row>
+      <Row label="Theme">{APPEARANCES.map(choice => <Choice key={choice} on={(look.appearance ?? choiceNow()) === choice} onClick={() => set({ appearance: choice })}>{APPEARANCE_NAMES[choice]}</Choice>)}</Row>
       <Row label="Background"><Swatch label="Background" value={palette.background} onChange={canvas => set({ canvas }, true)} onClear={look.canvas ? () => set({ canvas: null }) : undefined} /></Row>
       <Row label="Accent"><Swatch label="Accent" value={palette.primary} onChange={accent => set({ accent }, true)} onClear={look.accent ? () => set({ accent: null }) : undefined} /></Row>
       {notes.length > 0 && <p role="status" className="text-xs text-muted-foreground">{notes[0]}</p>}

@@ -56,6 +56,7 @@ export function useSectionDrag(onDrop: (moving: string, drop: Drop) => void) {
       document.body.append(line);
       node.style.opacity = "0.35";
       document.body.style.cursor = "grabbing";
+      document.documentElement.toggleAttribute("data-dragging", true);
       tick();
     };
     const end = (finished?: PointerEvent | KeyboardEvent) => {
@@ -71,6 +72,7 @@ export function useSectionDrag(onDrop: (moving: string, drop: Drop) => void) {
       line?.remove();
       node.style.opacity = "";
       document.body.style.cursor = "";
+      document.documentElement.removeAttribute("data-dragging");
       stop.current = null;
       if (dragged) window.addEventListener("click", swallow, { capture: true, once: true });
       if (dragged) requestAnimationFrame(() => window.removeEventListener("click", swallow, { capture: true }));

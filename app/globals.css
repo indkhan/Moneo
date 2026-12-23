@@ -176,6 +176,10 @@ summary::marker { font-size: 0.7em; color: var(--color-subtle); }
 }
 @media (max-width: 1023px) { [data-canvas] [data-column]:empty { display: none; } }
 
+[data-canvas][data-editing] [data-slot-body]:empty { display: grid; min-height: 3rem; align-items: center; }
+[data-canvas][data-editing] [data-slot-body]:empty::before { content: attr(data-label); font-size: 13px; color: var(--color-subtle); }
+[data-dragging] [data-tools] { visibility: hidden; }
+
 /* A change to the look or layout glides instead of jumping. */
 ::view-transition-group(*) { animation-duration: 0.28s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }

@@ -18,7 +18,7 @@ export function MonthBars({ months, totals, currency, locale, note }: { months: 
       <dl className="mt-1.5 flex gap-8"><div><dt className="sr-only">Out</dt><dd className="display-figure text-2xl">−{formatMoney(shown.out, currency, locale)}</dd></div>
         <div><dt className="sr-only">In</dt><dd className="display-figure text-2xl text-success">+{formatMoney(shown.in, currency, locale)}</dd></div></dl>
       {note && <p className="mt-2 text-[13px] text-muted-foreground">{month ? "\u00a0" : note}</p>}</div>
-    <ol className="flex min-w-0 flex-1 items-end justify-end gap-1" onPointerLeave={() => setHovered(null)}>{months.map(item => <li key={item.key} className="max-w-12 flex-1">
+    <ol className="flex min-w-0 flex-1 basis-full items-end justify-end gap-1 @3xl:basis-0" onPointerLeave={() => setHovered(null)}>{months.map(item => <li key={item.key} className="max-w-12 flex-1">
       <Link href={item.href} scroll={false} aria-label={`${item.name}: ${formatMoney(item.outMinor, currency, locale)} out, ${formatMoney(item.inMinor, currency, locale)} in`} aria-current={item.selected ? "true" : undefined}
         onPointerEnter={() => setHovered(item.key)} onFocus={() => setHovered(item.key)} onBlur={() => setHovered(null)}
         className={cn("block rounded-lg px-1 pb-1 pt-1.5 text-center transition-colors hover:bg-muted", item.selected && "bg-muted")}>
