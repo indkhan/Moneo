@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import postgres from "postgres";
 import { expect, it } from "vitest";
-import type { Database } from "@/lib/database.types";
+import type { Database } from "@/lib/database";
 import { STOCK } from "./document";
 import { changeStored, listVersions, readStored, restoreVersion, undoStored } from "./store";
 
