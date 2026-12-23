@@ -125,13 +125,18 @@ describe("ownNameSuggestions", () => {
   });
 
   it("suggests payments from a name already seen on a transfer to an own IBAN", () => {
-    expect(ownNameSuggestions([old], [proven], own)).toEqual([{ transactionIds: ["old"], name: "Usman Khan" }]);
+    expect(ownNameSuggestions([old], [proven], own)).toEqual([{ transactionIds: ["old"], name: "Usman Khan", iban: undefined }]);
   });
 
   it("never learns a name from a payment to someone else's IBAN, or suggests without a learned name", () => {
     const stranger = row("stranger", "current", -1000n, "2026-03-06", { ibans: ["DE44500105175407324931"], counterparty: "Usman Khan" });
     expect(ownNameSuggestions([old], [stranger], own)).toEqual([]);
     expect(ownNameSuggestions([row("other", "current", 100n, "2026-01-01", { counterparty: "Saad Malick", text: "Saad Malick" })], [proven], own)).toEqual([]);
+  });
+
+  it("asks once per account number that carries the owner's name", () => {
+    const there = ["a", "b"].map(id => row(id, "current", -30000n, "2026-04-01", { ibans: ["DE44500105175407324931"], counterparty: "Usman Khan", text: "Household" }));
+    expect(ownNameSuggestions([...there, old], [proven], own)).toEqual([{ transactionIds: ["a", "b"], name: "Usman Khan", iban: "DE44500105175407324931" }, { transactionIds: ["old"], name: "Usman Khan", iban: undefined }]);
   });
 
   it("skips rows that already have an answer", () => {

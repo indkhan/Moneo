@@ -12,7 +12,8 @@ const FEE = /\b(?:fee|fees|commission|overdraft|penalty|late charge|interest cha
 export function oddCharges(rows: LedgerRow[], today: string, locale?: string): Finding[] {
   const findings: Finding[] = [];
   const spend = rows.filter(row => reviewed(row) && row.amountMinor < 0n);
-  const key = (row: LedgerRow) => [row.accountId, row.currency, row.amountMinor, row.description.toLowerCase().replace(/\d{4,}/g, "").replace(/\s+/g, " ").trim()].join("|");
+  const wording = (row: LedgerRow) => row.description.toLowerCase().replace(/\d{4,}/g, "").replace(/\s+/g, " ").trim();
+  const key = (row: LedgerRow) => [row.accountId, row.currency, row.amountMinor, wording(row)].join("|"), payee = (row: LedgerRow) => row.payee ?? wording(row);
   for (const group of Map.groupBy(spend, key).values()) {
     const sorted = group.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
     for (let index = 1; index < sorted.length; index++) {
@@ -36,7 +37,9 @@ export function oddCharges(rows: LedgerRow[], today: string, locale?: string): F
   }
   const recentFrom = daysBefore(today, 45);
   for (const row of spend.filter(row => row.date >= recentFrom)) {
-    const peers = spend.filter(peer => peer.accountId === row.accountId && peer.currency === row.currency && peer.date < row.date).map(peer => -peer.amountMinor);
+    const earlier = spend.filter(peer => peer.currency === row.currency && peer.date < row.date);
+    if (earlier.some(peer => payee(peer) === payee(row) && peer.amountMinor * 10n <= row.amountMinor * 6n)) continue;
+    const peers = earlier.filter(peer => peer.accountId === row.accountId).map(peer => -peer.amountMinor);
     if (peers.length < 10) continue;
     const typical = median(peers), amount = -row.amountMinor;
     if (typical <= 0n || amount < typical * 4n || amount - typical < 50n * 10n ** BigInt(minorDigits(row.currency))) continue;

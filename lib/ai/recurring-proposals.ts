@@ -5,6 +5,8 @@ import { recurringCadences } from "@/lib/finance/cadences";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { expandSchedule } from "@/lib/finance/model";
+import { stillRunning } from "@/lib/finance/recurring";
+import { logWarn } from "@/lib/log";
 import { wealthAmount } from "@/lib/finance/wealth";
 import { liveAccounts } from "@/lib/ai/transaction-proposals";
 import { createSchedule, decideSeries, editSchedule, removeSchedule, scheduleFields, seriesSchema, type ScheduleFields, type SeriesDecision } from "@/lib/recurring/schedules";
@@ -192,14 +194,16 @@ export async function syncRecurringProposals(context: Context): Promise<boolean>
   const suggestions = await loadSuggestions(supabase, workspace);
   if (suggestions.queryError || suggestions.storedError || suggestions.detectError) return false;
   const money = (minor: string | bigint, currency: string) => formatMoney(minor, currency, workspace.locale);
-  const { likely } = rankSuggestions(suggestions.pending.filter(item => item.related.length <= 1));
+  const today = calendarDate(new Date(), workspace.timezone);
+  const { likely, sure } = rankSuggestions(suggestions.pending.filter(item => item.related.length <= 1 && stillRunning(item.series, item.evidence.at(-1)?.posted_on ?? "", today)));
+  const added = new Set(sure.map(item => item.series.runAnchorId));
   const wanted = [
     ...priceChanges(suggestions.candidates).map(({ series, evidence, schedule, latest }) => {
       return { conflict_key: `recurring_price:${latest.id}`, title: `${schedule.name} changed to ${money(latest.amount_minor, series.currencyCode)}`.slice(0, 200),
         detail: `Was ${money(schedule.amount_minor, series.currencyCode)} · charged ${money(latest.amount_minor, series.currencyCode)} on ${latest.posted_on}`,
         payload: { action: "confirm" as const, series: seriesDecision({ series, evidence }), changes: { amountMinor: latest.amount_minor } } };
     }),
-    ...likely.slice(0, MAX_NEW).map(({ series, evidence }) => {
+    ...likely.filter(item => !added.has(item.series.runAnchorId)).slice(0, MAX_NEW).concat(sure).map(({ series, evidence }) => {
       const latest = evidence.at(-1)?.amount_minor ?? series.amountMaxMinor.toString();
       return { conflict_key: `recurring_new:${series.runAnchorId}:${series.cadence}`, title: `${series.label} · ${money(latest, series.currencyCode)} ${series.cadence}`.slice(0, 200),
         detail: `${series.occurrences} matching ${latest.startsWith("-") ? "payments" : "incoming payments"}`,
@@ -215,8 +219,20 @@ export async function syncRecurringProposals(context: Context): Promise<boolean>
   if (seen.error) return false;
   const raised = new Set((seen.data ?? []).map(row => row.conflict_key));
   const fresh = wanted.filter(item => !raised.has(item.conflict_key));
-  const raisedNew = fresh.length ? !(await supabase.from("agent_proposals").insert(fresh.map(item => ({ workspace_id: workspace.id, agent: "chat", kind: "recurring_edit", confidence: 100, ...item, payload: recurringEditSchema.parse(item.payload) })))).error : false;
-  return closed || raisedNew;
+  const inserted = fresh.length ? await supabase.from("agent_proposals").insert(fresh.map(item => ({ workspace_id: workspace.id, agent: "chat", kind: "recurring_edit", confidence: 100, ...item, payload: recurringEditSchema.parse(item.payload) }))).select("id, conflict_key") : { data: [], error: null };
+  if (inserted.error) return closed;
+  const cards = new Map(inserted.data.map(row => [row.conflict_key, row.id]));
+  for (const { series, evidence } of sure) {
+    const card = cards.get(`recurring_new:${series.runAnchorId}:${series.cadence}`);
+    if (!card) continue;
+    try {
+      await decideSeries(context, seriesDecision({ series, evidence }), "confirmed");
+      await supabase.from("agent_proposals").update({ status: "accepted", decided_at: new Date().toISOString(), result: { auto: true, href: "/money/recurring", undo: "Not a bill, on the Recurring page" } }).eq("workspace_id", workspace.id).eq("id", card);
+    } catch (error) {
+      logWarn("server", "regular_payment_left_as_a_question", "A regular payment was left as a question", error instanceof Error ? error.message : undefined);
+    }
+  }
+  return closed || inserted.data.length > 0;
 }
 
 export async function openRecurringProposals(supabase: SupabaseClient, workspaceId: string, prefixes = AUTO) {

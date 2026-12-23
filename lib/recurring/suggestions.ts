@@ -9,10 +9,16 @@ const PAGE_SIZE = 1000;
 
 export type TxRow = {
   id: string; posted_on: string; description: string; amount_minor: string; currency_code: string; account_id: string;
-  merchant_id: string | null; version: number; status: "posted"; kind: "ordinary"; review_reasons: string[];
+  merchant_id: string | null; version: number; status: "posted"; kind: "ordinary"; review_reasons: string[]; meaning?: string | null;
+  merchants?: { name: string } | null; organize_identities?: { kind: string; display_name: string } | null;
 };
 
-export function rankSuggestions<T extends { series: { label: string; currencyCode: string; occurrences: number; amountMinMinor: bigint; amountMaxMinor: bigint } }>(pending: T[]) {
+type Ranked = { series: Pick<RecurringSeries, "label" | "currencyCode" | "cadence" | "occurrences" | "observedOccurrences" | "payeePayments" | "amountMinMinor" | "amountMaxMinor">; evidence: { meaning?: string | null }[] };
+const OFTEN = new Set(["weekly", "biweekly"]);
+const mostOfThePayee = ({ series }: Ranked) => series.observedOccurrences * 10 >= series.payeePayments * 6;
+const isPay = ({ series, evidence }: Ranked) => series.amountMinMinor < 0n || evidence.some(row => row.meaning === "earned");
+
+export function rankSuggestions<T extends Ranked>(pending: T[]) {
   const spread = ({ series }: T) => {
     const low = absMinor(series.amountMinMinor), high = absMinor(series.amountMaxMinor);
     const [small, large] = low < high ? [low, high] : [high, low];
@@ -22,11 +28,12 @@ export function rankSuggestions<T extends { series: { label: string; currencyCod
   const seen = new Set<string>(), likely: T[] = [], lessLikely: T[] = [];
   for (const item of ordered) {
     const merchant = `${item.series.label.toLocaleLowerCase("en")}|${item.series.currencyCode}`;
-    if (seen.has(merchant) || spread(item) > 150) lessLikely.push(item);
+    const steady = mostOfThePayee(item) || (spread(item) === 0 && item.series.occurrences >= 4 && !OFTEN.has(item.series.cadence));
+    if (seen.has(merchant) || spread(item) > 150 || !steady || !isPay(item)) lessLikely.push(item);
     else likely.push(item);
     seen.add(merchant);
   }
-  return { likely, lessLikely };
+  return { likely, sure: likely.filter(mostOfThePayee), lessLikely };
 }
 
 export const loadSuggestions = cache(async (supabase: ReadonlyDb, workspace: { id: string }) => {
@@ -39,7 +46,7 @@ export const loadSuggestions = cache(async (supabase: ReadonlyDb, workspace: { i
   let cursor: TxRow | undefined;
   while (rows.length <= MAX_TRANSACTIONS) {
     let query = supabase.from("transactions")
-      .select("id, posted_on, description, amount_minor::text, currency_code, account_id, merchant_id, version, status, kind, review_reasons")
+      .select("id, posted_on, description, amount_minor::text, currency_code, account_id, merchant_id, version, status, kind, review_reasons, meaning, merchants(name), organize_identities(kind, display_name)")
       .eq("workspace_id", workspace.id)
       .eq("status", "posted")
       .eq("kind", "ordinary").filter("review_reasons", "eq", "{}")
@@ -48,7 +55,7 @@ export const loadSuggestions = cache(async (supabase: ReadonlyDb, workspace: { i
     const size = Math.min(PAGE_SIZE, MAX_TRANSACTIONS + 1 - rows.length);
     const { data, error } = await query.range(0, size - 1);
     if (error) { queryError = error.message; break; }
-    const page = (data ?? []) as TxRow[];
+    const page = (data ?? []) as unknown as TxRow[];
     rows.push(...page);
     if (page.length < size) break;
     cursor = page.at(-1);
@@ -65,8 +72,9 @@ export const loadSuggestions = cache(async (supabase: ReadonlyDb, workspace: { i
   let detectError: string | null = null;
   if (!queryError) {
     try {
-      detected = detectRecurring(rows.map(row => ({ id: row.id, date: row.posted_on, description: row.description, amountMinor: BigInt(row.amount_minor),
-        currencyCode: row.currency_code, accountId: row.account_id, merchantId: row.merchant_id })));
+      detected = detectRecurring(rows.filter(row => row.organize_identities?.kind !== "own_account").map(row => ({ id: row.id, date: row.posted_on, description: row.description, amountMinor: BigInt(row.amount_minor),
+        currencyCode: row.currency_code, accountId: row.account_id, merchantId: row.merchant_id,
+        payee: row.merchants?.name ?? row.organize_identities?.display_name })));
     } catch (error) {
       detectError = error instanceof Error ? error.message : String(error);
     }

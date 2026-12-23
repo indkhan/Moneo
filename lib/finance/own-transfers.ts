@@ -142,12 +142,20 @@ const nameKey = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "").r
 
 export function ownNameSuggestions(rows: TransferCandidate[], seen: TransferCandidate[], own: OwnAccounts, answered = new Set<string>()) {
   const names = new Map<string, string>();
-  for (const row of seen) if (row.counterparty?.trim() && elsewhere(own, row).some(iban => own.tracked.has(iban) || own.untracked.has(iban))) names.set(nameKey(row.counterparty), row.counterparty.trim());
+  for (const row of seen) {
+    const name = (row.counterparty ?? row.raw?.counterparty_name ?? "").trim();
+    if (name && elsewhere(own, row).some(iban => own.tracked.has(iban) || own.untracked.has(iban))) names.set(nameKey(name), name);
+  }
   const found = rows.flatMap(row => {
-    const name = row.counterparty ? names.get(nameKey(row.counterparty)) : undefined;
-    return name && nameKey(row.text ?? "").includes(nameKey(name)) ? [{ transactionId: row.id, name }] : [];
+    const name = names.get(nameKey(row.counterparty ?? row.raw?.counterparty_name ?? ""));
+    if (!name) return [];
+    const [iban] = elsewhere(own, row);
+    return iban || nameKey(row.text ?? "").includes(nameKey(name)) ? [{ transactionId: row.id, name, iban }] : [];
   });
-  return [...Map.groupBy(found, item => item.name)].flatMap(([name, items]) => items.some(item => answered.has(item.transactionId)) ? [] : [{ name, transactionIds: items.map(item => item.transactionId) }]);
+  return [...Map.groupBy(found, item => `${item.name}|${item.iban ?? ""}`).values()].flatMap(items => {
+    const [first] = items;
+    return !first || items.some(item => answered.has(item.transactionId)) ? [] : [{ name: first.name, iban: first.iban, transactionIds: items.map(item => item.transactionId) }];
+  });
 }
 
 const PAGE = 1000, MAX_ROWS = 5000;
@@ -263,8 +271,8 @@ const many = (count: number) => count === 1 ? "" : `${count} payments, `;
 async function proposeOwnTransfers(db: Db, workspaceId: string, rows: TransferCandidate[], seen: TransferCandidate[], own: OwnAccounts, unproven: { outId: string; inId: string }[], accountName: (id: string) => string, locale: string) {
   const asked = await askedBefore(db, workspaceId), byId = new Map([...seen, ...rows].map(row => [row.id, row]));
   const found = (ids: string[]) => ids.flatMap(id => byId.get(id) ?? []);
-  const names = ownNameSuggestions(rows, seen, own, asked.payments).map(({ name, transactionIds }) => ({ key: transactionIds[0] ?? name, rows: found(transactionIds), payload: { name, transactionIds },
-    title: (total: string) => `Is ${name} you? ${many(transactionIds.length)}${total}` }));
+  const names = ownNameSuggestions(rows, seen, own, asked.payments).map(({ name, iban, transactionIds }) => ({ key: transactionIds[0] ?? name, rows: found(transactionIds), payload: { name, transactionIds },
+    title: (total: string) => `${iban ? `Is ••${iban.slice(-4)} yours? ${name}, ` : `Is ${name} you? `}${many(transactionIds.length)}${total}` }));
   const pairs = unproven.filter(pair => !asked.pairs.has(pairKey(pair.outId, pair.inId)) && !own.refused?.pairs.has(pairKey(pair.outId, pair.inId)));
   const between = Map.groupBy(pairs, pair => found([pair.outId, pair.inId]).map(row => row.accountId).sort().join(":"));
   const moves = [...between.values()].flatMap(group => {

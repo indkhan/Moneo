@@ -1,14 +1,17 @@
 import "server-only";
 import { MockLanguageModelV3 } from "ai/test";
+import { qaHelperAnswer } from "./qa-helper";
 
 type Prompt = { role: string; content: unknown }[];
 const SCRIPTED = /\[\[qa-tool (\w+) (\{[\s\S]*?\})\]\]/;
 
+function asked(prompt: Prompt) {
+  const last = prompt.at(-1), parts = last?.role === "user" && Array.isArray(last.content) ? last.content as { type?: string; text?: string }[] : [];
+  return parts.map(part => part.text ?? "").join("\n");
+}
+
 function scriptedCall(prompt: Prompt) {
-  const last = prompt.at(-1);
-  if (last?.role !== "user") return null;
-  const parts = Array.isArray(last.content) ? last.content as { type?: string; text?: string }[] : [];
-  const found = SCRIPTED.exec(parts.map(part => part.text ?? "").join("\n"));
+  const found = SCRIPTED.exec(asked(prompt));
   return found?.[1] && found[2] ? { toolName: found[1], input: found[2] } : null;
 }
 
@@ -21,7 +24,7 @@ export function qaModel(modelId: string) {
   };
   return new MockLanguageModelV3({
     modelId,
-    doGenerate: async () => ({ content: [{ type: "text", text }], finishReason, usage, warnings: [] }),
+    doGenerate: async ({ prompt }) => ({ content: [{ type: "text", text: qaHelperAnswer(asked(prompt)) ?? text }], finishReason, usage, warnings: [] }),
     doStream: async ({ prompt }) => {
       const call = scriptedCall(prompt);
       return {

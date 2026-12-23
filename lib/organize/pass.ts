@@ -13,7 +13,7 @@ import { evaluatePlanForWorkspace } from "@/lib/finance/model";
 import { oddCharges } from "@/lib/finance/odd-charges";
 import { confirmOwnMoves, readOwnTransferPayload } from "@/lib/finance/own-transfers";
 import { logInfo } from "@/lib/log";
-import { serviceDb } from "@/lib/service-db";
+import { ownerDb, serviceDb } from "@/lib/service-db";
 import { loadWorkspaceSettings, requireAiScope, type WorkspaceSettings } from "@/lib/settings";
 import { StopWork, retryLeftoversAt } from "./batcher";
 import { aiConfidence, calibration } from "./calibration";
@@ -22,7 +22,7 @@ import { judgeMoves, judgeReceived, type Line, type Received } from "./judge";
 import { loadJudgedLabels, loadOrganizeInput } from "./load";
 import { organize, type Ask, type Decided, type OrganizeInput } from "./organizer";
 
-type Workspace = { id: string; display_currency: string; timezone: string; locale: string };
+type Workspace = { id: string; owner_id: string; display_currency: string; timezone: string; locale: string };
 type Pass = { db: Db; runId: string; workspace: Workspace; settings: WorkspaceSettings; today: string };
 type Guess = { category?: string | null; meaning?: string | null };
 export type Guesses = Record<string, Guess>;
@@ -37,7 +37,7 @@ async function open(runId: string, workspaceId: string): Promise<Pass | null> {
   const db = serviceDb();
   const run = checked(await db.from("agent_runs").select("status").eq("id", runId).eq("workspace_id", workspaceId).single());
   if (run.status !== "running") return null;
-  const [row, settings] = await Promise.all([db.from("workspaces").select("id, display_currency").eq("id", workspaceId).single(), loadWorkspaceSettings(db, workspaceId)]);
+  const [row, settings] = await Promise.all([db.from("workspaces").select("id, owner_id, display_currency").eq("id", workspaceId).single(), loadWorkspaceSettings(db, workspaceId)]);
   return { db, runId, workspace: { ...checked(row), timezone: settings.timezone, locale: settings.locale }, settings, today: calendarDate(new Date(), settings.timezone) };
 }
 
@@ -214,7 +214,7 @@ export async function lookAround(runId: string, workspaceId: string) {
     db.from("agent_runs").select("data_fingerprint").eq("workspace_id", workspaceId).eq("status", "completed").not("data_fingerprint", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle()]);
   const fingerprint = checked(now) as string;
   if (checked(last)?.data_fingerprint === fingerprint) return;
-  await syncRecurringProposals({ supabase: db, workspace });
+  await syncRecurringProposals({ supabase: ownerDb(workspace.owner_id), workspace });
   const [rows, loans, plans] = await Promise.all([loadLedger(db, workspaceId, daysBefore(today, 400)), loadLoanPayoutIds(db, workspaceId), db.from("spending_plans").select("category_id, currency_code").eq("workspace_id", workspaceId)]);
   const findings = [...oddCharges(rows.filter(row => !loans.has(row.id)), today, workspace.locale), ...await shortfall(pass)], limits = checked(plans);
   const ideas = limits.length ? limitIdeas(await loadLedger(db, workspaceId, daysBefore(today, 130), "effective_transactions"), new Map(checked(await db.from("categories").select("id, name").eq("workspace_id", workspaceId).limit(500)).map(row => [row.id, row.name])),

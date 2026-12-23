@@ -13,7 +13,7 @@ function iban(bban, country = "DE") {
 const OWNER = "Robin Beispiel";
 const IBAN = {
   nordGiro: iban("100500000000004411"), nordSavings: iban("100500000000004412"), harbour: iban("200400000000007720"), old: iban("300600000000005530"),
-  wobbleGiro: iban("400700000000006610"), wobbleSavings: iban("400700000000006611"), rent: iban("500100000000001001"), work: iban("500100000000001002"), friend: iban("500100000000001003"),
+  wobbleGiro: iban("400700000000006610"), wobbleSavings: iban("400700000000006611"), rent: iban("500100000000001001"), work: iban("500100000000001002"), friend: iban("500100000000001003"), power: iban("500100000000001004"), landlord: iban("500100000000001005"), housing: iban("500100000000001006"),
 };
 
 let seed = 7;
@@ -27,6 +27,7 @@ function months(add) {
   }, back);
 }
 const card = (name, mcc, amount) => ({ name, amount: `-${amount}`, text: `Kartenzahlung ${name}`, code: ["CCRD", "POSD"], mcc });
+const refund = (name, mcc, amount) => ({ name, amount, text: `Gutschrift ${name} Retoure`, code: ["CCRD", "RIMB"], mcc });
 const direct = (name, amount, creditor, text) => ({ name, amount: `-${amount}`, text: `${text} CRED ${creditor} MREF M-${name.length}42`, code: ["RDDT", "ESDD"] });
 const transfer = (name, amount, account, text) => ({ name, amount, text, code: amount.startsWith("-") ? ["ICDT", "ESCT"] : ["RCDT", "ESCT"], iban: account });
 
@@ -41,6 +42,11 @@ function everyday(rent = true) {
     for (const day of [6, 13, 20]) rows.push(...on(day, card("Trattoria Sole", "5812", between(12, 48))));
     for (const day of [10, 24]) rows.push(...on(day, card("Kiosk am Eck", undefined, between(2, 9))));
     rows.push(...on(17, transfer("Anna Berg", between(8, 40), IBAN.friend, "Danke fürs Auslegen")));
+    if (back === 2) rows.push(...on(4, card("Versandhaus Blitz", "5964", "129.90")), ...on(16, refund("Versandhaus Blitz", "5964", "129.90")), ...on(8, card("Versandhaus Blitz", "5964", "84.00")), ...on(21, refund("Versandhaus Blitz", "5964", "34.50")));
+    if (back === 3) rows.push(...on(9, direct("Kletterhalle Ost", "49.80", "DE98ZZZ00000009012", "Mitgliedsbeitrag Nachzahlung")), ...on(11, { name: "Kletterhalle Ost", amount: "49.80", text: "Rücklastschrift Kletterhalle Ost", code: ["RDDT", "UPDD"] }));
+    if (back === 4) rows.push(...on(19, transfer("Stadtwerke Beispiel", "112.40", IBAN.power, "Guthaben Jahresabrechnung")));
+    if (back === 5) rows.push(...on(23, transfer("Peter Linde", "890.00", IBAN.landlord, "Mietkaution zurück Wohnung 4")));
+    if (back === 6) rows.push(...on(26, transfer("Wohnbau Beispiel eG", "420.00", IBAN.housing, "Ausgleich Vorgang 7781")));
   });
   return rows;
 }

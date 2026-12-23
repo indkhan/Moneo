@@ -10,6 +10,7 @@ export type RecurringTransaction = {
   currencyCode: string;
   accountId: string;
   merchantId?: string | null;
+  payee?: string | null;
 };
 
 export type RecurringSeries = {
@@ -28,6 +29,7 @@ export type RecurringSeries = {
   observedOccurrences: number;
   evidenceLimited: boolean;
   sameDateAlternatives: number;
+  payeePayments: number;
 };
 
 const MAX_TRANSACTIONS = 10_000;
@@ -77,6 +79,11 @@ function occurrenceIndex(anchor: ParsedDate, observed: ParsedDate, cadence: Cade
     if (difference < closest.difference) closest = {index, difference};
   }
   return closest;
+}
+
+const CADENCE_DAYS: Record<RecurringSeries["cadence"], number> = { weekly: 7, biweekly: 14, monthly: 31, quarterly: 92, yearly: 366 };
+export function stillRunning({ cadence }: Pick<RecurringSeries, "cadence">, lastPaidOn: string, today: string) {
+  return checkedDayTime(today) - checkedDayTime(lastPaidOn) <= (CADENCE_DAYS[cadence] + 2 * recurringDateTolerance(cadence)) * 86400000;
 }
 
 export function detectRecurring(transactions: RecurringTransaction[]): RecurringSeries[] {
@@ -160,6 +167,7 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
       for (const item of ordered) counts.set(item.description.trim(), (counts.get(item.description.trim()) ?? 0) + 1);
       let label = anchor.description.trim();
       let best = 0;
+      const until = observed.at(-1)?.date ?? anchor.date;
       for (const [candidate, count] of counts) {
         if (count > best || (count === best && candidate < label)) {
           label = candidate;
@@ -170,7 +178,7 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
       const confidence = Math.max(0.1, Math.min(0.95, Math.round((0.6 + 0.05 * (ordered.length - candidate.minimum) + (exactAmounts ? 0.1 : 0) - 0.05 * candidate.missing) * 100) / 100));
       series.push({
         cadence: candidate.cadence,
-        label: label.slice(0, 120).trimEnd(),
+        label: (anchor.payee?.trim() || label).slice(0, 120).trimEnd(),
         accountId: anchor.accountId,
         currencyCode: anchor.currencyCode,
         amountMinMinor: min,
@@ -184,6 +192,7 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
         observedOccurrences: observed.length,
         evidenceLimited: observed.length > ordered.length,
         sameDateAlternatives,
+        payeePayments: group.filter(row => row.date >= anchor.date && row.date <= until).length,
     });
     }
   }
