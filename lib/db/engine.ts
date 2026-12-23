@@ -179,7 +179,7 @@ function condition(source: Source, column: string, expression: string, params: P
 const arrayType = (name: string) => name.startsWith("\"") ? `"_${name.slice(1)}` : `_${name}`;
 
 function logic(source: Source, kind: "and" | "or", list: string, params: Params): string {
-  const parts = splitTop(list.replace(/^\(|\)$/g, "")).map(part => {
+  const parts = splitTop(list).map(part => {
     const group = /^(not\.)?(and|or)\((.*)\)$/s.exec(part);
     if (group) return `${group[1] ? "not " : ""}${logic(source, group[2] as "and" | "or", group[3] ?? "", params)}`;
     const dot = part.indexOf(".");
@@ -217,7 +217,7 @@ function readShape(query: URLSearchParams): Shape {
 
 const conditions = (source: Source, shape: Shape, params: Params) => [
   ...shape.filters.map(([column, expression]) => condition(source, column, expression, params)),
-  ...shape.logic.map(([kind, list]) => logic(source, kind, list, params)),
+  ...shape.logic.map(([kind, list]) => logic(source, kind, list.slice(1, -1), params)),
 ];
 
 function orderSql(source: Source, order: string | null) {

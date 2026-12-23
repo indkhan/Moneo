@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { accountShortfalls, buildInsights, defaultInsightPreferences, DEFAULT_INSIGHT_PREFERENCES, type InsightInput } from "./insights";
+import { accountShortfalls, twinBills, buildInsights, defaultInsightPreferences, DEFAULT_INSIGHT_PREFERENCES, type InsightInput } from "./insights";
 import { buildSourceCoverage } from "./source-coverage";
 import { defined } from "@/lib/testing";
 
 const base: InsightInput = { today: "2026-10-02", currency: "EUR", transactions: [], categories: [], budgets: [], recurring: [], obligations: [], goals: [], wealth: [], missingInputs: [], available: null };
 describe("deterministic evidence-backed insights", () => {
+  it("asks about a bill planned twice, and leaves different bills with the same price alone", () => {
+    const bill = (name: string, date: string, expectedMinor: bigint, accountId = "main") => ({ name, date, expectedMinor, accountId, source: "confirmed" as const });
+    const twins = twinBills([bill("flat rent", "2026-10-05", -40000n), bill("Rent — Student housing", "2026-10-06", -40000n), bill("Music", "2026-10-05", -999n), bill("Films", "2026-10-06", -999n),
+      bill("Rent garage", "2026-10-06", -40000n, "other"), bill("Rent parking", "2026-10-20", -40000n)]);
+    expect(twins).toEqual([{ first: "Rent — Student housing", second: "flat rent", amountMinor: "40000" }]);
+    const [insight] = buildInsights({ ...base, twinBills: twins }, DEFAULT_INSIGHT_PREFERENCES);
+    expect(insight).toMatchObject({ type: "recurring_changes", title: "Planned twice?", detail: "Rent — Student housing and flat rent, €400.00 each.", href: "/money/recurring" });
+    expect(buildInsights({ ...base, twinBills: twins }, DEFAULT_INSIGHT_PREFERENCES, [], [defined(insight).key])).toEqual([]);
+  });
   it("carries source scope on every insight and suppresses unresolved-source budget conclusions", () => {
     const sourceCoverage = buildSourceCoverage({ from: "2026-09-01", to: base.today, currencyCode: "EUR" }, [], [{ id: "i", status: "completed", total_rows: 1 }], [{ import_id: "i", status: "review", posted_on: base.today, currency_code: "EUR", account_id: "a" }]);
     const input = { ...base, sourceCoverage, budgets: [{ id: "b", name: "Food", currency: "EUR", spentMinor: "900", allowanceMinor: "1000", partial: false, sourceCoverage }], missingInputs: ["Unresolved overlap"] };

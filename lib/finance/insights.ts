@@ -5,7 +5,9 @@ import { formatMoney } from "./format";
 import { buildReviewInvestigation, type ReviewTransaction } from "./review";
 import { minorDigits } from "./fx";
 import { buildSourceCoverage, sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";
-import { daysAfter, daysBefore } from "./calendar";
+import { daysAfter, daysBefore, daysBetween } from "./calendar";
+import { absMinor } from "./minor";
+import type { ForecastEvent } from "./calculations";
 
 export const insightPreferencesSchema = z.object({ important_only: z.boolean().default(true),
   minimum_change_minor: z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value) <= 9223372036854775807n).default("2000"), currency_code: z.string().refine(value => { try { minorDigits(value); return true; } catch { return false; } }).default("EUR"),
@@ -30,6 +32,21 @@ export function accountShortfalls(accounts: { accountId: string; amountMinor: bi
       donor: donor ? { accountId: donor.accountId, name: names.get(donor.accountId) ?? "another account", spareMinor: donor.amountMinor.toString() } : null }];
   });
 }
+export type TwinBill = { first: string; second: string; amountMinor: string };
+
+const words = (name: string) => new Set(name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
+
+export function twinBills(events: ForecastEvent[]): TwinBill[] {
+  const bills = events.filter(event => event.source === "confirmed" && event.name && event.expectedMinor < 0n);
+  const found = new Map<string, TwinBill>();
+  bills.forEach((bill, index) => bills.slice(index + 1).forEach(other => {
+    if (other.name === bill.name || other.accountId !== bill.accountId || other.expectedMinor !== bill.expectedMinor || Math.abs(daysBetween(bill.date, other.date)) > 5) return;
+    const [first = "", second = ""] = [bill.name ?? "", other.name ?? ""].sort(), shared = words(second);
+    if ([...words(first)].some(word => shared.has(word))) found.set(`${first}\n${second}`, { first, second, amountMinor: absMinor(bill.expectedMinor).toString() });
+  }));
+  return [...found.values()];
+}
+
 export type InsightInput = {
   today: string; currency: string; locale?: string; transactions: (ReviewTransaction & { account_id?: string })[]; categories: { id: string; name: string }[];
   canonicalTransactions?: (ReviewTransaction & { account_id?: string })[];
@@ -41,7 +58,7 @@ export type InsightInput = {
   goals: { id: string; name: string; targetMinor: string; savedMinor: string | null; savedAsOf: string | null }[];
   wealth: { id: string; name: string; kind: string; amountMinor: string; currency: string; asOf: string }[];
   missingInputs: string[]; available: { amountMinor: string; limitingDate: string } | null;
-  accountShortfalls?: AccountShortfall[];
+  accountShortfalls?: AccountShortfall[]; twinBills?: TwinBill[];
 };
 
 export function buildInsights(input: InsightInput, preferences: InsightPreferences, muted: readonly string[] = [], dismissedKeys: readonly string[] = []): Insight[] {
@@ -87,6 +104,7 @@ export function buildInsights(input: InsightInput, preferences: InsightPreferenc
       `${money(amount, row.currency_code)} on ${row.posted_on}, usually around ${money(median, row.currency_code)}. The middle of ${peers.length} earlier payments from this account.`, `/money/transactions?transaction=${row.parent_transaction_id ?? row.id}`);
   }
   for (const series of input.recurring.filter(series => series.evidence_invalidated)) add("recurring_changes", series.id, series.evidence ?? "invalidated", `${series.label} changed`, "Check that it still repeats.", "/money/recurring");
+  for (const { first, second, amountMinor } of input.twinBills ?? []) add("recurring_changes", `${first}\n${second}`, amountMinor, "Planned twice?", `${first} and ${second}, ${money(amountMinor, input.currency)} each.`, "/money/recurring");
   const lookahead = daysAfter(input.today, preferences.upcoming_days);
   for (const obligation of input.obligations.filter(row => row.date >= input.today && row.date <= lookahead && BigInt(row.amountMinor) < 0n)) add("upcoming_obligations", obligation.id, [obligation.date, obligation.amountMinor, obligation.currency], `${obligation.name} is upcoming`, `${money(obligation.amountMinor, obligation.currency)} on ${obligation.date}.`, "/plan");
   if (input.available && BigInt(input.available.amountMinor) < 0n) add("cash_shortfall", "forecast", [input.available.amountMinor, input.available.limitingDate, input.currency], "Cash runs short", `${money(input.available.amountMinor, input.currency)} around ${input.available.limitingDate}.`, "/plan");

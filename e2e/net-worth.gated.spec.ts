@@ -36,6 +36,7 @@ test("a bank transfer with one side so far, and money moved between accounts, st
   try {
     await page.goto("/money/wealth");
     await expect(page.getByRole("heading", { name: "Check", exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("navigation", { name: "Main", exact: true }).getByRole("link", { name: `Transit bank ${suffix}` })).toContainText("€950.00");
     await page.getByText(/still on the way/).click();
     await expect(page.getByRole("region", { name: "Check" }).locator("li li").filter({ hasText: "Scalable deposit" }).filter({ hasText: `€${(deposit / 100).toFixed(2)}` })).toHaveCount(1);
     await shot(page, "wealth-problems");

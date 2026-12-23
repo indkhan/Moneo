@@ -5,9 +5,10 @@ import { EllipsisVertical, X } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { allPages } from "@/lib/all-pages";
 import { awaitedLater } from "@/lib/awaited-later";
-import { accountShortfalls, buildInsights, insightPreferencesSchema, defaultInsightPreferences, type Insight, type InsightInput } from "@/lib/finance/insights";
+import { accountShortfalls, twinBills, buildInsights, insightPreferencesSchema, defaultInsightPreferences, type Insight, type InsightInput } from "@/lib/finance/insights";
 import { briefingFindings, keepsFacts, plainWording, rephraseFindings } from "@/lib/ai/briefing";
 import { currentModelId, getModel } from "@/lib/ai/provider";
+import { logError } from "@/lib/log";
 import { describeMissingInputs, formatInputAmount } from "@/lib/finance/format";
 import { type ReviewTransaction } from "@/lib/finance/review";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
@@ -127,7 +128,7 @@ async function loadInsights({ db, workspaceId, currency, today, settings, projec
       goals: goals.filter(goal => goal.status === "active").map(goal => ({ id: goal.id, name: goal.name, targetMinor: goal.target_minor, savedMinor: goal.recorded_saved_minor, savedAsOf: goal.saved_as_of })),
       wealth: wealth.filter(item => !item.removed_at).map(item => ({ id: item.id, name: item.name, kind: item.kind, amountMinor: item.amount_minor, currency: item.currency_code, asOf: item.as_of })),
       missingInputs: warnings, available: projection.available.status === "available" ? { amountMinor: projection.available.amountMinor.toString(), limitingDate: projection.available.limitingDate } : null,
-      accountShortfalls: projection.liquidity?.status === "available" ? accountShortfalls(projection.liquidity.accounts, names ?? new Map()) : [],
+      accountShortfalls: projection.liquidity?.status === "available" ? accountShortfalls(projection.liquidity.accounts, names ?? new Map()) : [], twinBills: twinBills(projection.input.events),
     }, preferences, settings.muted_insight_types, dismissals.map(dismissal => dismissal.evidence_key));
     return insights;
 }
@@ -137,17 +138,20 @@ const LABELS: Partial<Record<Insight["type"], string>> = { cash_shortfall: "Shor
 const cachedWording = unstable_cache(async (workspaceId: string, modelId: string, findings: Pick<Insight, "key" | "type" | "title" | "detail">[]) =>
   Object.fromEntries(await rephraseFindings(await getModel(modelId, { workspaceId: workspaceId, task: "insights" }), findings)), ["weekly-briefing-wording", "v2"], { revalidate: 7 * 86400 });
 
+let plainWordsUntil = 0;
+
 async function wording(props: InsightPanelProps, findings: Insight[]) {
+  if (Date.now() < plainWordsUntil) return new Map<string, string>();
   try {
     requireAiScope(props.settings, "transactions", "planning");
     const sentences = await cachedWording(props.workspaceId, await currentModelId(props.settings, "agents"), findings.map(({ key, type, title, detail }) => ({ key, type, title, detail })));
     return new Map(findings.flatMap(finding => sentences[finding.key] && keepsFacts(finding, sentences[finding.key]) ? [[finding.key, sentences[finding.key]]] : []));
-  } catch { return new Map<string, string>(); }
+  } catch { plainWordsUntil = Date.now() + 3_600_000; return new Map<string, string>(); }
 }
 
 export async function WeeklyBriefing(props: InsightPanelProps) {
   let findings: Insight[];
-  try { findings = briefingFindings(await loadInsights(props)); } catch { return null; }
+  try { findings = briefingFindings(await loadInsights(props)); } catch (error) { logError("server", "insights_failed", "Worth knowing could not be worked out", error); return null; }
   if (!findings.length) return null;
   const sentences = await wording(props, findings);
   const types = [...new Set(findings.map(finding => finding.type))];

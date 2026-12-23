@@ -106,23 +106,21 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
       <label className={fieldLabel}>Type<select name="type" className={control}>{accountTypes.map(type => <option key={type} value={type}>{typeLabel(type)}</option>)}</select></label>
       <label className={fieldLabel}>Currency<input name="currency" className={`${control} uppercase`} defaultValue={workspace.display_currency} pattern="[A-Za-z]{3}" maxLength={3} required /></label>
       <button className={`${primaryButton} col-span-2`}>Add</button></SafeForm></AddAccountPanel>} />
-    <div className="max-w-[860px]">
-      {params.scalable && params.scalable !== "connected" && !scalable && <p role="alert" className="mb-10 text-sm text-danger">Scalable didn’t connect. Try again.</p>}
-      <PageSections page="accounts" context={context} sections={{
-      totals: totals.size > 0 && <><Figures><Figure label="In your accounts" value={formatMoney(together, base, locale)} highlight note={uncounted > 0 ? <a href="#needs-balance" className="text-warning underline-offset-2 hover:underline">{uncounted} without a balance</a> : undefined} />
-        {totals.size > 1 && [...totals].map(([currency, amount]) => <Figure key={currency} size="small" label={currency} value={formatMoney(amount, currency, locale)} />)}</Figures>
-        <MissingRates currencies={[...withoutRate]} to={base} className="mt-3" /></>,
-      connected: nothing ? <Empty action={<Link href="/money/accounts?connect=bank" className={quietAction}>Connect a bank<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>No accounts yet.</Empty>
-        : <ConnectedArea locale={locale} timeZone={timeZone} result={params.bank} openedAt={evidence.asOf} initial={connections as ConnectionsData} feeds={feeds} scalable={scalable ? <ScalableCard key="scalable" locale={locale} timeZone={timeZone} setting={<ScalableLiveToggle live={settings.artifact_scalable_data === "live"} />}>
-          <Link href="/money/wealth" className={listRow}><span className="flex-1 font-medium">Investments</span>{portfolio && <span>{money(portfolio.totalMinor, portfolio.currency)}</span>}<ChevronRight className="size-4 text-subtle" aria-hidden="true" /></Link></ScalableCard> : null} />,
-      kept: others.length > 0 && <Section title={fedIds.size || scalable ? "Kept by you" : "Accounts"} id="needs-balance"><ul>{others.map(account => row(account, imported.has(account.id) || isSynced(account) ? sourceOf(account) : ""))}</ul></Section>,
-      more: <div className="space-y-2">
-        <OwnAccounts key={params.transfers ?? ""} identifiers={identifiers ?? []} accounts={active.map(account => ({ id: account.id, name: account.name }))} transfers={params.transfers} banked={(bankAccounts ?? []).flatMap(item => item.iban ? [{ iban: item.iban, name: item.account_name }] : [])} />
-        {archived.length > 0 && <details open={archived.some(account => params.saved === `account:${account.id}`)} className="text-sm"><summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">Archived {archived.length}</summary><ul className="mt-2">{archived.map(account => row(account))}</ul></details>}
-        <AccountHistory accounts={accounts} />
-      </div>,
-      }} />
-    </div>
+    {params.scalable && params.scalable !== "connected" && !scalable && <p role="alert" className="mb-10 text-sm text-danger">Scalable didn’t connect. Try again.</p>}
+    <PageSections page="accounts" context={context} sections={{
+    totals: totals.size > 0 && <><Figures><Figure label="In your accounts" value={formatMoney(together, base, locale)} highlight note={uncounted > 0 ? <a href="#needs-balance" className="text-warning underline-offset-2 hover:underline">{uncounted} without a balance</a> : undefined} />
+      {totals.size > 1 && [...totals].map(([currency, amount]) => <Figure key={currency} size="small" label={currency} value={formatMoney(amount, currency, locale)} />)}</Figures>
+      <MissingRates currencies={[...withoutRate]} to={base} className="mt-3" /></>,
+    connected: nothing ? <Empty action={<Link href="/money/accounts?connect=bank" className={quietAction}>Connect a bank<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>No accounts yet.</Empty>
+      : <ConnectedArea locale={locale} timeZone={timeZone} result={params.bank} openedAt={evidence.asOf} initial={connections as ConnectionsData} feeds={feeds} scalable={scalable ? <ScalableCard key="scalable" locale={locale} timeZone={timeZone} setting={<ScalableLiveToggle live={settings.artifact_scalable_data === "live"} />}>
+        <Link href="/money/wealth" className={listRow}><span className="flex-1 font-medium">Investments</span>{portfolio && <span>{money(portfolio.totalMinor, portfolio.currency)}</span>}<ChevronRight className="size-4 text-subtle" aria-hidden="true" /></Link></ScalableCard> : null} />,
+    kept: others.length > 0 && <Section title={fedIds.size || scalable ? "Kept by you" : "Accounts"} id="needs-balance"><ul>{others.map(account => row(account, imported.has(account.id) || isSynced(account) ? sourceOf(account) : ""))}</ul></Section>,
+    more: <div className="space-y-2">
+      <OwnAccounts key={params.transfers ?? ""} identifiers={identifiers ?? []} accounts={active.map(account => ({ id: account.id, name: account.name }))} transfers={params.transfers} banked={(bankAccounts ?? []).flatMap(item => item.iban ? [{ iban: item.iban, name: item.account_name }] : [])} />
+      {archived.length > 0 && <details open={archived.some(account => params.saved === `account:${account.id}`)} className="text-sm"><summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">Archived {archived.length}</summary><ul className="mt-2">{archived.map(account => row(account))}</ul></details>}
+      <AccountHistory accounts={accounts} />
+    </div>,
+    }} />
     {picked && <AccountPanel key={picked.id} account={picked} accounts={accounts} evidence={evidence} source={sourceOf(picked)} synced={isSynced(picked)} bankSynced={isFed} locale={locale} timeZone={timeZone} />}
   </Page>;
 }

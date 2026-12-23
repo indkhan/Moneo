@@ -21,7 +21,7 @@ export function Row({ label, detail, control, htmlFor, children, className }: { 
   </div>;
 }
 
-export function Switch({ id, name, value, label, checked, defaultChecked, onChange }: { id?: string; name?: string; value?: string; label?: string; checked?: boolean; defaultChecked?: boolean; onChange?: (checked: boolean) => void }) {
-  return <input id={id} type="checkbox" role="switch" aria-label={label} name={name} value={value} checked={checked} defaultChecked={defaultChecked} onChange={onChange && (event => onChange(event.target.checked))}
+export function Switch({ id, name, value, label, checked, defaultChecked, disabled, onChange }: { id?: string; name?: string; value?: string; label?: string; checked?: boolean; defaultChecked?: boolean; disabled?: boolean; onChange?: (checked: boolean) => void }) {
+  return <input id={id} type="checkbox" role="switch" aria-label={label} name={name} value={value} checked={checked} defaultChecked={defaultChecked} disabled={disabled} onChange={onChange && (event => onChange(event.target.checked))}
     className="relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/30 transition-colors before:absolute before:left-0.5 before:top-0.5 before:size-5 before:rounded-full before:bg-background before:shadow-sm before:transition-transform checked:bg-foreground checked:before:translate-x-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" />;
 }

@@ -132,7 +132,7 @@ export default async function InvestigationPage({ searchParams }: { searchParams
           <div><p className="text-sm text-muted-foreground">{METRICS[spec!.metric] ?? spec!.metric}, {range(spec!.period)}</p><p className="display-figure mt-2 text-[34px]">{money(String(sum.now), currency)}</p></div>
           {spec!.comparison && <div><p className={`text-lg font-semibold tabular-nums ${tone(delta)}`}>{plus(delta, currency)}</p><p className="text-sm text-muted-foreground">{money(String(sum.before), currency)} in {range(spec!.comparison)}</p></div>}
         </div>; })}
-        {!result.groups.length ? <Empty>Nothing matches.</Empty> : Boolean(spec.groupBy?.length) && <ul>{result.groups.map(group => {
+        {!result.groups.length ? <Empty>Nothing matches.</Empty> : Boolean(spec.groupBy?.length) && <ul>{result.groups.filter(group => !compared || group.currentMinor !== "0" || group.comparisonMinor !== "0").map(group => {
           const shown = compared ? group.deltaMinor : group.currentMinor, up = BigInt(shown ?? 0) >= 0n;
           return <li key={group.key}><Link href={openRecords(group.key)} aria-current={spec!.page.groupKey === group.key ? "true" : undefined} aria-label={`${groupLabel(group)}, ${group.supportCount} transactions`} className={`${listRow} min-h-13 aria-current:bg-muted`}>
             {spec!.groupBy?.includes("category") && <CategoryTile name={group.dimensions.category ? names.get(String(group.dimensions.category)) : null} />}

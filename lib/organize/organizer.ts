@@ -14,10 +14,12 @@ export type HistoryRow = { id: string; version: number; description: string; amo
   categoryId: string | null; merchantId: string | null; kind: string; reviewReasons: string[] };
 export type Identity = { id: string; kind: IdentityKind; displayName: string; merchantId: string | null };
 export type Memory = { identityId: string; categoryId: string | null; merchantId: string | null; purpose: string | null };
+export type Habit = { categoryId: string; merchantId: string | null; count: number };
 export type OrganizeInput = {
   rows: OrganizeRow[]; history: HistoryRow[]; rules: OrganizationRule[]; identities: Map<string, Identity>; memory: Map<string, Memory>;
   categories: Map<string, string>; merchants: Map<string, string>; accounts: Map<string, string>;
   suppressed: Map<string, Set<string>>;
+  habits: Map<string, Habit>;
   paybackDeferred?: ReadonlySet<string>;
 };
 export type Source = "ai" | "rule" | "memory" | "system";
@@ -59,8 +61,23 @@ function deterministic(input: OrganizeInput, history: Map<string, { basis: strin
     }
     if (known?.basis === "consistent-history" && (known.categoryId || known.merchantId))
       return label("system", { categoryId: known.categoryId, merchantId: known.merchantId, confidence: 85, reason: `Same as your ${known.count} earlier “${clip(known.key, 60)}” rows` });
+    const habit = row.identityId ? input.habits.get(row.identityId) : undefined;
+    if (habit && !input.suppressed.get(identityKey(row))?.has(habit.categoryId))
+      return label("system", { categoryId: habit.categoryId, merchantId: identity?.merchantId ?? habit.merchantId, confidence: 85, reason: `Same as ${habit.count} earlier payments` });
     return null;
   };
+}
+
+const HABIT_PAYMENTS = 3, HABIT_SHARE = 0.8;
+export function payeeHabits(rows: { identityId: string | null; categoryId: string | null; merchantId: string | null; byOwner: boolean }[], identities: ReadonlyMap<string, Identity>) {
+  const habits = new Map<string, Habit>();
+  for (const [id, payments] of Map.groupBy(rows.filter(row => row.categoryId), row => row.identityId)) {
+    if (!id || identities.get(id)?.kind !== "merchant") continue;
+    const [usual] = [...Map.groupBy(payments, row => row.categoryId)].sort((a, b) => b[1].length - a[1].length);
+    if (!usual?.[0] || usual[1].length < HABIT_PAYMENTS || usual[1].length < payments.length * HABIT_SHARE || payments.some(row => row.byOwner && row.categoryId !== usual[0])) continue;
+    habits.set(id, { categoryId: usual[0], merchantId: usual[1].find(row => row.merchantId)?.merchantId ?? null, count: usual[1].length });
+  }
+  return habits;
 }
 
 function historyMatches(input: OrganizeInput) {

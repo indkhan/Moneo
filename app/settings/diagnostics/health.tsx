@@ -60,7 +60,7 @@ export async function Connections() {
   const { ago } = displayFormat(workspace.locale, settings.timezone);
   const [banks, scalable] = await Promise.all([
     supabase.from("bank_connections").select("id, aspsp_name, status, last_synced_at, last_error").eq("workspace_id", workspace.id).neq("status", "pending"),
-    supabase.from("scalable_connections").select("id, status, last_synced_at, last_error").eq("workspace_id", workspace.id).neq("status", "pending"),
+    supabase.from("scalable_connections").select("id, status, last_synced_at, last_error").eq("workspace_id", workspace.id).neq("status", "pending").order("last_synced_at", { ascending: false, nullsFirst: false }).limit(1),
   ]);
   const all = [...(banks.data ?? []).map(bank => ({ ...bank, name: bank.aspsp_name })), ...(scalable.data ?? []).map(item => ({ ...item, name: "Scalable Capital" }))];
   const rows = all.filter((row, index) => all.findIndex(other => other.name === row.name && other.last_error === row.last_error && other.status === row.status) === index);

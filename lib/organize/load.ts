@@ -4,7 +4,7 @@ import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { MAX_ORGANIZATION_RULES, organizationRuleSchema } from "@/lib/import/organization";
 import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { judgeLabel, type AiLabel, type LabelledRow } from "./calibration";
-import type { HistoryRow, Identity, Memory, OrganizeInput, OrganizeRow } from "./organizer";
+import { payeeHabits, type HistoryRow, type Identity, type Memory, type OrganizeInput, type OrganizeRow } from "./organizer";
 import { deferredPaybackIds } from "./shared-payback-review";
 
 type Result<T> = { data: T | null; error: { message: string } | null };
@@ -46,17 +46,19 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
   const eligible = targets.filter(row => row.kind !== "transfer" && !(row.review_reasons ?? []).length && !corrected.has(row.id) && !loans.has(row.id) && !asked.has(row.id) && !paybackDeferred.has(row.id));
 
   const identityIds = [...new Set(eligible.map(row => row.identity_id).filter((id): id is string => !!id))];
-  const identities = new Map<string, Identity>(), ownHistory: Row[] = [];
+  const identities = new Map<string, Identity>(), labelledRows: Row[] = [];
   for (const ids of chunks(identityIds)) {
     const [found, labelled] = await Promise.all([
       db.from("organize_identities").select("id, kind, display_name, merchant_id").eq("workspace_id", workspaceId).in("id", ids),
-      db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").in("identity_id", ids).or(NOT_AI)
-        .not("category_id", "is", null).order("posted_on", { ascending: false }).limit(1000),
+      pages<Row>(offset => db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").in("identity_id", ids)
+        .not("category_id", "is", null).order("posted_on", { ascending: false }).order("id").range(offset, offset + 999)),
     ]);
     for (const row of checked(found) as { id: string; kind: Identity["kind"]; display_name: string; merchant_id: string | null }[])
       identities.set(row.id, { id: row.id, kind: row.kind, displayName: row.display_name, merchantId: row.merchant_id });
-    ownHistory.push(...checked(labelled) as Row[]);
+    labelledRows.push(...labelled);
   }
+  const habits = payeeHabits(labelledRows.map(row => ({ identityId: row.identity_id, categoryId: row.category_id, merchantId: row.merchant_id, byOwner: row.organized_by !== "ai" })), identities);
+  const ownHistory = labelledRows.filter(row => row.organized_by !== "ai");
   const history = [...new Map([...checked(recent) as Row[], ...ownHistory].map(row => [row.id, toHistory(row)])).values()]
     .sort((a, b) => b.date.localeCompare(a.date));
 
@@ -69,7 +71,7 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
   for (const op of checked(suppressedOps) as { identity_key: string; category_id: string }[]) suppress(op.identity_key, op.category_id);
   for (const item of memories) for (const categoryId of item.suppressed ?? []) suppress(item.identity_id, String(categoryId));
   return {
-    rows, history, identities,
+    rows, history, identities, habits,
     rules: (checked(rules) as { id: string; version: number; description_key: string; merchant_id: string | null; category_id: string | null; approved_by: string; enabled: boolean }[])
       .map(rule => organizationRuleSchema.parse({ id: rule.id, version: rule.version, descriptionKey: rule.description_key, merchantId: rule.merchant_id, categoryId: rule.category_id, approvedBy: rule.approved_by, enabled: rule.enabled })),
     memory: new Map(memories.map(item => [item.identity_id, { identityId: item.identity_id, categoryId: item.category_id, merchantId: item.merchant_id, purpose: item.purpose } satisfies Memory])),

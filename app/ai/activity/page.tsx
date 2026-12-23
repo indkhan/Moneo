@@ -44,7 +44,7 @@ async function Paybacks({ context: { supabase, workspace } }: { context: Context
   if (!settled.length) return <Empty>No paybacks yet</Empty>;
   const [people, shares, allocations, repayments] = await Promise.all([listSharedExpensePeople(supabase, workspace.id), listPersonLines(supabase, workspace.id), listSharedPaybackAllocations(supabase, workspace.id), listLoanRepayments(supabase, workspace.id)]);
   const links = [...allocations, ...repayments];
-  return <div className="max-w-[860px] divide-y divide-border">{settled.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="py-4">
+  return <div className="divide-y divide-border">{settled.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="py-4">
     <PaybackReview review={review} rates={[]} people={people} shares={shares} allocations={links.filter(link => link.paymentId === review.paymentId)} locale={workspace.locale} /></div>)}</div>;
 }
 
@@ -73,7 +73,7 @@ async function Feed({ filter, context: { supabase, workspace } }: { filter: Excl
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, LIMIT);
   const { longDate } = displayFormat(workspace.locale, workspace.timezone), time = new Intl.DateTimeFormat(workspace.locale, { timeStyle: "short", timeZone: workspace.timezone });
   const days = Map.groupBy(items, item => longDate(item.at));
-  return <div className="max-w-[860px] space-y-7">
+  return <div className="space-y-7">
     {failedToLoad && <Empty action={<Link className={outlineButton} href={address(filter)}>Try again</Link>}><span role="alert">Some of this could not be loaded.</span></Empty>}
     {jobs.data?.some(row => row.status === "queued" || row.status === "running") && <AutoRefresh />}
     {!items.length && !failedToLoad && <Empty>Nothing yet</Empty>}

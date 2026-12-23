@@ -69,6 +69,7 @@ describe.skipIf(!enabled)("the in-app database layer", () => {
     expect(await found(query => query.ilike("description", "%WOOL"))).toEqual(["100% wool"]);
     expect(await found(query => query.contains("tags", "{\"trip, 2026\"}"))).toEqual(["Coffee, \"large\""]);
     expect(await found(query => query.or("description.eq.\"Coffee, \\\"large\\\"\",and(posted_on.gt.2026-10-02,amount_minor.lt.0)"))).toEqual(["Coffee, \"large\"", "Rent"]);
+    expect(await found(query => query.or(`and(account_id.eq.${account},or(posted_on.lte.2026-10-01,posted_on.gte.2026-10-03))`).or(`not.and(amount_minor.lt.0,or(amount_minor.eq.-200,description.like."Re%"))`))).toEqual(["Coffee, \"large\""]);
     expect(await found(query => query.eq("description", "'; drop table transactions; --"))).toEqual([]);
     expect(await found(query => query.not("posted_on", "in", "(2026-10-01,2026-10-02)"))).toEqual(["Rent"]);
   });

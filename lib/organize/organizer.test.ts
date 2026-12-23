@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import type { RawContext } from "@/lib/bank/raw-context";
-import { organize, type AskRequest, type OrganizeInput, type OrganizeRow } from "./organizer";
+import { organize, payeeHabits, type AskRequest, type OrganizeInput, type OrganizeRow } from "./organizer";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [groceries, dining] = [id(60), id(61)];
@@ -18,7 +18,7 @@ function input(): OrganizeInput {
     history: [], identities: new Map([identity(101, "Northstar Market"), identity(102, "Bistro Vela"), identity(103, "Mystery Shop"), identity(104, "Glanzwerk"), identity(105, "Cafe Luna"), identity(106, "Freshkorb")]),
     rules: [{ id: id(70), version: 1, descriptionKey: "metrolinie ticket", merchantId: null, categoryId: dining, approvedBy: id(1), enabled: true }],
     memory: new Map([[id(105), { identityId: id(105), categoryId: dining, merchantId: null, purpose: null }]]),
-    categories: new Map([[groceries, "Groceries"], [dining, "Dining"]]), merchants: new Map(), accounts: new Map([[id(900), "Giro DE89370400440532013000"]]), suppressed: new Map(),
+    categories: new Map([[groceries, "Groceries"], [dining, "Dining"]]), merchants: new Map(), accounts: new Map([[id(900), "Giro DE89370400440532013000"]]), suppressed: new Map(), habits: new Map(),
   };
 }
 
@@ -69,4 +69,18 @@ it("without a model, rows nobody else could decide wait for the next run", async
   const result = await organize(input(), null);
   expect(result.decided.flatMap(item => item.rows.map(row => row.id)).sort()).toEqual([id(6), id(7), id(8)]);
   expect(result.left.map(row => row.id).sort()).toEqual([id(1), id(2), id(3), id(4), id(5)]);
+});
+
+it("keeps a payee in the category it has always been in, without asking a model", async () => {
+  const known = input(), paid = (categoryId: string, byOwner = false) => ({ identityId: id(102), categoryId, merchantId: null, byOwner });
+  known.habits = payeeHabits([paid(dining), paid(dining), paid(dining), paid(dining), paid(groceries)], known.identities);
+  const result = await organize(known, null);
+  expect(result.decided.find(item => item.identity?.id === id(102))?.decision).toMatchObject({ source: "system", categoryId: dining, reason: "Same as 4 earlier payments" });
+
+  expect(payeeHabits([paid(dining), paid(dining)], known.identities).size).toBe(0);
+  expect(payeeHabits([paid(dining), paid(dining), paid(groceries), paid(groceries)], known.identities).size).toBe(0);
+  expect(payeeHabits([paid(dining), paid(dining), paid(dining), paid(dining), paid(groceries, true)], known.identities).size).toBe(0);
+
+  known.suppressed.set(id(102), new Set([dining]));
+  expect((await organize(known, null)).left.map(row => row.id)).toContain(id(3));
 });

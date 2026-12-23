@@ -30,8 +30,8 @@ export default async function OrganizationPage({searchParams}:{searchParams:Prom
  if(params.import!==undefined&&!requestedImport.success)invalidLink=true;
  let cursor:{date:string;id:string}|null=null;
  if(params.cursor){const parts=String(params.cursor).split(':');const date=z.iso.date().safeParse(parts[0]),id=z.uuid().safeParse(parts[1]);if(parts.length===2&&date.success&&id.success)cursor={date:date.data,id:id.data};else invalidLink=true;}
- let query=supabase.from('transactions').select(importId?'id,version,posted_on,transaction_sources!inner(source_transactions!inner(import_id))':'id,version,posted_on',{count:'exact'}).eq('workspace_id',workspace.id).neq('status','voided').neq('kind','transfer');
- query=query.or(cursor?`and(or(merchant_id.is.null,category_id.is.null),or(posted_on.lt.${cursor.date},and(posted_on.eq.${cursor.date},id.lt.${cursor.id})))`:'merchant_id.is.null,category_id.is.null');
+ let query=supabase.from('transactions').select(importId?'id,version,posted_on,transaction_sources!inner(source_transactions!inner(import_id))':'id,version,posted_on',{count:'exact'}).eq('workspace_id',workspace.id).neq('status','voided').neq('kind','transfer').is('category_id',null);
+ if(cursor)query=query.or(`posted_on.lt.${cursor.date},and(posted_on.eq.${cursor.date},id.lt.${cursor.id})`);
  if(importId)query=query.eq('transaction_sources.source_transactions.import_id',importId);
  const loans=await loadLoanPayoutIds(supabase,workspace.id);
  if(loans.size)query=query.not('id','in',`(${[...loans].join(',')})`);
@@ -40,7 +40,7 @@ export default async function OrganizationPage({searchParams}:{searchParams:Prom
   supabase.from('merchants').select('id,name').eq('workspace_id',workspace.id).order('name').limit(501),
   supabase.from('categories').select('id,name').eq('workspace_id',workspace.id).order('name').limit(501),
   supabase.from('organization_rules').select('id,description_key,merchant_id,category_id,enabled,version').eq('workspace_id',workspace.id).order('description_key').limit(MAX_ORGANIZATION_RULES+1),
-  supabase.from('organization_reviews').select('id,status,created_at,patch,merchant_name').eq('workspace_id',workspace.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(10),
+  supabase.from('organization_reviews').select('id,status,created_at,patch,merchant_name,snapshots').eq('workspace_id',workspace.id).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(10),
   reviewId?supabase.from('organization_reviews').select('*').eq('workspace_id',workspace.id).eq('id',reviewId).maybeSingle():{data:null,error:null},
   supabase.from('transactions').select('description').eq('workspace_id',workspace.id).neq('kind','transfer').order('posted_on',{ascending:false}).limit(500),
  ]);
@@ -68,6 +68,7 @@ export default async function OrganizationPage({searchParams}:{searchParams:Prom
  const patchCategory=review&&Object.hasOwn(patch,'category_id')?categoryName(patch.category_id)??'uncategorized':undefined;
  const payees=[...new Set((recent.data??[]).map(row=>organizationDisplayName(organizationDescriptionKey(row.description))).filter(name=>name.length>=3&&!name.endsWith('…')))].sort();
  const format=displayFormat(workspace.locale,workspace.timezone);
+ const batchPayees=(snapshots:unknown)=>{const rows=z.array(z.object({description:z.string()})).max(50).parse(snapshots),names=[...new Set(rows.map(row=>organizationDisplayName(organizationDescriptionKey(row.description))||row.description))];return names.length>1?`${names[0]} +${names.length-1}`:names[0]??'';};
  const batchLabel=(row:{patch:unknown;merchant_name:string|null})=>{const changes=jsonObject.parse(row.patch);return [Object.hasOwn(changes,'category_id')?categoryName(changes.category_id)??'No category':null,row.merchant_name??(Object.hasOwn(changes,'merchant_id')?merchantName(changes.merchant_id)??'No merchant':null)].filter(Boolean).join(' · ');};
  const ruleItem=(rule:typeof rules.data[number])=>{
   const name=merchantName(rule.merchant_id)??organizationDisplayName(rule.description_key),category=categoryName(rule.category_id);
@@ -113,7 +114,7 @@ export default async function OrganizationPage({searchParams}:{searchParams:Prom
     {rules.data.length?<ul>{[...rules.data].sort((a,b)=>Number(b.enabled)-Number(a.enabled)).map(ruleItem)}</ul>:<Empty>No rules yet.</Empty>}
    </Section>
    {reviews.data.length>0&&<Section title="Past batches">
-    <ul>{reviews.data.map(row=><li key={row.id}><Link className={listRow} href={'/money/organization?review='+row.id}><span className="min-w-0 flex-1 truncate font-medium">{batchLabel(row)}</span>{row.status!=='applied'&&<span className="text-[13px] text-muted-foreground">{reviewStatus[row.status]??row.status}</span>}<span className="text-[13px] text-muted-foreground">{format.date(row.created_at)}</span></Link></li>)}</ul>
+    <ul>{reviews.data.map(row=><li key={row.id}><Link className={listRow} href={'/money/organization?review='+row.id}><span className="min-w-0 flex-1"><span className="block truncate font-medium">{batchPayees(row.snapshots)}</span><span className="block truncate text-[13px] text-muted-foreground">{batchLabel(row)}</span></span>{row.status!=='applied'&&<span className="text-[13px] text-muted-foreground">{reviewStatus[row.status]??row.status}</span>}<span className="text-[13px] text-muted-foreground">{format.date(row.created_at)}</span></Link></li>)}</ul>
    </Section>}
   </Columns>
   </div>
