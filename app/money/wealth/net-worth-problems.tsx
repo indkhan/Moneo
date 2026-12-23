@@ -1,27 +1,22 @@
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { SafeForm } from "@/components/safe-form";
-import { formatMoney } from "@/lib/finance/format";
-import type { UnresolvedTransfer } from "@/lib/finance/transit";
+import { quietAction, Section } from "@/components/ui/page";
+import { displayFormat } from "@/lib/display-format";
 import type { Discrepancy } from "@/lib/finance/net-worth-checks";
+import type { UnresolvedTransfer } from "@/lib/finance/transit";
 import { keepRepaymentSafely } from "./actions";
 
-export function NetWorthProblems({ findings, unresolved = [], locale }: { findings: Discrepancy[]; unresolved?: UnresolvedTransfer[]; locale?: string }) {
-  if (!findings.length && !unresolved.length) return null;
-  return <section aria-labelledby="net-worth-problems" className="rounded-xl border border-border bg-card p-5 sm:p-6">
-    <h2 id="net-worth-problems" className="text-sm font-medium">Needs a look</h2>
-    <ul className="mt-2 divide-y divide-border text-sm">{findings.map(finding => <li key={finding.key} className="py-3">
-      <p className="font-medium text-warning">{finding.title}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">{finding.detail}</p>
-      <div className="mt-1 flex flex-wrap items-center gap-4">
-        <Link href={finding.href} className="inline-flex min-h-11 items-center text-xs font-medium text-brand underline sm:min-h-0">See the records</Link>
-        {finding.repaymentId && <SafeForm action={keepRepaymentSafely}><input type="hidden" name="repaymentId" value={finding.repaymentId} /><button className="min-h-11 text-xs font-medium underline sm:min-h-0">It still stands</button></SafeForm>}
-      </div>
-    </li>)}</ul>
-    {unresolved.length > 0 && <details className="mt-1 text-sm"><summary className="flex min-h-11 cursor-pointer items-center font-medium sm:min-h-0 sm:py-1">{unresolved.length === 1 ? "1 transfer has" : `${unresolved.length} transfers have`} one side so far</summary>
-      <p className="mt-1 text-xs text-muted-foreground">Moneo leaves the total as it is, and earlier days correct themselves once the other side lands. If it went to a bank Moneo doesn&apos;t track, nothing more is needed.</p>
-      <ul className="mt-2 divide-y divide-border">{unresolved.map(item => <li key={item.key} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-xs">
-        <span className="min-w-0 break-words"><span className="font-mono text-muted-foreground">{item.date}</span> {item.label}{item.reason === "ambiguous" ? " · more than one possible match" : ""}</span>
-        <span className="font-mono tabular-nums">{formatMoney(item.amountMinor, item.currencyCode, locale)}</span></li>)}</ul>
-    </details>}
-  </section>;
+export function NetWorthProblems({ findings, unresolved, unbalanced, missing, locale }: { findings: Discrepancy[]; unresolved: UnresolvedTransfer[]; unbalanced: number; missing: string[]; locale: string }) {
+  const { money, dayMonth } = displayFormat(locale);
+  if (!findings.length && !unresolved.length && !unbalanced && !missing.length) return null;
+  const line = "flex min-h-12 items-center justify-between gap-3 text-sm";
+  return <Section title="Check"><ul className="divide-y divide-border">
+    {unbalanced > 0 && <li className={line}><span>{unbalanced} account{unbalanced === 1 ? "" : "s"} without a balance</span><Link href="/money/accounts#needs-balance" className={quietAction}>Set<ChevronRight className="size-3.5" aria-hidden="true" /></Link></li>}
+    {missing.length > 0 && <li className={line}><span>Not in the total: {missing.join(", ")}</span><Link href="/plan/currency" className={quietAction}>Rates<ChevronRight className="size-3.5" aria-hidden="true" /></Link></li>}
+    {findings.map(finding => <li key={finding.key} className={line}><details className="min-w-0"><summary className="cursor-pointer list-none truncate">{finding.title}</summary><p className="pb-3 text-[13px] text-muted-foreground">{finding.detail}</p></details>
+      <span className="flex shrink-0 items-center">{finding.repaymentId && <SafeForm action={keepRepaymentSafely}><input type="hidden" name="repaymentId" value={finding.repaymentId} /><button className={quietAction}>It’s right</button></SafeForm>}<Link href={finding.href} className={quietAction}>Open<ChevronRight className="size-3.5" aria-hidden="true" /></Link></span></li>)}
+    {unresolved.length > 0 && <li className="text-sm"><details><summary className={`${line} cursor-pointer list-none`}>{unresolved.length === 1 ? "1 transfer" : `${unresolved.length} transfers`} still on the way<ChevronRight className="mr-2 size-3.5 text-muted-foreground" aria-hidden="true" /></summary>
+      <ul className="pb-3">{unresolved.map(item => <li key={item.key} className="flex items-baseline justify-between gap-3 py-1 text-[13px]"><span className="min-w-0 truncate"><span className="mr-2 text-muted-foreground">{dayMonth(item.date)}</span>{item.label}</span><span className="shrink-0">{money(item.amountMinor, item.currencyCode)}</span></li>)}</ul></details></li>}
+  </ul></Section>;
 }

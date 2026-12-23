@@ -1,5 +1,5 @@
 import { availableToSpend, forecastDaily, usableForecastInput, type ForecastInput } from "./calculations";
-import { convertFx } from "./fx";
+import { atLatestRate, type StoredRate } from "./fx";
 import { monthEndBefore, netWorth, type NetWorthPoint } from "./net-worth";
 
 export type RibbonDay = { date: string; minor: string; low?: string; high?: string };
@@ -9,24 +9,9 @@ export type Ribbon = {
   today: string; currency: string; events: RibbonEvent[]; leftOut: string[];
   worth: RibbonSeries | null; cash: RibbonSeries | null; free: (RibbonSeries & { limitingDate: string }) | null;
 };
-type Rate = { from_currency: string; rate_text: string; rate_date: string; source: string };
-
-function atLatestRate(rates: Rate[], currency: string) {
-  return (amounts: Iterable<readonly [string, bigint]>) => {
-    let total = 0n;
-    for (const [from, amountMinor] of amounts) {
-      if (from === currency) { total += amountMinor; continue; }
-      const rate = rates.find(row => row.from_currency === from);
-      if (!rate) continue;
-      const result = convertFx({ amountMinor, from, to: currency, rate: rate.rate_text, source: rate.source, date: String(rate.rate_date).slice(0, 10) });
-      if (result.status === "available") total += result.converted.amountMinor;
-    }
-    return total;
-  };
-}
 
 export function buildRibbon({ today, currency, points, rates, accountCurrencies, worthNowMinor, worthMonthChangeMinor, plan }: {
-  today: string; currency: string; points: NetWorthPoint[]; rates: Rate[]; accountCurrencies: Map<string, string>;
+  today: string; currency: string; points: NetWorthPoint[]; rates: StoredRate[]; accountCurrencies: Map<string, string>;
   worthNowMinor: bigint | null; worthMonthChangeMinor: bigint | null; plan: ForecastInput | null;
 }): Ribbon {
   const convert = atLatestRate(rates, currency);

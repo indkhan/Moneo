@@ -1,12 +1,18 @@
 "use client";
 
-import { Check, Circle, LoaderCircle } from "lucide-react";
+import { Ellipsis, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { usePolling } from "@/lib/use-polling";
 import { Button } from "@/components/button";
 import { BankCredentialsForm, type BankCredentials } from "@/components/bank-credentials";
+import { ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Drawer } from "@/components/ui/drawer";
+import { iconButton } from "@/components/ui/inspector";
+import { displayFormat } from "@/lib/display-format";
+import { cn } from "@/lib/utils";
 
 type SyncImport = { id: string; status: string; total_rows: number; new_rows: number; matched_rows: number; review_rows: number; rejected_rows: number };
 type Connection = {
@@ -21,9 +27,9 @@ type Bank = { name: string; country: string };
 const COUNTRIES = ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IS", "IT", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK"];
 const countryName = (code: string, locale?: string) => { try { return new Intl.DisplayNames(locale, { type: "region" }).of(code) ?? code; } catch { return code; } };
 const RESULTS: Record<string, string> = {
-  connected: "Bank connected. The first sync is running; its accounts appear in the bank's card when it finishes.",
-  error: "The bank connection was cancelled or failed. Try again.",
-  invalid: "That bank link expired or was already used. Start the connection again.",
+  connected: "Bank connected.",
+  error: "The bank didn’t connect. Try again.",
+  invalid: "That sign-in expired. Try again.",
 };
 const day = 86_400_000;
 const REQUEST_GRACE_MS = 60_000;
@@ -64,17 +70,10 @@ const elapsed = (from: string | null, now: number) => {
 };
 
 export function SyncProgress({ connection, now }: { connection: Pick<Connection, "aspsp_name" | "sync" | "sync_started_at">; now: number }) {
-  const { steps, total, processed, importing } = syncSteps(connection);
-  return <div className="space-y-3 rounded-lg border border-brand/40 bg-muted/40 p-3" role="status" aria-live="polite">
-    <div className="flex items-center justify-between gap-2 text-sm font-medium">
-      <span className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />Syncing {connection.aspsp_name}</span>
-      <span className="text-xs font-normal tabular-nums text-muted-foreground">{elapsed(connection.sync_started_at, now)}</span>
-    </div>
-    <ol className="space-y-1.5 text-sm">{steps.map(step => <li key={step.label} className={`flex items-center gap-2 ${step.state === "pending" ? "text-muted-foreground" : ""}`}>
-      {step.state === "done" ? <Check className="size-4 shrink-0 text-brand" aria-label="Done" /> : step.state === "active" ? <LoaderCircle className="size-4 shrink-0 animate-spin" aria-label="In progress" /> : <Circle className="size-4 shrink-0" aria-label="Waiting" />}
-      {step.label}</li>)}</ol>
-    {importing && <progress className="h-2 w-full overflow-hidden rounded-full accent-brand" aria-label="Rows imported" max={Math.max(total, 1)} value={processed} />}
-    <p className="text-xs text-muted-foreground">You can leave this page; the sync keeps running and this updates when you come back.</p>
+  const { steps, total, processed } = syncSteps(connection), step = steps.find(item => item.state === "active");
+  return <div role="status" aria-live="polite" className="py-2 text-[13px]">
+    <p className="flex justify-between gap-3 text-muted-foreground"><span>{step?.label}</span><span>{elapsed(connection.sync_started_at, now)}</span></p>
+    <progress className="mt-2 block h-1 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-foreground [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-foreground" aria-label="Rows imported" max={Math.max(total, 1)} value={processed} />
   </div>;
 }
 
@@ -112,16 +111,14 @@ async function startConnection(aspspName: string, country: string) {
 
 export function connectionStatus(connection: Pick<Connection, "status" | "valid_until">, now = Date.now()): { label: string; tone: "ok" | "warn" | "bad" } {
   const consent = consentState(connection, now);
-  if (consent === "expired") return { label: "Login ended", tone: "bad" };
+  if (consent === "expired") return { label: "Signed out", tone: "bad" };
   if (connection.status === "error") return { label: "Error", tone: "bad" };
   if (consent === "expiring" && connection.valid_until) {
     const days = Math.max(0, Math.ceil((Date.parse(connection.valid_until) - now) / day));
-    return { label: days === 0 ? "Login ends today" : `Login ends in ${days} ${days === 1 ? "day" : "days"}`, tone: "warn" };
+    return { label: days === 0 ? "Sign in again today" : `Sign in again within ${days} ${days === 1 ? "day" : "days"}`, tone: "warn" };
   }
   return { label: "Active", tone: "ok" };
 }
-
-const TONES = { ok: "bg-success-soft text-success", warn: "bg-warning-soft text-warning", bad: "bg-danger/10 text-danger" };
 
 function BankPicker({ onCancel, intro }: { onCancel?: () => void; intro: string }) {
   const [country, setCountry] = useState(() => {
@@ -189,21 +186,26 @@ export function ConnectBank({ onCancel }: { onCancel?: () => void }) {
   </div>;
 }
 
-export function ConnectedArea({ initial, feeds, scalable, hasScalable, result, connect, locale, timeZone }: {
-  initial: ConnectionsData; feeds: Record<string, ReactNode>; scalable: ReactNode; hasScalable: boolean; result?: string; connect?: string; locale: string; timeZone: string;
-}) {
-  const router = useRouter();
-  const date = (value: string | null) => value ? new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", timeZone }) : "never";
-  const [data, setData] = useState<ConnectionsData>(initial);
-  const [connecting, setConnecting] = useState(connect === "bank");
+function EnableBankingKey({ data, busy, onReplaced, onRemove }: { data: ConnectionsData; busy: boolean; onReplaced: () => void; onRemove: () => void }) {
   const [replacing, setReplacing] = useState(false);
+  if (!data.credentials.source) return null;
+  if (replacing) return <BankCredentialsForm redirectUrl={data.redirectUrl} onCancel={() => setReplacing(false)} onSaved={() => { setReplacing(false); onReplaced(); }} />;
+  return <div className="text-sm"><p className="flex items-center justify-between gap-3"><span>Enable Banking key{data.credentials.hint ? ` ••${data.credentials.hint}` : ""}{data.credentials.source === "env" && <span className="text-muted-foreground"> from .env</span>}</span>
+    <button type="button" disabled={busy} onClick={() => setReplacing(true)} className={ghostButton}>Replace</button></p>
+    {data.credentials.source === "app" && <ConfirmButton label="Remove key" confirm="Remove key" note="Banks stop syncing until you add a key again." disabled={busy} onConfirm={onRemove} />}</div>;
+}
+
+export function ConnectedArea({ initial, feeds, scalable, result, openedAt, locale, timeZone }: {
+  initial: ConnectionsData; feeds: Record<string, ReactNode>; scalable: ReactNode; result?: string; openedAt: string; locale: string; timeZone: string;
+}) {
+  const router = useRouter(), { ago, dateTime, date } = displayFormat(locale, timeZone);
+  const [data, setData] = useState<ConnectionsData>(initial);
   const [message, setMessage] = useState<string | null>(result ? RESULTS[result] ?? null : null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [highlight, setHighlight] = useState<string | null>(null);
   const [requested, setRequested] = useState<Record<string, number>>({});
 
-  const load = useCallback(() => fetchConnections().then(setData, () => setError("Connected banks are unavailable.")), []);
+  const load = useCallback(() => fetchConnections().then(setData, () => setError("Your banks could not be loaded.")), []);
   useEffect(() => {
     if (result !== "connected") return;
     let live = true;
@@ -211,14 +213,16 @@ export function ConnectedArea({ initial, feeds, scalable, hasScalable, result, c
       const newest = loaded.connections[0];
       if (!live) return;
       setData(loaded);
-      if (newest) { setHighlight(newest.id); setRequested({ [newest.id]: Date.now() }); }
-    }, () => { if (live) setError("Connected banks are unavailable."); });
+      if (newest) setRequested({ [newest.id]: Date.now() });
+    }, () => { if (live) setError("Your banks could not be loaded."); });
     return () => { live = false; };
   }, [result]);
 
-  const [now, setNow] = useState(() => Date.now());
-  const running = (connection: Connection) => connection.sync.running || (now - (requested[connection.id] ?? 0) < REQUEST_GRACE_MS
-    && (!connection.last_synced_at || Date.parse(connection.last_synced_at) < requested[connection.id]));
+  const [now, setNow] = useState(() => Date.parse(openedAt));
+  const running = (connection: Connection) => {
+    const asked = requested[connection.id];
+    return connection.sync.running || (asked !== undefined && now - asked < REQUEST_GRACE_MS && (!connection.last_synced_at || Date.parse(connection.last_synced_at) < asked));
+  };
   const syncing = data.connections.some(running);
   usePolling(() => { setNow(Date.now()); return fetchConnections().then(setData, () => undefined); }, 2000, syncing);
   const wasSyncing = useRef(false);
@@ -249,69 +253,32 @@ export function ConnectedArea({ initial, feeds, scalable, hasScalable, result, c
     void act(`sync:${connection.id}`, () => fetch(`/api/bank/connections/${connection.id}/sync`, { method: "POST" }))
       .then(ok => { if (!ok) setRequested(current => { const next = { ...current }; delete next[connection.id]; return next; }); });
   };
-  const connections = data.connections;
-  const empty = !connections.length && !hasScalable;
 
-  return <section id="connected" aria-labelledby="connected-title" className="scroll-mt-20 space-y-4">
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 id="connected-title" className="text-base font-semibold">Connected</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Banks and brokers that sync on their own. Each card lists the accounts it feeds.</p></div>
-      {!connecting && !empty && <Button variant="outline" className="min-h-10" onClick={() => setConnecting(true)}>{connections.length ? "Connect another bank" : "Connect a bank"}</Button>}
-    </div>
-    {message && <p role="status" className="text-sm text-foreground">{message}</p>}
-    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    {connecting && <div role="group" aria-label="Connect a bank" className="rounded-xl border border-brand/40 bg-card p-5"><ConnectBank onCancel={() => setConnecting(false)} /></div>}
-    {empty && !connecting && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border bg-card p-5">
-      <p className="max-w-xl text-sm text-muted-foreground">Moneo connects your bank through a free Enable Banking app that you set up once. After that, transactions and balances sync on their own.</p>
-      <Button className="min-h-10" onClick={() => setConnecting(true)}>Connect a bank</Button>
-    </div>}
-    {connections.map(connection => {
-      const status = connectionStatus(connection, now);
-      const isRunning = running(connection);
-      const summary = isRunning ? null : syncSummary(connection);
-      return <article key={connection.id} id={`bank-${connection.id}`} aria-label={connection.aspsp_name}
-        className={`scroll-mt-20 space-y-3 rounded-xl border bg-card p-5 ${highlight === connection.id ? "border-brand ring-2 ring-brand/30" : "border-border"}`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <h3 className="flex flex-wrap items-center gap-2 font-medium">{connection.aspsp_name}
-              <span className="text-xs font-normal text-muted-foreground">{countryName(connection.aspsp_country, locale)}</span>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${TONES[status.tone]}`}>{status.label}</span></h3>
-            <p className="text-xs text-muted-foreground">Last sync {date(connection.last_synced_at)}
-              {connection.next_sync_at && status.tone !== "bad" ? ` · next automatic sync around ${date(connection.next_sync_at)}` : ""}
-              {connection.valid_until ? ` · login valid until ${date(connection.valid_until)}` : ""}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" disabled={!!busy || !data.configured || !canSync(connection, isRunning, now)} onClick={() => sync(connection, Date.now())}>
-              {busy === `sync:${connection.id}` ? "Starting…" : isRunning ? "Syncing…" : "Sync now"}</Button>
-            <Button size="sm" variant={status.tone === "ok" ? "ghost" : "default"} disabled={!!busy || !data.configured} onClick={() => void reconnect(connection)}>
-              {busy === `connect:${connection.id}` ? "Opening bank…" : "Reconnect"}</Button>
-            <Button size="sm" variant="ghost" disabled={!!busy}
-              onClick={() => { if (window.confirm(`Disconnect ${connection.aspsp_name}? Imported transactions stay; undo imports separately.`))
-                void act(`delete:${connection.id}`, () => fetch(`/api/bank/connections/${connection.id}`, { method: "DELETE" }), `${connection.aspsp_name} disconnected.`); }}>
-              {busy === `delete:${connection.id}` ? "Disconnecting…" : "Disconnect"}</Button>
-          </div>
-        </div>
-        {connection.problem && <div role="alert" className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning">
-          <p>{connection.problem}{consentState(connection, now) === "expired" ? " Reconnect to keep syncing." : ""}</p>
-          {connection.last_error && <details className="mt-1 text-xs"><summary className="cursor-pointer">What the bank said</summary><p className="mt-1 break-words">{connection.last_error}</p></details>}
-        </div>}
-        {isRunning ? <SyncProgress connection={connection} now={now} />
-          : summary && <p className="text-sm text-muted-foreground">{summary.text}{summary.href && <> <Link href={summary.href} className="text-brand underline-offset-4 hover:underline">Review rows</Link></>}</p>}
-        {feeds[connection.id] ?? <ul className="divide-y divide-border text-sm">{connection.accounts.map(account => <li key={account.provider_account_uid} className="flex justify-between gap-3 py-1.5">
-          <span className="truncate">{account.account_name}</span>
-          <span className="shrink-0 text-muted-foreground">{account.currency_code} · {account.last_booked_on ? `through ${account.last_booked_on}` : "not synced yet"}</span>
-        </li>)}</ul>}
-      </article>;
+  return <div id="connected" className="scroll-mt-6 space-y-10">
+    {(message || error) && <p role={error ? "alert" : "status"} className={cn("text-sm", error && "text-danger")}>{error ?? message}</p>}
+    {data.connections.map(connection => {
+      const status = connectionStatus(connection, now), isRunning = running(connection), summary = isRunning ? null : syncSummary(connection);
+      const synced = connection.last_synced_at ? `Synced ${ago(connection.last_synced_at, new Date(now).toISOString())}` : "Not synced yet";
+      const signIn = <button type="button" disabled={!!busy || !data.configured} onClick={() => void reconnect(connection)} className={status.tone === "ok" ? outlineButton : primaryButton}>{busy === `connect:${connection.id}` ? "Opening your bank…" : "Sign in again"}</button>;
+      return <section key={connection.id} id={`bank-${connection.id}`} aria-label={connection.aspsp_name} className="scroll-mt-6">
+        <div className="mb-1 flex min-h-9 items-center gap-3"><h2 className="truncate text-[15px] font-semibold tracking-[-0.015em]">{connection.aspsp_name}</h2>
+          <p className={cn("min-w-0 flex-1 truncate text-[13px]", status.tone === "ok" ? connection.problem ? "text-warning" : "text-muted-foreground" : status.tone === "warn" ? "text-warning" : "text-danger")}>{status.tone !== "ok" ? status.label : connection.problem ? "Sync failed" : isRunning ? "Syncing…" : synced}</p>
+          {status.tone !== "ok" && signIn}
+          <button type="button" aria-label={`Sync ${connection.aspsp_name} now`} title="Sync now" disabled={!!busy || !data.configured || !canSync(connection, isRunning, now)} onClick={() => sync(connection, Date.now())} className={cn(iconButton, "disabled:opacity-40")}><RefreshCw className={cn("size-4", isRunning && "animate-spin")} aria-hidden="true" /></button>
+          <Drawer title={connection.aspsp_name} trigger={<Ellipsis className="size-4.5" aria-hidden="true" />} triggerLabel={`${connection.aspsp_name} connection`} triggerClassName={`${iconButton} -mr-2`}>
+            <dl className="divide-y divide-border text-sm">{[["Last sync", connection.last_synced_at ? dateTime(connection.last_synced_at) : "Never"], ...(connection.next_sync_at && status.tone !== "bad" ? [["Next sync", dateTime(connection.next_sync_at)]] : []), ...(connection.valid_until ? [["Signed in until", date(connection.valid_until)]] : []), ["Country", countryName(connection.aspsp_country, locale)]].map(([label, value]) =>
+              <div key={label} className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl>
+            {summary && <p className="mt-4 text-sm text-muted-foreground">{summary.text}{summary.href && <> <Link href={summary.href} className="text-foreground underline underline-offset-2">Rows</Link></>}</p>}
+            {connection.last_error && <p className="mt-4 break-words rounded-lg bg-muted px-3 py-2 text-[13px] text-muted-foreground">{connection.last_error}</p>}
+            <div className="mt-6 grid justify-items-start gap-3">{signIn}<ConfirmButton label="Disconnect" confirm={`Disconnect ${connection.aspsp_name}`} note="Transactions stay." disabled={!!busy}
+              onConfirm={() => void act(`delete:${connection.id}`, () => fetch(`/api/bank/connections/${connection.id}`, { method: "DELETE" }), `${connection.aspsp_name} disconnected.`)} /></div>
+            {data.credentials.source && <div className="mt-8 border-t border-border pt-4"><EnableBankingKey data={data} busy={!!busy} onReplaced={() => { setMessage("Key saved."); void load(); }} onRemove={() => void act("credentials", () => fetch("/api/bank/credentials", { method: "DELETE" }), "Key removed.")} /></div>}
+          </Drawer></div>
+        {connection.problem && <p role="alert" className="pb-1 text-[13px] text-warning">{connection.problem}</p>}
+        {isRunning && <SyncProgress connection={connection} now={now} />}
+        {feeds[connection.id]}
+      </section>;
     })}
     {scalable}
-    {data.credentials.source && (replacing ? <BankCredentialsForm redirectUrl={data.redirectUrl} onCancel={() => setReplacing(false)}
-      onSaved={() => { setReplacing(false); setMessage("The new Enable Banking key is saved."); void load(); }} />
-      : <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
-        <span>Enable Banking app{data.credentials.hint ? ` ending in ${data.credentials.hint}` : ""}{data.credentials.source === "env" ? ", read from .env or a system environment variable" : ""}</span>
-        <button type="button" disabled={!!busy} className="underline-offset-4 hover:text-foreground hover:underline" onClick={() => setReplacing(true)}>Replace key</button>
-        {data.credentials.source === "app" && <button type="button" disabled={!!busy} className="underline-offset-4 hover:text-foreground hover:underline"
-          onClick={() => { if (window.confirm("Remove the Enable Banking App ID and key? Connected banks and imported transactions stay, but syncing stops until you add them again."))
-            void act("credentials", () => fetch("/api/bank/credentials", { method: "DELETE" }), "Enable Banking App ID and key removed."); }}>Remove</button>}
-      </p>)}
-  </section>;
+  </div>;
 }

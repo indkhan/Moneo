@@ -1,17 +1,12 @@
 import type { BalanceSnapshot, resolveBalances } from "@/lib/finance/balances";
+import { calendarDate } from "@/lib/finance/calendar";
+import type { Point } from "./sparkline";
 
 export function shownBalance(balance: ReturnType<typeof resolveBalances>[number]["balance"]) {
   if (balance.status === "current") return { amount: balance.amount_minor, label: balance.unconfirmed_rows ? "Unconfirmed" : "Current" };
   if (balance.status === "stale") return { amount: balance.estimated_amount_minor, label: "Estimated" };
-  if (balance.status === "ambiguous") return { amount: balance.snapshot_amount_minor, label: "Needs review" };
-  return { amount: null, label: "No balance yet" };
-}
-import { calendarDate } from "@/lib/finance/calendar";
-import type { Point } from "./sparkline";
-
-export function trendSummary(points: Point[], money: (value: bigint) => string) {
-  const first = points[0], last = points.at(-1)!;
-  return `${money(first.value)} on ${first.date} to ${money(last.value)} on ${last.date}, ${points.length} recorded`;
+  if (balance.status === "ambiguous") return { amount: balance.snapshot_amount_minor, label: "Check the balance" };
+  return { amount: null, label: "No balance" };
 }
 
 export function balanceTrend(snapshots: BalanceSnapshot[], accountId: string, currency: string, timeZone: string, from: string, current?: Point): Point[] {

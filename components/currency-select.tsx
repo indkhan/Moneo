@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { control } from "@/components/form-styles";
 import { supportedCurrencies } from "@/lib/finance/fx";
+import { cn } from "@/lib/utils";
 
 const COMMON = ["EUR", "USD", "GBP", "CHF", "JPY", "CAD", "AUD", "SEK", "NOK", "DKK", "PLN", "INR", "CNY"];
-const field = "min-h-10 w-full rounded-[10px] border border-input bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-brand focus:ring-2 focus:ring-brand/15";
+const field = `${control} w-full`;
 
 export type CurrencyOption = { code: string; name: string; label: string };
 
@@ -41,7 +43,7 @@ export function CurrencySelect({ name, label, defaultValue = "", locale, onChang
   useEffect(() => { if (active >= 0) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" }); }, [active, id]);
   const type = (next: string) => { setText(next); setOpen(true); setActive(-1); onChange?.(currencyCode(options, next)); };
   const choose = (option: CurrencyOption) => { setText(option.label); setOpen(false); setActive(-1); onChange?.(option.code); };
-  return <span className={`relative block w-56 max-w-full ${className}`}>
+  return <span className={cn("relative block w-56 max-w-full", className)}>
     <input type="hidden" name={name} value={code} />
     <input role="combobox" aria-label={label} aria-expanded={shown.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
       autoComplete="off" required value={text} className={field} suppressHydrationWarning
@@ -62,6 +64,6 @@ export function CurrencySelect({ name, label, defaultValue = "", locale, onChang
         className={`cursor-pointer px-3 py-2 hover:bg-muted ${index === active ? "bg-muted" : ""}`}
         onMouseDown={event => { event.preventDefault(); choose(option); }}>{option.label}</li>)}
     </ul>
-    {!open && text.trim() && !known(code) && <span role="alert" className="mt-1 block text-xs text-danger">Not a supported currency. Search by name or code and choose from the list.</span>}
+    {!open && text.trim() && !known(code) && <span role="alert" className="mt-1 block text-xs text-danger">Pick a currency from the list.</span>}
   </span>;
 }

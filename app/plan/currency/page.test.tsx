@@ -22,8 +22,8 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({
   } },
 }) }));
 
-const usdRates = (count: number) => Array.from({ length: count }, (_, index) => ({ from_currency: "USD", to_currency: "EUR", rate_text: "0.9", rate_date: `2026-01-${index}`, source: "manual" }));
-const warning = "No CHF to EUR rate saved yet";
+const usdRates = (count: number) => Array.from({ length: count }, (_, index) => ({ from_currency: "USD", to_currency: "EUR", rate_text: "0.9", rate_date: new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10), source: "manual" }));
+const warning = "/plan/currency?from=CHF&amp;to=EUR#add-rate";
 const page = async () => renderToStaticMarkup(await CurrencyPage({ searchParams: Promise.resolve({}) }));
 
 beforeEach(() => { Object.assign(fixture, { rates: [], older: [], olderError: null, olderQueries: [] }); });

@@ -88,3 +88,19 @@ export function convertFx(input: FxInput): FxResult {
     converted: { amountMinor: divRoundHalfUp(scaled, divisor), currencyCode: to },
     rate: { numerator, denominator }, source, date };
 }
+
+export type StoredRate = { from_currency: string; rate_text: string; rate_date: string; source: string };
+
+export function atLatestRate(rates: StoredRate[], currency: string) {
+  return (amounts: Iterable<readonly [string, bigint]>) => {
+    let total = 0n;
+    for (const [from, amountMinor] of amounts) {
+      if (from === currency) { total += amountMinor; continue; }
+      const rate = rates.find(row => row.from_currency === from);
+      if (!rate) continue;
+      const result = convertFx({ amountMinor, from, to: currency, rate: rate.rate_text, source: rate.source, date: String(rate.rate_date).slice(0, 10) });
+      if (result.status === "available") total += result.converted.amountMinor;
+    }
+    return total;
+  };
+}

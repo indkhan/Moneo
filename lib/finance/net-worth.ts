@@ -8,7 +8,7 @@ import { transitOn, type TransitWindow } from "@/lib/finance/transit";
 type Valuation = { item_id: string; created_at: string; kind: string; amount_minor: string; currency_code: string; as_of: string; linked_account_id: string | null; removed?: boolean };
 type Snapshot = Omit<BalanceSnapshot, "provenance">;
 type Posting = Omit<BalanceTransaction, "id"> & { id?: string };
-export type NetWorthPoint = { date: string; accounts: Map<string, bigint>; assets: Map<string, bigint>; debts: Map<string, bigint>; transit: Map<string, bigint>; people: Map<string, bigint>; known: boolean; uncertain: string[]; accountValues?: Map<string, bigint> };
+export type NetWorthPoint = { date: string; accounts: Map<string, bigint>; assets: Map<string, bigint>; debts: Map<string, bigint>; transit: Map<string, bigint>; people: Map<string, bigint>; known: boolean; uncertain: string[]; accountValues?: Map<string, bigint>; itemValues?: Map<string, { currency: string; minor: bigint }> };
 export type PeopleMovement = { currencyCode: string; postedOn: string; deltaMinor: bigint };
 export type CalculatedValue = { on_date: string; currency_code: string; total_minor: string };
 
@@ -105,7 +105,11 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
       add(point.accounts, next.snapshot.currency_code, amount);
       counted.set(account.id, amount);
     }
-    for (const row of latestValues(date)) if (row.counts) add(row.debt ? point.debts : point.assets, row.currency, row.amount);
+    const itemValues = new Map<string, { currency: string; minor: bigint }>();
+    for (const row of latestValues(date)) if (row.counts) {
+      add(row.debt ? point.debts : point.assets, row.currency, row.amount);
+      itemValues.set(row.key, { currency: row.currency, minor: row.amount });
+    }
     foldPeople(point, people);
     point.known = hasAccountData ? point.accounts.size > 0 : point.assets.size + point.debts.size > 0;
     const before = calculated?.before ?? null;
@@ -115,15 +119,17 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
     if (point.known) point.transit = transitOn(transit, date, window => (!window.broker || brokerShows) && window.accounts.every(id => counted.has(id)));
     point.uncertain = [...new Set(point.uncertain)];
     point.accountValues = counted;
+    point.itemValues = itemValues;
     return point;
   });
 }
 
 export function currentNetWorth(date: string, accounts: { currency_code: string; balance: { amount_minor: string | null } }[],
-  valuations: { amountMinor: bigint; currencyCode: string; debt: boolean }[], transit: Map<string, bigint> = new Map(), people: PeopleMovement[] = []): NetWorthPoint {
+  valuations: { id?: string; amountMinor: bigint; currencyCode: string; debt: boolean }[], transit: Map<string, bigint> = new Map(), people: PeopleMovement[] = []): NetWorthPoint {
   const point: NetWorthPoint = { date, accounts: new Map(), assets: new Map(), debts: new Map(), transit, people: new Map(), known: false, uncertain: [] };
   for (const account of accounts) if (account.balance.amount_minor !== null) add(point.accounts, account.currency_code, BigInt(account.balance.amount_minor));
   for (const valuation of valuations) add(valuation.debt ? point.debts : point.assets, valuation.currencyCode, valuation.amountMinor);
+  point.itemValues = new Map(valuations.flatMap(({ id, currencyCode, amountMinor }) => id ? [[id, { currency: currencyCode, minor: amountMinor }] as const] : []));
   foldPeople(point, people);
   point.known = point.accounts.size + point.assets.size + point.debts.size > 0;
   return point;

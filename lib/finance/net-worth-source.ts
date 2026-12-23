@@ -5,7 +5,7 @@ import { loadBalanceEvidence, resolveBalances } from "./balances";
 import { calendarDate } from "./calendar";
 import { z } from "zod";
 import { describeMissingInputs, formatMoney } from "./format";
-import { convertFx } from "./fx";
+import { convertFx, type StoredRate } from "./fx";
 import { parseIouName } from "./iou";
 import { loadTransferLegs } from "./own-transfers";
 import { brokerShownOn, matchTransfers, transitOn, type BrokerTransfer } from "./transit";
@@ -110,15 +110,13 @@ export function describeMonthSplit(split: NonNullable<ReturnType<NetWorthModel["
   return [`${signed(split.moneyMinor)} money in and out`, `${signed(split.investmentsMinor)} investments`, ...(split.newlyAddedMinor !== 0n ? [`${signed(split.newlyAddedMinor)} newly added`] : [])].join(" · ");
 }
 
-type Rate = { from_currency: string; rate_text: string; rate_date: string; source: string };
-
-export async function loadFxRates(db: ReadonlyDb, workspaceId: string, displayCurrency: string): Promise<Rate[]> {
+export async function loadFxRates(db: ReadonlyDb, workspaceId: string, displayCurrency: string): Promise<StoredRate[]> {
   const { data, error } = await db.from("fx_rates").select("from_currency, to_currency, rate_text, rate_date, source").eq("workspace_id", workspaceId).eq("to_currency", displayCurrency).order("rate_date", { ascending: false }).order("created_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []) as Rate[];
+  return (data ?? []) as StoredRate[];
 }
 
-export function convertedNetWorth(model: NetWorthModel, rates: Rate[], displayCurrency: string) {
+export function convertedNetWorth(model: NetWorthModel, rates: StoredRate[], displayCurrency: string) {
   const missingInputs: string[] = [];
   const parts = { cash: 0n, assets: 0n, debts: 0n, transit: 0n, people: 0n };
   let totalMinor = 0n, convertedCount = 0;

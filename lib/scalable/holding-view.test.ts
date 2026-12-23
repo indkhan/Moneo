@@ -43,7 +43,7 @@ it("reports average buy price, unrealised gain and portfolio share from minor un
   const view = holdingView({ item, isin: null, events, chart: chart([]), portfolioTotalMinor: 144000n, timeZone: "UTC",
     format: { money: minor => String(minor), date: value => value, dateTime: value => value } });
   const facts = Object.fromEntries(view.facts.map(fact => [fact.label, fact.value]));
-  expect(facts["Average buy price"]).toBe("10333");
-  expect(facts["Unrealised gain or loss"]).toBe("+5000 · +16.12%");
-  expect(facts["Share of Scalable portfolio"]).toBe("25.00%");
+  expect(facts["Average price paid"]).toBe("10333");
+  expect(facts["Gain"]).toBe("+5000 · +16.12%");
+  expect(facts["Of your portfolio"]).toBe("25.00%");
 });

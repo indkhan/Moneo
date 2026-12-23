@@ -6,10 +6,10 @@ import { SAVED_EVENT } from "@/components/safe-form";
 import { iconButton } from "./inspector";
 
 export function Drawer({ trigger, triggerLabel, triggerClassName, title, hash, initiallyOpen = false, children }: {
-  trigger: ReactNode; triggerLabel?: string; triggerClassName: string; title: string; hash?: string; initiallyOpen?: boolean; children: ReactNode;
+  trigger: ReactNode; triggerLabel?: string; triggerClassName: string; title: string; hash?: string | string[]; initiallyOpen?: boolean; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(initiallyOpen);
+  const [open, setOpen] = useState(initiallyOpen), hashes = [hash ?? []].flat().join(" ");
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -17,12 +17,12 @@ export function Drawer({ trigger, triggerLabel, triggerClassName, title, hash, i
     if (!open && element.open) element.close();
   }, [open]);
   useEffect(() => {
-    if (!hash) return;
-    const follow = () => { if (location.hash === `#${hash}`) setOpen(true); };
+    if (!hashes) return;
+    const follow = () => { if (location.hash && hashes.split(" ").includes(location.hash.slice(1))) setOpen(true); };
     follow();
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
-  }, [hash]);
+  }, [hashes]);
   useEffect(() => {
     const element = dialog.current, saved = () => setOpen(false);
     element?.addEventListener(SAVED_EVENT, saved);
@@ -31,7 +31,7 @@ export function Drawer({ trigger, triggerLabel, triggerClassName, title, hash, i
   const closed = () => {
     setOpen(false);
     const url = new URL(location.href);
-    if (hash && url.hash === `#${hash}`) url.hash = "";
+    if (url.hash && hashes.split(" ").includes(url.hash.slice(1))) url.hash = "";
     url.searchParams.delete("add");
     if (url.href !== location.href) history.replaceState(history.state, "", url);
   };

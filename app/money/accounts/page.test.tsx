@@ -39,40 +39,34 @@ async function render(options?: Parameters<typeof AccountsPage>[0]) {
   return (await text(prelude)).replaceAll("<!-- -->", "");
 }
 
-it("lists balances with as-of date, trend, rename suggestion, balance update and undo", async () => {
+it("counts only accounts with a balance in the total and keeps the archived one out", async () => {
   const html = await render();
-  expect(html).toContain("€115.00");
-  expect(html).toContain("2026-10-10");
-  expect(html).toContain("<polyline");
-  expect(html).toContain('name="name" value="Revolut Current"');
-  expect(html).toContain("From 1 of 2 accounts");
-  expect(html).toContain("on 2026-10-16, 3 recorded");
+  expect(html).toMatch(/highlighter[^>]*>€115.00/);
+  expect(html).toContain("1 without a balance");
+  expect(html).toContain('name="eventId" value="e1"');
+});
+
+it("offers an update, an undo of the newest balance and a readable name inside an account", async () => {
+  const html = await render({ searchParams: Promise.resolve({ account: "imported" }) });
   expect(html).toContain('name="expectedSnapshotId" value="s2"');
   expect(html).toContain('name="snapshotId" value="s2"');
-  expect(html).toContain("Archived accounts (1)");
-  expect(html).toContain("renamed “Old” → “Checking”");
-  expect(html).toContain('name="eventId" value="e1"');
-  expect(html.match(/name="expectedSnapshotId"/g)).toHaveLength(1);
+  expect(html).not.toContain('name="snapshotId" value="s1"');
+  expect(html).toContain('name="name" value="Revolut Current"');
 });
 
-it("lists own account IBANs masked and reports found transfers", async () => {
+it("never offers to type a balance over one the bank sends", async () => {
+  expect(await render({ searchParams: Promise.resolve({ account: "empty" }) })).not.toContain('name="expectedSnapshotId"');
+});
+
+it("masks own IBANs and opens the found transfers", async () => {
   const html = await render({ searchParams: Promise.resolve({ transfers: "2-1-0" }) });
-  expect(html).toContain("Savings at DKB · ••2051");
+  expect(html).toContain("Savings at DKB ••2051");
   expect(html).not.toContain("DE02120300000000202051");
-  expect(html).toContain("Found 2 transfer pairs and 1 payment to your untracked accounts.");
+  expect(html).toContain("3 transfers found.");
 });
 
-it("lists a bank-fed account once, inside its bank's card, and tags the others with their source", async () => {
-  const html = await render();
-  const bank = html.slice(html.indexOf('data-bank="c1"'), html.indexOf("</section>", html.indexOf('data-bank="c1"')));
+it("lists a bank-fed account once, under its bank", async () => {
+  const html = await render(), bank = html.slice(html.indexOf('data-bank="c1"'), html.indexOf("</section>", html.indexOf('data-bank="c1"')));
   expect(bank).toContain('aria-label="Cash jar"');
-  expect(bank).toContain("••3000 · synced through 2026-10-15");
   expect(html.match(/aria-label="Cash jar"/g)).toHaveLength(1);
-  expect(html.slice(html.indexOf('aria-label="account-statement'))).toContain("Entered by hand");
-});
-
-it("shows the synced Scalable portfolio inside the Scalable card", async () => {
-  const html = await render();
-  const card = html.slice(html.indexOf("data-scalable"));
-  expect(card).toContain("12,345.00");
 });
