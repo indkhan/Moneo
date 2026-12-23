@@ -38,8 +38,8 @@ export const customize: McpArea = {
       if ((changes === undefined) === (restore === undefined)) throw new Error("Give either changes or restore");
       const before = await readStored(supabase);
       if (version !== undefined && version !== before.version) throw new Error("Moneo was customized since this version. Read it again first");
-      const title = changes ? await checkedSummary(supabase, before.document, changes) : restore === 0 ? "go back to the standard app" : `go back to version ${restore}`;
-      return { title: `Customize Moneo: ${title}`, href: "/",
+      const title = changes ? await checkedSummary(supabase, before.document, changes) : restore === 0 ? "Go back to the standard app" : `Go back to version ${restore}`;
+      return { title: `Look: ${title}`, href: "/",
         run: async () => {
           const saved = changes ? await changeStored(supabase, changes, "ai") : { state: await restoreVersion(supabase, restore ?? 0, "ai"), notes: [], errors: [] };
           if (saved.errors.length) throw new Error(saved.errors.join("; "));

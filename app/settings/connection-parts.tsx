@@ -25,6 +25,7 @@ const SETUPS: { label: string; text: (url: string, token?: string) => string }[]
   { label: "Claude Code", text: (url, token) => `claude mcp add --transport http moneo ${url}${token ? ` --header "Authorization: Bearer ${token}"` : ""}` },
   { label: "Codex", text: (url, token) => token ? `[mcp_servers.moneo]\nurl = "${url}"\nhttp_headers = { Authorization = "Bearer ${token}" }` : `codex mcp add moneo --url ${url}` },
   { label: "JSON", text: (url, token) => JSON.stringify({ mcpServers: { moneo: { type: "http", url, ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}) } } }, null, 2) },
+  { label: "Address", text: url => url },
 ];
 
 export function SetupSnippets({ url, token }: { url: string; token?: string }) {
@@ -56,7 +57,6 @@ function ConnectSteps({ url }: { url: string }) {
   const [token, setToken] = useState<string>();
   return <div className="grid grid-cols-1 gap-8">
     <SetupSnippets url={url} token={token} />
-    <Copyable label="address" value={url} />
     {token ? <div className="grid grid-cols-1 gap-2"><p className="text-sm">Copy your token now. It is not shown again.</p><Copyable label="token" value={token} /></div>
       : <details><summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Your agent can’t open a browser?</summary><div className="mt-4"><TokenForm onCreated={setToken} /></div></details>}
   </div>;
