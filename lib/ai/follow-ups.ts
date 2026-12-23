@@ -14,6 +14,5 @@ export function chatFollowUps(message: string, toolsUsed: string[], modelPrompts
   if (analysed && !/last year|previous year/i.test(message)) items.push({ label: "Compare with the same period last year", prompt: `${message.slice(0, 200)} Compare with the same period last year.` });
   if (/\b(subscriptions?|recurring|bills?)\b/i.test(message)) items.push({ label: "Review recurring payments", href: "/money/recurring" });
   if (/\b(why|explain|what changed|unusual|anomal)/i.test(message) && !toolsUsed.includes("reviews_start")) items.push({ label: "Start a deep review", prompt: `Start a deep review: ${message.slice(0, 200)}` });
-  items.push({ label: "Let the agent team dig deeper", href: "/ai/agents" });
   return [...new Map(items.map(item => [item.label.toLowerCase(), item])).values()].slice(0, 4);
 }

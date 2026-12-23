@@ -3,7 +3,7 @@ import { transactionCreateSchema } from "@/lib/ai/transaction-proposals";
 import { cashWithdrawalSchema } from "@/lib/ai/cash-proposals";
 import { TRADE_KINDS, type TradeReview } from "@/lib/scalable/orders";
 
-export const STANDALONE_KINDS = ["iou_create", "transaction_create", "balance_set", "recurring_edit", "own_transfer", "cash_withdrawal", "organize_answer", "shared_split", "mcp_action"];
+export const STANDALONE_KINDS = ["iou_create", "transaction_create", "balance_set", "recurring_edit", "own_transfer", "cash_withdrawal", "organize_answer", "shared_split", "mcp_action", "budget"];
 export const WAITING_CARDS = `kind.in.(${STANDALONE_KINDS.join(",")}),and(agent.eq.mcp,kind.in.(${TRADE_KINDS.join(",")}))`;
 
 export function answerCardIds(content: string | null | undefined): string[] {

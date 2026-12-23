@@ -19,7 +19,7 @@ type LedgerRow = UsageLedgerRow & { id: string; conversation_id: string | null; 
 function callLink(row: LedgerRow) {
   if (row.conversation_id) return `/ai?conversation=${row.conversation_id}`;
   if (row.job_id) return `/ai/activity/${row.job_id}`;
-  if (row.agent_run_id) return `/ai/agents/${row.agent_run_id}`;
+  if (row.agent_run_id) return "/money/organize";
   return null;
 }
 

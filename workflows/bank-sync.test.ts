@@ -4,13 +4,13 @@ import { enableBankingClient, EnableBankingError, type BankTransaction, type Psu
 import { serviceDb } from "@/lib/service-db";
 import { claimBankSync } from "@/lib/bank/sync-lease";
 import { importFile } from "@/workflows/import-file";
-import { startSyncAgentRun } from "@/lib/import/follow-up";
+import { startPassAfter } from "@/lib/organize/start-pass";
 import { retryFirstBankSync, syncBankConnection } from "./bank-sync";
 
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
 vi.mock("@/workflows/import-file", () => ({ importFile: vi.fn() }));
 vi.mock("@/lib/service-db", () => ({ serviceDb: vi.fn() }));
-vi.mock("@/lib/import/follow-up", () => ({ startSyncAgentRun: vi.fn() }));
+vi.mock("@/lib/organize/start-pass", () => ({ startPassAfter: vi.fn() }));
 vi.mock("@/lib/bank/enable-banking", async original => ({ ...await original<typeof import("@/lib/bank/enable-banking")>(), enableBankingClient: vi.fn() }));
 
 type Row = Record<string, unknown>;
@@ -272,9 +272,9 @@ it("requests one agent pass after every account is imported", async () => {
   await sync();
   expect(importFile).toHaveBeenCalledTimes(2);
   expect(vi.mocked(importFile).mock.calls.every(call => call[4] === false)).toBe(true);
-  expect(startSyncAgentRun).toHaveBeenCalledOnce();
-  expect(startSyncAgentRun).toHaveBeenCalledWith(expect.anything(), "w1", ["import-1", "import-2"]);
-  expect(vi.mocked(startSyncAgentRun).mock.invocationCallOrder[0]).toBeGreaterThan(Math.max(...vi.mocked(importFile).mock.invocationCallOrder));
+  expect(startPassAfter).toHaveBeenCalledOnce();
+  expect(startPassAfter).toHaveBeenCalledWith(expect.anything(), "w1", ["import-1", "import-2"], expect.any(String));
+  expect(vi.mocked(startPassAfter).mock.invocationCallOrder[0]).toBeGreaterThan(Math.max(...vi.mocked(importFile).mock.invocationCallOrder));
 });
 
 const connect = (over: Row) => { tables.bank_connection_accounts.push({ connection_id: "c0", workspace_id: "w1", iban: "DE89370400440532013000", provider_account_uid: "old", currency_code: "EUR", account_name: "Old name", bank_connections: { status: "revoked" }, ...over }); };

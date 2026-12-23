@@ -4,13 +4,9 @@ import { createHash } from "node:crypto";
 import { serviceDb } from "@/lib/service-db";
 import { inspectRows, mappingSchema, parseCsv, parseExcel, parseLegacyExcel } from "@/lib/import/csv";
 import { stableId } from "@/lib/import/row";
-import { linkOwnTransfers } from "@/lib/finance/own-transfers";
-import { loadWorkspaceSettings } from "@/lib/settings";
-import { resolveNewIdentities } from "@/lib/organize/resolve";
-import { readMeanings } from "@/lib/organize/meanings";
-import { refreshSharedPaybackReviews } from "@/lib/organize/shared-payback-review";
+import { connectPayments } from "@/lib/organize/connect";
+import { startPassAfter } from "@/lib/organize/start-pass";
 import { batchDecisions, candidateRowsSchema, stageImportRows } from "@/lib/import/batch";
-import { startAgentRun } from "@/lib/ai/agent-dispatch";
 import { hasDatabase } from "@/lib/env";
 import { logError, logInfo } from "@/lib/log";
 
@@ -31,29 +27,23 @@ export async function importFile(importId: string, workspaceId: string, rowCount
     await failImport(importId, workspaceId, String(error), runVersion);
     return;
   }
-  await linkOwnTransfersStep(workspaceId, importId);
+  await connectStep(workspaceId, importId);
   if (!followUps) return;
-  await startAgentTeam(importId, workspaceId);
+  await sortStep(importId, workspaceId);
 }
 
-async function linkOwnTransfersStep(workspaceId: string, importId: string) {
+async function connectStep(workspaceId: string, importId: string) {
   "use step";
-  if (!hasDatabase()) return;
-  const db = serviceDb();
-  try { await resolveNewIdentities(db, workspaceId); } catch (error) { logError("import", "identities_were_not_resolved", "Identities were not resolved", error); }
-  try { const { locale, timezone } = await loadWorkspaceSettings(db, workspaceId); await linkOwnTransfers(db, workspaceId, { locale, timezone, now: new Date() }); } catch (error) { logError("import", "own_account_transfers_were_not_linked", "Own-account transfers were not linked", error); }
-  try { await readMeanings(db, workspaceId); } catch (error) { logError("import", "meanings_were_not_read", "Incoming money was not read", error); }
-  try { await refreshSharedPaybackReviews(db, workspaceId, { importId }); } catch (error) { logError("import", "shared_payback_reviews_were_not_refreshed", "Shared payback reviews were not refreshed", error); }
+  if (hasDatabase()) await connectPayments(serviceDb(), workspaceId, importId);
 }
 
-async function startAgentTeam(importId: string, workspaceId: string) {
+async function sortStep(importId: string, workspaceId: string) {
   "use step";
   if (!hasDatabase()) return;
   const db = serviceDb();
   try {
-    const imported = checked(await db.from("imports").select("new_rows").eq("id", importId).eq("workspace_id", workspaceId).single()) as { new_rows: number | null };
-    if (imported.new_rows) await startAgentRun(db, workspaceId, { importId });
-  } catch (error) { logError("import", "agent_team_did_not_start", "Agent team did not start", error); }
+    await startPassAfter(db, workspaceId, [importId], "import");
+  } catch (error) { logError("import", "sorting_did_not_start", "Sorting did not start", error); }
 }
 
 async function prepareImport(importId: string, workspaceId: string, rowCount: number, runVersion: number) {

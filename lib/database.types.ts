@@ -59,50 +59,18 @@ isOneToOne: false
                   ]
                 },"agent_runs": {
                   Row: {
-                    "briefing": string | null,"cancel_requested": boolean,"created_at": string,"data_fingerprint": string | null,"error": string | null,"finished_at": string | null,"id": string,"import_id": string | null,"model_budget": number,"model_calls": number,"model_status": string,"organize_after": string | null,"plan": NonNullable<Json>,"rerun_trigger": string | null,"status": string,"trigger": string,"updated_at": string,"workflow_run_id": string | null,"workspace_id": string
+                    "created_at": string,"data_fingerprint": string | null,"error": string | null,"finished_at": string | null,"guesses": NonNullable<Json>,"id": string,"model_budget": number,"model_calls": number,"model_status": string,"organize_after": string | null,"rerun_trigger": string | null,"status": string,"trigger": string,"updated_at": string,"workflow_run_id": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "briefing"?: string | null,"cancel_requested"?: boolean,"created_at"?: string,"data_fingerprint"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"import_id"?: string | null,"model_budget"?: number,"model_calls"?: number,"model_status"?: string,"organize_after"?: string | null,"plan"?: NonNullable<Json>,"rerun_trigger"?: string | null,"status"?: string,"trigger"?: string,"updated_at"?: string,"workflow_run_id"?: string | null,"workspace_id": string
+                    "created_at"?: string,"data_fingerprint"?: string | null,"error"?: string | null,"finished_at"?: string | null,"guesses"?: NonNullable<Json>,"id"?: string,"model_budget"?: number,"model_calls"?: number,"model_status"?: string,"organize_after"?: string | null,"rerun_trigger"?: string | null,"status"?: string,"trigger"?: string,"updated_at"?: string,"workflow_run_id"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "briefing"?: string | null,"cancel_requested"?: boolean,"created_at"?: string,"data_fingerprint"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"import_id"?: string | null,"model_budget"?: number,"model_calls"?: number,"model_status"?: string,"organize_after"?: string | null,"plan"?: NonNullable<Json>,"rerun_trigger"?: string | null,"status"?: string,"trigger"?: string,"updated_at"?: string,"workflow_run_id"?: string | null,"workspace_id"?: string
+                    "created_at"?: string,"data_fingerprint"?: string | null,"error"?: string | null,"finished_at"?: string | null,"guesses"?: NonNullable<Json>,"id"?: string,"model_budget"?: number,"model_calls"?: number,"model_status"?: string,"organize_after"?: string | null,"rerun_trigger"?: string | null,"status"?: string,"trigger"?: string,"updated_at"?: string,"workflow_run_id"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "agent_runs_import_id_fkey"
-      columns: ["import_id"]
-isOneToOne: false
-      referencedRelation: "imports"
-      referencedColumns: ["id"]
-    },{
       foreignKeyName: "agent_runs_workspace_id_fkey"
-      columns: ["workspace_id"]
-isOneToOne: false
-      referencedRelation: "workspaces"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"agent_tasks": {
-                  Row: {
-                    "agent": string,"events": NonNullable<Json>,"finished_at": string | null,"id": string,"position": number,"run_id": string,"started_at": string | null,"status": string,"step": string | null,"summary": string | null,"workspace_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "agent": string,"events"?: NonNullable<Json>,"finished_at"?: string | null,"id"?: string,"position"?: number,"run_id": string,"started_at"?: string | null,"status"?: string,"step"?: string | null,"summary"?: string | null,"workspace_id": string
-                  }
-                  Update: {
-                    "agent"?: string,"events"?: NonNullable<Json>,"finished_at"?: string | null,"id"?: string,"position"?: number,"run_id"?: string,"started_at"?: string | null,"status"?: string,"step"?: string | null,"summary"?: string | null,"workspace_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "agent_tasks_run_id_fkey"
-      columns: ["run_id"]
-isOneToOne: false
-      referencedRelation: "agent_runs"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "agent_tasks_workspace_id_fkey"
       columns: ["workspace_id"]
 isOneToOne: false
       referencedRelation: "workspaces"

@@ -10,9 +10,9 @@ it("shows the investigation plan while tools run and one-click next steps after 
   expect(live).toContain("Rank categories by change");
   expect(live).toContain("Investigate transactions");
   const done = renderToStaticMarkup(<ChatMessages messages={[{ id: "a", role: "assistant", content: "Dining rose EUR 84.00.", created_at: "t",
-    followUps: [{ label: "Break this down by merchant", prompt: "…" }, { label: "Let the agent team dig deeper", href: "/ai/agents" }] }]} />);
+    followUps: [{ label: "Break this down by merchant", prompt: "…" }, { label: "Review recurring payments", href: "/money/recurring" }] }]} />);
   expect(done).toContain("Break this down by merchant</button>");
-  expect(done).toContain('href="/ai/agents"');
+  expect(done).toContain('href="/money/recurring"');
 });
 
 it("renders streamed answer text progressively", () => {

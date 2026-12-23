@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { decideProposals } from "@/lib/ai/agent-apply";
-import { agentFindings } from "@/lib/ai/agent-findings";
+import { loadFindings } from "@/lib/ai/findings";
 import { openStandaloneProposals } from "@/lib/ai/open-proposals";
 import { loadAttention } from "@/lib/attention";
 import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
@@ -10,9 +10,9 @@ import { undoActivity } from "../run";
 import { done, found, id, listInput, noInput, page } from "../support";
 
 export const inbox: McpArea = {
-  inbox_list: listTool({ description: "What waits for the owner: suggested changes, the AI team's findings, paybacks to confirm and failed or unfinished work. Only the owner confirms paybacks and trades, in Moneo", input: noInput, scopes: ["accounts", "transactions", "planning"],
+  inbox_list: listTool({ description: "What waits for the owner: suggested changes, what Moneo noticed, paybacks to confirm and failed or unfinished work. Only the owner confirms paybacks and trades, in Moneo", input: noInput, scopes: ["accounts", "transactions", "planning"],
     run: async (_input, { supabase, workspace }) => {
-      const [cards, { findings }, paybacks, attention] = await Promise.all([openStandaloneProposals(supabase, workspace.id), agentFindings(supabase, workspace.id), listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }), loadAttention(supabase, workspace.id)]);
+      const [cards, { findings }, paybacks, attention] = await Promise.all([openStandaloneProposals(supabase, workspace.id), loadFindings(supabase, workspace.id), listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }), loadAttention(supabase, workspace.id)]);
       return { suggestions: cards.map(({ id, kind, title, detail, status }) => ({ id, kind, title, detail, status })), findings, paybacks, attention: attention.map(({ id, title, detail, href, dismissible }) => ({ ...(dismissible ? { id } : {}), title, detail, link: href })), link: "/inbox" };
     } }),
   inbox_decide: writeTool({ description: "Accept or dismiss a suggestion or finding from inbox_list, or dismiss a failed item that has an id", input: z.object({ id, decision: z.enum(["accept", "dismiss"]) }).strict(), scopes: ["accounts", "transactions", "planning"], needs: "write",

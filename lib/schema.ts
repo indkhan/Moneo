@@ -1525,13 +1525,10 @@ export const financialEvidenceReceipts = pgTable("financial_evidence_receipts", 
 export const agentRuns = pgTable("agent_runs", {
   id: uuid("id").defaultRandom().primaryKey(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id),
-  importId: uuid("import_id").references(() => imports.id, { onDelete: "set null" }),
   trigger: text("trigger").notNull().default("manual"),
   status: text("status").notNull().default("queued"),
-  cancelRequested: boolean("cancel_requested").notNull().default(false),
   workflowRunId: text("workflow_run_id"),
-  plan: jsonb("plan").notNull().default(sql`'[]'::jsonb`),
-  briefing: text("briefing"),
+  guesses: jsonb("guesses").notNull().default(sql`'{}'::jsonb`),
   modelCalls: integer("model_calls").notNull().default(0),
   modelBudget: integer("model_budget").notNull().default(6),
   modelStatus: text("model_status").notNull().default("unknown"),
@@ -1543,36 +1540,15 @@ export const agentRuns = pgTable("agent_runs", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 }, table => [
-  uniqueIndex("agent_runs_import_unique").on(table.importId).where(sql`${table.importId} is not null`),
   uniqueIndex("agent_runs_one_active").on(table.workspaceId).where(sql`${table.status} in ('queued','running')`),
   index("agent_runs_workspace_created").on(table.workspaceId, table.createdAt),
   check("agent_runs_trigger_check", sql`${table.trigger} in ('import','manual','sync','backlog')`),
   check("agent_runs_status_check", sql`${table.status} in ('queued','running','completed','failed','canceled')`),
   check("agent_runs_model_status_check", sql`${table.modelStatus} in ('unknown','available','unavailable','budget_exhausted','disabled')`),
   check("agent_runs_budget_check", sql`${table.modelBudget} between 0 and 200 and ${table.modelCalls} between 0 and ${table.modelBudget}`),
-  check("agent_runs_plan_check", sql`jsonb_typeof(${table.plan})='array'`),
+  check("agent_runs_guesses_check", sql`jsonb_typeof(${table.guesses})='object'`),
   check("agent_runs_rerun_trigger_check", sql`${table.rerunTrigger} in ('import','sync')`),
   check("agent_runs_data_fingerprint_check", sql`char_length(${table.dataFingerprint}) <= 200`),
-]);
-
-export const agentTasks = pgTable("agent_tasks", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  runId: uuid("run_id").references(() => agentRuns.id, { onDelete: "cascade" }),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id),
-  agent: text("agent").notNull(),
-  position: integer("position").notNull().default(0),
-  status: text("status").notNull().default("pending"),
-  step: text("step"),
-  events: jsonb("events").notNull().default(sql`'[]'::jsonb`),
-  summary: text("summary"),
-  startedAt: timestamp("started_at", { withTimezone: true }),
-  finishedAt: timestamp("finished_at", { withTimezone: true }),
-}, table => [
-  index("agent_tasks_workspace").on(table.workspaceId),
-  unique("agent_tasks_run_agent_key").on(table.runId, table.agent),
-  check("agent_tasks_agent_check", sql`${table.agent} in ('lead','categorizer','recurring','anomaly','forecaster','budget','writer')`),
-  check("agent_tasks_status_check", sql`${table.status} in ('pending','running','done','failed','skipped','canceled')`),
-  check("agent_tasks_events_check", sql`jsonb_typeof(${table.events})='array' and jsonb_array_length(${table.events})<=60`),
 ]);
 
 export const agentProposals = pgTable("agent_proposals", {

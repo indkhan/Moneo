@@ -7,7 +7,7 @@ import { netWorthInput, readNetWorth } from "@/lib/finance/net-worth-source";
 import { evaluateInvestigationScenario, investigationDetail, investigationDetailSchema, investigationScenarioSchema, loadInvestigationEntities, runInvestigation } from "@/lib/finance/investigation-reader";
 import type { InvestigationEntities } from "@/lib/finance/investigation";
 import { listRecurring } from "@/lib/ai/recurring-proposals";
-import { agentFindings } from "@/lib/ai/agent-findings";
+import { loadFindings } from "@/lib/ai/findings";
 import { readableToolOutput, type EntityNames } from "@/lib/ai/tool-output";
 import { securityInput } from "@/lib/scalable/live";
 import { scalableActivity, scalablePortfolio, scalableSecurity, scalableWatchlist } from "@/lib/scalable/artifact";
@@ -44,8 +44,8 @@ const ARTIFACT_SOURCES = {
   wealth: { description: "Money lent to and owed to people, other assets, holdings and debts, with totals per currency.", input: empty, scopes: ["planning"], run: (_: unknown, context: Context) => listWealth(context) },
   forecast: { description: "Day-by-day account headroom and dated funding shortfalls over a horizon.", input: forecastInput, scopes: ["accounts", "transactions", "planning"],
     run: (input: unknown, context: Context) => evaluateForecast(input, context) },
-  agent_findings: { description: "What the agent team found in its recent runs: open proposals and each run's briefing.", input: z.object({ includeDecided: z.boolean().optional() }).strict(), scopes: ["transactions"],
-    run: (input: unknown, context: Context) => agentFindings(context.supabase, context.workspace.id, input as { includeDecided?: boolean }) },
+  agent_findings: { description: "What Moneo noticed by itself: possible duplicates, fees, unusual charges, a coming shortfall and suggested limits.", input: z.object({ includeDecided: z.boolean().optional() }).strict(), scopes: ["transactions"],
+    run: (input: unknown, context: Context) => loadFindings(context.supabase, context.workspace.id, input as { includeDecided?: boolean }) },
   scalable_portfolio: { description: "Scalable Capital portfolio: total, securities, crypto and cash, Scalable's gain per period (returns), and each position (name, shares, price, value, cost, gain). dataFrom says last_sync (with syncedAt) or live.", input: empty, scopes: ["accounts"],
     run: (_: unknown, context: Context) => scalablePortfolio(context) },
   scalable_activity: { description: "Recent Scalable buys, sells, deposits, withdrawals and dividends, newest first (the latest 8 at the last sync, or 20 live).", input: empty, scopes: ["accounts"],

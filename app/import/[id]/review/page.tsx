@@ -82,7 +82,7 @@ export default async function ImportReviewPage({ params, searchParams }: { param
 
   return <Page>
     <PageHeader path="/import" back={{ label: "Import", href: "/import" }} title={imported.filename.replace(/\.(csv|xlsx)$/i, "")} meta={counts}
-      actions={<><Link className={outlineButton} href={`/money/organization?import=${id}`}>Organize</Link>{imported.status === "completed" && <Link className={outlineButton} href={`/ai/agents?import=${id}`}>Watch the agents</Link>}</>} />
+      actions={<Link className={outlineButton} href={`/money/organization?import=${id}`}>Organize</Link>} />
     <div id="review-progress" tabIndex={-1} role="status" className="outline-none">
       {complete && <Empty action={<Link className={outlineButton} href="/money/transactions">Open transactions</Link>}>Nothing left to review.</Empty>}
       {imported.status !== "completed" && <Empty action={<Link className={outlineButton} href="/import">See progress</Link>}>You can decide once this import has finished.</Empty>}

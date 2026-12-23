@@ -26,7 +26,6 @@ export const NAVIGATION = [
   { id: "ask", label: "Ask", href: "/ai", tabs: [
     { id: "chat", label: "Ask", href: "/ai", go: "c", keywords: "chat ai assistant question" },
     { id: "library", label: "Library", href: "/ai/library", go: "l", keywords: "pages reports tools saved" },
-    { id: "agents", label: "Agents", href: "/ai/agents", go: "m", keywords: "team mission reviews" },
     { id: "log", label: "Log", href: "/ai/activity", keywords: "activity log history jobs" },
   ] },
   { id: "settings", label: "Settings", href: "/settings", go: "s" },

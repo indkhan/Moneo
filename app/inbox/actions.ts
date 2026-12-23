@@ -8,29 +8,24 @@ import { groupUncategorized, type UncategorizedRow } from "@/lib/import/uncatego
 
 const groupsStayUnsuggestedWhenHistoryIsUnavailable = () => null;
 const failedGroupKeepsPriorVersions = () => undefined;
+import { loadGuesses } from "@/lib/organize/pass";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { logError } from "@/lib/log";
 import { categoryByName } from "@/lib/category-by-name";
 
 const PAGE = 1000;
 const SUGGESTION_BATCH = 50;
-const categorizePayload = z.object({ patch: z.object({ category_id: z.string().optional() }).optional(), rows: z.array(z.object({ id: z.string() })).optional() });
 
 export async function loadUncategorizedGroups() {
   const { supabase, workspace } = await requireWorkspace();
-  const [rows, categories, proposals, loans] = await Promise.all([
+  const [rows, categories, guesses, loans] = await Promise.all([
     loadAllUncategorized(supabase, workspace.id),
     supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).order("name").limit(500),
-    supabase.from("agent_proposals").select("payload").eq("workspace_id", workspace.id).eq("kind", "categorize").in("status", ["proposed", "failed"]).limit(200),
+    loadGuesses(supabase, workspace.id),
     loadLoanPayoutIds(supabase, workspace.id),
   ]);
-  if (categories.error || proposals.error) throw new Error((categories.error ?? proposals.error)!.message);
-  const picked = new Map<string, string>();
-  for (const { payload } of proposals.data ?? []) {
-    const proposal = categorizePayload.safeParse(payload);
-    const category = proposal.success ? proposal.data.patch?.category_id : undefined;
-    if (proposal.success && category) for (const row of proposal.data.rows ?? []) picked.set(row.id, category);
-  }
+  if (categories.error) throw new Error(categories.error.message);
+  const picked = new Map(Object.entries(guesses).flatMap(([id, guess]) => guess.category ? [[id, guess.category] as const] : []));
   const spending = rows.filter(row => !loans.has(row.id));
   const groups = groupUncategorized(spending, picked);
   const open = groups.filter(group => !group.suggested);

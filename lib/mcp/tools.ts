@@ -16,7 +16,7 @@ import type { McpArea, McpTool } from "./registry";
 
 const snakeCase = (name: string) => name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
 
-const COVERED_BY_AREAS = new Set(["finance_entities", "finance_scenario", "reviews_investigate", "agents_findings", "wealth_list", "transactions_previewCategory"]);
+const COVERED_BY_AREAS = new Set(["finance_entities", "finance_scenario", "reviews_investigate", "findings_list", "wealth_list", "transactions_previewCategory"]);
 const FOR_AGENTS: Record<string, string> = { recurring_list: "Confirmed recurring payments and income, and detected ones to confirm or dismiss with recurring_decide" };
 
 const fromChat: McpArea = Object.fromEntries(Object.entries(READ_TOOLS).filter(([name]) => !COVERED_BY_AREAS.has(name)).map(([name, tool]): [string, McpTool] => [snakeCase(name), { kind: "read", description: FOR_AGENTS[name] ?? tool.description, input: tool.inputSchema, scopes: tool.scopes,

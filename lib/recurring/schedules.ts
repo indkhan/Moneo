@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { Db } from "@/lib/database";
 import { recurringCadences } from "@/lib/finance/cadences";
-import { payloadSchemas } from "@/lib/ai/agent-team";
 import { categoryByName } from "@/lib/category-by-name";
 
 type Context = { supabase: Db; workspace: { id: string } };
@@ -14,7 +13,9 @@ export const scheduleFields = z.object({
   category: z.string().trim().max(100).nullable(),
 }).strict();
 export type ScheduleFields = z.infer<typeof scheduleFields>;
-export const seriesSchema = payloadSchemas.recurring;
+const versioned = z.object({ id: z.uuid(), version: z.number().int().min(0).max(2147483647) }).strict();
+export const seriesSchema = z.object({ accountId: z.uuid(), label: z.string().trim().min(1).max(200), cadence: z.enum(recurringCadences), currencyCode: z.string().regex(/^[A-Z]{3}$/),
+  evidence: z.array(versioned).min(3).max(1000), runAnchorId: z.uuid(), evidenceLimited: z.boolean() }).strict();
 export type SeriesDecision = z.infer<typeof seriesSchema>;
 
 async function categoryId({ supabase, workspace }: Context, name: string | null | undefined) {

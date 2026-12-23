@@ -87,7 +87,6 @@ begin
     values(md5('financial_evidence_receipts'||workspace_b)::uuid,workspace_b,array[]::text[],
       jsonb_build_object('id',md5('financial_evidence_receipts'||workspace_b)::uuid,'workspaceId',workspace_b,'query','{}'::jsonb,'metrics','[]'::jsonb,'sources','[]'::jsonb,'scopes','[]'::jsonb));
   insert into public.agent_runs(id,workspace_id) values(md5('agent_runs'||workspace_b)::uuid,workspace_b);
-  insert into public.agent_tasks(run_id,workspace_id,agent) values(md5('agent_runs'||workspace_b)::uuid,workspace_b,'lead');
   insert into public.agent_proposals(run_id,workspace_id,agent,kind,conflict_key,title) values(md5('agent_runs'||workspace_b)::uuid,workspace_b,'lead','finding','synthetic','Synthetic finding');
   if to_regclass(format('%I.organizer_ops',app_schema)) is not null then
     insert into public.organizer_ops(id,workspace_id,transaction_id,identity_key,category_id,before,after)

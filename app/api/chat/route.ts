@@ -33,7 +33,7 @@ import { attachmentNote, attachmentSchema } from "@/lib/ai/chat-attachment-schem
 import { readDocument } from "@/lib/ai/documents/read";
 import { conversationAttachments, documentText, findAttachment } from "@/lib/ai/documents/store";
 import { answerCardIds } from "@/lib/ai/open-proposals";
-import { agentDecisionSchema, decisionBlock, openAgentProposalIds } from "@/lib/ai/agent-findings";
+import { decisionBlock, findingDecisionSchema, openFindingIds } from "@/lib/ai/findings";
 import { readableToolOutput, toolOutputPreview, type EntityNames } from "@/lib/ai/tool-output";
 import { sessionOf } from "@/lib/ai/artifact-preview";
 import { customizeTools, customizeWhere } from "@/lib/ai/customize-tools";
@@ -258,10 +258,10 @@ export async function POST(request: Request) {
         } }),
       app_help: tool({ description: "How Moneo works: its pages, what each does, and what this chat can do. Use for any question about the app itself.",
         inputSchema: z.object({}).strict(), execute: async () => ({ guide: APP_GUIDE }) }),
-      agents_decide: tool({ description: "The user asks to accept, approve, mark as seen/watched, or dismiss agent-team findings. Pass the proposal ids from agents_findings. Shows one confirmation card; nothing changes until they press it.",
-        inputSchema: agentDecisionSchema, execute: async ({ ids, decision }) => {
+      findings_decide: tool({ description: "The user asks to accept, approve, mark as seen/watched, or dismiss something from findings_list. Pass its ids. Shows one confirmation card; nothing changes until they press it.",
+        inputSchema: findingDecisionSchema, execute: async ({ ids, decision }) => {
           const latest = await requireWorkspace();
-          const open = await openAgentProposalIds(latest.supabase, latest.workspace.id, [...new Set(ids)]);
+          const open = await openFindingIds(latest.supabase, latest.workspace.id, [...new Set(ids)]);
           if (open.length) decisionCards.push(decisionBlock(open, decision));
           return { shown: open.length, skipped: ids.length - open.length, note: open.length ? "A confirmation card is shown below your answer; say it is waiting for them." : "None of these are open any more." };
         } }),

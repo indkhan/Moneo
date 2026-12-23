@@ -4,13 +4,6 @@ import { aiConfigured } from "@/lib/ai/configured";
 import { loadWorkspaceSettings, requireAiScope } from "@/lib/settings";
 import { stableId } from "@/lib/import/row";
 import { dispatchFinancialReview } from "@/lib/finance/start-review";
-import { startAgentRun } from "@/lib/ai/agent-dispatch";
-
-export async function startSyncAgentRun(db: Db, workspaceId: string, importIds: string[]) {
-  const landed = await db.from("imports").select("id").eq("workspace_id", workspaceId).in("id", importIds).eq("status", "completed").gt("new_rows", 0).limit(1);
-  if (landed.error) throw new Error(landed.error.message);
-  return landed.data.length ? startAgentRun(db, workspaceId, { trigger: "sync" }) : null;
-}
 
 export const FIRST_REVIEW_DEADLINE_MS = 24 * 3_600_000;
 

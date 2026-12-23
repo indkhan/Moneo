@@ -3,7 +3,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ghostButton, outlineButton } from "@/components/form-styles";
 import type { FirstRun } from "@/lib/first-run";
-import { StartAgentRun } from "./ai/agents/start-run";
 import { SkipAiSetup } from "./skip-ai-setup";
 
 const WAYS = [
@@ -18,15 +17,12 @@ function Step({ done, title, children }: { done?: boolean; title: string; childr
   </li>;
 }
 
-export function FirstSteps({ steps: { ai, money, agents } }: { steps: FirstRun }) {
+export function FirstSteps({ steps: { ai, money } }: { steps: FirstRun }) {
   const rows = <ul className="divide-y divide-border">
     <Step done={ai !== "todo"} title={ai === "on" ? "AI is on" : ai === "skipped" ? "AI is off" : "Turn on AI to ask questions and sort payments"}>
       {ai === "todo" && <span className="flex items-center gap-1"><SkipAiSetup /><Link href="/settings#ai-access" className={outlineButton}>Turn on</Link></span>}
       {ai === "skipped" && <Link href="/settings#ai-access" className={ghostButton}>Turn on</Link>}
     </Step>
-    {agents && <Step done={agents.done} title={agents.done ? "Everything is sorted" : "Sort payments, find bills and suggest limits"}>
-      {agents.done ? <Link href="/ai/agents" className={ghostButton}>See</Link> : ai === "on" && <StartAgentRun label="Run" className={`${outlineButton} gap-2`} />}
-    </Step>}
   </ul>;
   if (money) return <section aria-label="Get started">{rows}</section>;
   return <section aria-label="Get started" className="mx-auto max-w-3xl pt-[6vh]">

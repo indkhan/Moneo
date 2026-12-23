@@ -1,7 +1,6 @@
 import type { WorkspaceContext } from "@/lib/auth";
 import { readableError } from "@/lib/readable-error";
-import { loadOrganizationSuggestions } from "@/lib/import/organization-loader";
-import { payloadSchemas, type ProposalKind } from "@/lib/ai/agent-team";
+import { payloadSchemas } from "@/lib/ai/proposals";
 import { iouCreateSchema, iouRecord } from "@/lib/finance/iou";
 import { applyCashWithdrawal } from "@/lib/ai/cash-proposals";
 import { applyTransactionProposal } from "@/lib/ai/transaction-proposals";
@@ -16,33 +15,13 @@ import { refreshPaybacksAfterLoanChange } from "@/lib/organize/shared-payback-re
 import { applySharedSplitProposal } from "@/lib/ai/shared-split";
 
 type Context = WorkspaceContext;
-export type StoredProposal = { id: string; kind: ProposalKind | "iou_create" | "transaction_create" | "balance_set" | "recurring_edit" | "scalable_order" | "scalable_cancel" | "own_transfer" | "cash_withdrawal" | "organize_answer" | "shared_split" | "mcp_action"; payload: unknown };
+export type StoredProposal = { id: string; kind: "budget" | "finding" | "iou_create" | "transaction_create" | "balance_set" | "recurring_edit" | "scalable_order" | "scalable_cancel" | "own_transfer" | "cash_withdrawal" | "organize_answer" | "shared_split" | "mcp_action"; payload: unknown };
 export type DecideOptions = { accountId?: string; recurring?: Partial<ScheduleFields> };
 export type Applied = { href: string; undo?: string; [key: string]: unknown };
 
 export async function applyProposal(context: Context, proposal: StoredProposal, options: DecideOptions = {}): Promise<Applied> {
   const { supabase, workspace } = context;
   switch (proposal.kind) {
-    case "categorize": {
-      const payload = payloadSchemas.categorize.parse(proposal.payload);
-      const current = await loadOrganizationSuggestions(supabase, workspace.id, payload.rows);
-      if (current.proposals.length !== payload.rows.length) throw new Error("Some rows were corrected or organized since the agent ran");
-      const evidence = [...new Map(current.proposals.flatMap(item => item.evidence).map(row => [row.id, row])).values()];
-      const created = await supabase.rpc("create_organization_review", { p_rows: payload.rows, p_patch: payload.patch, p_merchant_name: payload.merchantName,
-        p_rule_key: payload.ruleKey, p_evidence: evidence, p_request_id: proposal.id });
-      if (created.error) throw new Error(created.error.message);
-      const reviewId = String(created.data.id);
-      const applied = await supabase.rpc("apply_organization_review", { p_review_id: reviewId, p_save_rule: payload.ruleKey !== null });
-      if (applied.error) throw new Error(applied.error.message);
-      return { reviewId, href: `/money/organization?review=${reviewId}`, undo: "Undo from the organization review" };
-    }
-    case "recurring": {
-      const payload = payloadSchemas.recurring.parse(proposal.payload);
-      const { error } = await supabase.rpc("review_recurring_series_versions", { p_decision: "confirmed", p_account_id: payload.accountId, p_label: payload.label,
-        p_cadence: payload.cadence, p_currency_code: payload.currencyCode, p_evidence: payload.evidence, p_run_anchor_id: payload.runAnchorId, p_evidence_limited: payload.evidenceLimited });
-      if (error) throw new Error(error.message);
-      return { href: "/money/recurring", undo: "Choose “Not recurring” on the Recurring page" };
-    }
     case "budget": {
       const payload = payloadSchemas.budget.parse(proposal.payload);
       const category = await supabase.from("categories").select("id").eq("workspace_id", workspace.id).eq("id", payload.categoryId).maybeSingle();

@@ -38,7 +38,6 @@ import { loadSyncProblems } from "@/lib/sync-problems";
 import { FirstSteps } from "./first-steps";
 import { HomeGrid } from "./home-grid";
 import { HomeNotices } from "./home-notices";
-import { HomeOrganize } from "./home-organize";
 import { loadInsightEvidence, WeeklyBriefing } from "./insights/panel";
 import { MissingRates } from "./plan/currency/missing-rates";
 import { GoalsList, InboxStrip, Latest, MonthSpending, NextBills } from "./today-sections";
@@ -117,7 +116,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
     {steps.show && <div className="mb-9"><FirstSteps steps={steps} /></div>}
     <PageSections page="today" context={context} sections={{
       money: awaitedLater(money()),
-      waiting: <><HomeOrganize db={supabase} workspace={workspace} />{awaitedLater(waiting())}</>,
+      waiting: awaitedLater(waiting()),
       month: <MonthSpending data={awaitedLater(loadHomeSpending(supabase, workspace.id, currency, today))} currency={currency} locale={locale} />,
       bills: awaitedLater(bills()),
       briefing: awaitedLater(headsUp()),

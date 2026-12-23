@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   allowedDevOrigins: ["**.ts.net"],
   headers: async () => [{ source: "/mcp/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }, { key: "X-Frame-Options", value: "DENY" }, { key: "Cache-Control", value: "no-store" }] }],
-  redirects: async () => [{ source: "/ai/artifacts/:path*", destination: "/ai/library/:path*", permanent: false }],
+  redirects: async () => [{ source: "/ai/artifacts/:path*", destination: "/ai/library/:path*", permanent: false }, { source: "/ai/agents/:path*", destination: "/ai/activity", permanent: false }],
   experimental: { staleTimes: { dynamic: 30, static: 30 }, proxyClientMaxBodySize: "26mb" },
   serverExternalPackages: ["quickjs-emscripten-core", "@jitl/quickjs-wasmfile-release-sync", "ai-sdk-provider-claude-code", "@anthropic-ai/claude-agent-sdk", "unpdf", "@napi-rs/canvas"],
   ...(desktop && {

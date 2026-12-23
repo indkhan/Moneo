@@ -1,4 +1,4 @@
-import { Banknote, BookOpen, Bot, CalendarRange, ChartPie, CircleCheck, Coins, Compass, Flag, Gem, GitCompareArrows, Heart, House, Inbox, Landmark, LayoutGrid, Library, LineChart, ListChecks, Plane, ReceiptText, Repeat2, ScrollText, Settings2, Sparkle, Star, Tags, Target, Upload, Wallet, type LucideIcon } from "lucide-react";
+import { Banknote, BookOpen, CalendarRange, ChartPie, CircleCheck, Coins, Compass, Flag, Gem, GitCompareArrows, Heart, House, Inbox, Landmark, LayoutGrid, Library, LineChart, ListChecks, Plane, ReceiptText, Repeat2, ScrollText, Settings2, Sparkle, Star, Tags, Target, Upload, Wallet, type LucideIcon } from "lucide-react";
 import { ownPageOf, type OwnPage, type PageIcon } from "@/lib/customize/document";
 import { NAVIGATION, type NavEntry, type NavGroupId } from "@/lib/navigation";
 
@@ -6,7 +6,7 @@ export type NavItem = NavEntry;
 export type NavSection = NavItem & { icon: LucideIcon; tabs?: NavItem[] };
 
 const GROUP_ICONS: Record<NavGroupId, LucideIcon> = { today: CircleCheck, inbox: Inbox, activity: ReceiptText, spending: ChartPie, plan: CalendarRange, wealth: Landmark, ask: Sparkle, settings: Settings2 };
-const TAB_ICONS: Record<string, LucideIcon> = { rules: ListChecks, labels: Tags, compare: GitCompareArrows, import: Upload, bills: Repeat2, goals: Target, accounts: Wallet, currency: Coins, library: Library, agents: Bot, log: ScrollText };
+const TAB_ICONS: Record<string, LucideIcon> = { rules: ListChecks, labels: Tags, compare: GitCompareArrows, import: Upload, bills: Repeat2, goals: Target, accounts: Wallet, currency: Coins, library: Library, log: ScrollText };
 export const PAGE_ICONS: Record<PageIcon, LucideIcon> = { grid: LayoutGrid, star: Star, heart: Heart, house: House, chart: LineChart, wallet: Wallet, cash: Banknote, plane: Plane, flag: Flag, target: Target, gem: Gem, compass: Compass, book: BookOpen };
 
 const groups: NavSection[] = NAVIGATION.map(group => ({ ...group, tabs: "tabs" in group ? [...group.tabs] : undefined, icon: GROUP_ICONS[group.id] }));

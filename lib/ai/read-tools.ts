@@ -9,7 +9,7 @@ import { evaluateInvestigationScenario, investigationDetail, investigationDetail
 import { readSharedExpenses, sharedExpensesReadInput } from "@/lib/ai/shared-split";
 import { listRecurring } from "@/lib/ai/recurring-proposals";
 import { organizeReview, organizeReviewSchema } from "@/lib/ai/organize-proposals";
-import { agentFindings } from "@/lib/ai/agent-findings";
+import { loadFindings } from "@/lib/ai/findings";
 
 export type ReadTool = {
   description: string; inputSchema: z.ZodObject; scopes: AiDataScope[]; scopesFor: (input: unknown) => AiDataScope[];
@@ -39,9 +39,9 @@ export const READ_TOOLS: Record<string, ReadTool> = {
   finance_scenario: readTool({ description: "Compare the same investigation against at most 100 hypothetical effective-record amount/date/category overrides. Read-only; canonical ledger, sources, balances and recurrence remain unchanged. Use exact minor-unit strings and owned effective IDs.",
     inputSchema: investigationScenarioSchema, scopes: ["accounts", "transactions"], alsoReads: ["imports"],
     run: (input, latest) => evaluateInvestigationScenario(input, latest, { canReadImports: canReadImports(latest) }) }),
-  agents_findings: readTool({ description: "Read what the agent team found in its recent runs: open proposals (categorizations, recurring bills, budgets, anomaly findings) with ids, plus each run's briefing and page link. Set includeDecided to also see accepted and dismissed ones.",
+  findings_list: readTool({ description: "Read what Moneo noticed by itself: possible duplicates, fees, unusual charges, a coming shortfall and suggested limits, with ids. Set includeDecided to also see answered ones.",
     inputSchema: z.object({ includeDecided: z.boolean().optional() }).strict(), scopes: ["transactions"],
-    run: ({ includeDecided }, latest) => agentFindings(latest.supabase, latest.workspace.id, { includeDecided }) }),
+    run: ({ includeDecided }, latest) => loadFindings(latest.supabase, latest.workspace.id, { includeDecided }) }),
   organize_review: readTool({ description: "Read what the organizer (the AI that labels categories and merchants) has done: decisions lists rows labelled by the AI, a rule, a confirmed payee or the bank's data with who decided, confidence, reason and the payee's identityId; memory lists what the owner told it each payee is. Read-only; the owner reviews and undoes on the AI organizer page (/money/organize).",
     inputSchema: organizeReviewSchema, scopes: ["transactions"],
     run: (input, latest) => organizeReview(latest, input) }),

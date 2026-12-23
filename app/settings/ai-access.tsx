@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
+import { sortWithNewAi } from "@/lib/organize/start-pass";
 import { chatgptStatus, setAiSource, signOut, startSignIn, type AiSource } from "@/lib/ai/chatgpt";
 import { availableClaudeAccount, cancelClaudeSignIn, claudeAccount, claudeSignInState, ClaudeError, forgetClaudeAccount, setClaudeConnected, startClaudeSignIn, submitClaudeCode } from "@/lib/ai/claude";
 import { appPort } from "@/lib/env";
@@ -27,9 +28,9 @@ async function signOutOfChatGPT() {
 
 async function chooseSource(form: FormData) {
   "use server";
-  await requireWorkspace();
+  const { workspace } = await requireWorkspace();
   const source = form.get("source");
-  if (source === "chatgpt" || source === "claude" || source === "api_key") await setAiSource(source satisfies AiSource);
+  if (source === "chatgpt" || source === "claude" || source === "api_key") { await setAiSource(source satisfies AiSource); await sortWithNewAi(workspace.id); }
   revalidatePath("/settings");
 }
 
@@ -68,6 +69,7 @@ async function claudeSignedInMessage() {
   cancelClaudeSignIn();
   await setClaudeConnected(true);
   await setAiSource("claude");
+  await sortWithNewAi((await requireWorkspace()).workspace.id);
   return "connected";
 }
 

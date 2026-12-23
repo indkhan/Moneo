@@ -12,7 +12,7 @@ import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import { claimBankSync, holdBankSync, releasedLease } from "@/lib/bank/sync-lease";
 import { ALIGNED_SPACING_MS, accountDue } from "@/lib/bank/sync-state";
 import { loadWorkspaceSettings } from "@/lib/settings";
-import { startSyncAgentRun } from "@/lib/import/follow-up";
+import { startPassAfter } from "@/lib/organize/start-pass";
 import { importFile } from "@/workflows/import-file";
 import { log, logInfo } from "@/lib/log";
 
@@ -49,7 +49,7 @@ async function syncAttempt(connectionId: string, workspaceId: string, leaseToken
   }
   await finishBankSync(connectionId, workspaceId, leaseToken, staged);
   if (staged.imports.length) {
-    try { await startAgentTeamStep(workspaceId, staged.imports.map(item => item.importId)); } catch { hourlyBacklogCheckPicksUpTheRows(); }
+    try { await sortStep(workspaceId, staged.imports.map(item => item.importId), psu || firstSyncRetry ? "import" : "sync"); } catch { hourlyBacklogCheckPicksUpTheRows(); }
   }
   return staged.retryAt;
 }
@@ -69,11 +69,10 @@ async function scheduleFirstSyncRetry(connectionId: string, workspaceId: string,
   await start(retryFirstBankSync, [connectionId, workspaceId, attempt, at]);
 }
 
-async function startAgentTeamStep(workspaceId: string, importIds: string[]) {
+async function sortStep(workspaceId: string, importIds: string[], trigger: "import" | "sync") {
   "use step";
-  await startSyncAgentRun(serviceDb(), workspaceId, importIds);
+  await startPassAfter(serviceDb(), workspaceId, importIds, trigger);
 }
-
 
 const FULL_HISTORY_FROM = "2000-01-01";
 const refetchFrom = (lastBookedOn: string) => daysBefore(lastBookedOn, 7);

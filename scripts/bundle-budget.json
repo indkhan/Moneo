@@ -6,8 +6,6 @@
   "/ai/actions/preview": 176,
   "/ai/activity": 182,
   "/ai/activity/[id]": 326,
-  "/ai/agents": 175,
-  "/ai/agents/[id]": 272,
   "/ai/library": 183,
   "/ai/library/[id]": 206,
   "/ai/library/[id]/draft-card": 189,

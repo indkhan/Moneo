@@ -1,6 +1,6 @@
 import { cronRoute } from "@/lib/cron";
 import { serviceDb } from "@/lib/service-db";
-import { startBacklogRun } from "@/lib/ai/agent-dispatch";
+import { startBacklogPass } from "@/lib/organize/start-pass";
 import { maybeStartFirstReview } from "@/lib/import/follow-up";
 import { hasDatabase } from "@/lib/env";
 
@@ -13,7 +13,7 @@ export const GET = cronRoute(async () => {
   if (error) return Response.json({ error: "Workspaces unavailable" }, { status: 503 });
   let started = 0, failed = 0;
   for (const row of data ?? []) {
-    try { if (await startBacklogRun(db, row.id)) started++; }
+    try { if (await startBacklogPass(db, row.id)) started++; }
     catch { failed++; }
     try { await maybeStartFirstReview(db, row.id); } catch { failed++; }
   }

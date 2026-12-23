@@ -21,7 +21,7 @@ it("reads only this workspace's open cards outside agent runs, oldest first", as
   const { calls, db } = fakeDb({ agent_proposals: [] });
   expect(await openStandaloneProposals(db, "w")).toEqual([]);
   expect(calls).toEqual(expect.arrayContaining([["agent_proposals", "eq", "workspace_id", "w"], ["agent_proposals", "is", "run_id", null],
-    ["agent_proposals", "in", "status", ["proposed", "failed"]], ["agent_proposals", "or", "kind.in.(iou_create,transaction_create,balance_set,recurring_edit,own_transfer,cash_withdrawal,organize_answer,shared_split,mcp_action),and(agent.eq.mcp,kind.in.(scalable_order,scalable_cancel))"],
+    ["agent_proposals", "in", "status", ["proposed", "failed"]], ["agent_proposals", "or", "kind.in.(iou_create,transaction_create,balance_set,recurring_edit,own_transfer,cash_withdrawal,organize_answer,shared_split,mcp_action,budget),and(agent.eq.mcp,kind.in.(scalable_order,scalable_cancel))"],
     ["agent_proposals", "order", "created_at"]]));
 });
 

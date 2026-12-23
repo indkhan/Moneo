@@ -1,4 +1,4 @@
-import { tool } from "ai";
+import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 import type { RawContext } from "@/lib/bank/raw-context";
 import { formatMoney } from "@/lib/finance/format";
@@ -22,12 +22,12 @@ export type OrganizeInput = {
   habits: Map<string, Habit>;
   paybackDeferred?: ReadonlySet<string>;
 };
-export type Source = "ai" | "rule" | "memory" | "system";
-export type Label = { kind: "label"; source: Source; categoryId: string | null; newCategory: string | null; merchantId: string | null; merchantName: string | null; confidence: number; reason: string };
+type Source = "ai" | "rule" | "memory" | "system";
+type Label = { kind: "label"; source: Source; categoryId: string | null; newCategory: string | null; merchantId: string | null; merchantName: string | null; confidence: number; reason: string };
 export type Decided = { key: string; identity: Identity | null; rows: OrganizeRow[]; decision: Label };
-export type AskRequest = { system: string; prompt: string; tools: ReturnType<typeof organizerTools> };
+export type AskRequest = { system: string; prompt: string; schema: z.ZodType; tools?: ToolSet };
 export type Ask = (request: AskRequest) => Promise<unknown>;
-export type OrganizeOptions = { byIdentity?: boolean; onPlan?: (batches: number) => Promise<void> | void; batchTokens?: number; batchItems?: number; start?: number; max?: number; backoffMs?: number };
+export type OrganizeOptions = { byIdentity?: boolean; onPlan?: (batches: number) => Promise<void> | void; onAnswers?: (decided: Decided[]) => Promise<void> | void; batchTokens?: number; batchItems?: number; start?: number; max?: number; backoffMs?: number };
 export type OrganizeResult = { decided: Decided[]; unsure: OrganizeRow[]; left: OrganizeRow[]; failed: { rows: OrganizeRow[]; error: unknown }[]; stopped: unknown; calls: number; batches: number; peak: number };
 
 const BATCH_TOKENS = 6000, BATCH_ITEMS = 40, EXAMPLES = 3, TOOL_ROWS = 15;
@@ -94,7 +94,7 @@ function historyMatches(input: OrganizeInput) {
   return found;
 }
 
-const masked = (text: string, length: number) => clip(maskAccountNumbers(text).replace(/\s+/g, " ").trim(), length);
+export const masked = (text: string, length: number) => clip(maskAccountNumbers(text).replace(/\s+/g, " ").trim(), length);
 function modelRow(input: OrganizeInput, row: OrganizeRow | HistoryRow, raw: RawContext | null) {
   return { date: row.date, amount: formatMoney(row.amountMinor, row.currency, "en-US"), description: masked(row.description, 160),
     ...("accountId" in row && input.accounts.get(row.accountId) ? { account: masked(input.accounts.get(row.accountId)!, 60) } : {}),
@@ -121,7 +121,7 @@ Use the tools to read the owner's own labelled history when an item is ambiguous
 
 const answerSchema = z.object({ ref: z.string().max(20), category: z.string().max(20).nullable(), newCategory: z.string().trim().min(2).max(40).nullable(),
   merchant: z.string().trim().min(1).max(100).nullable(), confidence: z.number().int().min(0).max(100), reason: z.string().trim().min(1).max(300) });
-export const answersSchema = z.object({ answers: z.array(answerSchema) });
+const answersSchema = z.object({ answers: z.array(answerSchema) });
 
 function organizerTools(input: OrganizeInput, groups: Map<string, Group>, categoryRefs: Map<string, string>) {
   const named = (row: HistoryRow) => ({ ...modelRow(input, row, null), category: row.categoryId ? input.categories.get(row.categoryId) ?? null : null,
@@ -199,14 +199,16 @@ export async function organize(input: OrganizeInput, ask: Ask | null, options: O
   const tools = organizerTools(input, byRef, categoryRefs);
   const call = (asked: typeof items, retry: boolean) => {
     result.calls++;
-    return ask({ system: SYSTEM, tools, prompt: `${retry ? "Your last answer skipped these items or answered them in a form that could not be used. Answer every one.\n" : ""}${JSON.stringify({ categories, items: asked })}` });
+    return ask({ system: SYSTEM, schema: answersSchema, tools, prompt: `${retry ? "Your last answer skipped these items or answered them in a form that could not be used. Answer every one.\n" : ""}${JSON.stringify({ categories, items: asked })}` });
   };
   const run = await runAdaptive(batches, async batch => {
     const asked = new Map(batch.map(item => [item.ref, byRef.get(item.ref)!]));
     const answers = readAnswers(await call(batch, false), asked, input, categoryRefs);
     const missing = batch.filter(item => !answers.has(item.ref));
     if (missing.length) for (const [ref, decision] of readAnswers(await call(missing, true), new Map(missing.map(item => [item.ref, asked.get(item.ref)!])), input, categoryRefs)) answers.set(ref, decision);
-    return batch.map(item => ({ group: asked.get(item.ref)!, decision: answers.get(item.ref) ?? null }));
+    const answered = batch.map(item => ({ group: asked.get(item.ref)!, decision: answers.get(item.ref) ?? null }));
+    await options.onAnswers?.(answered.flatMap(({ group, decision }) => decision ? [{ ...group, decision }] : []));
+    return answered;
   }, { start: options.start, max: options.max, backoffMs: options.backoffMs, classify: modelFailure });
   for (const { result: answered } of run.done) for (const { group, decision } of answered) {
     if (decision) result.decided.push({ ...group, decision }); else result.unsure.push(...group.rows);
