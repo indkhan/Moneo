@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { navEntry } from "@/lib/navigation";
-import { APPEARANCES, cardOfSection, CHART_STYLES, COLOR_ROLES, CORNERS, DENSITIES, FONTS, LIMITS, ownPageOf, PAGE_ICON_NAMES, PLACES, SPLITS, STOCK, TEXT_SIZES, type Customization } from "./document";
+import { APPEARANCES, CHART_STYLES, COLOR_ROLES, CORNERS, DENSITIES, FONTS, LIMITS, ownPageOf, PAGE_ICON_NAMES, PLACES, SPLITS, STOCK, TEXT_SIZES, type Customization } from "./document";
 import { HEX } from "./color";
 import { PRESET_IDS } from "./presets";
 import type { Change } from "./patch";
@@ -57,7 +57,7 @@ const changeOptions = [
   z.object({ op: z.literal("preset"), preset: z.enum(PRESET_IDS) }).strict(),
   z.object({ op: z.literal("look"), set: lookChange }).strict(),
   z.object({ op: z.literal("nav"), order: z.array(navId).max(60).optional(), hide: z.array(navId).max(30).optional(), show: z.array(navId).max(30).optional(), rename: z.record(navId, label.nullable()).optional(), start: navId.nullable().optional() }).strict(),
-  z.object({ op: z.literal("place"), ...onPage, ...spot }).strict().refine(change => !change.section.toLowerCase().startsWith("card:") || cardOfSection(change.section.toLowerCase()), "Use the card's exact id"),
+  z.object({ op: z.literal("place"), ...onPage, ...spot }).strict(),
   z.object({ op: z.literal("hide"), ...onPage }).strict(),
   z.object({ op: z.literal("show"), ...onPage }).strict(),
   z.object({ op: z.literal("options"), ...onPage, set: z.record(z.string().max(40), option.nullable()) }).strict(),
@@ -69,5 +69,7 @@ const changeOptions = [
 ] as const;
 export const changeSchema = z.discriminatedUnion("op", changeOptions) satisfies z.ZodType<Change>;
 export const changesSchema = z.array(changeSchema).min(1).max(40);
+
+export const looseChangesSchema = z.array(z.discriminatedUnion("op", changeOptions.map(option => "page" in option.shape && option.shape.op.value !== "reset" ? option.extend({ page: pageId.optional() }) : option) as unknown as typeof changeOptions)).max(40);
 
 export const lookFileSchema = z.object({ moneoLook: z.literal(1), look: lookSchema }).strict();

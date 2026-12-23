@@ -7,7 +7,7 @@ import { flushSync } from "react-dom";
 import { Toast, type ToastMessage } from "@/components/ui/toast";
 import { changeApp, putBackApp, restoreApp, type ActionResult } from "@/lib/customize/actions";
 import { STOCK_STATE, type Customization, type CustomizeState } from "@/lib/customize/document";
-import { CUSTOMIZED_EVENT, type Customized } from "@/lib/customize/event";
+import { CUSTOMIZED_EVENT } from "@/lib/customize/event";
 import type { Change } from "@/lib/customize/patch";
 import { useDelay } from "@/lib/use-timeout";
 
@@ -142,19 +142,18 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
     save(async () => { const result = await restoreApp(version); if (!("error" in result)) adopt(result.state); return result; });
   }, [adopt, flush, save]);
 
-  const customized = useEffectEvent(async (event: Event) => {
-    const { summary } = (event as CustomEvent<Customized>).detail;
+  const customized = useEffectEvent(async () => {
     flush();
     await queue.current;
     const response = await fetch("/api/customize", { cache: "no-store" });
     if (!response.ok) return;
-    const { state: next } = await response.json() as { state: CustomizeState };
+    const { state: next, summary } = await response.json() as { state: CustomizeState; summary: string };
     if (next.version === latest.current.version) return;
     adopt(next);
     say(summary, undo);
   });
   useEffect(() => {
-    const onChange = (event: Event) => { void customized(event).catch(keepsTheAppAsItIsUntilTheNextChange); };
+    const onChange = () => { void customized().catch(keepsTheAppAsItIsUntilTheNextChange); };
     const onHide = () => { if (document.hidden) flush(); };
     window.addEventListener(CUSTOMIZED_EVENT, onChange);
     document.addEventListener("visibilitychange", onHide);

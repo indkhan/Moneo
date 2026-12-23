@@ -12,7 +12,7 @@ export function CustomizeNotice() {
   const reset = async () => {
     setBusy(true);
     const result = await restoreApp(0).catch(() => ({ error: "That did not work; try again" }));
-    if ("error" in result) { setBusy(false); say(result.error); } else if (safe) document.location.href = "/safe?off"; else { setBusy(false); adopt(result.state); }
+    if ("error" in result) { setBusy(false); say(result.error); } else if (safe) window.open("/safe?off", "_self"); else { setBusy(false); adopt(result.state); }
   };
   const keep = async () => {
     setBusy(true);

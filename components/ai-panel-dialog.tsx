@@ -151,6 +151,12 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
     return true;
   }
   const { queue, enqueue, remove, steer, withSteers, canSteer } = useChatQueue(chat, conversationId ?? "", startQueued);
+  const [sentSeed, setSentSeed] = useState<number | null>(null);
+  useTimeout(() => {
+    if (!seed) return;
+    setSentSeed(seed.nonce);
+    if (busy) { enqueue(seed.question); setQuestion(""); } else void sendMessage(seed.question);
+  }, open && seed?.send && seed.nonce !== sentSeed && selectionKey && !loading && !historyError ? 60 : null, seed?.nonce);
 
   return <dialog ref={dialog} id="moneo-ai-panel" aria-label="AI assistant" onCancel={event => { event.preventDefault(); onClose(); }} className="fixed inset-y-0 right-0 left-auto z-40 m-0 h-dvh max-h-none w-full max-w-md bg-background p-0 text-foreground lg:inset-y-2 lg:right-2 lg:h-[calc(100dvh-1rem)] lg:w-110 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border">
     <div className="flex h-full flex-col">

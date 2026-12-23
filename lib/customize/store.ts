@@ -78,6 +78,12 @@ export async function listVersions(db: Db): Promise<Version[]> {
   return data.map(({ created_at, ...version }) => ({ ...version, at: created_at }));
 }
 
+export async function latestSummary(db: Db) {
+  const { data, error } = await db.from("customization_versions").select("summary").order("version", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return data?.summary ?? "";
+}
+
 export async function restoreVersion(db: Db, version: number, source: ChangeSource): Promise<CustomizeState> {
   if (version === 0) return replaceStored(db, STOCK, "Went back to the standard app", source);
   const { data, error } = await db.from("customization_versions").select("document, name, summary").eq("version", version).limit(1).maybeSingle();

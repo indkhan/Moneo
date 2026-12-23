@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { FollowUp } from "./follow-ups";
 import type { ChatAttachment } from "./chat-attachments";
+import { CUSTOMIZE_TOOL, CUSTOMIZED_EVENT } from "@/lib/customize/event";
 
 export type ChatAnswer = { answer: string; conversationId: string; toolsUsed?: string[]; followUps?: FollowUp[]; model?: string; requestId?: string; regenerates?: string; parent?: string | null };
 export type ChatStreamEvent =
@@ -28,6 +29,7 @@ export async function readResponse(response: Response, onEvent: (event: ChatStre
       const event = JSON.parse(line) as ChatStreamEvent;
       if (event.type === "result") return { ok: event.status < 400, status: event.status, body: event.body as { error?: string } };
       onEvent(event);
+      if (event.type === "tool" && event.name === CUSTOMIZE_TOOL && event.state === "done") window.dispatchEvent(new Event(CUSTOMIZED_EVENT));
     }
     if (done) throw new Error("The answer stream ended early; reload to see whether it was saved");
   }

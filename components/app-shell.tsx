@@ -49,7 +49,7 @@ function Count({ shell, href, dot, className }: { shell: Promise<ShellData>; hre
 
 function SideLink({ item, active, shell }: { item: NavLink; active: boolean; shell: Promise<ShellData> }) {
   const Icon = item.icon;
-  return <IntentLink href={item.href} aria-current={active ? "page" : undefined}
+  return <IntentLink href={item.href} data-part="nav-item" aria-current={active ? "page" : undefined}
     className={cn("flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors",
       active ? "bg-background text-foreground shadow-[0_1px_2px_rgb(20_22_26/0.08)]" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground")}>
     <Icon className="size-[17px] shrink-0" strokeWidth={active ? 2.1 : 1.8} aria-hidden="true" /><span className="mr-auto truncate">{item.label}</span>

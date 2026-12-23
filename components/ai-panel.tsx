@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ASK_EVENT, type AskSeed } from "./ask-about";
 import { PanelRight } from "lucide-react";
+import { CUSTOMIZED_EVENT } from "@/lib/customize/event";
 import { cn } from "@/lib/utils";
 
 const AiPanelDialog = dynamic(() => import("./ai-panel-dialog").then(module => module.AiPanelDialog), {
@@ -18,8 +19,10 @@ export function AiPanel() {
   const [seed, setSeed] = useState<(AskSeed & { nonce: number }) | null>(null);
   useEffect(() => {
     const listener = (event: Event) => { setSeed({ ...(event as CustomEvent<AskSeed>).detail, nonce: Date.now() }); setLoaded(true); setOpen(true); };
+    const showTheChange = () => { if (matchMedia("(max-width: 1023px)").matches) setOpen(false); };
     window.addEventListener(ASK_EVENT, listener);
-    return () => window.removeEventListener(ASK_EVENT, listener);
+    window.addEventListener(CUSTOMIZED_EVENT, showTheChange);
+    return () => { window.removeEventListener(ASK_EVENT, listener); window.removeEventListener(CUSTOMIZED_EVENT, showTheChange); };
   }, []);
   useEffect(() => {
     document.documentElement.toggleAttribute("data-ai-panel", open);

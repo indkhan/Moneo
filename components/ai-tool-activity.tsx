@@ -14,6 +14,7 @@ const labels: Record<string, string> = {
   investments_readTools: "Explore Scalable data", investments_read: "Read Scalable details", investments_calculate: "Calculate from records",
   investments_watchlist: "Read Scalable watchlist", investments_order: "Preview a Scalable order", investments_cancelOrder: "Prepare an order cancellation",
   document_read: "Read an attached file", write_page: "Design the page", card_preset: "Make a Home card", write_card: "Design a Home card", remove_card: "Remove a Home card",
+  customize_read: "Look at the app", customize_change: "Change the app",
 };
 
 export type ToolStep = { id?: string; name: string; state: "running" | "done" | "failed"; input?: unknown; output?: string };
