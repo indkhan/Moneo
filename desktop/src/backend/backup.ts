@@ -14,7 +14,7 @@ export type BackupManifest = {
   schemaVersion?: string;
   services?: Record<string, string>;
   postgres: string;
-  files: { database: string; storage: string; config: string };
+  files: { database: string; files?: string; storage?: string; config: string };
 };
 
 export const AUTOMATIC_BACKUPS_KEPT = 5;
@@ -22,7 +22,7 @@ export const AUTOMATIC_BACKUPS_KEPT = 5;
 const folderName = (reason: string) =>
   `${new Date().toISOString().replace(/\.\d+Z$/, "Z").replaceAll(":", "-")}-${reason.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "backup"}`;
 
-export async function writeBackup(options: { backups: string; storage: string; config: Config; configFile: string; cluster: Cluster; reason: string; automatic: boolean; postgresVersion: string }) {
+export async function writeBackup(options: { backups: string; files: string; storage: string; config: Config; configFile: string; cluster: Cluster; reason: string; automatic: boolean; postgresVersion: string }) {
   const { backups, cluster, reason } = options;
   await fs.mkdir(backups, { recursive: true });
   let folder = path.join(backups, folderName(reason));
@@ -32,14 +32,14 @@ export async function writeBackup(options: { backups: string; storage: string; c
   try {
     await mustRun(pgProgram(cluster, "pg_dump"), ["-h", "127.0.0.1", "-p", String(cluster.port), "-U", "supabase_admin", "-d", "postgres",
       "-Fc", "-f", path.join(partial, "database.dump")], { env: { ...process.env, PGPASSWORD: cluster.password }, timeoutMs: 30 * 60_000 });
-    if (existsSync(options.storage)) await fs.cp(options.storage, path.join(partial, "storage"), { recursive: true });
-    else await fs.mkdir(path.join(partial, "storage"));
+    const kept = (["files", "storage"] as const).filter(name => existsSync(options[name]));
+    for (const name of kept) await fs.cp(options[name], path.join(partial, name), { recursive: true });
     await fs.copyFile(options.configFile, path.join(partial, "config.json"));
     await fs.chmod(path.join(partial, "config.json"), 0o600);
     const manifest: BackupManifest = {
       format: 1, createdAt: new Date().toISOString(), reason, automatic: options.automatic,
       appVersion: options.config.appVersion, schemaVersion: options.config.schemaVersion, services: options.config.services,
-      postgres: options.postgresVersion, files: { database: "database.dump", storage: "storage", config: "config.json" },
+      postgres: options.postgresVersion, files: { database: "database.dump", ...Object.fromEntries(kept.map(name => [name, name])), config: "config.json" },
     };
     await fs.writeFile(path.join(partial, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
     await fs.rename(partial, folder);

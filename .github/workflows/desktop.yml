@@ -65,8 +65,7 @@ jobs:
         with:
           path: |
             desktop/.build/backend/${{ matrix.id }}
-            desktop/.build/storage-api
-          key: backend-${{ matrix.id }}-node22-${{ hashFiles('scripts/desktop/fetch-backend.mjs', 'scripts/desktop/backend-fs-xattr-shim/**') }}
+          key: backend-${{ matrix.id }}-node22-${{ hashFiles('scripts/desktop/fetch-backend.mjs') }}
       - if: steps.backend.outputs.cache-hit != 'true'
         run: node scripts/desktop/fetch-backend.mjs --platform ${{ matrix.id }}
 
@@ -112,7 +111,6 @@ jobs:
           path: node_modules
           key: modules-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package-lock.json', '.npmrc') }}
 
-      # No setup-go: fetch-backend.mjs downloads its own pinned Go toolchain into desktop/.cache.
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
 
@@ -121,11 +119,10 @@ jobs:
         with:
           path: |
             desktop/.build/backend/${{ matrix.id }}
-            desktop/.build/storage-api
-          key: backend-${{ matrix.id }}-node22-${{ hashFiles('scripts/desktop/fetch-backend.mjs', 'scripts/desktop/backend-fs-xattr-shim/**') }}
+          key: backend-${{ matrix.id }}-node22-${{ hashFiles('scripts/desktop/fetch-backend.mjs') }}
 
       - name: Fetch the native backend
-        run: node scripts/desktop/fetch-backend.mjs --platform ${{ matrix.id }} ${{ steps.backend.outputs.cache-hit == 'true' && '--skip postgres,postgrest,gotrue,mkcert,storage,vcruntime' || '' }}
+        run: node scripts/desktop/fetch-backend.mjs --platform ${{ matrix.id }} ${{ steps.backend.outputs.cache-hit == 'true' && '--skip postgres,mkcert,vcruntime' || '' }}
 
       - uses: actions/cache@v4
         with:

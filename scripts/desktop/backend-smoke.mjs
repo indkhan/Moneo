@@ -16,7 +16,7 @@ const backend = await loadBackend(work);
 async function resources(name, migrations) {
   const dir = path.join(work, name);
   await fs.mkdir(path.join(dir, "migrations"), { recursive: true });
-  for (const part of ["backend", "storage-api", "bootstrap"]) await fs.symlink(path.join(built, part), path.join(dir, part), "junction");
+  for (const part of ["backend", "bootstrap"]) await fs.symlink(path.join(built, part), path.join(dir, part), "junction");
   for (const file of migrations) await fs.copyFile(path.join(built, "migrations", file), path.join(dir, "migrations", file));
   return dir;
 }
@@ -28,28 +28,17 @@ const home = path.join(work, "home");
 const progress = step => { if (step.state !== "running") console.log(`  [${step.state}] ${step.label}${step.detail ? `: ${step.detail}` : ""}`); };
 const pass = message => console.log(`PASS ${message}`);
 
-async function json(response) {
-  const text = await response.text();
-  try { return JSON.parse(text); } catch { return text; }
+async function sql(running, work) {
+  const db = postgres(running.env.DATABASE_URL, { max: 1, onnotice: () => {} });
+  try { return await work(db); } finally { await db.end(); }
 }
+const visibleWorkspaces = (db, userId) => db.begin(async tx => {
+  await tx`select set_config('request.jwt.claims', ${JSON.stringify({ sub: userId, role: "authenticated" })}, true)`;
+  await tx`set local role authenticated`;
+  return (await tx`select id from public.workspaces`).map(row => row.id);
+});
+const ownerOf = async (running, db) => (await db`select id from auth.users where email = ${running.env.MONEO_OWNER_EMAIL}`)[0].id;
 
-async function signIn(env) {
-  const response = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-    method: "POST", headers: { apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, "content-type": "application/json" },
-    body: JSON.stringify({ email: env.MONEO_OWNER_EMAIL, password: env.MONEO_OWNER_PASSWORD }),
-  });
-  const body = await json(response);
-  assert.equal(response.status, 200, `owner sign-in: ${JSON.stringify(body)}`);
-  return body;
-}
-
-const rest = (env, table, token) => fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${table}`, {
-  headers: { apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${token ?? env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}` },
-}).then(json);
-
-function servicePids(home) {
-  return fs.readFile(path.join(home, "run", "services.json"), "utf8").then(JSON.parse).catch(() => []);
-}
 async function postmasterPid(home) {
   const text = await fs.readFile(path.join(home, "postgres", "postmaster.pid"), "utf8").catch(() => "");
   return Number(text.split("\n")[0]) || undefined;
@@ -65,7 +54,6 @@ const until = async (what, check, ms) => {
 const bundleDir = realpathSync.native(path.join(built, "backend"));
 const platformKey = { "win32-x64": "win-x64", "darwin-arm64": "mac-arm64", "darwin-x64": "mac-x64", "linux-x64": "linux-x64" }[`${process.platform}-${process.arch}`];
 const exeSuffix = process.platform === "win32" ? ".exe" : "";
-const decoys = [];
 const output = (file, args) => new Promise((resolve, reject) => {
   const child = spawn(file, args, { stdio: ["ignore", "pipe", "inherit"], windowsHide: true });
   let text = "";
@@ -75,7 +63,7 @@ const output = (file, args) => new Promise((resolve, reject) => {
 });
 
 const real = file => { try { return realpathSync.native(file); } catch { return file; } };
-const inBundle = exe => /^(postgres|postgrest|auth)(\.exe)?$/i.test(path.basename(exe))
+const inBundle = exe => /^postgres(\.exe)?$/i.test(path.basename(exe))
   && real(exe).toLowerCase().startsWith(bundleDir.toLowerCase() + path.sep);
 async function bundleProcesses() {
   if (process.platform === "win32") {
@@ -98,94 +86,66 @@ async function msvcModules(pid) {
 }
 
 async function stopAndCheck(running, home) {
-  const pids = [...(await servicePids(home)).map(entry => entry.pid), await postmasterPid(home)].filter(Boolean);
-  const { NEXT_PUBLIC_SUPABASE_URL: api, SUPABASE_DB_URL: db } = running.env;
+  const pid = await postmasterPid(home);
   await running.stop();
-  const left = pids.filter(alive);
-  assert.deepEqual(left, [], `processes still running after stop: ${left.join(", ")}`);
-  await assert.rejects(fetch(api, { signal: AbortSignal.timeout(2000) }), "gateway port still answers after stop");
-  const sql = postgres(db, { max: 1, connect_timeout: 3, onnotice: () => {} });
-  await assert.rejects(sql`select 1`, "database still accepts connections after stop");
-  await sql.end({ timeout: 1 }).catch(() => {});
-  pass(`stop ended ${pids.length} processes (${pids.join(", ")}) and closed the ports`);
+  assert.ok(!alive(pid), "postgres is still running after stop");
+  await assert.rejects(sql(running, db => db`select 1`), "database still accepts connections after stop");
+  pass(`stop ended postgres (${pid}) and closed its port`);
 }
 
 let running;
 try {
   console.log("\n== First start (older bundle)");
   let started = Date.now();
-  running = await backend.startBackend({ resources: older, home }, progress);
-  await running.storageReady;
-  console.log(`  ready in ${((Date.now() - started) / 1000).toFixed(1)} s at ${running.env.NEXT_PUBLIC_SUPABASE_URL}`);
+  running = await backend.startBackend({ resources: older, home }, { onStep: progress });
+  console.log(`  ready in ${((Date.now() - started) / 1000).toFixed(1)} s`);
   const config = JSON.parse(await fs.readFile(path.join(home, "config.json"), "utf8"));
-  assert.ok(config.bootstrapped && config.secrets.JWT_SECRET && config.secrets.SUPABASE_SERVICE_ROLE_KEY);
+  assert.ok(config.bootstrapped && config.secrets.POSTGRES_PASSWORD);
   if (process.platform !== "win32") assert.equal((await fs.stat(path.join(home, "config.json"))).mode & 0o777, 0o600);
   await stopAndCheck(running, home);
   running = undefined;
+  await fs.rm(path.join(home, "files"), { recursive: true });
+  await fs.mkdir(path.join(home, "storage", "stub", "stub", "imports", "old", "statement.csv"), { recursive: true });
+  await fs.writeFile(path.join(home, "storage", "stub", "stub", "imports", "old", "statement.csv", "version"), "kept");
 
   console.log("\n== Force-quit (child runner killed hard)");
   const runner = spawn(process.execPath, [path.join(root, "scripts", "desktop", "backend-run.mjs"), "--home", home, "--resources", older],
     { stdio: ["ignore", "ignore", "inherit"], windowsHide: true });
   const runnerExit = new Promise(resolve => runner.once("exit", resolve));
   await until("the child backend", () => existsSync(path.join(home, "run", "env.json")), 180_000);
-  const left = Object.fromEntries((await servicePids(home)).map(entry => [entry.service, entry.pid]));
   const oldPostmaster = await postmasterPid(home);
   runner.kill("SIGKILL");
   await runnerExit;
   assert.ok(alive(oldPostmaster), "postgres should outlive a force-quit");
-  if (process.platform !== "win32") assert.ok(alive(left.auth) && alive(left.rest), "GoTrue and PostgREST should outlive a force-quit here");
-  await until("Storage to exit after its parent died", () => !alive(left.storage), 10_000);
-  pass(`force-quit left postgres ${oldPostmaster} running (GoTrue ${alive(left.auth) ? "running" : "ended"}, PostgREST ${alive(left.rest) ? "running" : "ended"}); Storage exited by itself`);
-
-  const decoyRest = spawn(path.join(older, "backend", platformKey, "postgrest", `postgrest${exeSuffix}`), [], {
-    detached: true, stdio: "ignore", windowsHide: true,
-    env: { ...process.env, PATH: `${path.join(older, "backend", platformKey, "postgres", "bin")}${path.delimiter}${process.env.PATH}`,
-      PGRST_DB_URI: "postgresql://nobody@127.0.0.1:1/nothing", PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: "0" },
-  });
-  const sleeper = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore", windowsHide: true });
-  decoys.push(decoyRest.pid, sleeper.pid);
-  await until("the decoy PostgREST", () => alive(decoyRest.pid), 5000);
-  await fs.writeFile(path.join(home, "run", "services.json"), JSON.stringify([...await servicePids(home),
-    { service: "rest", pid: decoyRest.pid, exe: path.join(older, "backend", platformKey, "postgrest", `postgrest${exeSuffix}`) },
-    { service: "auth", pid: sleeper.pid, exe: path.join(older, "backend", platformKey, "gotrue", `auth${exeSuffix}`) }]));
+  pass(`force-quit left postgres ${oldPostmaster} running`);
 
   console.log("\n== Upgrade start after the force-quit (current bundle)");
   started = Date.now();
-  running = await backend.startBackend({ resources: current, home }, progress);
-  await running.storageReady;
+  running = await backend.startBackend({ resources: current, home }, { onStep: progress });
   console.log(`  ready in ${((Date.now() - started) / 1000).toFixed(1)} s`);
-  const { env } = running;
-  const gone = [oldPostmaster, ...Object.values(left), decoyRest.pid].filter(alive);
-  assert.deepEqual(gone, [], `leftovers still running: ${gone.join(", ")}`);
-  assert.ok(alive(sleeper.pid), "a recorded PID that is not the recorded program must be left alone");
-  process.kill(sleeper.pid);
-  pass(`recovery ended the old postmaster and the planted bundled PostgREST (${decoyRest.pid}), and left the unrelated process (${sleeper.pid}) alone`);
+  assert.ok(!alive(oldPostmaster), "the old postmaster is still running");
   const newPostmaster = await postmasterPid(home);
   const processes = await bundleProcesses();
   assert.deepEqual(processes.filter(p => p.ppid === runner.pid), [], "nothing started by the killed runner may survive");
   const dataDir = path.join(home, "postgres").replaceAll("\\", "/").toLowerCase();
   const postmasters = processes.filter(p => /postgres(\.exe)?$/i.test(p.exe) && p.args.replaceAll("\\", "/").toLowerCase().includes(dataDir));
   assert.deepEqual(postmasters.map(p => p.pid), [newPostmaster], `one postmaster for this data folder: ${JSON.stringify(postmasters)}`);
-  const suffix = process.platform === "win32" ? ".exe" : "";
-  const mine = processes.filter(p => p.ppid === process.pid).map(p => path.basename(p.exe).toLowerCase()).sort();
-  assert.deepEqual(mine, [`auth${suffix}`, `postgrest${suffix}`], `one GoTrue and one PostgREST: ${mine.join(", ")}`);
-  pass(`after the force-quit: leftovers ended; one postmaster (${newPostmaster}) for this data folder, one GoTrue, one PostgREST`);
+  pass(`after the force-quit: the old postgres ended and one (${newPostmaster}) serves this data folder`);
+  assert.equal(await fs.readFile(path.join(home, "files", "imports", "old", "statement.csv"), "utf8"), "kept");
+  assert.ok(!existsSync(path.join(home, "storage")));
+  pass("files stored by an older Moneo moved to the new folder");
 
   if (process.platform === "win32") {
-    const restPid = (await servicePids(home)).find(entry => entry.service === "rest").pid;
-    for (const [name, pid] of [["postgres", newPostmaster], ["postgrest", restPid]]) {
-      const modules = await msvcModules(pid);
-      assert.ok(modules.some(m => m.ModuleName.toLowerCase() === "vcruntime140.dll"), `${name} did not load vcruntime140.dll`);
-      for (const m of modules) assert.ok(realpathSync.native(m.FileName).toLowerCase().startsWith(bundleDir.toLowerCase()), `${name} loaded ${m.FileName}, not the app-local copy`);
-      pass(`${name} (pid ${pid}) loaded the app-local MSVC runtime: ${modules.map(m => path.relative(bundleDir, realpathSync.native(m.FileName))).join(", ")}`);
-    }
+    const modules = await msvcModules(newPostmaster);
+    assert.ok(modules.some(m => m.ModuleName.toLowerCase() === "vcruntime140.dll"), "postgres did not load vcruntime140.dll");
+    for (const m of modules) assert.ok(realpathSync.native(m.FileName).toLowerCase().startsWith(bundleDir.toLowerCase()), `postgres loaded ${m.FileName}, not the app-local copy`);
+    pass(`postgres loaded the app-local MSVC runtime: ${modules.map(m => path.relative(bundleDir, realpathSync.native(m.FileName))).join(", ")}`);
   }
   const backups = readdirSync(path.join(home, "backups"));
   assert.equal(backups.filter(name => name.endsWith("pre-upgrade")).length, 1, `pre-upgrade backup: ${backups.join(", ")}`);
   pass(`pending migration triggered backup ${backups[0]}`);
 
-  const db = postgres(env.SUPABASE_DB_URL, { max: 1, onnotice: () => {} });
-  try {
+  const [owner, workspace] = await sql(running, async db => {
     const [{ count }] = await db`select count(*)::int as count from supabase_migrations.schema_migrations`;
     assert.equal(count, all.length);
     pass(`${count} of ${all.length} migrations applied`);
@@ -201,31 +161,13 @@ try {
     const [trgm] = await db`select extensions.similarity('Müllerstraße', 'Muellerstrasse') as similarity, extensions.show_trgm('Straße') as trigrams, 'Café Zürich' operator(extensions.%) 'Cafe Zurich' as fuzzy`;
     assert.ok(trgm.similarity > 0 && trgm.similarity < 1);
     pass(`pgcrypto (sha256 ${crypto.digest.slice(0, 12)}…, bcrypt) and pg_trgm (similarity ${trgm.similarity.toFixed(3)}, trigrams of 'Straße' ${JSON.stringify(trgm.trigrams)}, % ${trgm.fuzzy})`);
-  } finally { await db.end(); }
-
-  const session = await signIn(env);
-  const owned = await rest(env, "workspaces?select=id,owner_id", session.access_token);
-  assert.ok(Array.isArray(owned) && owned.length === 1 && owned[0].owner_id === session.user.id, `owner workspaces: ${JSON.stringify(owned)}`);
-  const anonymous = await rest(env, "workspaces?select=id");
-  assert.deepEqual(anonymous, [], `anon must see no workspaces: ${JSON.stringify(anonymous)}`);
-  pass(`PostgREST: owner sees its workspace ${owned[0].id}, anon sees none (RLS)`);
-
-  const workspace = owned[0].id;
-  const object = `${workspace}/smoke/statement.csv`;
-  const content = `date,amount\n2026-11-10,-1234\n${"x".repeat(200_000)}\n`;
-  const storage = `${env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1`;
-  const auth = { apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${session.access_token}` };
-  let response = await fetch(`${storage}/object/imports/${object}`, { method: "POST", headers: { ...auth, "content-type": "text/csv" }, body: content });
-  const uploaded = await json(response);
-  assert.equal(response.status, 200, `upload: ${JSON.stringify(uploaded)}`);
-  response = await fetch(`${storage}/object/imports/${object}`, { headers: auth });
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "text/csv");
-  assert.equal(await response.text(), content);
-  response = await fetch(`${storage}/object/imports/${object}`, { headers: { apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}` } });
-  assert.ok(response.status >= 400, `anon download must fail, got ${response.status}`);
-  await response.body?.cancel();
-  pass(`Storage: ${content.length} bytes uploaded and downloaded as the owner with content-type text/csv; anon refused (${response.status})`);
+    const owner = await ownerOf(running, db);
+    const [workspace, ...others] = await visibleWorkspaces(db, owner);
+    assert.ok(workspace && !others.length, "the owner has exactly one workspace");
+    assert.deepEqual(await visibleWorkspaces(db, "00000000-0000-4000-8000-000000000000"), []);
+    pass(`the owner sees workspace ${workspace}, a stranger sees none (row-level security)`);
+    return [owner, workspace];
+  });
 
   const folder = await backend.backup({ resources: current, home }, "smoke");
   const manifest = JSON.parse(await fs.readFile(path.join(folder, "manifest.json"), "utf8"));
@@ -237,32 +179,25 @@ try {
   console.log("\n== Restore into a fresh home");
   const restored = path.join(work, "home-restored");
   await backend.restore({ resources: current, home: restored }, folder);
-  running = await backend.startBackend({ resources: current, home: restored }, progress);
-  await running.storageReady;
-  const again = await signIn(running.env);
-  assert.equal(again.user.id, session.user.id);
-  const workspaces = await rest(running.env, "workspaces?select=id", again.access_token);
-  assert.deepEqual(workspaces.map(row => row.id), [workspace]);
-  response = await fetch(`${running.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/imports/${object}`, { headers: { apikey: running.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${again.access_token}` } });
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "text/csv");
-  assert.equal(await response.text(), content);
+  running = await backend.startBackend({ resources: current, home: restored }, { onStep: progress });
+  await sql(running, async db => {
+    assert.equal(await ownerOf(running, db), owner);
+    assert.deepEqual(await visibleWorkspaces(db, owner), [workspace]);
+  });
+  assert.equal(await fs.readFile(path.join(restored, "files", "imports", "old", "statement.csv"), "utf8"), "kept");
   assert.equal(readdirSync(path.join(restored, "backups")).length, 0, "an upgrade-free restore needs no automatic backup");
-  pass("restored home: same owner, same workspace, same file and content type");
+  pass("restored home: same owner, same workspace, same file");
 
-  const db2 = postgres(running.env.SUPABASE_DB_URL, { max: 1, onnotice: () => {} });
-  await db2`insert into supabase_migrations.schema_migrations (version, name) values ('299901010001', 'from_the_future')`;
-  await db2.end();
+  await sql(running, db => db`insert into supabase_migrations.schema_migrations (version, name) values ('299901010001', 'from_the_future')`);
   await stopAndCheck(running, restored);
   running = undefined;
-  await assert.rejects(backend.startBackend({ resources: current, home: restored }, () => {}), /newer Moneo/);
+  await assert.rejects(backend.startBackend({ resources: current, home: restored }), /newer Moneo/);
   assert.equal(await postmasterPid(restored), undefined, "postgres must be stopped after a refused start");
   pass("a database with a newer migration is refused and postgres is stopped again");
 
   console.log("\nAll backend smoke checks passed.");
 } finally {
   if (running) await running.stop().catch(error => console.error(`stop: ${error.message}`));
-  for (const pid of decoys) if (alive(pid)) process.kill(pid);
   for (const dir of [home, path.join(work, "home-restored")]) {
     if (await postmasterPid(dir) && alive(await postmasterPid(dir)))
       await output(path.join(built, "backend", platformKey, "postgres", "bin", `pg_ctl${exeSuffix}`), ["stop", "-D", path.join(dir, "postgres"), "-m", "fast", "-w"]);

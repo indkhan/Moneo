@@ -4,14 +4,14 @@ Moneo is an open-source personal-finance app you run on your own computer. One o
 
 Moneo ships two ways from this one codebase: the desktop app (`desktop/`, Electron, what most owners install) and the source installation (`npm run setup` + Docker). Every change must work in both.
 
-Stack: Next.js 16 + React 19 + TypeScript. The backend is Postgres plus the open-source Supabase Auth, PostgREST and Storage services: in Docker for the source installation (`docker-compose.yml`), as bundled native processes in the desktop app (`desktop/src/backend/`). Drizzle schema, Workflow (local world) for durable jobs, Vitest and Playwright, and the Vercel AI SDK, paid by the owner's ChatGPT plan or an API key.
+Stack: Next.js 16 + React 19 + TypeScript. The backend is Postgres and a folder of files, nothing else: Postgres in Docker for the source installation (`docker-compose.yml`), as a bundled native process in the desktop app (`desktop/src/backend/`). The app talks to it in-process: `lib/db/engine.ts` answers the supabase-js query API with SQL as the right database role, so row-level security applies to every query. Drizzle schema, Workflow (local world) for durable jobs, Vitest and Playwright, and the Vercel AI SDK, paid by the owner's ChatGPT plan or an API key.
 
 These are defaults. The developer's instructions override them; if a rule conflicts with the task, say so and ask.
 
 ## Non-negotiables
 
 - **Local-first.** Everything listens on `127.0.0.1`; optional phone access is Tailscale forwarding to it (`lib/phone-access.ts`). Data leaves the machine only for services the owner set up (AI provider, Enable Banking, Scalable). New features must work fully offline from the cloud except those calls.
-- **One owner, no accounts.** The proxy signs the owner in automatically; there is no sign-up or sign-in screen. Private access from the owner's own Tailscale devices needs no login; anything public must add one first.
+- **One owner, no accounts.** Whoever reaches Moneo on this computer or the owner's Tailscale devices is the owner (`lib/session.ts`); `proxy.ts` refuses every other address and cross-site writes. There is no sign-up or sign-in screen. Private access from the owner's own Tailscale devices needs no login; anything public must add one first.
 - **Financial truth comes from code and data, never from AI guesses.** Money is integer minor units (`bigint`) with an explicit currency. The AI explains and proposes; every write it suggests is a card the owner accepts, except the writes below.
 - **Three AI writes skip cards.** The organizer applies high- and medium-confidence category and merchant labels itself, marked as AI (`organized_by = 'ai'`), listed with every other AI decision and undoable; they never become owner rules or owner corrections. The chat tool `transactions_setCategory` sets the category the owner named for the exact transaction they named, audited and undoable. The chat tool `shared_split` splits a booked transaction with people only when that transaction was pinned in the owner's authenticated request context and every person and amount resolves exactly, audited and undoable from the transaction; in a voice call it prepares a draft and `shared_split_confirm` applies it only on explicit confirmation of the exact names, amounts, version and draft read back. Every other write by Moneo's own AI is a card. Chat and voice never allocate a payback: it stays pending in Needs attention until the owner confirms it there.
 - **Asking to change the app's look applies at once.** Theme, sidebar, page sections and the owner's own pages (`lib/customize/`) change without a card, are kept as versions and can be undone. They never touch financial data, and sections that carry a safety question can move but not hide.
@@ -70,7 +70,7 @@ Use npm (`package-lock.json` is authoritative).
 
 Everything that needs a database or a running app is tested against `moneo-qa`, never the owner's setup:
 
-- **Backend:** Docker project `moneo-qa` (ports 54521/54522), secrets in the git-ignored `.env.qa` (one shared copy in `~/.moneo/qa.env`, so every worktree uses the same stack). Create, upgrade or copy it into a new worktree with `npm run setup -- --qa`; then `npm run qa:auth` creates the QA user and saves `e2e/.auth.json`.
+- **Backend:** Docker project `moneo-qa` (port 54522), secrets in the git-ignored `.env.qa` (one shared copy in `~/.moneo/qa.env`, so every worktree uses the same stack). Create, upgrade or copy it into a new worktree with `npm run setup -- --qa`; then `npm run qa:auth` creates the QA user and saves `e2e/.auth.json`.
 - **App:** `npm run qa:server` runs this checkout on http://localhost:3100 against `.env.qa`, building into `.next-qa` (`QA_PORT=<port>` for another port), with bank access off and a placeholder AI key that every provider rejects, so nothing costs money. `npm run test:e2e` starts it on its own and refuses to run against any server that would sign tests in as the owner.
 - **Screenshots:** `npm run qa:shots -- <label> home money/transactions` saves each page in light, dark and mobile to `.qa/shots/<label>/` and fails on a console error or a failed request (skill `verify-ui`).
 - **Reset:** `npm run qa:reset` empties the QA workspace. Each spec should still set up the state it needs rather than rely on what earlier runs left behind.
@@ -79,7 +79,7 @@ Everything that needs a database or a running app is tested against `moneo-qa`, 
 
 ## Desktop app
 
-The Electron app (`desktop/README.md`, `desktop/src/backend/README.md`) runs the same Next.js server as a standalone build next to its own Postgres, GoTrue, PostgREST and Storage processes. There is no Docker, Node.js, terminal or `.env` on the owner's machine, so:
+The Electron app (`desktop/README.md`, `desktop/src/backend/README.md`) runs the same Next.js server as a standalone build next to its own Postgres. There is no Docker, Node.js, terminal or `.env` on the owner's machine, so:
 
 - **Settings the owner needs go in the app**, not in `.env`. `desktop:build` unsets every `NEXT_PUBLIC_*` and fails if a local address is baked in; desktop-only behaviour reads `MONEO_DESKTOP_*` at runtime.
 - **Migrations run on the owner's existing database** at the next start, after an automatic `pre-upgrade` backup (`desktop/src/backend/migrations.ts`). They must work without the extensions the bundle lacks: supautils, pg_graphql, pg_net, pg_cron, pgsodium/vault, pg_stat_statements, realtime, and uuid-ossp on Windows.
@@ -99,6 +99,7 @@ The Desktop workflow builds and smoke-tests every platform on pull requests that
 - `lib/finance/` — deterministic financial logic
 - `lib/ai/` — models, chat tools, ChatGPT sign-in (`chatgpt.ts`), voice
 - `lib/mcp/` — the MCP server for the owner's own agents: one module per area in `areas/`, sign-in and tokens, access levels, activity and undo; served at `/api/mcp`
+- `lib/db/` — the in-process database and file layer behind every client
 - `lib/bank/`, `lib/scalable/` — Enable Banking and Scalable Capital
 - `lib/schema.ts` + `supabase/migrations/` — database schema
 - `workflows/` — durable background jobs; `lib/scheduler.ts` runs the daily ones
@@ -125,8 +126,8 @@ When a correction could recur, enforce it (skill `review-to-rule`) and add a row
 | Client code never calls `setTimeout` or `setInterval`; repeat with `usePolling`/`useNow` (`lib/use-polling.ts`, `lib/use-now.ts`), delay with `useTimeout`/`useDelay` (`lib/use-timeout.ts`) | `no-restricted-syntax` (lint, `app/` and `components/`) |
 | Tests never wait on a real timer, skip from inside a test, read migration text, or touch port 3000 | `no-restricted-syntax` (lint) |
 | AI read tools get a `ReadonlyDb` (`FinanceContext`, `ReadonlyWorkspace`): `select` only, and `rpc` only for names in its read-only list; writes go through card application (`lib/ai/agent-apply.ts`) or the organizer | `ReadonlyDb` in `lib/database.ts` (typecheck); `lib/database.test.ts` |
-| One way to make a database client: `serviceDb()` for the service role, `createClient()` in `lib/supabase-server.ts` for the owner's browser session, `ownerDb()` for a verified MCP connection | `no-restricted-imports` (lint) |
-| Secret-bearing server modules (`lib/supabase-server.ts`, `lib/service-db.ts`, `lib/service-keys.ts`, `lib/bank/server.ts`, `lib/scalable/server.ts`) can't reach a client bundle | `import "server-only"` (Next build fails on a client import; Vitest aliases it to an empty module) |
+| One way to make a database client: `serviceDb()` for background work, `ownerDb()` for the owner (their pages and a verified MCP connection); both run on `lib/db/client.ts` | `no-restricted-imports` (lint) |
+| Secret-bearing server modules (`lib/service-db.ts`, `lib/service-keys.ts`, `lib/bank/server.ts`, `lib/scalable/server.ts`) can't reach a client bundle | `import "server-only"` (Next build fails on a client import; Vitest aliases it to an empty module) |
 | `/api/mcp` answers only at Moneo's own address, with a token stored as a hash, and never on the owner's browser session (`proxy.ts` skips it) | `app/api/mcp/access.test.ts`, `app/api/mcp/route.live.test.ts` (`npm run test:db`) |
 | An MCP tool lists only for the access level and data scopes that allow it; a trade tool is always a `cardTool`; no tool confirms a payback or changes data sharing, models or keys; a description names only tools that exist | `mayUse` in `lib/mcp/registry.ts`, `app/api/mcp/access.test.ts` |
 | Every scheduled route checks the cron secret, through `cronRoute()` | `lib/cron.test.ts` walks every route; `no-restricted-properties` (lint) |
@@ -137,7 +138,7 @@ When a correction could recur, enforce it (skill `review-to-rule`) and add a row
 | `SafeForm` is spaced with `gap`, never `space-x`/`space-y`: its `display: contents` fieldset swallows them | `moneo/safe-form-gap` (lint) |
 | A stored preference this version cannot read never blocks sign-in | `lib/settings.test.ts` |
 | The assistant's system prompt does not grow by special cases | budget in `lib/ai/provider.test.ts` |
-| `lib/database.types.ts` is generated from the migrations; the typed clients (`serviceDb()`, `createClient()`, `Db`) check every query against it | `npm run db:types` and the CI job `database`, which fails when the file differs from a fresh generation |
+| `lib/database.types.ts` is generated from the migrations; the typed clients (`serviceDb()`, `ownerDb()`, `Db`) check every query against it | `npm run db:types` and the CI job `database`, which fails when the file differs from a fresh generation |
 | `lib/schema.ts` matches the migrated database; app and database agree on currency minor units; SQL conflicts are never raised as `40001` | `lib/schema.live.test.ts` (`npm run test:db`, CI job `database`) |
 | No secrets, statements or personal data in the repo | `npm run check:privacy` (runs before test and lint) |
 | `FEATURES.md` matches the registered pages, chat tools, widgets, palette, cron routes and workflows; a cron route `lib/scheduler.ts` never runs fails | `npm run check:features` (runs before lint, so CI); fix with `npm run feature-map` |
@@ -152,14 +153,13 @@ Each outside service sends the browser back to a different address. Keep these i
 - **Sign in with ChatGPT** (`lib/ai/chatgpt.ts`): OpenAI only accepts the loopback `http://127.0.0.1:<PORT>/api/ai/chatgpt/callback`, so sign-in happens on the computer running Moneo. Tokens are stored there, so chat works from any device afterwards.
 - **Enable Banking** (`lib/bank/return-listener.ts`): production apps need an `https://` redirect registered in the Enable Banking app. Moneo uses `https://localhost:3443/api/bank/callback` (a local listener with a cert from `npm run setup`), which forwards to `NEXT_PUBLIC_APP_URL`.
 - **Scalable Capital** (`lib/scalable/server.ts`): dynamic client registration with `NEXT_PUBLIC_APP_URL/api/scalable/callback`. `localhost` registers freely; other hosts need Scalable's allowlist (it rejects `*.ts.net`).
-- **Supabase** (`NEXT_PUBLIC_SUPABASE_URL`, `127.0.0.1:54321`): only the server may call it; never send the browser there, or it breaks on other devices.
 - **Desktop app**: the same callbacks on the app's own port (47300 by default) instead of 3000.
 - **Phone and tablet** (`*.ts.net` through Tailscale Serve): the laptop's addresses above never change. The three logins refuse to start from a remote device (`lib/remote-device.ts`) and say to use the computer; everything else, including sync, works from there.
 - **Voice** (dictation and calls) runs only on the owner's OpenAI API key. Without one the microphone is hidden and Call asks for the key (`lib/ai/voice-access.ts`). It needs a secure context (https or localhost) for the microphone.
 
 ## Database changes
 
-Add a new ordered migration in `supabase/migrations/`, keep `lib/schema.ts` aligned and run `npm run db:types`. Never rewrite an applied migration. `npm run setup` applies pending ones and records them in `supabase_migrations.schema_migrations`. For other Supabase CLI commands use `npx supabase ... --db-url "$SUPABASE_DB_URL"` (from `.env`).
+Add a new ordered migration in `supabase/migrations/`, keep `lib/schema.ts` aligned and run `npm run db:types`. Never rewrite an applied migration. `npm run setup` applies pending ones and records them in `supabase_migrations.schema_migrations`. For other Supabase CLI commands use `npx supabase ... --db-url "$DATABASE_URL"` (from `.env`).
 
 ## Tests
 

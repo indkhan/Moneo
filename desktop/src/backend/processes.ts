@@ -1,26 +1,8 @@
-import { spawn, fork as nodeFork, type ChildProcess } from "node:child_process";
-import { createWriteStream, existsSync, realpathSync, type WriteStream } from "node:fs";
+import { spawn } from "node:child_process";
+import { createWriteStream, realpathSync, type WriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
-
-export interface ForkedProcess {
-  readonly pid?: number;
-  readonly stdout: NodeJS.ReadableStream | null;
-  readonly stderr: NodeJS.ReadableStream | null;
-  kill(): boolean;
-  once(event: "exit", listener: (code: number | null) => void): unknown;
-}
-export type ForkFn = (modulePath: string, args: string[], options: { env: Record<string, string>; cwd: string; serviceName: string }) => ForkedProcess;
-
-export const defaultFork: ForkFn = (modulePath, args, options) => {
-  if (process.versions.electron) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { utilityProcess } = require("electron") as typeof import("electron");
-    return utilityProcess.fork(modulePath, args, { env: options.env, cwd: options.cwd, stdio: "pipe", serviceName: options.serviceName }) as unknown as ForkedProcess;
-  }
-  return nodeFork(modulePath, args, { env: options.env, cwd: options.cwd, stdio: ["ignore", "pipe", "pipe", "ipc"], windowsHide: true }) as ForkedProcess;
-};
 
 export const exe = process.platform === "win32" ? ".exe" : "";
 
@@ -37,11 +19,6 @@ export async function openLog(logs: string, name: string): Promise<WriteStream> 
   const stat = await fs.stat(file).catch(() => undefined);
   if (stat && stat.size > 10 * 1024 * 1024) await fs.rename(file, `${file}.1`);
   return createWriteStream(file, { flags: "a" });
-}
-
-export function pipeTo(log: WriteStream, child: { stdout: NodeJS.ReadableStream | null; stderr: NodeJS.ReadableStream | null }) {
-  child.stdout?.pipe(log, { end: false });
-  child.stderr?.pipe(log, { end: false });
 }
 
 export function runProgram(file: string, args: string[], options: { env?: NodeJS.ProcessEnv; cwd?: string; timeoutMs?: number; log?: WriteStream; waitForClose?: boolean } = {}) {
@@ -61,10 +38,6 @@ export async function mustRun(file: string, args: string[], options: Parameters<
   const result = await runProgram(file, args, options);
   if (result.code !== 0) throw new Error(`${path.basename(file)} ${args[0] ?? ""} failed (exit ${result.code}):\n${result.output.trim()}`);
   return result.output;
-}
-
-export function spawnService(file: string, args: string[], env: NodeJS.ProcessEnv, cwd: string): ChildProcess {
-  return spawn(file, args, { env, cwd, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 }
 
 export function portIsFree(port: number) {
@@ -108,33 +81,6 @@ export function holdPort(preferred: number) {
 
 export async function preferredPort(port: number) {
   return (await portIsFree(port)) ? port : freePort();
-}
-
-export async function waitFor(what: string, check: () => Promise<boolean>, timeoutMs: number, exited?: () => string | undefined) {
-  const deadline = Date.now() + timeoutMs;
-  let last: unknown;
-  for (;;) {
-    const gone = exited?.();
-    if (gone) throw new Error(`${what} stopped while starting: ${gone}`);
-    try { if (await check()) return; } catch (error) { last = error; }
-    if (Date.now() > deadline) throw new Error(`${what} did not become ready within ${timeoutMs / 1000} s${last ? ` (${(last as Error).message})` : ""}`);
-    await new Promise(resolve => setTimeout(resolve, 50));
-  }
-}
-
-export async function startWithOneRetry(start: () => Promise<void>, onRetry: (error: Error) => Promise<void>) {
-  try {
-    await start();
-  } catch (error) {
-    await onRetry(error as Error);
-    await start();
-  }
-}
-
-export async function httpOk(url: string) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(2000) });
-  await response.body?.cancel();
-  return response.ok;
 }
 
 export function isAlive(pid: number) {
@@ -186,42 +132,3 @@ export const mentions = (commandLine: string | undefined, file: string) => {
   const normalize = (text: string) => (process.platform === "win32" ? text.toLowerCase() : text).replaceAll("\\", "/");
   return commandLine !== undefined && normalize(commandLine).includes(normalize(path.resolve(file)));
 };
-
-export const samePath = (a: string | undefined, b: string) => a !== undefined && comparable(a) === comparable(b);
-
-async function terminate(pid: number) {
-  try { process.kill(pid); } catch { return; }
-  const deadline = Date.now() + 5000;
-  while (isAlive(pid) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 100));
-  if (isAlive(pid)) try { process.kill(pid, "SIGKILL"); } catch {}
-}
-
-export type PidEntry = { service: string; pid: number; exe: string; script?: string };
-
-export class PidFile {
-  constructor(private file: string) {}
-  async read(): Promise<PidEntry[]> {
-    if (!existsSync(this.file)) return [];
-    try { return (JSON.parse(await fs.readFile(this.file, "utf8")) as PidEntry[]).filter(entry => entry.exe && entry.pid); } catch { return []; }
-  }
-  async write(entries: PidEntry[]) {
-    await fs.mkdir(path.dirname(this.file), { recursive: true });
-    await fs.writeFile(this.file, JSON.stringify(entries));
-  }
-  async killStale(bundle: string[], log: (line: string) => void) {
-    const bundled = (file: string | undefined) => bundle.some(dir => isInside(file, dir));
-    const entries = await this.read();
-    const info = await processInfo(entries.map(entry => entry.pid));
-    for (const entry of entries) {
-      const found = info.get(entry.pid);
-      if (!found) continue;
-      const ours = samePath(found.exe, entry.exe) && (entry.script
-        ? bundled(entry.script) && mentions(found.commandLine, entry.script)
-        : bundled(found.exe));
-      if (!ours) { log(`Leaving pid ${entry.pid} alone: it is no longer ${entry.service} (${found.exe ?? "unknown executable"})`); continue; }
-      log(`Stopping ${entry.service} (pid ${entry.pid}) left running by an earlier session`);
-      await terminate(entry.pid);
-    }
-    await fs.rm(this.file, { force: true });
-  }
-}

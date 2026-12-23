@@ -47,7 +47,7 @@ npm ci
 npm run setup
 ```
 
-This creates the database in Docker, makes all the passwords and secrets Moneo needs, and saves them in a file called `.env`. The first run downloads a few GB and takes several minutes; you need about 4 GB of free disk space. On Windows a security prompt may ask to install a local certificate: click **Yes** (it is only used for bank connections and only trusted on this computer).
+This creates the database in Docker, makes all the passwords and secrets Moneo needs, and saves them in a file called `.env`. The first run downloads the database and takes a few minutes; you need about 3 GB of free disk space. On Windows a security prompt may ask to install a local certificate: click **Yes** (it is only used for bank connections and only trusted on this computer).
 
 You never need to open or edit `.env`. Keep it private and don't delete it.
 
@@ -185,11 +185,11 @@ How it works, step by step: [docs/phone-access-deep-dive.html](docs/phone-access
 
 - Moneo only listens on `127.0.0.1`, so other devices on your network can't open it unless you turn on [phone and tablet access](#use-it-from-your-phone-or-tablet-optional).
 - **Files in chat:** attach photos, PDFs, Word (DOCX), PowerPoint (PPTX), Excel (XLSX) or CSV files, up to four of 25 MB each. Documents are turned into text on your computer, the same way for every AI source; scanned PDF pages are sent as images. Answers show small chips such as `statement.pdf · p.3` that open the page, slide, paragraph or cell they came from.
-- **Diagnostics** (**Settings → Diagnostics**) shows every AI call Moneo made, per task, model, provider and day, with tokens where the provider reports them (Moneo does not record costs), plus background jobs, scheduled summaries, bank and Scalable sync status and whether the database, sign-in, data API and file storage are running.
-- **Logs** (**Diagnostics → Logs**) keep a record of what happened while you used Moneo: server and browser errors and warnings, every AI call with its prompt, thinking, reply and tool calls (linked to its usage row), voice calls, speech-to-text recordings with their transcript and text-to-speech clips, bank and Scalable syncs, imports, background jobs and scheduled runs. Text goes to the `app_logs` table and recordings to the private `logs` storage bucket, both in your own database on this computer; nothing is sent anywhere, and the assistant cannot read them. Choose how long to keep them (1 week, 14 days by default, 30 days, 90 days or forever); older entries and their audio are deleted automatically, **Delete all logs now** removes everything and **Reset all data** clears them too. The desktop app's backups include them. Audio from inside a live voice call stays in the browser and is not recorded yet.
+- **Diagnostics** (**Settings → Diagnostics**) shows every AI call Moneo made, per task, model, provider and day, with tokens where the provider reports them (Moneo does not record costs), plus background jobs, scheduled summaries, bank and Scalable sync status and whether the database and file storage are running.
+- **Logs** (**Diagnostics → Logs**) keep a record of what happened while you used Moneo: server and browser errors and warnings, every AI call with its prompt, thinking, reply and tool calls (linked to its usage row), voice calls, speech-to-text recordings with their transcript and text-to-speech clips, bank and Scalable syncs, imports, background jobs and scheduled runs. Text goes to the `app_logs` table and recordings to the `logs` folder of Moneo's files, both on this computer; nothing is sent anywhere, and the assistant cannot read them. Choose how long to keep them (1 week, 14 days by default, 30 days, 90 days or forever); older entries and their audio are deleted automatically, **Delete all logs now** removes everything and **Reset all data** clears them too. The desktop app's backups include them. Audio from inside a live voice call stays in the browser and is not recorded yet.
 - **Reporting a problem:** filter the logs to the time it happened, press **Copy for a bug report**, check the preview and paste it into a [GitHub issue](https://github.com/indkhan/Moneo/issues) (or download it as `.txt` or `.json`). The copy replaces money amounts, IBANs and account numbers, names of people, merchants and accounts, emails, API keys and tokens, and chat text with placeholders, and never includes audio.
-- Your data lives in the Docker volumes `moneo_db-data` and `moneo_storage-data`. `docker compose down` keeps them; **`docker compose down -v` deletes all your data**.
-- If ports 54321 or 54322 are already in use, add `API_PORT=` and `DB_PORT=` with free ports to `.env` and run `npm run setup` again.
+- Your data lives in the Docker volume `moneo_db-data`, and imported files and attachments in `.data/files` in the Moneo folder. `docker compose down` keeps the database; **`docker compose down -v` deletes all your data**.
+- If port 54322 is already in use, add `DB_PORT=` with a free port to `.env` and run `npm run setup` again.
 
 ## Development
 
@@ -202,7 +202,7 @@ Use `npm run dev` instead of build and start. See [AGENTS.md](AGENTS.md) for how
 | `npm run build` | Production build |
 | `npm run test:e2e` | Playwright browser tests (see [e2e/README.md](e2e/README.md)) |
 
-Browser tests use a separate QA user, never the owner's workspace: `node --env-file=.env scripts/e2e-auth.mjs` creates it and saves its session, and `--reset` empties its workspace.
+Browser tests use a separate QA user, never the owner's workspace: `npm run qa:auth` creates it and saves its session, and `--reset` empties its workspace.
 
 ## License
 

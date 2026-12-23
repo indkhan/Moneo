@@ -16,19 +16,19 @@ npm run desktop:smoke                    # drive the packaged app (desktop/relea
 `desktop:build` runs `next build` with `MONEO_DESKTOP_BUILD=1` (standalone output in `.next-desktop/`, so
 `.next` is untouched) and every `NEXT_PUBLIC_*` variable unset. It refuses to run when a `.env*` file
 in the checkout sets `NEXT_PUBLIC_*` (Next.js would bake those addresses in), and fails if a local
-Supabase address ends up in the output anyway.
+database address ends up in the output anyway.
 
 Packages are unsigned by default. With `CSC_LINK` and `CSC_KEY_PASSWORD` set, electron-builder signs;
 on macOS `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` also notarize. Unsigned macOS
 builds get an ad-hoc signature. Package each platform on that platform (`npm run desktop:dist -- --win`,
-`--mac`, `--linux`); the macOS and Linux backend needs a native addon built there.
+`--mac`, `--linux`).
 
 ## Where things live
 
 - Package: `app.asar` holds only `dist/`, `setup/` and the icon. Next to it: `app/` (Next server),
-  `migrations/`, `bootstrap/`, `backend/<os>-<arch>/`, `storage-api/`.
+  `migrations/`, `bootstrap/`, `backend/<os>-<arch>/`.
 - Per user: the Electron user-data folder (`MONEO_DESKTOP_HOME` overrides it): `config.json` (backend
-  secrets), `shell.json` (app port, tray notice, last backup, start-at-sign-in default applied), `postgres/`, `storage/`, `data/`
+  secrets), `shell.json` (app port, tray notice, last backup, start-at-sign-in default applied), `postgres/`, `files/`, `data/`
   (ChatGPT sign-in, bank certificate), `backups/`, `logs/`, `chromium/` (the window's own cookies).
 
 The app listens on `http://localhost:47300` (chosen once, then kept: phone access, Scalable's return
@@ -36,9 +36,10 @@ address and ChatGPT's callback name it). If it is taken on the first run, a free
 
 ## Behaviour
 
-- Start: a small status window shows each step (the first run says it is creating a private database),
-  then the app window opens Home as soon as its first paint is ready. The Moneo server starts at the same
-  time as the database and services, and the bank certificate is made alongside them. On failure it offers Try again, Open logs folder, Restore from backup, Quit.
+- Start: Moneo's own window opens at once, in the size, place and colour it had last time, and Today appears in it
+  as soon as the server and database are up. There is no progress list. Only when something goes wrong does a small
+  window offer Try again, Open logs folder, Restore from backup and Quit. The page draws the top edge of the window
+  itself; the system's window buttons take their colour from the page (`theme-color`).
 - Closing the window keeps Moneo in the tray, so background syncs and phone access keep working.
 - Moneo starts hidden in the tray when you sign in to the computer. It turns this on once, at the first
   start of a new or updated install; untick "Start Moneo when I sign in" in the tray to turn it off.
