@@ -10,7 +10,7 @@ import { safely, type SafeState } from "@/lib/safe-action";
 type Workspace = Awaited<ReturnType<typeof requireWorkspace>>;
 type Saved = { version: number } | { error: string };
 const versionSchema = z.number().int().min(0).max(2147483646);
-const CHANGED = "Home changed in another tab";
+const CHANGED = "Today changed in another tab";
 
 type Written = { items: string[]; cells: Record<string, Cells>; custom: HomeCustom };
 
@@ -84,7 +84,7 @@ export async function unpublishCard(id: string) {
   const context = await requireWorkspace();
   const artifactId = await cardArtifact(context, cardId);
   const { error } = await context.supabase.rpc("unpublish_home_card", { p_card_id: cardId });
-  if (error) throw homeError(error, "Card could not be removed from Home; try again");
+  if (error) throw homeError(error, "Card could not be removed from Today; try again");
   revalidatePath("/");
   revalidatePath(`/ai/artifacts/${artifactId}`);
 }

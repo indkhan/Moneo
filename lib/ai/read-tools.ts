@@ -54,7 +54,7 @@ export const READ_TOOLS: Record<string, ReadTool> = {
       if (error) throw error;
       return { imports: data ?? [] };
     } }),
-  shared_expenses: readTool({ description: "Read shared-expense people and what each person owes by currency from the underlying purchases, exact native amounts with links, plus pending payback questions. Currencies stay separate and are never combined. A pending payback allocates nothing: the share stays open and its question stays in Needs attention at the returned link, which is where the owner confirms it. Read-only.",
+  shared_expenses: readTool({ description: "Read shared-expense people and what each person owes by currency from the underlying purchases, exact native amounts with links, plus pending payback questions. Currencies stay separate and are never combined. A pending payback allocates nothing: the share stays open and its question stays in the Inbox at the returned link, which is where the owner confirms it. Read-only.",
     inputSchema: sharedExpensesReadInput, scopes: ["transactions", "planning"],
     run: (input, latest) => readSharedExpenses(latest.supabase, latest.workspace.id, input, latest.workspace.locale) }),
   transactions_previewCategory: readTool({ description: "Read-only impact preview for exact selected transaction UUIDs and an existing category UUID. Returns a link where the user reviews current entries and explicitly confirms an audited bulk change. Never changes any transaction.",
@@ -87,7 +87,7 @@ export const READ_TOOLS: Record<string, ReadTool> = {
   wealth_list: readTool({ description: "List what the Wealth page holds: money the user lent to people and owes to people (by person), plus other assets, holdings and debts, with totals per currency. Use for questions like \"how much have I lent and to whom\" or \"what do I owe\".",
     inputSchema: noInput, scopes: ["planning"],
     run: (_input, latest) => listWealth(latest) }),
-  net_worth: readTool({ description: "The user's net worth, today or on any past date, from the same calculation as Home and Wealth: the total, its parts, this month's change split into money in and out, investments and newly added, what was left out, how fresh each input is, and transfers with one side so far. Pass `days` for a daily trend. Quote this total; never work out net worth from balances and wealth yourself.",
+  net_worth: readTool({ description: "The user's net worth, today or on any past date, from the same calculation as Today and Wealth: the total, its parts, this month's change split into money in and out, investments and newly added, what was left out, how fresh each input is, and transfers with one side so far. Pass `days` for a daily trend. Quote this total; never work out net worth from balances and wealth yourself.",
     inputSchema: netWorthInput, scopes: ["accounts", "planning"],
     run: (input, latest) => readNetWorth(latest, input) }),
   forecast_evaluate: readTool({ description: "Deterministic account headroom and dated funding shortfalls with source coverage. Choose accountId for available to spend; aggregate cash requires explicit funding. Cases are assumptions, not probabilities",

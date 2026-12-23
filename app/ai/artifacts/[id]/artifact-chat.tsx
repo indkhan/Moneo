@@ -113,7 +113,7 @@ export function ArtifactChat({ conversationId, initial, requests: initialRequest
       {older && <button type="button" disabled={loadingOlder} onClick={() => void loadOlder()} className="mb-4 min-h-9 rounded-lg border border-border px-3 text-xs text-muted-foreground disabled:opacity-50">{loadingOlder ? "Loading older messages…" : "Older messages"}</button>}
       {historyError && <p role="alert" className="mb-3 text-sm text-danger">{historyError}</p>}
       {messages.length || pending || resuming ? <ChatMessages compact messages={messages} path={branch.path} onPick={branch.pick} editable models={access?.models} pending={pending ?? (resuming ? RESUMED_RUN : undefined)} toolResult={(step, key, regenerate) => <SavedVersion key={key} step={step} artifactId={artifact} home={home} regenerate={regenerate} models={access?.models ?? []} />} />
-        : <p className="text-sm text-muted-foreground">Describe what to build. Ask for a Home card any time, e.g. “add this to Home as a small card”.</p>}
+        : <p className="text-sm text-muted-foreground">Describe what to build. Ask for a Today card any time, e.g. “add this to Today as a small card”.</p>}
     </div>
     {unreachable && resuming && <p role="alert" className="text-xs text-warning">Could not check on this build. It may still be running. Moneo keeps trying.</p>}
     {claimFailed && <p role="alert" className="text-sm text-danger">Could not start your request. <button type="button" onClick={() => setClaimAttempt(count => count + 1)} className="underline">Try again</button></p>}

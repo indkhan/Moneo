@@ -1,8 +1,8 @@
 import { isDesktopRuntime, isSetupVariableSet } from "@/lib/env";
 const ITEMS = [
-  ["Database and services", ["SUPABASE_DB_URL", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SUPABASE_URL"]],
-  ["Automatic owner sign-in", ["MONEO_OWNER_EMAIL", "MONEO_OWNER_PASSWORD"]],
-  ["Encryption for saved keys and bank sessions", ["BANK_TOKEN_ENCRYPTION_KEY"]],
+  ["Database access", ["SUPABASE_DB_URL", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SUPABASE_URL"]],
+  ["Sign-in", ["MONEO_OWNER_EMAIL", "MONEO_OWNER_PASSWORD"]],
+  ["Encryption", ["BANK_TOKEN_ENCRYPTION_KEY"]],
   ["Background jobs", ["CRON_SECRET"]],
 ] as const;
 
@@ -15,10 +15,9 @@ export function SetupSecrets() {
 }
 
 export function SetupChecks() {
-  return <ul className="mt-3 divide-y divide-border text-sm">
-    {ITEMS.map(([label, keys]) => {
-      const ok = keys.every(key => isSetupVariableSet(key));
-      return <li key={label} className="flex items-center justify-between gap-3 py-2"><span>{label}</span><span className={ok ? "text-success" : "text-warning"}>{ok ? "Set up" : "Missing"}</span></li>;
-    })}
-  </ul>;
+  return ITEMS.map(([label, keys]) => <HealthRow key={label} name={label} ok={keys.every(key => isSetupVariableSet(key))} state={keys.every(key => isSetupVariableSet(key)) ? "Set up" : "Missing"} />);
+}
+
+export function HealthRow({ name, state, ok }: { name: string; state: string; ok: boolean }) {
+  return <li className="flex min-h-9 items-center gap-3"><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${ok ? "bg-success" : "bg-danger"}`} /><span className="min-w-0 flex-1 truncate">{name}</span><span className={`text-[13px] tabular-nums ${ok ? "text-muted-foreground" : "text-danger"}`}>{state}</span></li>;
 }

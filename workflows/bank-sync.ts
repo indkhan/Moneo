@@ -87,7 +87,7 @@ async function bookedSince(client: EnableBankingClient, uid: string, lastBookedO
 }
 
 const CONSENT_ENDED = "Bank consent expired; reconnect to keep syncing";
-const APP_KEY_PROBLEM = "Enable Banking rejected the App ID or private key. Check them under Import → Connected banks; syncing resumes once they work.";
+const APP_KEY_PROBLEM = "Enable Banking rejected the App ID or private key. Check them under Accounts → Connect; syncing resumes once they work.";
 const APP_KEY_WAIT_MS = 6 * 3_600_000;
 
 function transient(error: unknown) {

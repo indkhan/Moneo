@@ -38,9 +38,9 @@ it("creates the first layout and reports another tab's save instead of overwriti
   await expect(saveHomeLayout(0, ["goals"], {}, {})).resolves.toEqual({ version: 1 });
   expect(fixture.writes[0]).toMatchObject({ op: "insert", values: { workspace_id: "workspace", items: ["goals"], cells: {} } });
   fixture.result = { data: null, error: { code: "23505" } };
-  await expect(saveHomeLayout(0, ["goals"], {}, {})).resolves.toEqual({ error: "Home changed in another tab" });
+  await expect(saveHomeLayout(0, ["goals"], {}, {})).resolves.toEqual({ error: "Today changed in another tab" });
   fixture.result = { data: null, error: null };
-  await expect(saveHomeLayout(2, ["goals"], {}, {})).resolves.toEqual({ error: "Home changed in another tab" });
+  await expect(saveHomeLayout(2, ["goals"], {}, {})).resolves.toEqual({ error: "Today changed in another tab" });
 });
 
 it("rejects widgets that do not exist or appear twice", async () => {

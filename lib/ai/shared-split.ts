@@ -8,7 +8,7 @@ import { logError } from "@/lib/log";
 
 export type SharedSplitContext = { supabase: Db; workspace: { id: string; locale?: string }; chatRequestId?: string };
 
-export const NEEDS_ATTENTION_HREF = "/ai/activity?filter=attention";
+export const NEEDS_ATTENTION_HREF = "/inbox";
 export const transactionHref = (id: string) => `/money/transactions?transaction=${id}`;
 
 const minorSigned = z.string().regex(/^-?(0|[1-9]\d{0,18})$/);

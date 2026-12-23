@@ -26,7 +26,7 @@ export function savedVersion(step: ToolStep): Saved | null {
   const cardId = field(step.output, "cardId", '"([0-9a-f-]{36})"');
   const version = Number(field(step.output, "version", "(\\d+)"));
   const title = (step.input as { title?: unknown } | undefined)?.title ?? field(step.output, "title", '"([^"]+)"');
-  return cardId && version ? { kind: "card", cardId, version, model, title: typeof title === "string" ? title : "Home card" } : null;
+  return cardId && version ? { kind: "card", cardId, version, model, title: typeof title === "string" ? title : "Card" } : null;
 }
 
 const item = "mt-2 flex items-center gap-3 rounded-xl border border-border bg-card p-2 text-xs";
@@ -51,11 +51,11 @@ export function SavedVersion({ step, artifactId, home, regenerate, models }: { s
   const onHome = shown !== undefined && shown !== null;
   return <div className={item}>
     <span className="grid size-10 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><LayoutDashboard className="size-4" aria-hidden="true" /></span>
-    <span className="min-w-0 flex-1"><span className="block truncate font-medium text-foreground">{saved.title}</span><span className="text-muted-foreground">Home card v{saved.version}</span>{by}</span>
+    <span className="min-w-0 flex-1"><span className="block truncate font-medium text-foreground">{saved.title}</span><span className="text-muted-foreground">Card v{saved.version}</span>{by}</span>
     {again}
     <Link href={open({ tab: "cards", card: saved.cardId, cv: String(saved.version) })} className={`${action} border border-border hover:bg-muted`}>Open</Link>
-    {shown === saved.version ? <span className={`${action} text-brand`}><Check className="size-3.5" aria-hidden="true" />On Home</span>
+    {shown === saved.version ? <span className={`${action}`}><Check className="size-3.5" aria-hidden="true" />On Today</span>
       : <SafeForm action={publishCardSafely}><input type="hidden" name="id" value={saved.cardId} /><input type="hidden" name="version" value={saved.version} /><input type="hidden" name="shown" value={shown ?? ""} />
-        <PendingSubmit className={`${action} bg-primary text-primary-foreground hover:opacity-90`}>{onHome ? <><RefreshCw className="size-3.5" aria-hidden="true" />Update on Home</> : <><HousePlus className="size-3.5" aria-hidden="true" />Add to Home</>}</PendingSubmit></SafeForm>}
+        <PendingSubmit className={`${action} bg-primary text-primary-foreground hover:opacity-90`}>{onHome ? <><RefreshCw className="size-3.5" aria-hidden="true" />Update on Today</> : <><HousePlus className="size-3.5" aria-hidden="true" />Add to Today</>}</PendingSubmit></SafeForm>}
   </div>;
 }

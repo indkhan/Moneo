@@ -1,81 +1,71 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { quietAction } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { backendHealth } from "@/lib/backend-health";
-import { cronSecret, isDesktopRuntime, moneoVersion } from "@/lib/env";
 import { displayFormat } from "@/lib/display-format";
+import { cronSecret, isDesktopRuntime, moneoVersion } from "@/lib/env";
+import { HealthRow } from "../setup-secrets";
 import { SummaryRuns, type SummaryRun } from "./summary-runs";
 
-const card = "rounded-xl border border-border bg-card p-6";
-const JOBS = 10;
+const JOBS = 8;
 
-export async function BackendStatus() {
+export function HealthList({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return <div className="min-w-0"><div className="flex min-h-8 items-center justify-between gap-3"><h3 className="text-[13px] font-medium text-muted-foreground">{title}</h3>{action}</div>{children}</div>;
+}
+
+const Unavailable = () => <p role="alert" className="py-2 text-sm text-danger">Could not be checked</p>;
+
+export async function BackendStatus({ children }: { children: ReactNode }) {
   const checks = await backendHealth();
-  if (!checks) return <p role="alert" className="mt-3 text-sm text-warning">The backend is not configured, so its services cannot be checked.</p>;
-  return <ul className="mt-3 divide-y divide-border text-sm">
-    {checks.map(check => <li key={check.name} className="flex items-center justify-between gap-3 py-2">
-      <span>{check.name}</span>
-      <span className={check.ok ? "text-success" : "text-danger"}>{check.ok ? `Running · ${check.ms} ms` : "Not reachable"}</span>
-    </li>)}
-  </ul>;
+  return <HealthList title="Services"><ul className="text-sm">
+    {checks ? checks.map(check => <HealthRow key={check.name} name={check.name} ok={check.ok} state={check.ok ? `${check.ms} ms` : "Not reachable"} />) : <HealthRow name="Services" ok={false} state="Not set up" />}
+    {children}
+  </ul></HealthList>;
 }
 
 export function AppBuild() {
-  return <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-    <div><dt className="text-muted-foreground">Version</dt><dd>{moneoVersion() ?? "Not set"}</dd></div>
-    <div><dt className="text-muted-foreground">Installed as</dt><dd>{isDesktopRuntime() ? "Desktop app" : "Source installation (Docker)"}</dd></div>
-  </dl>;
+  return <>{isDesktopRuntime() ? "Desktop app" : "Source installation"}{moneoVersion() ? ` · ${moneoVersion()}` : ""}</>;
 }
 
 export async function RecentJobs() {
   const { supabase, workspace, settings } = await requireWorkspace();
   const { dateTime } = displayFormat(workspace.locale, settings.timezone);
   const { data, error } = await supabase.from("background_jobs").select("id, kind, status, stage, error, created_at").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(JOBS);
-  if (error) return <p role="alert" className="mt-3 text-sm text-danger">Background jobs are unavailable. Try again later.</p>;
-  if (!data.length) return <p className="mt-3 text-sm text-muted-foreground">No background jobs yet.</p>;
-  return <ul className="mt-3 divide-y divide-border text-sm">
-    {data.map(job => <li key={job.id} className="py-2">
-      <p className="flex flex-wrap justify-between gap-2"><span className="font-medium capitalize">{job.kind.replaceAll("_", " ")}</span><span className="text-muted-foreground">{dateTime(job.created_at)}</span></p>
-      <p className={`capitalize ${job.status === "failed" ? "text-danger" : "text-muted-foreground"}`}>{job.status} · {job.stage.replaceAll("_", " ")}</p>
-      {job.error && <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">Technical details</summary><p className="mt-1 break-words">{job.error}</p></details>}
-    </li>)}
-  </ul>;
+  return <HealthList title="Background jobs">{error ? <Unavailable /> : !data.length ? <p className="py-2 text-sm text-muted-foreground">None yet</p> : <ul className="text-sm">{data.map(job => {
+    const failed = job.status === "failed", name = <span className="min-w-0 flex-1 truncate first-letter:uppercase">{job.kind.replaceAll("_", " ")}</span>, state = <span className={`text-[13px] ${failed ? "text-danger" : "text-muted-foreground"}`}>{job.status}</span>;
+    const when = <time dateTime={job.created_at} className="w-32 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{dateTime(job.created_at)}</time>;
+    return <li key={job.id}>{job.error ? <details><summary className="flex min-h-9 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">{name}{state}{when}</summary><p className="break-words pb-2 text-xs text-muted-foreground">{job.error}</p></details>
+      : <div className="flex min-h-9 items-center gap-3">{name}{state}{when}</div>}</li>;
+  })}</ul>}</HealthList>;
 }
 
 export async function ScheduledSummaries() {
   const { supabase, workspace } = await requireWorkspace();
   const scheduled = await supabase.from("summary_runs").select("id,job_id,cadence,period_start").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(5);
   const jobs = scheduled.data?.length ? await supabase.from("background_jobs").select("id,status,stage,error").eq("workspace_id", workspace.id).in("id", scheduled.data.map(run => run.job_id)) : null;
-  if (scheduled.error || jobs?.error) return <p role="alert" className="mt-3 text-sm text-danger">Scheduled status is unavailable. Try again later.</p>;
+  if (scheduled.error || jobs?.error) return <HealthList title="Scheduled summaries"><Unavailable /></HealthList>;
   const runs: SummaryRun[] = scheduled.data.map(run => {
     const job = jobs?.data?.find(item => item.id === run.job_id);
     return { ...run, status: job?.status ?? "unknown", stage: job?.stage ?? "unavailable", error: job?.error ?? null };
   });
-  return <>
-    {!cronSecret() && <p className="mt-3 text-sm text-warning">Automatic scheduling is not configured, so summaries will not start on their own.</p>}
+  return <HealthList title="Scheduled summaries">
+    {!cronSecret() && <p className="py-2 text-sm text-warning">Scheduling is not set up</p>}
     <SummaryRuns initial={runs} locale={workspace.locale} />
-  </>;
+  </HealthList>;
 }
 
 export async function Connections() {
   const { supabase, workspace, settings } = await requireWorkspace();
-  const { dateTime } = displayFormat(workspace.locale, settings.timezone);
+  const { ago } = displayFormat(workspace.locale, settings.timezone);
   const [banks, scalable] = await Promise.all([
     supabase.from("bank_connections").select("id, aspsp_name, status, last_synced_at, last_error").eq("workspace_id", workspace.id).neq("status", "pending"),
     supabase.from("scalable_connections").select("id, status, last_synced_at, last_error").eq("workspace_id", workspace.id).neq("status", "pending"),
   ]);
-  if (banks.error || scalable.error) return <p role="alert" className="mt-3 text-sm text-danger">Connection status is unavailable. Try again later.</p>;
-  const rows = [...banks.data.map(bank => ({ ...bank, name: bank.aspsp_name })), ...scalable.data.map(item => ({ ...item, name: "Scalable Capital" }))];
-  return <>
-    {rows.length ? <ul className="mt-3 divide-y divide-border text-sm">
-      {rows.map(row => <li key={row.id} className="py-2">
-        <p className="flex flex-wrap justify-between gap-2"><span className="font-medium">{row.name}</span><span className="text-muted-foreground">{row.last_synced_at ? `Last synced ${dateTime(row.last_synced_at)}` : "Never synced"}</span></p>
-        <p className={`capitalize ${row.last_error ? "text-danger" : "text-muted-foreground"}`}>{row.status.replaceAll("_", " ")}{row.last_error ? ` · ${row.last_error}` : ""}</p>
-      </li>)}
-    </ul> : <p className="mt-3 text-sm text-muted-foreground">No bank or Scalable connection.</p>}
-    <p className="mt-3 text-sm"><Link href="/money/accounts#connected" className="underline">Manage connections on Accounts</Link></p>
-  </>;
-}
-
-export function HealthCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className={card}><h3 className="text-sm font-medium">{title}</h3>{children}</section>;
+  const all = [...(banks.data ?? []).map(bank => ({ ...bank, name: bank.aspsp_name })), ...(scalable.data ?? []).map(item => ({ ...item, name: "Scalable Capital" }))];
+  const rows = all.filter((row, index) => all.findIndex(other => other.name === row.name && other.last_error === row.last_error && other.status === row.status) === index);
+  return <HealthList title="Connections" action={<Link href="/money/accounts#connected" className={quietAction}>Manage</Link>}>
+    {banks.error || scalable.error ? <Unavailable /> : !rows.length ? <p className="py-2 text-sm text-muted-foreground">None yet</p> : <ul className="text-sm">{rows.map(row =>
+      <HealthRow key={row.id} name={row.name} ok={!row.last_error && row.status === "active"} state={row.last_error ?? (row.status === "active" ? row.last_synced_at ? ago(row.last_synced_at, new Date().toISOString()) : "Not synced yet" : row.status.replaceAll("_", " "))} />)}</ul>}
+  </HealthList>;
 }

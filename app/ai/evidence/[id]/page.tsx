@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
+import { ChevronRight } from "lucide-react";
+import { control, outlineButton } from "@/components/form-styles";
+import { Figure, Figures } from "@/components/ui/figure";
+import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
+import { displayFormat } from "@/lib/display-format";
 import { aiScopeGuard } from "@/lib/settings";
 import { readEvidenceView } from "@/lib/finance/evidence-view";
 import { formatMoney } from "@/lib/finance/format";
@@ -20,22 +25,22 @@ function recordSummary(record: unknown, locale?: string) {
   return [text("description", "name", "title", "label"), date && day(date, locale), money].filter(Boolean).join(" · ");
 }
 const EVIDENCE_RETURN = /^\/ai\/activity\/[0-9a-f-]{36}$/i;
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ metric?: string; sourcePage?: string; metricPage?: string; q?: string; from?: string }> }) {
+export default async function EvidencePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ metric?: string; sourcePage?: string; metricPage?: string; q?: string; from?: string }> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
   const { id } = await params, query = await searchParams;
   const parsed = z.object({ id: z.uuid(), metric: z.string().min(1).max(200).optional(), sourcePage: z.coerce.number().int().min(0).max(1000).default(0), metricPage: z.coerce.number().int().min(0).max(40).default(0), q: z.string().trim().max(100).optional(), from: z.string().regex(EVIDENCE_RETURN).optional().catch(undefined) }).safeParse({ id, ...query });
   if (!parsed.success) notFound();
   const { locale, timezone } = context.workspace;
-  const back = parsed.data.from ? { href: parsed.data.from, label: "← Back to the review" } : { href: "/ai/activity?filter=analyses", label: "← AI review history" };
+  const back = parsed.data.from ? { href: parsed.data.from, label: "Review" } : { href: "/ai/activity?filter=analyses", label: "Reviews" };
   const failed = await readEvidenceView({ ...context, requireScopes: aiScopeGuard(context.settings) }, id, parsed.data.metric).then(view => ({ view, failure: null }), (cause: unknown) => {
     const message = cause instanceof Error ? cause.message : "";
     return { view: null, failure: /mismatch|Metric unavailable/.test(message) ? null : /^AI access to /.test(message) ? "scope" as const : "service" as const };
   });
   const { view, failure } = failed;
-  if (failure) return <main className="mx-auto max-w-5xl space-y-4 px-5 py-8 lg:px-8"><Link href={back.href} className="text-sm underline">{back.label}</Link><h1 className="page-title">Evidence unavailable</h1>
-    {failure === "scope" ? <p role="alert">This evidence uses data Moneo&apos;s AI can no longer read. <Link href="/settings" className="underline">Review AI access in Settings</Link>.</p>
-      : <p role="alert">Could not load this evidence just now. <Link href={`/ai/evidence/${id}`} className="underline">Try again</Link></p>}</main>;
+  if (failure) return <Page width="max-w-3xl"><PageHeader path="/ai/activity" title="Evidence" back={back} />
+    {failure === "scope" ? <Empty action={<Link href="/settings#ai-access" className={outlineButton}>AI access</Link>}><span role="alert">Moneo’s AI can no longer read this data.</span></Empty>
+      : <Empty action={<Link href={`/ai/evidence/${id}`} className={outlineButton}>Try again</Link>}><span role="alert">This could not be loaded.</span></Empty>}</Page>;
   if (!view) notFound();
   const { receipt, metric, freshness, supportingRecords: allRecords } = view;
   const q = parsed.data.q?.toLowerCase();
@@ -43,34 +48,40 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sourceOffset = parsed.data.sourcePage * 25, metricOffset = parsed.data.metricPage * 50;
   const visible = supportingRecords.slice(sourceOffset, sourceOffset + 25);
   const raw = (value: unknown) => JSON.stringify(value, null, 2);
-  const amount = (item: typeof receipt.metrics[number]) => item.valueMinor === null ? "Unavailable" : item.unit === "count" ? `${item.valueMinor} records (${item.currency} scope)` : formatMoney(item.valueMinor, item.currency);
+  const amount = (item: typeof receipt.metrics[number]) => item.valueMinor === null ? "Unavailable" : item.unit === "count" ? `${item.valueMinor} records` : formatMoney(item.valueMinor, item.currency, locale);
   const href = (extra: Record<string, string>) => `/ai/evidence/${id}?${new URLSearchParams({ ...(metric ? { metric: metric.id } : {}), ...(parsed.data.q ? { q: parsed.data.q } : {}), ...(parsed.data.from ? { from: parsed.data.from } : {}), sourcePage: String(parsed.data.sourcePage), metricPage: String(parsed.data.metricPage), ...extra })}`;
-  const metricCount = receipt.metrics.length;
-  return <main className="mx-auto max-w-5xl space-y-6 px-5 py-8 lg:px-8">
-    <Link href={back.href} className="text-sm underline">{back.label}</Link>
-    <header><p className="eyebrow">Retained financial evidence</p><h1 className="mt-2 page-title">Calculation and supporting records</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Captured <time dateTime={receipt.fetchedAt}>{new Date(receipt.fetchedAt).toLocaleString(locale, { timeZone: timezone, dateStyle: "medium", timeStyle: "short" })}{timezone ? ` (${timezone})` : ""}</time> from {allRecords.length} {allRecords.length === 1 ? "record" : "records"}. This original dated result stays available when those records change.</p></header>
-    <div role="status" className="rounded-lg border border-border bg-card p-4"><strong className="capitalize">Evidence {freshness.status}</strong><p className="mt-1 text-sm">{freshness.reason}</p>{freshness.status !== "current" && <p className="mt-1 text-sm">The result below is the original, dated one. <Link href="/ai" className="underline">Run a new review</Link> for a current figure.</p>}</div>
-    {!!receipt.limitations?.length && <section aria-label="Limits of this evidence" className="rounded-lg border border-warning bg-warning-soft p-4"><h2 className="font-semibold">What this evidence cannot show</h2><ul className="mt-2 space-y-1 text-sm">{receipt.limitations.map(item => <li key={item.id}>{item.message}{item.nextStep === "supporting_records" ? <> <a href="#supporting-records" className="underline">See supporting records</a></> : <> <Link href="/plan" className="underline">Check your assumptions</Link></>}</li>)}</ul></section>}
-    {metric ? <section className="rounded-lg border border-border bg-card p-5"><h2 className="text-lg font-semibold">{metric.label}</h2><p className="mt-3 text-xl font-semibold">{amount(metric)}</p>
-      <p className="mt-2 text-sm">Period {day(metric.period.from, locale)} to {day(metric.period.to, locale)}</p>
-      {!!metric.qualifiers.length && <p className="mt-2 text-sm">{metric.qualifiers.map(financialQualificationText).join(" ")}</p>}
-      <h3 className="mt-4 font-medium">Actual calculation</h3><p className="mt-2 whitespace-pre-wrap break-words text-sm">{metric.calculation}</p>
-      <Link href={`/ai/evidence/${id}`} className="mt-3 inline-block text-sm underline">All measures in this query</Link></section>
-      : <section><h2 className="text-lg font-semibold">Measured results</h2><ul className="mt-3 space-y-2">{receipt.metrics.slice(metricOffset, metricOffset + 50).map(item => <li key={item.id}><Link href={financialMetricHref(id, item.id)} className="text-sm underline">{item.label}: {amount(item)} · {day(item.period.from, locale)} to {day(item.period.to, locale)}</Link>{item.qualifiers.length > 0 && <span className="ml-2 text-xs text-warning">Qualified</span>}</li>)}</ul>
-        {metricCount > 50 && <p className="mt-3 flex flex-wrap gap-4 text-sm"><span className="text-muted-foreground">Showing {metricOffset + 1} to {Math.min(metricOffset + 50, metricCount)} of {metricCount}.</span>{parsed.data.metricPage > 0 && <Link href={href({ metricPage: String(parsed.data.metricPage - 1) })} className="underline">Previous measured results</Link>}{metricOffset + 50 < metricCount && <Link href={href({ metricPage: String(parsed.data.metricPage + 1) })} className="underline">More measured results</Link>}</p>}</section>}
-    <details className="rounded-lg border border-border p-4"><summary className="cursor-pointer font-medium">Retained query inputs and calculation output</summary><pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-words text-xs">{raw(receipt.query).slice(0, 100000)}</pre>
-      {raw(receipt.query).length > 100000 && <p className="mt-2 text-sm">This preview is shortened. The complete retained evidence is available below.</p>}
-      <a href={`/api/evidence/${id}`} className="mt-3 inline-block text-sm underline">Open complete retained query and records as JSON</a></details>
-    <section id="supporting-records"><h2 className="text-lg font-semibold">Supporting records</h2>
-      {allRecords.length > 25 && <form role="search" className="mt-2 flex flex-wrap gap-2">{metric && <input type="hidden" name="metric" value={metric.id} />}{parsed.data.from && <input type="hidden" name="from" value={parsed.data.from} />}<label className="sr-only" htmlFor="evidence-search">Search supporting records</label><input id="evidence-search" type="search" name="q" defaultValue={parsed.data.q} maxLength={100} placeholder="Search records" className="min-h-10 min-w-0 rounded-lg border border-border bg-background px-3 text-sm" /><button className="min-h-10 rounded-lg border border-border px-3 text-sm hover:bg-muted">Search</button></form>}
-      <p className="mt-1 text-sm text-muted-foreground">{q ? `${supportingRecords.length} of ${allRecords.length}` : supportingRecords.length} retained records. {visible.length ? `Showing ${sourceOffset + 1} to ${sourceOffset + visible.length}.` : <>No supporting records in this selection. {(q || parsed.data.sourcePage > 0) && <Link href={href({ q: "", sourcePage: "0" })} className="underline">Show all</Link>}</>}</p>
-      <div className="mt-4 space-y-4">{visible.map(source => <article id={`source-${source.id}`} key={source.id} className="rounded-lg border border-border bg-card p-4"><h3 className="break-words font-medium">{recordSummary(source.record, locale) || `Retained ${source.type} evidence`}</h3><p className="mt-1 text-xs text-muted-foreground">{source.type}</p>
-        <a href={source.href} aria-label={`Open supporting record: ${recordSummary(source.record, locale) || source.id}`} className="mt-2 inline-block text-sm underline">Open supporting record</a><details className="mt-3"><summary className="cursor-pointer text-sm">Original dated record<span className="sr-only"> for {recordSummary(source.record, locale) || source.id}</span></summary><p className="mt-2 break-all font-mono text-xs text-muted-foreground">{source.id}</p><pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words text-xs">{raw(source.record).slice(0, 100000)}</pre>
-          {raw(source.record).length > 100000 && <p className="mt-2 text-sm">This preview is shortened. Open the complete original record below.</p>}
-          <a href={`/api/evidence/${id}?${new URLSearchParams({ source: source.id })}`} className="mt-2 inline-block text-sm underline">Complete original record as JSON</a></details></article>)}</div>
-      {sourceOffset + 25 < supportingRecords.length && <Link href={href({ sourcePage: String(parsed.data.sourcePage + 1) })} className="mt-4 inline-block text-sm underline">More supporting records</Link>}
-      {parsed.data.sourcePage > 0 && <Link href={href({ sourcePage: String(parsed.data.sourcePage - 1) })} className="ml-4 mt-4 inline-block text-sm underline">Previous supporting records</Link>}</section>
-    <details className="text-xs text-muted-foreground"><summary className="cursor-pointer">Calculation identity</summary><p className="mt-2 break-all">{receipt.id} · {receipt.calculationVersion}</p></details>
-  </main>;
+  const pages = (shown: number, size: number, total: number, link: (page: number) => string) => total > size && <nav aria-label="Pages" className="mt-3 flex items-center gap-1 text-[13px] text-muted-foreground">
+    <span className="mr-2 tabular-nums">{shown * size + 1}–{Math.min((shown + 1) * size, total)} of {total}</span>
+    {shown > 0 && <Link href={link(shown - 1)} className={quietAction}>Previous</Link>}{(shown + 1) * size < total && <Link href={link(shown + 1)} className={quietAction}>Next</Link>}</nav>;
+  const { dateTime } = displayFormat(locale, timezone), period = (item: typeof receipt.metrics[number]) => `${day(item.period.from, locale)} – ${day(item.period.to, locale)}`;
+  return <Page width="max-w-3xl">
+    <PageHeader path="/ai/activity" title="Evidence" back={back} meta={<time dateTime={receipt.fetchedAt}>{dateTime(receipt.fetchedAt)}</time>} />
+    <div className="grid grid-cols-1 gap-10">
+      {metric ? <div>
+        <Figures><Figure label={metric.label} value={amount(metric)} note={period(metric)} /></Figures>
+        <p className="mt-5 whitespace-pre-wrap break-words text-sm">{metric.calculation}</p>
+        {!!metric.qualifiers.length && <p className="mt-2 text-sm text-warning">{metric.qualifiers.map(financialQualificationText).join(" ")}</p>}
+        <Link href={`/ai/evidence/${id}`} className={`${quietAction} -ml-2 mt-3`}>All {receipt.metrics.length} results</Link>
+      </div> : <Section title="Results"><ul>{receipt.metrics.slice(metricOffset, metricOffset + 50).map(item => <li key={item.id}><Link href={financialMetricHref(id, item.id)} className={listRow}>
+        <span className="min-w-0 flex-1"><span className="block truncate font-medium">{item.label}</span><span className="block text-xs text-muted-foreground">{period(item)}{item.qualifiers.length > 0 && <span className="text-warning"> · with limits</span>}</span></span>
+        <span className="shrink-0 tabular-nums">{amount(item)}</span></Link></li>)}</ul>{pages(parsed.data.metricPage, 50, receipt.metrics.length, page => href({ metricPage: String(page) }))}</Section>}
+      {(freshness.status !== "current" || !!receipt.limitations?.length) && <ul role="status" className="space-y-1 text-sm text-warning">
+        {freshness.status !== "current" && <li>{freshness.reason} <Link href="/ai" className="underline">Ask again</Link></li>}
+        {receipt.limitations?.map(item => <li key={item.id}>{item.message}</li>)}</ul>}
+      <Section id="supporting-records" title={`${q ? `${supportingRecords.length} of ` : ""}${allRecords.length} ${allRecords.length === 1 ? "record" : "records"}`} action={allRecords.length > 25 && <form role="search">
+        {metric && <input type="hidden" name="metric" value={metric.id} />}{parsed.data.from && <input type="hidden" name="from" value={parsed.data.from} />}
+        <input type="search" name="q" aria-label="Search records" defaultValue={parsed.data.q} maxLength={100} placeholder="Search" className={`${control} w-44`} /></form>}>
+        {!visible.length && <Empty action={(q || parsed.data.sourcePage > 0) && <Link href={href({ q: "", sourcePage: "0" })} className={outlineButton}>Show all</Link>}>Nothing matches</Empty>}
+        <ul className="divide-y divide-border">{visible.map(source => { const name = recordSummary(source.record, locale) || source.type; return <li id={`source-${source.id}`} key={source.id} className="py-1">
+          <details className="group"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-sm [&::-webkit-details-marker]:hidden"><span className="min-w-0 flex-1 truncate">{name}</span><span className="text-xs text-muted-foreground">{source.type}</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" /></summary>
+            <p className="flex gap-4 pb-2 text-[13px]"><a href={source.href} aria-label={`Open ${name}`} className="underline underline-offset-4">Open</a><a href={`/api/evidence/${id}?${new URLSearchParams({ source: source.id })}`} className="text-muted-foreground underline-offset-4 hover:underline">JSON</a></p>
+            <pre className="mb-3 max-h-80 overflow-auto rounded-lg bg-muted/60 p-3 font-code text-xs">{raw(source.record).slice(0, 100000)}</pre></details></li>; })}</ul>
+        {pages(parsed.data.sourcePage, 25, supportingRecords.length, page => href({ sourcePage: String(page) }))}
+      </Section>
+      <details className="text-sm text-muted-foreground"><summary className="cursor-pointer hover:text-foreground">How it was calculated</summary>
+        <pre className="mt-3 max-h-96 overflow-auto rounded-lg bg-muted/60 p-3 font-code text-xs">{raw(receipt.query).slice(0, 100000)}</pre>
+        <p className="mt-2 break-all text-xs"><a href={`/api/evidence/${id}`} className="underline">Everything as JSON</a> · {receipt.id} · {receipt.calculationVersion}</p></details>
+    </div>
+  </Page>;
 }

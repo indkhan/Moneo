@@ -113,7 +113,7 @@ const splitInput = { transactionId: DINNER, shares: [{ personName: "ali", amount
 
 beforeEach(() => vi.clearAllMocks());
 
-it("reads native-currency balances per person and points pending paybacks to Needs attention without allocating them", async () => {
+it("reads native-currency balances per person and points pending paybacks to the Inbox without allocating them", async () => {
   const share = (n: number, personId: string, personName: string, transactionId: string, currency: string, open: string, postedOn = "2026-10-01") => ({
     id: `00000000-0000-4000-8000-0000000000${n}`, workspace_id: WS, person_id: personId, person_name: personName,
     transaction_id: transactionId, transaction_version: 1, description: "Team dinner", posted_on: postedOn,
@@ -149,7 +149,7 @@ it("reads native-currency balances per person and points pending paybacks to Nee
   expect(read.pendingPaybacks).toEqual([expect.objectContaining({
     paymentId: PAYMENT, status: "pending", amountFormatted: "€30.00",
     paymentLink: `/money/transactions?transaction=${PAYMENT}`,
-    needsAttentionHref: "/ai/activity?filter=attention",
+    needsAttentionHref: "/inbox",
   })]);
   const full = read as { pendingPaybacks: { suggestedShares: { link: string; openMinor: string }[] }[]; shares: { id: string; status: string; openMinor: string }[] };
   const pending = defined(full.pendingPaybacks[0], "pending payback");

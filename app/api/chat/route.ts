@@ -384,7 +384,7 @@ ${artifact.briefing}` : ""}`,
             const names = new Map((await listSharedExpensePeople(latest.supabase, latest.workspace.id)).map(person => [person.id, person.name]));
             return { waiting: waiting.map(review => ({ transactionId: review.paymentId, description: review.description, date: review.postedOn,
               amount: formatMoney(review.amountMinor, review.currencyCode, latest.workspace.locale), possiblyFrom: review.candidatePersonIds.map(id => names.get(id)) })),
-              link: "/ai/activity?filter=attention", note: waiting.length ? "Name each payment and link the user to Needs attention to confirm it." : "No unconfirmed paybacks found." };
+              link: "/inbox", note: waiting.length ? "Name each payment and link the user to the Inbox to confirm it." : "No unconfirmed paybacks found." };
           }) }) } : {}),
         ...(canChangeCategory ? {
           transactions_setCategory: tool({

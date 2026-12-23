@@ -91,7 +91,7 @@ export type PsuContext = { ip: string; userAgent: string };
 
 export async function enableBankingClient(fetcher: typeof fetch = fetch) {
   const saved = await credentials();
-  if (!saved) throw new Error("Enable Banking is not set up. Add the App ID and private key under Import → Connected banks.");
+  if (!saved) throw new Error("Enable Banking is not set up. Add the App ID and private key under Accounts → Connect.");
   return clientFor(saved, fetcher);
 }
 

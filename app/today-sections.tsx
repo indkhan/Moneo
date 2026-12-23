@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
 import type { Db } from "@/lib/database";
 import type { loadPriceChanges } from "@/lib/finance/price-changes";
 import type { loadHomeSpending } from "@/lib/finance/dashboard-spending";

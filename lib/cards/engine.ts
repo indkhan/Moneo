@@ -58,7 +58,7 @@ ${body}
   }
 }
 
-export const SIZE_PROP_GONE = "The card reads the size prop, which no longer exists: build the whole widget once with Kit.Part priorities and let Home fit it, and drop every size branch";
+export const SIZE_PROP_GONE = "The card reads the size prop, which no longer exists: build the whole widget once with Kit.Part priorities and let Today fit it, and drop every size branch";
 
 export async function runCard(compiled: string, props: CardProps, { sizeless = false } = {}): Promise<CardNode> {
   const input = JSON.stringify(JSON.stringify(props));

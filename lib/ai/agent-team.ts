@@ -8,7 +8,7 @@ import { recurringCadences } from "@/lib/finance/cadences";
 export const AGENTS = {
   lead: { name: "Lead", role: "Plans the run, assigns work, merges results and resolves conflicts", scopes: [] },
   categorizer: { name: "Categorizer", role: "Organizes every unorganized row: your rules, memory and the bank's data first, then the AI; sure labels are applied, marked and undoable, and the rest become questions for you", scopes: ["transactions"] },
-  recurring: { name: "Recurring detective", role: "Finds subscriptions and bills and raises them on Home", scopes: ["accounts", "transactions"] },
+  recurring: { name: "Recurring detective", role: "Finds subscriptions and bills and raises them on Today", scopes: ["accounts", "transactions"] },
   anomaly: { name: "Anomaly hunter", role: "Finds duplicates, fees, unusual charges and price increases", scopes: ["transactions"] },
   budget: { name: "Budget coach", role: "Proposes monthly category limits from real history", scopes: ["transactions", "planning"] },
   forecaster: { name: "Cash-flow forecaster", role: "Projects cash and flags shortfalls", scopes: ["accounts", "transactions", "planning"] },

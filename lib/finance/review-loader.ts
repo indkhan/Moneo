@@ -73,7 +73,7 @@ export async function loadFinancialReviewEvidence(db: ReadonlyDb, workspace: { i
   const datedWealth = wealthEvidence(wealth, to);
   const budgetCoverage = Object.fromEntries(budgets.map(budget => [budget.id, coverage({ from: budget.rollover && budget.rollover_from ? budget.rollover_from : `${to.slice(0, 7)}-01`, to, currencyCode: budget.currency_code })]));
   const planning = { ...buildPlanningReview({ today: to, goals, allocations, budgets, budgetHistory, budgetCoverage, transactions, categories }),
-    obligations: assumptions.filter(row => row.confirmed && row.enabled && !row.removed_at).map(row => ({ ...row, link: "/plan" })),
+    obligations: assumptions.filter(row => row.confirmed && row.enabled && !row.removed_at).map(row => ({ ...row, link: "/money/recurring" })),
     wealth: { included: datedWealth.included, excludedLinked: datedWealth.excludedLinked, missingInputs: datedWealth.missingInputs, outdated: datedWealth.outdated, sourceCoverage: datedWealth.sourceCoverage, manualRecords: datedWealth.manualRecords, people: sharedPeopleTotals(worth.people, to), link: "/money/wealth" },
     forecast: { evaluatedOn: to, horizonDays: 90, currency: workspace.display_currency, sourceVersion: plan.sourceVersion, sourceCoverage: plan.sourceCoverage, resultBasis: plan.resultBasis, available: plan.available, daily: plan.forecast, obligations: plan.input.events, link: "/plan" } };
   const fullCalculationEvidence = JSON.parse(JSON.stringify({ ...calculationEvidence, goals, allocations, budgetHistory, assumptions, wealth, planInput: plan.input, forecastSource: plan.calculationEvidence }, (_key, value) => typeof value === "bigint" ? value.toString() : value));

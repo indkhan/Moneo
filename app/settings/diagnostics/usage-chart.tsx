@@ -1,25 +1,18 @@
-import { UsagePlot } from "./usage-plot";
 import type { UsageGroup } from "@/lib/ai/usage";
 
-export function UsageBreakdown({ title, groups, label, locale }: { title: string; groups: UsageGroup[]; label: (key: string) => string; locale: string }) {
-  const number = new Intl.NumberFormat(locale);
-  const format = (value: number) => number.format(value);
-  const charted = groups.filter(group => group.input_tokens + group.output_tokens > 0);
-  return <div className="min-w-0">
-    <h3 className="text-sm font-medium">{title}</h3>
-    {charted.length > 0 && <div className="mt-2"><UsagePlot by={title.toLowerCase()} layout="rows" locale={locale} bars={charted.map(group => ({ label: label(group.key), input: group.input_tokens, output: group.output_tokens }))} /></div>}
-    <div className="mt-2 overflow-x-auto">
-      <table className="w-full min-w-[28rem] text-left text-sm tabular-nums text-muted-foreground">
-        <thead><tr className="border-b border-border"><th className="py-1.5 font-medium">{title}</th><th className="py-1.5 text-right font-medium">Calls</th><th className="py-1.5 text-right font-medium">Failed</th><th className="py-1.5 text-right font-medium">Input</th><th className="py-1.5 text-right font-medium">Output</th><th className="py-1.5 text-right font-medium">Avg time</th></tr></thead>
-        <tbody>{groups.map(group => <tr key={group.key} className="border-b border-border last:border-0">
-          <th scope="row" className="py-1.5 font-normal break-all text-foreground">{label(group.key)}</th>
-          <td className="py-1.5 text-right">{format(group.requests)}</td>
-          <td className={`py-1.5 text-right ${group.failures ? "text-danger" : ""}`}>{format(group.failures)}</td>
-          <td className="py-1.5 text-right">{format(group.input_tokens)}</td>
-          <td className="py-1.5 text-right">{format(group.output_tokens)}</td>
-          <td className="py-1.5 text-right">{group.average_duration_ms === null ? "—" : `${format(group.average_duration_ms)} ms`}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>
+const SHOWN = 6;
+
+export function UsageBreakdown({ title, groups, locale }: { title: string; groups: UsageGroup[]; locale: string }) {
+  const tokens = (group: UsageGroup) => group.input_tokens + group.output_tokens;
+  const number = new Intl.NumberFormat(locale), short = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
+  const sorted = [...groups].sort((a, b) => tokens(b) - tokens(a) || b.requests - a.requests), most = Math.max(1, ...sorted.map(tokens));
+  const row = (group: UsageGroup) => <li key={group.key} className="py-1.5 text-sm" title={`${number.format(group.input_tokens)} in, ${number.format(group.output_tokens)} out${group.average_duration_ms === null ? "" : `, ${number.format(group.average_duration_ms)} ms on average`}`}>
+    <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 truncate">{group.key}</span>
+      <span className="shrink-0 text-[13px] tabular-nums text-muted-foreground">{group.failures > 0 && <span className="text-danger">{number.format(group.failures)} failed · </span>}{number.format(group.requests)} {group.requests === 1 ? "call" : "calls"} · <span className="text-foreground">{short.format(tokens(group))}</span></span></div>
+    <span aria-hidden="true" className="mt-1.5 block h-1 rounded-full bg-muted"><span className="block h-1 rounded-full bg-foreground" style={{ width: `${tokens(group) / most * 100}%` }} /></span>
+  </li>;
+  return <div className="min-w-0"><h3 className="mb-1 text-[13px] font-medium text-muted-foreground">{title}</h3>
+    <ul>{sorted.slice(0, SHOWN).map(row)}</ul>
+    {sorted.length > SHOWN && <details className="group"><summary className="cursor-pointer list-none py-1.5 text-[13px] text-muted-foreground hover:text-foreground group-open:hidden [&::-webkit-details-marker]:hidden">{sorted.length - SHOWN} more</summary><ul>{sorted.slice(SHOWN).map(row)}</ul></details>}
   </div>;
 }

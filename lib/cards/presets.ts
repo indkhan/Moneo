@@ -98,7 +98,7 @@ export function presetRows(config: Record<string, unknown>, data: Record<string,
   if (typeof config.rows !== "string") return null;
   const rows = at(data, config.rows);
   if (!Array.isArray(rows)) return null;
-  return `${config.rows} has ${rows.length} ${rows.length === 1 ? "row" : "rows"}${typeof config.limit === "number" ? `; the full view shows up to ${config.limit}` : ""}. Home shows the rows that fit at its size.`;
+  return `${config.rows} has ${rows.length} ${rows.length === 1 ? "row" : "rows"}${typeof config.limit === "number" ? `; the full view shows up to ${config.limit}` : ""}. Today shows the rows that fit at its size.`;
 }
 
 const BINDINGS: Record<PresetName, { display: string[]; numeric: string[]; top: string[] }> = {

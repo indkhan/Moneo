@@ -149,7 +149,7 @@ function organizeProposals(item: Decided, index: number, input: OrganizeInput): 
       detail: `${SOURCE[decision.source]}: ${decision.reason}. Applied automatically${decision.source === "ai" ? " as an AI label" : ""}, without saving a rule; Undo restores every row.`,
       evidence: { facts: [{ label: "Rows", value: String(chunk.length) }, { label: "Decided by", value: SOURCE[decision.source] }, { label: "Reason", value: decision.reason }],
         transactions: chunk.slice(0, 5).map(row => ({ id: row.id, date: row.date, description: row.description.slice(0, 120), amountMinor: row.amountMinor.toString(), currency: row.currency })),
-        links: [{ label: "Organization", href: "/money/organization" }] },
+        links: [{ label: "Rules", href: "/money/organization" }] },
       payload: { rows: chunk.map(row => ({ id: row.id, version: row.version })),
         patch: { ...(decision.merchantId ? { merchant_id: decision.merchantId } : {}), ...(decision.categoryId ? { category_id: decision.categoryId } : {}) },
         merchantName: decision.merchantId ? null : decision.merchantName, ruleKey: null, evidence: [], identityKey: item.key.slice(0, 1000), source: decision.source },
@@ -211,7 +211,7 @@ async function recurring(context: Context) {
   const waiting = (await openRecurringProposals(db, workspace.id)).length;
   checked(await db.from("agent_proposals").update({ status: "rejected", decided_at: new Date().toISOString(), result: { movedToHome: true } })
     .eq("workspace_id", workspace.id).eq("kind", "recurring").eq("status", "proposed").not("run_id", "is", null));
-  return { proposals: [], summary: `${waiting} recurring ${waiting === 1 ? "payment waits" : "payments wait"} on Home${raised ? "" : "; nothing new"}` };
+  return { proposals: [], summary: `${waiting} recurring ${waiting === 1 ? "payment waits" : "payments wait"} on Today${raised ? "" : "; nothing new"}` };
 }
 
 async function anomaly(context: Context) {
@@ -368,7 +368,7 @@ export async function mergeRun(runId: string, workspaceId: string) {
   }
   for (const text of resolutions.slice(0, 10)) await report(lead, { type: "note", text });
   try { const waiting = (await refreshPaybacksForOpenPeople(db, workspace.id)).length;
-    if (waiting) await report(lead, { type: "finding", text: `${waiting} possible payback${waiting === 1 ? "" : "s"} to confirm in Needs attention` }); }
+    if (waiting) await report(lead, { type: "finding", text: `${waiting} possible payback${waiting === 1 ? "" : "s"} to confirm in the Inbox` }); }
   catch (cause) { await report(lead, { type: "note", text: `Could not check for paybacks: ${cause instanceof Error ? cause.message : String(cause)}` }); }
   await report(lead, { type: "step", text: `${proposals.length} proposals ready for review` }, { summary: `Merged ${before.length} results into ${proposals.length} proposals; ${resolutions.length} conflicts resolved` });
   return true;

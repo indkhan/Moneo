@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { usePolling } from "@/lib/use-polling";
-import { Button } from "@/components/button";
 import { BankCredentialsForm, type BankCredentials } from "@/components/bank-credentials";
+import { BankPicker, countryName } from "@/components/bank-picker";
 import { ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Drawer } from "@/components/ui/drawer";
@@ -22,10 +22,6 @@ type Connection = {
   problem: string | null; next_sync_at: string | null;
   sync: { running: boolean; imports: SyncImport[] };
 };
-type Bank = { name: string; country: string };
-
-const COUNTRIES = ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IS", "IT", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK"];
-const countryName = (code: string, locale?: string) => { try { return new Intl.DisplayNames(locale, { type: "region" }).of(code) ?? code; } catch { return code; } };
 const RESULTS: Record<string, string> = {
   connected: "Bank connected.",
   error: "The bank didn’t connect. Try again.",
@@ -92,21 +88,11 @@ export function syncSummary(connection: Pick<Connection, "sync" | "sync_started_
   };
 }
 
-
 export type ConnectionsData = { configured: boolean; credentials: BankCredentials; redirectUrl: string; connections: Connection[] };
 async function fetchConnections(): Promise<ConnectionsData> {
   const response = await fetch("/api/bank/connections", { cache: "no-store" });
   if (!response.ok) throw new Error("Connected banks are unavailable");
   return response.json();
-}
-
-const select = "min-h-10 w-full min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm font-normal";
-
-async function startConnection(aspspName: string, country: string) {
-  const response = await fetch("/api/bank/connect", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ aspspName, country }) });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok || !body.url) throw new Error(body.error ?? "The bank login could not be opened");
-  window.location.assign(body.url);
 }
 
 export function connectionStatus(connection: Pick<Connection, "status" | "valid_until">, now = Date.now()): { label: string; tone: "ok" | "warn" | "bad" } {
@@ -120,54 +106,8 @@ export function connectionStatus(connection: Pick<Connection, "status" | "valid_
   return { label: "Active", tone: "ok" };
 }
 
-function BankPicker({ onCancel, intro }: { onCancel?: () => void; intro: string }) {
-  const [country, setCountry] = useState(() => {
-    const region = typeof navigator === "undefined" ? undefined : navigator.language.split("-")[1]?.toUpperCase();
-    return region && COUNTRIES.includes(region) ? region : "DE";
-  });
-  const [banks, setBanks] = useState<Bank[] | null>(null);
-  const [search, setSearch] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [opening, setOpening] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch(`/api/bank/aspsps?country=${country}`).then(async response => {
-      const body = await response.json().catch(() => ({}));
-      if (!live) return;
-      if (!response.ok) { setError(body.error ?? "Banks could not be loaded"); return; }
-      setBanks(body.banks);
-      if (!body.banks.length) setError(`Enable Banking has no banks for ${countryName(country)}. You can still import statements from your bank.`);
-    }, () => { if (live) setError("Banks could not be loaded. Check your connection and try again."); });
-    return () => { live = false; };
-  }, [country]);
-  const shown = (banks ?? []).filter(item => item.name.toLowerCase().includes(search.trim().toLowerCase()));
-  const open = (name: string) => {
-    setOpening(name); setError(null);
-    startConnection(name, country).catch(failure => { setOpening(null); setError(failure instanceof Error ? failure.message : "The bank login could not be opened"); });
-  };
-  return <div className="space-y-3">
-    <p className="text-sm font-medium">{intro}</p>
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]">
-      <label className="grid gap-1.5 text-sm font-medium">Country
-        <select value={country} onChange={event => { setCountry(event.target.value); setBanks(null); setError(null); }} className={select}>
-          {COUNTRIES.map(code => [code, countryName(code)]).sort((a, b) => a[1].localeCompare(b[1])).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></label>
-      <label className="grid gap-1.5 text-sm font-medium">Search
-        <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Your bank's name" className={select} /></label>
-    </div>
-    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    {!banks ? !error && <p className="text-sm text-muted-foreground">Loading banks…</p>
-      : banks.length > 0 && <ul aria-label="Banks" className="max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border">{shown.map(item => <li key={item.name}>
-        <button type="button" disabled={!!opening} onClick={() => open(item.name)}
-          className="flex min-h-10 w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-muted disabled:opacity-60">
-          <span className="truncate">{item.name}</span><span className="shrink-0 text-xs text-brand">{opening === item.name ? "Opening bank…" : "Connect"}</span></button></li>)}
-        {!shown.length && <li className="px-3 py-2 text-sm text-muted-foreground">No bank matches “{search}”.</li>}</ul>}
-    <p className="text-xs text-muted-foreground">Your bank&apos;s login opens in the browser, then you come back here. Some banks ask you to approve twice: once for access and once for history older than 90 days.</p>
-    {onCancel && <Button type="button" variant="ghost" className="min-h-10" disabled={!!opening} onClick={onCancel}>Cancel</Button>}
-  </div>;
-}
-
-export function ConnectBank({ onCancel }: { onCancel?: () => void }) {
-  const [setup, setSetup] = useState<{ configured: boolean; redirectUrl: string; justSaved?: boolean } | null>(null);
+export function ConnectBank() {
+  const [setup, setSetup] = useState<{ configured: boolean; redirectUrl: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -175,15 +115,8 @@ export function ConnectBank({ onCancel }: { onCancel?: () => void }) {
     return () => { live = false; };
   }, []);
   if (error) return <p role="alert" className="text-sm text-danger">{error}</p>;
-  if (!setup) return <p className="text-sm text-muted-foreground">Loading…</p>;
-  if (!setup.configured) return <div className="space-y-2">
-    <p className="eyebrow">Step 1 of 2 · only once</p>
-    <BankCredentialsForm redirectUrl={setup.redirectUrl} onCancel={onCancel} onSaved={() => setSetup({ ...setup, configured: true, justSaved: true })} />
-  </div>;
-  return <div className="space-y-2">
-    {setup.justSaved && <p className="eyebrow">Step 2 of 2</p>}
-    <BankPicker onCancel={onCancel} intro={setup.justSaved ? "Enable Banking is set up. Choose your bank to connect it." : "Choose your bank"} />
-  </div>;
+  if (!setup) return null;
+  return setup.configured ? <BankPicker /> : <BankCredentialsForm redirectUrl={setup.redirectUrl} onSaved={() => setSetup({ ...setup, configured: true })} />;
 }
 
 function EnableBankingKey({ data, busy, onReplaced, onRemove }: { data: ConnectionsData; busy: boolean; onReplaced: () => void; onRemove: () => void }) {

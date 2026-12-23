@@ -19,7 +19,7 @@ import { BarMenu } from "@/components/details-menu";
 import { ExitFullScreen, PendingSubmit, RenameArtifact } from "./artifact-controls";
 
 const menuItem = "flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left hover:bg-muted aria-[current=true]:font-medium";
-const primary = "inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary px-3 py-1 font-medium text-primary-foreground hover:opacity-90";
+const primary = "inline-flex min-h-8 items-center gap-1 rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground hover:opacity-90";
 
 export const metadata = { title: "Artifact" };
 
@@ -77,7 +77,7 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
 
   const saved = homeLayout(layout.data);
   const homeItems = saved?.items ?? [];
-  const buildCard = "Make a Home card from this page.";
+  const buildCard = "Make a card from this page for Today.";
   const home = Object.fromEntries((cards.data ?? []).map(card => [card.id, homeItems.includes(cardWidgetKey(card.id)) ? card.published_version : null]));
   const tabLink = (name: "page" | "cards", label: string) => <Link href={at({ tab: name })} aria-current={tab === name ? "page" : undefined}
     className="rounded-md px-3 py-1 text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground">{label}</Link>;
@@ -102,7 +102,7 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
     const name = row?.title ?? card.title;
     const designed = [...card.artifact_card_versions].sort((a, b) => b.version - a.version).find(item => item.version <= shown && !isResized(item.prompt));
     const publish = (label: ReactNode) => <SafeForm action={publishCardSafely}><input type="hidden" name="id" value={card.id} /><input type="hidden" name="version" value={shown} /><input type="hidden" name="shown" value={card.published_version ?? ""} /><PendingSubmit className={primary}>{label}</PendingSubmit></SafeForm>;
-    const remove = <SafeForm action={unpublishCardSafely}><input type="hidden" name="id" value={card.id} /><PendingSubmit className={menuItem}><X className="size-3.5" aria-hidden="true" />Remove from Home</PendingSubmit></SafeForm>;
+    const remove = <SafeForm action={unpublishCardSafely}><input type="hidden" name="id" value={card.id} /><PendingSubmit className={menuItem}><X className="size-3.5" aria-hidden="true" />Remove from Today</PendingSubmit></SafeForm>;
     return {
       controls: <>
         {allCards.length > 1
@@ -112,12 +112,12 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
           : <span className="max-w-40 truncate px-1 font-medium">{name}</span>}
         {stepper(shown, newest, version => at({ card: card.id, cv: String(version) }), "", ` of ${card.title}`, all[all.indexOf(shown) - 1] ?? 0, all[all.indexOf(shown) + 1] ?? newest + 1)}
         {row && isResized(row.prompt) && <span className="text-muted-foreground">{row.prompt}</span>}
-        {!onHome ? publish(<><HousePlus className="size-3.5" aria-hidden="true" />Add to Home</>)
+        {!onHome ? publish(<><HousePlus className="size-3.5" aria-hidden="true" />Add to Today</>)
           : card.published_version !== shown ? <span className="inline-flex items-center gap-0.5">
-            {publish(<><RefreshCw className="size-3.5" aria-hidden="true" />Update on Home</>)}
-            <BarMenu label="More Home options" summary={<MoreHorizontal className="size-3.5" aria-hidden="true" />}><p className="px-2 py-1.5 text-muted-foreground">Home shows v{card.published_version}</p>{remove}</BarMenu>
+            {publish(<><RefreshCw className="size-3.5" aria-hidden="true" />Update on Today</>)}
+            <BarMenu label="More options" summary={<MoreHorizontal className="size-3.5" aria-hidden="true" />}><p className="px-2 py-1.5 text-muted-foreground">Today shows v{card.published_version}</p>{remove}</BarMenu>
           </span>
-          : <BarMenu summary={<span className="inline-flex items-center gap-1 font-medium text-brand"><Check className="size-3.5" aria-hidden="true" />On Home</span>}>{remove}</BarMenu>}
+          : <BarMenu summary={<span className="inline-flex items-center gap-1 font-medium"><Check className="size-3.5" aria-hidden="true" />On Today</span>}>{remove}</BarMenu>}
       </>,
       preview: <article aria-label={`${card.title} preview`} className="min-w-0">
         <CardResizer key={`${card.id}-${shown}`} cardId={card.id} version={shown} label={name} suggested={suggestedCells(row ?? null)} original={suggestedCells(designed ?? row ?? null)}
@@ -132,17 +132,16 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
     <aside className="flex min-w-0 flex-col gap-3 max-lg:h-[70dvh] lg:min-h-0">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <Link href="/ai/artifacts" className="text-xs text-muted-foreground hover:underline">← Artifacts</Link>
-          <h1 title={artifact.data.title} className="mt-1 truncate font-display text-2xl font-semibold tracking-tight">{artifact.data.title}</h1>
+          <h1 title={artifact.data.title} className="page-title truncate"><Link href="/ai/artifacts" className="text-muted-foreground/60 transition-colors hover:text-foreground">Library</Link><span aria-hidden="true" className="mx-2 font-normal text-muted-foreground/40">/</span>{artifact.data.title}</h1>
           <RenameArtifact id={id} title={artifact.data.title} />
         </div>
-        <DeleteArtifactButton id={id} title={artifact.data.title} label="" className="mt-6" />
+        <DeleteArtifactButton id={id} title={artifact.data.title} label="" />
       </div>
       <ArtifactChat conversationId={conversationId} initial={history.messages} requests={requests} end={end} model={history.selected.model ?? null} messagesCursor={history.messagesCursor} running={history.running ?? null} artifactId={start ? id : undefined} artifact={id} home={home} />
     </aside>
     <section aria-label="Artifact" className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border max-lg:h-[85dvh] lg:min-h-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-card px-3 py-1.5 text-xs">
-        <nav aria-label="View" className="flex gap-1">{tabLink("page", "Page")}{tabLink("cards", allCards.length > 1 ? `Home cards · ${allCards.length}` : "Home card")}</nav>
+        <nav aria-label="View" className="flex gap-1">{tabLink("page", "Page")}{tabLink("cards", allCards.length > 1 ? `Cards · ${allCards.length}` : "Card")}</nav>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
           {tab === "page" && current && <>
             <span title={dataLabel} className="inline-flex items-center gap-1 px-1 text-muted-foreground"><Clock className="size-3.5" aria-hidden="true" /><span className="sr-only">{dataLabel}</span><span aria-hidden="true" className="max-2xl:hidden">{dataLabel}</span>{older && <span aria-hidden="true" className="2xl:hidden">Older design</span>}</span>
@@ -153,9 +152,9 @@ export default async function ArtifactPage({ params, searchParams }: { params: P
           {tab === "cards" && cardView?.controls}
         </div>
       </div>
-      {tab === "page" ? <div className="min-h-0 flex-1">{frame ?? <p role="status" className="p-6 text-sm text-muted-foreground">{history.running || start ? "Building your artifact… Follow the progress in the chat." : pages.length ? "This reply has no page yet. Pick another reply, or ask for a page in the chat." : retry ? <SendButton prompt={retry} idle="Your first request did not finish." label="Send it again" sending="Building your artifact… Follow the progress in the chat." /> : "No page yet. Describe what to build in the chat."}</p>}</div>
+      {tab === "page" ? <div className="min-h-0 flex-1">{frame ?? <p role="status" className="p-6 text-sm text-muted-foreground">{history.running || start ? "Building…" : pages.length ? "This reply made no page." : retry ? <SendButton prompt={retry} idle="Your first request did not finish." label="Send it again" sending="Building…" /> : "No page yet. Ask for one in the chat."}</p>}</div>
         : <div className="min-h-0 flex-1 overflow-y-auto bg-muted/40 p-4 sm:p-8">
-          {cardView?.preview ?? (history.running || start ? <p role="status" className="text-sm text-muted-foreground">Follow the progress in the chat.</p> : <SendButton prompt={buildCard} idle="No Home card yet. Moneo can make one from this page, using an AI request." label="Create a Home card" sending="Building your Home card… Follow the progress in the chat." />)}
+          {cardView?.preview ?? (history.running || start ? <p role="status" className="text-sm text-muted-foreground">Building…</p> : <SendButton prompt={buildCard} idle="No card yet." label="Make a card" sending="Building your card…" />)}
         </div>}
     </section>
   </main>;

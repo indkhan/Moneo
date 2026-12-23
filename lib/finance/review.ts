@@ -28,7 +28,7 @@ export function buildPlanningReview(input: {
         reservedMinor: input.allocations.filter(allocation => allocation.goal_id === goal.id).reduce((sum, allocation) => sum + BigInt(allocation.amount_minor), 0n).toString(),
         remainingMinor: projection.remainingMinor?.toString() ?? null, plannedMonthlyMinor: goal.planned_monthly_minor,
         contributionStartsOn: goal.contribution_starts_on, completionDate: projection.completionDate, targetDate: goal.target_date,
-        targetConflict: projection.completionDate && goal.target_date ? projection.completionDate > goal.target_date : null, link: "/plan" };
+        targetConflict: projection.completionDate && goal.target_date ? projection.completionDate > goal.target_date : null, link: "/plan/goals" };
     }),
     budgets: input.budgets.filter(budget => budget.enabled).map(budget => {
       const rows = input.transactions.map(row => ({ amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, status: row.status, kind: row.kind, reviewReasons: row.review_reasons, postedOn: row.posted_on, categoryId: row.category_id, ...(row.refund_of_id ? { refundOfCategoryId: row.refund_category_id ?? null } : {}) }));

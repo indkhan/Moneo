@@ -7,9 +7,6 @@ export async function Logs({ filter }: { filter: LogFilter }) {
   const { supabase, workspace, settings } = await requireWorkspace();
   let entries;
   try { entries = await listLogs(supabase, workspace.id, filter, new Date()); }
-  catch { return <p role="alert" className="mt-4 text-sm text-danger">Logs are unavailable. Run setup to apply database updates, then try again.</p>; }
-  return <>
-    <LogRetentionSetting value={settings.log_retention} />
-    <LogList key={JSON.stringify(filter)} initial={entries} more={entries.length === LOG_PAGE} filter={filter} timeZone={settings.timezone} locale={workspace.locale} />
-  </>;
+  catch { return <p role="alert" className="text-sm text-danger">Logs could not be loaded</p>; }
+  return <LogList key={JSON.stringify(filter)} initial={entries} more={entries.length === LOG_PAGE} filter={filter} timeZone={settings.timezone} locale={workspace.locale} retention={<LogRetentionSetting value={settings.log_retention} />} />;
 }

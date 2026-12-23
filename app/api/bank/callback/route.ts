@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { connectionReturn } from "@/lib/desktop-bridge";
-import { enableBankingClient } from "@/lib/bank/enable-banking";
-import { bankAccountNames, psuFrom } from "@/lib/bank/server";
+import { EnableBankingError, enableBankingClient } from "@/lib/bank/enable-banking";
+import { bankAccountNames, enableBankingErrorMessage, psuFrom } from "@/lib/bank/server";
 import { serviceDb } from "@/lib/service-db";
 import { startBankSync } from "@/lib/bank/start-sync";
 import { encryptToken } from "@/lib/bank/token-crypto";
 import { compactIban } from "@/lib/iban";
+import { logError } from "@/lib/log";
 
 const querySchema = z.object({ state: z.string().uuid(), code: z.string().min(1).max(2000).optional(), error: z.string().max(200).optional() });
 
@@ -44,7 +45,8 @@ export async function GET(request: Request) {
       .eq("aspsp_name", pending.data.aspsp_name).in("status", ["active", "expired", "error"]).neq("id", connectionId);
     await startBankSync(connectionId, workspaceId, psu);
     return back("connected");
-  } catch {
-    return fail("The bank session could not be created");
+  } catch (error) {
+    logError("sync", "bank_session_failed", "bank session failed", error instanceof EnableBankingError ? error.message : error instanceof Error ? error.name : "unknown error");
+    return fail(enableBankingErrorMessage(error, "The bank session could not be created"));
   }
 }

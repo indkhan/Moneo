@@ -29,7 +29,7 @@ export const goals: McpArea = {
   goals_create: writeTool({ description: "Add a savings goal", input: z.object({ name: named, target: amount, currency, target_date: day.optional() }).strict(), scopes: ["planning"],
     plan: async (input, context) => {
       const target = positive(input.target, input.currency);
-      return { title: `Add the goal ${input.name}: ${money(context, target, input.currency)}`, detail: input.target_date ? `By ${input.target_date}` : "", href: "/plan",
+      return { title: `Add the goal ${input.name}: ${money(context, target, input.currency)}`, detail: input.target_date ? `By ${input.target_date}` : "", href: "/plan/goals",
         run: async requestId => {
           insertedOnce(await context.supabase.from("goals").insert({ id: requestId, workspace_id: context.workspace.id, name: input.name, target_minor: target.toString(), currency_code: input.currency, target_date: input.target_date ?? null, idempotency_key: requestId }));
           const { version: created } = await goalOf(context, requestId);
@@ -46,7 +46,7 @@ export const goals: McpArea = {
       const patch = changed({ name: input.name, target_minor: input.target === undefined ? undefined : positive(input.target, code).toString(), target_date: input.target_date, priority: input.priority, status: input.status, notes: input.notes,
         planned_monthly_minor: input.monthly === undefined ? undefined : minor(input.monthly, code).toString(), contribution_starts_on: input.monthly_from,
         recorded_saved_minor: input.saved === undefined ? undefined : input.saved === null ? null : minor(input.saved, code).toString(), saved_as_of: input.saved_as_of });
-      return { title: `Change the goal ${goal.name}`, detail: [input.status, input.target && `target ${money(context, minor(input.target, code), code)}`, input.monthly && `${money(context, minor(input.monthly, code), code)} a month`, input.saved && `saved ${money(context, minor(input.saved, code), code)}`].filter(Boolean).join(" · "), href: "/plan",
+      return { title: `Change the goal ${goal.name}`, detail: [input.status, input.target && `target ${money(context, minor(input.target, code), code)}`, input.monthly && `${money(context, minor(input.monthly, code), code)} a month`, input.saved && `saved ${money(context, minor(input.saved, code), code)}`].filter(Boolean).join(" · "), href: "/plan/goals",
         run: async requestId => {
           done(await context.supabase.rpc("edit_goal_plan", { p_goal_id: input.goal_id, p_expected_version: input.version, p_patch: patch, p_request_id: requestId }));
           const undo = await undoEvent(context, "undo_goal_plan", "goal_events", requestId, "goals", input.goal_id);
@@ -57,7 +57,7 @@ export const goals: McpArea = {
     input: z.object({ goal_id: id, account: byName, amount: amount.describe("The new total to keep; 0 releases it"), version: version.default(0).describe("The reservation's version, or 0 for the first one") }).strict(),
     plan: async (input, context) => {
       const goal = await goalOf(context, input.goal_id), account = await accountOf(context, input.account, goal.currency_code), value = minor(input.amount, goal.currency_code);
-      return { title: `Keep ${money(context, value, goal.currency_code)} in ${account.name} for ${goal.name}`, href: "/plan",
+      return { title: `Keep ${money(context, value, goal.currency_code)} in ${account.name} for ${goal.name}`, href: "/plan/goals",
         run: async requestId => {
           const saved = z.object({ eventId: id, version: z.number() }).parse(checked(await context.supabase.rpc("reserve_goal_funds", { p_goal_id: input.goal_id, p_account_id: account.id, p_amount_minor: value.toString(), p_expected_version: input.version, p_request_id: requestId })));
           return { data: { goal_id: input.goal_id, account_id: account.id, version: saved.version }, undo: [{ rpc: "undo_goal_reservation", args: { p_event_id: saved.eventId, p_expected_version: saved.version } }] };

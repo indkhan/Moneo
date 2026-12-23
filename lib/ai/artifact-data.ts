@@ -33,7 +33,7 @@ export const ARTIFACT_SOURCES = {
     run: (input: unknown, context: Context) => evaluateInvestigationScenario(input, context, { canReadImports: imports(context) }) },
   entities: { description: "Account, category and merchant names with ids, plus tags and events.", input: empty, scopes: ["accounts", "transactions"],
     run: (_: unknown, context: Context, shared: QueryShared) => shared.entities ??= loadInvestigationEntities(context) },
-  net_worth: { description: "Net worth from the same calculation as Home and Wealth: today or a past `date`, its parts, this month's change split into money in and out, investments and newly added, what was left out, and with `days` a daily trend. Use this for any net worth figure instead of adding accounts and wealth.", input: netWorthInput, scopes: ["accounts", "planning"],
+  net_worth: { description: "Net worth from the same calculation as Today and Wealth: today or a past `date`, its parts, this month's change split into money in and out, investments and newly added, what was left out, and with `days` a daily trend. Use this for any net worth figure instead of adding accounts and wealth.", input: netWorthInput, scopes: ["accounts", "planning"],
     run: (input: unknown, context: Context) => readNetWorth(context, input) },
   balances: { description: "Current dated account balances.", input: empty, scopes: ["accounts"], run: (_: unknown, context: Context) => getBalances(context, imports(context)) },
   accounts: { description: "The user's accounts.", input: empty, scopes: ["accounts"], run: (_: unknown, context: Context) => listAccounts(context) },

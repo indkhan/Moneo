@@ -1,10 +1,10 @@
-import { Skeleton, SkeletonCard, SkeletonTable } from "@/components/skeleton";
+import { Skeleton } from "@/components/skeleton";
+import { Page } from "@/components/ui/page";
 
 export default function Loading() {
-  return <main aria-busy="true" className="mx-auto w-full max-w-[1400px] space-y-6 px-4 py-6 sm:px-8 lg:py-8">
-    <p role="status" className="sr-only">Loading workspace…</p>
-    <div className="space-y-2"><Skeleton className="h-3 w-40" /><Skeleton className="h-11 w-64" /><Skeleton className="h-4 w-72 max-w-full" /></div>
-    <div className="grid gap-4 sm:grid-cols-3">{[0, 1, 2].map(key => <SkeletonCard key={key} lines={1} />)}</div>
-    <SkeletonTable />
-  </main>;
+  return <Page><div role="status"><span className="sr-only">Loading…</span>
+    <Skeleton className="h-7 w-40" />
+    <div className="mt-10 flex gap-10"><Skeleton className="h-14 w-40" /><Skeleton className="h-14 w-40 max-sm:hidden" /></div>
+    <div className="mt-10 grid gap-14 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /></div>
+  </div></Page>;
 }
