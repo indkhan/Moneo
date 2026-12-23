@@ -24,7 +24,7 @@ export function PageTitle({ path, title, back }: { path: string; title?: string;
     : <button type="button" onClick={() => setNaming(true)} aria-label={`Rename ${text}`} title="Rename" className="page-title -mx-1.5 rounded-md px-1.5 outline-1 outline-dashed outline-input transition-colors hover:bg-muted">{text}</button>
     : text;
   if (!tabs || tabs.length < 2) return <h1 data-part="page-title" className="page-title min-w-0 break-words">{back && <><IntentLink href={back.href} className="text-muted-foreground/60 transition-colors hover:text-foreground">{back.label}</IntentLink><span aria-hidden="true" className="mx-2 font-normal text-muted-foreground/40">/</span></>}{heading}</h1>;
-  return <ScrollToCurrent label={section && (labels[section.id] ?? section.label)} className="-mx-5 min-w-0 overflow-x-auto px-5 py-1 sm:-mx-2 sm:px-2"><ul className="flex w-max items-baseline gap-5">
+  return <ScrollToCurrent label={section && (labels[section.id] ?? section.label)} className="-ml-5 min-w-0 grow basis-52 overflow-x-auto py-1 pl-5 sm:-ml-2 sm:pl-2"><ul className="flex w-max items-baseline gap-5">
     {tabs.map(tab => { const off = hidden.includes(tab.id), name = labels[tab.id] ?? tab.label; return <li key={tab.href} className="flex items-center gap-1">
       {tab === current ? <h1 data-part="page-title" className="page-title"><span aria-current="page">{heading}</span></h1>
         : <IntentLink href={tab.href} className={cn("page-title text-muted-foreground/60 transition-colors hover:text-foreground", off && "line-through decoration-1")}>{name}</IntentLink>}

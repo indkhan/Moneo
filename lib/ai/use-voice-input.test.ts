@@ -73,17 +73,6 @@ describe("voice input state machine", () => {
     expect(h.voice.state).toMatchObject({ status: "idle", error: "Local speech isn't available." });
   });
 
-  it("keeps the fallback note while recording and after the words are sent, until dismissed", async () => {
-    const h = harness();
-    await recordingNow(h);
-    h.handlers.onNote("Used OpenAI instead.");
-    expect(h.voice.state.note).toBe("Used OpenAI instead.");
-    await h.voice.send();
-    expect(h.voice.state).toMatchObject({ status: "idle", note: "Used OpenAI instead." });
-    h.voice.cancel();
-    expect(h.voice.state.note).toBe("");
-  });
-
   it("sends nothing when nothing was heard", async () => {
     const h = harness({ stopWith: "" });
     await recordingNow(h);

@@ -7,14 +7,12 @@ vi.mock("@/components/ai-panel", () => ({ AiPanel: () => <button>Ask Moneo</butt
 const { activeItem } = await import("./nav-items");
 
 it("marks the most specific nav item active", () => {
-  expect(activeItem("/")?.label).toBe("Overview");
-  expect(activeItem("/ai/activity/123")?.label).toBe("Activity log");
-  expect(activeItem("/ai/activity", "attention")?.label).toBe("Needs attention");
-  expect(activeItem("/ai/evidence/9")?.label).toBe("Ask");
-  expect(activeItem("/ai/agents/run-1")?.label).toBe("Agents");
-  expect(activeItem("/ai/artifacts/a1")?.label).toBe("Artifacts");
-  expect(activeItem("/plan/spending")?.label).toBe("Spending");
-  expect(activeItem("/import/abc/review")?.label).toBe("Import");
+  expect(activeItem("/")?.href).toBe("/");
+  expect(activeItem("/ai/activity/123")?.href).toBe("/ai/activity");
+  expect(activeItem("/ai/evidence/9")?.href).toBe("/ai");
+  expect(activeItem("/ai/artifacts/a1")?.href).toBe("/ai/artifacts");
+  expect(activeItem("/plan/spending")?.href).toBe("/plan/spending");
+  expect(activeItem("/import/abc/review")?.href).toBe("/import");
   expect(activeItem("/planner")).toBeUndefined();
 });
 

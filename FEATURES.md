@@ -183,20 +183,14 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `wealth_records` | read | Assets, holdings, debts and loans with the version each edit needs | `lib/mcp/areas/wealth.ts` |
 
 ## Voice
-Call code: `lib/ai/use-voice-call.ts`, `lib/ai/use-voice-input.ts`, `lib/ai/voice-access.ts`, `lib/ai/voice-call-audio.ts`, `lib/ai/voice-call-controller.ts`, `lib/ai/voice-call-history.ts`, `lib/ai/voice-call-record.ts`, `lib/ai/voice-call.ts`, `lib/ai/voice-context.ts`, `lib/ai/voice-playback.ts`, `lib/ai/voice-record-queue.ts`, `lib/ai/voice-recorder.ts`, `lib/ai/voice-usage-server.ts`, `lib/ai/voice-usage.ts`, `lib/ai/voice-vocabulary.ts`.
+Call code: `lib/ai/use-voice-call.ts`, `lib/ai/use-voice-input.ts`, `lib/ai/voice-access.ts`, `lib/ai/voice-call-audio.ts`, `lib/ai/voice-call-controller.ts`, `lib/ai/voice-call-history.ts`, `lib/ai/voice-call-record.ts`, `lib/ai/voice-call.ts`, `lib/ai/voice-context.ts`, `lib/ai/voice-hints.ts`, `lib/ai/voice-playback.ts`, `lib/ai/voice-record-queue.ts`, `lib/ai/voice-recorder.ts`, `lib/ai/voice-usage-server.ts`, `lib/ai/voice-usage.ts`, `lib/ai/voice-vocabulary.ts`.
 
 | Route | Methods | File |
 | --- | --- | --- |
 | `/api/voice/call` | POST | `app/api/voice/call/route.ts` |
 | `/api/voice/calls` | POST | `app/api/voice/calls/route.ts` |
-| `/api/voice/interim` | POST | `app/api/voice/interim/route.ts` |
-| `/api/voice/models` | GET, POST | `app/api/voice/models/route.ts` |
-| `/api/voice/models/folder` | POST | `app/api/voice/models/folder/route.ts` |
-| `/api/voice/models/try` | POST | `app/api/voice/models/try/route.ts` |
-| `/api/voice/openrouter-models` | GET | `app/api/voice/openrouter-models/route.ts` |
 | `/api/voice/sample` | GET | `app/api/voice/sample/route.ts` |
 | `/api/voice/session` | POST | `app/api/voice/session/route.ts` |
-| `/api/voice/transcribe` | POST | `app/api/voice/transcribe/route.ts` |
 | `/api/voice/usage` | PATCH | `app/api/voice/usage/route.ts` |
 
 ## Page sections
@@ -307,7 +301,6 @@ Every page with a navigation label in Pages is also a palette command in group P
 ## Undo and reverse paths
 | File | Undo functions |
 | --- | --- |
-| `app/actions.ts` | `undoManualBalance` |
 | `app/ai/activity/agent-actions.ts` | `undoAgentChange` |
 | `app/ai/activity/undo-agent-change.tsx` | `UndoAgentChange` |
 | `app/import/[id]/review/actions.tsx` | `UndoRowDecision` |
@@ -401,14 +394,8 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `/api/sync/open` | POST | `app/api/sync/open/route.ts` |
 | `/api/voice/call` | POST | `app/api/voice/call/route.ts` |
 | `/api/voice/calls` | POST | `app/api/voice/calls/route.ts` |
-| `/api/voice/interim` | POST | `app/api/voice/interim/route.ts` |
-| `/api/voice/models` | GET, POST | `app/api/voice/models/route.ts` |
-| `/api/voice/models/folder` | POST | `app/api/voice/models/folder/route.ts` |
-| `/api/voice/models/try` | POST | `app/api/voice/models/try/route.ts` |
-| `/api/voice/openrouter-models` | GET | `app/api/voice/openrouter-models/route.ts` |
 | `/api/voice/sample` | GET | `app/api/voice/sample/route.ts` |
 | `/api/voice/session` | POST | `app/api/voice/session/route.ts` |
-| `/api/voice/transcribe` | POST | `app/api/voice/transcribe/route.ts` |
 | `/api/voice/usage` | PATCH | `app/api/voice/usage/route.ts` |
 | `/artifact-lib/[file]` | GET | `app/artifact-lib/[file]/route.ts` |
 | `/mcp/authorize/decision` | POST | `app/mcp/authorize/decision/route.ts` |

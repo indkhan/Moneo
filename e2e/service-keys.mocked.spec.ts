@@ -85,27 +85,22 @@ test("Settings jumps to AI access and shows no setup warning when setup is compl
   await expect(page.getByText("Setup is incomplete")).toHaveCount(0);
 });
 
-test("ChatGPT or OpenRouter chat stays available while voice shows a missing-key toast", async ({ page }) => {
+test("Without an OpenAI key the microphone is hidden and Call asks for the key", async ({ page }) => {
   await page.route("**/api/ai/status", route => route.fulfill({ json: { ai: true, voice: false } }));
   let voiceRequests = 0;
   await page.route("**/api/voice/**", route => { voiceRequests++; return route.abort(); });
-  await page.goto("/ai?conversation=new");
-  await expect(page.getByText("No AI is set up yet.")).toHaveCount(0);
-  await page.getByRole("button", { name: "Call", exact: true }).click();
-  const toast = page.getByRole("alert").filter({ hasText: "Normal chat and other AI features still work" });
-  await expect(toast).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Voice call with Moneo" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Dismiss voice notice" }).click();
-  await expect(toast).toHaveCount(0);
-  await page.getByRole("button", { name: "Talk: record a voice message" }).click();
-  await expect(toast).toBeVisible();
   const status = page.waitForResponse("**/api/ai/status");
-  await page.goto("/settings");
+  await page.goto("/ai?conversation=new");
   await status;
-  await page.clock.install();
-  await page.getByRole("button", { name: "Play sample" }).click();
-  await expect(toast).toBeVisible();
-  await page.clock.fastForward(8000);
-  await expect(toast).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Talk: record a voice message" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Call", exact: true }).click();
+  const ask = page.getByRole("dialog", { name: "Add an OpenAI API key" });
+  await expect(ask.getByLabel("OpenAI API key")).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Voice call with Moneo" })).toHaveCount(0);
+  await ask.getByRole("button", { name: "Close" }).click();
+  await expect(ask).toHaveCount(0);
+  await page.goto("/settings#voice");
+  await page.locator("#voice").getByRole("button", { name: "Add key" }).click();
+  await expect(ask).toBeVisible();
   expect(voiceRequests).toBe(0);
 });

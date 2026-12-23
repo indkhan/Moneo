@@ -4,20 +4,16 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { ChevronDown, Loader2, Play, Square } from "lucide-react";
 import { CurrencySelect } from "@/components/currency-select";
 import { displayFormat } from "@/lib/display-format";
-import { AI_AGENT_KEYS, AI_AGENTS, AI_DATA_SCOPES, deviceTimeZone, SPEECH_ENGINES, VOICES } from "@/lib/workspace-settings-options";
+import { AI_AGENT_KEYS, AI_AGENTS, AI_DATA_SCOPES, deviceTimeZone, VOICES } from "@/lib/workspace-settings-options";
 import type { WorkspaceSettings } from "@/lib/settings";
 import { INSIGHT_TYPES } from "@/lib/insight-types";
-import { SPEECH_ENGINE_LABELS } from "@/lib/ai/speech/engine";
-import { chip, chipInput, control } from "@/components/form-styles";
+import { chip, chipInput, control, outlineButton } from "@/components/form-styles";
 import { iconButton } from "@/components/ui/inspector";
 import { Group, Row, rowControl, Switch } from "./rows";
 import { SaveError, SaveStatus, useSettingsSection } from "./autosave";
-import { SpeechModels } from "./speech-models";
-import { SpeechOpenRouter } from "./speech-openrouter";
 import type { AiSource } from "@/lib/ai/chatgpt";
-import { useAiAccess } from "@/lib/ai/use-ai-access";
 import { connectedDefault, modelOptions, type ModelConnections } from "@/lib/ai/model-options";
-import { VoiceKeyToast } from "@/components/voice-key-toast";
+import { VoiceKey } from "@/components/voice-key";
 
 const select = `${control} ${rowControl}`;
 const scopeDetails = { accounts: "Names and balances", transactions: "Payments, categories and trades", planning: "Goals, limits and forecasts", imports: "Column names and up to eight rows" };
@@ -66,14 +62,11 @@ function VoicePicker({ value, onChange }: { value: WorkspaceSettings["voice"]; o
   const selectId = useId();
   const [voice, setVoice] = useState(value);
   const [state, setState] = useState<"idle" | "loading" | "playing" | "failed">("idle");
-  const [needsKey, setNeedsKey] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
-  const access = useAiAccess();
   const stop = () => { audio.current?.pause(); audio.current = null; setState("idle"); };
   useEffect(() => () => audio.current?.pause(), []);
   async function play() {
     if (state === "playing") return stop();
-    if (access?.voice === false) return setNeedsKey(true);
     audio.current?.pause();
     setState("loading");
     try {
@@ -84,17 +77,15 @@ function VoicePicker({ value, onChange }: { value: WorkspaceSettings["voice"]; o
       setState("playing");
     } catch { setState("failed"); }
   }
-  return <Row label="Call voice" htmlFor={selectId} control={<>
+  return <Row label="Speaks as" htmlFor={selectId} control={<>
     <button type="button" onClick={() => void play()} disabled={state === "loading"} aria-label={state === "playing" ? "Stop sample" : "Play sample"} title={state === "playing" ? "Stop" : "Listen"} className={iconButton}>
       {state === "loading" ? <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" /> : state === "playing" ? <Square className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}</button>
     <select id={selectId} name="voice" className={select} value={voice} onChange={event => { stop(); setVoice(event.target.value as typeof voice); onChange(); }}>{VOICES.map(name => <option key={name} value={name}>{name.charAt(0).toUpperCase() + name.slice(1)}</option>)}</select></>}>
-    {needsKey && <VoiceKeyToast onDismiss={() => setNeedsKey(false)} />}
     {state === "failed" && <p role="alert" className="text-[13px] text-danger">The sample could not play.</p>}
   </Row>;
 }
 
 const neverChanges = () => () => {};
-const engineDetails: Record<(typeof SPEECH_ENGINES)[number], string> = { openai: "Sent to OpenAI", local: "Never leaves this computer", openrouter: "Sent to OpenRouter" };
 
 export function GeneralSettings({ settings, currency, timeZones, updateChecks }: { updateChecks: boolean; settings: WorkspaceSettings; currency: string; timeZones: string[] }) {
   const { form, changed, invalid, status } = useSettingsSection("general");
@@ -130,19 +121,14 @@ export function AiModelSettings({ settings, aiSource, connections }: { settings:
   </Group></form>;
 }
 
-export function VoiceSettings({ settings, connections }: { settings: WorkspaceSettings; connections: ModelConnections }) {
+export function VoiceSettings({ settings, ready }: { settings: WorkspaceSettings; ready: boolean }) {
   const { form, changed, status } = useSettingsSection("voice");
-  const [speechEngine, setSpeechEngine] = useState(settings.speech_engine);
+  const [adding, setAdding] = useState(false);
   return <form {...form}><Group id="voice" title="Voice" status={<SaveStatus status={status} />}>
-    <VoicePicker value={settings.voice} onChange={() => changed()} />
-    <Row label="Dictation" htmlFor="speech_engine" detail={engineDetails[speechEngine]} control={<select id="speech_engine" name="speech_engine" className={select} value={speechEngine} onChange={event => setSpeechEngine(event.target.value as typeof speechEngine)}>{SPEECH_ENGINES.map(engine => {
-      const locked = engine === "openrouter" && !connections.openrouter && engine !== settings.speech_engine;
-      return <option key={engine} value={engine} disabled={locked}>{SPEECH_ENGINE_LABELS[engine]}{locked ? " (needs a key)" : ""}</option>;
-    })}</select>} />
-    <SpeechOpenRouter initial={settings.speech_openrouter_model} hidden={speechEngine !== "openrouter"} onChange={() => changed()} />
-    <SpeechModels initial={settings.speech_local_model} hidden={speechEngine !== "local"} onChange={() => changed()} />
+    {ready ? <VoicePicker value={settings.voice} onChange={() => changed()} />
+      : <Row label="Off" detail="Needs an OpenAI API key" control={<><input type="hidden" name="voice" value={settings.voice} /><button type="button" className={outlineButton} onClick={() => setAdding(true)}>Add key</button></>} />}
     <SaveError status={status} />
-  </Group></form>;
+  </Group>{adding && <VoiceKey onClose={() => setAdding(false)} />}</form>;
 }
 
 export function InsightSwitches({ settings, children }: { settings: WorkspaceSettings; children: React.ReactNode }) {

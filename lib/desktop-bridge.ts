@@ -42,16 +42,6 @@ export async function desktopUpdate(action: "status" | "check" | "install"): Pro
   return updateStatus.parse(await response.json());
 }
 
-const chosenFolder = z.object({ path: z.string().min(1).nullable() });
-
-export async function desktopChooseFolder(): Promise<string | null> {
-  const url = bridge();
-  if (!url) return null;
-  const response = await fetch(`${url}/choose-folder`, { method: "POST", signal: AbortSignal.timeout(10 * 60_000) });
-  if (!response.ok) throw new Error(`The desktop app answered ${response.status}`);
-  return chosenFolder.parse(await response.json()).path;
-}
-
 const rendered = z.object({ png: z.string(), result: z.unknown() });
 
 export async function desktopRender(request: { path: string; width: number; height: number; full: boolean; script: string }) {

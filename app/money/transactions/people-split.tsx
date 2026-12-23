@@ -9,7 +9,8 @@ import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { formatMoney as formatCurrency } from "@/lib/finance/format";
 import type { ExpensePerson } from "@/lib/finance/shared-expense-types";
 import { absMinor, buildPeopleSplit, type PeopleParticipant } from "../shared-expenses/share-view";
-import { Avatar, ME_BAR, MeAvatar, ShareBar, personTone, primaryButton } from "../shared-expenses/people-ui";
+import { primaryButton } from "@/components/form-styles";
+import { Avatar, ME_BAR, MeAvatar, ShareBar, personTone } from "../shared-expenses/people-ui";
 
 const field = "h-10 min-w-0 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand";
 const iconButton = "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand";

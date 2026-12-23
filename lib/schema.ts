@@ -1414,9 +1414,6 @@ export const workspaceSettings = pgTable("workspace_settings", {
   summaryCadence: text("summary_cadence").notNull().default("none"),
   summaryTime: text("summary_time").notNull().default("09:00"),
   artifactScalableData: text("artifact_scalable_data").notNull().default("snapshot"),
-  speechEngine: text("speech_engine").notNull().default("openai"),
-  speechLocalModel: text("speech_local_model"),
-  speechOpenrouterModel: text("speech_openrouter_model"),
   logRetention: text("log_retention").notNull().default("14"),
   uncategorizedSkippedAt: timestamp("uncategorized_skipped_at", { withTimezone: true }),
   aiSetupSkippedAt: timestamp("ai_setup_skipped_at", { withTimezone: true }),
@@ -1432,9 +1429,6 @@ export const workspaceSettings = pgTable("workspace_settings", {
   check("workspace_settings_summary_cadence_check", sql`${table.summaryCadence} in ('none','weekly','monthly')`),
   check("workspace_settings_summary_time_check", sql`${table.summaryTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("workspace_settings_artifact_scalable_data_check", sql`${table.artifactScalableData} in ('snapshot','live')`),
-  check("workspace_settings_speech_engine_check", sql`${table.speechEngine} in ('openai','local','openrouter')`),
-  check("workspace_settings_speech_local_model_check", sql`length(${table.speechLocalModel}) between 1 and 1000`),
-  check("workspace_settings_speech_openrouter_model_check", sql`length(${table.speechOpenrouterModel}) between 1 and 200`),
   check("workspace_settings_log_retention_check", sql`${table.logRetention} in ('7','14','30','90','forever')`),
 ]);
 

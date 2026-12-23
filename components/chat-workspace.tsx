@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { VoiceKeyToast } from "@/components/voice-key-toast";
+import { VoiceKey } from "@/components/voice-key";
 import { useFollowOutput } from "@/lib/use-follow-output";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -21,7 +21,7 @@ import { usePolling } from "@/lib/use-polling";
 import { useDelay } from "@/lib/use-timeout";
 import { ConversationSelection } from "@/lib/ai/selected-conversation";
 import { useAiAccess } from "@/lib/ai/use-ai-access";
-import { VOICE_CALL_TITLE, VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-access";
+import { VOICE_CALL_TITLE } from "@/lib/ai/voice-access";
 import type { HistoryThread } from "@/lib/ai/conversation-history";
 import type { ChatAnswer, ChatStreamEvent } from "@/lib/ai/use-chat-request";
 import type { ChatAttachment } from "@/lib/ai/chat-attachments";
@@ -257,7 +257,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
   const barButton = "grid size-11 shrink-0 cursor-pointer list-none place-items-center rounded-full hover:bg-muted lg:hidden [&::-webkit-details-marker]:hidden";
   const empty = !entry?.messages.length && !active;
   const unavailable = selectedId && !entry ? errors[selectedId] : undefined;
-  const call = (className: string, words: string) => <button type="button" onClick={() => setCalling(true)} title={access?.voice === false ? VOICE_NEEDS_OPENAI_KEY : undefined} aria-label="Call" className={className}><Phone className="size-5 lg:size-4" aria-hidden="true" />{words}</button>;
+  const call = (className: string, words: string) => <button type="button" onClick={() => setCalling(true)} aria-label="Call" className={className}><Phone className="size-5 lg:size-4" aria-hidden="true" />{words}</button>;
   const review = (className: string, words: string) => <Drawer wide title="Deep review" hash="review" triggerLabel="Deep review" triggerClassName={className} trigger={<><ScanSearch className="size-5 lg:size-4" aria-hidden="true" />{words}</>}><AnalysisPanel locale={locale} timezone={timezone} /></Drawer>;
   const dataAccess = <Link href="/settings#ai-access" title={reads ? `Reads ${reads}` : "Reads nothing yet"} aria-label={`AI data access: ${reads || "none"}`} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"><ShieldCheck className="size-4" aria-hidden="true" /></Link>;
 
@@ -277,7 +277,6 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
       <section aria-label={title} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain">
       <div className="mx-auto flex w-full max-w-[780px] flex-1 flex-col px-4 sm:px-8">
         {access?.ai === false && <div role="status" className="mt-2"><Empty action={<Link href="/settings#ai-access" className={outlineButton}>Set up</Link>}>Connect ChatGPT, Claude or an API key to start.</Empty></div>}
-        {callBlocked && <VoiceKeyToast onDismiss={() => setCalling(false)} />}
         {notice && <p role="alert" className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">{notice}<button type="button" onClick={() => setNotice("")} aria-label="Dismiss" className="text-muted-foreground hover:text-foreground"><X className="size-4" aria-hidden="true" /></button></p>}
         {unavailable ? <div className="py-10"><Empty action={<Link href={href("new")} onClick={event => open(event, null)} className={outlineButton}>New chat</Link>}><span role="alert">{unavailable}</span></Empty></div>
           : selectedId && !entry ? <div className="space-y-6 py-6" role="status" aria-label="Loading conversation">{[0, 1].map(row => <div key={row} className="space-y-3"><div className="ml-auto h-9 w-1/2 animate-pulse rounded-3xl bg-muted" /><div className="h-4 w-5/6 animate-pulse rounded bg-muted" /><div className="h-4 w-2/3 animate-pulse rounded bg-muted" /></div>)}</div>
@@ -290,6 +289,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
       </div>
       </section>
     </div>
+    {callBlocked && <VoiceKey onClose={() => setCalling(false)} />}
     </>}
   </main>;
 }

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { saveAiKey } from "./ai-key-actions";
+import { saveAiKey } from "./key-actions";
 import { checkAiKey } from "@/lib/ai/keys";
 import { removeServiceKeys, saveServiceKeys } from "@/lib/service-keys";
 
