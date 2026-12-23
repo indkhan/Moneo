@@ -62,7 +62,7 @@
         <p class="eyebrow">Ask</p>
         <h3>Ask, and it does the work</h3>
         <p>“Find where I lent money to Bilal and add it.” Moneo searches your transactions, finds the payment and gives you a card to record the loan. “Buy €900 of MSCI World.” It prepares the order on Scalable and shows you exactly what it will cost.</p>
-        <ul class="ticks"><li>Nothing changes until you tap the card</li><li>Uses your ChatGPT or Claude plan, or your own API key</li><li>You choose which data the AI may see</li></ul>
+        <ul class="ticks"><li>Nothing changes until you tap the card</li><li>Uses your ChatGPT or Claude plan, or your own API key</li><li>Or connect your own agent, such as Claude Code or Codex</li><li>You choose which data the AI may see</li></ul>
       </div>
       <figure class="frame"><img src="assets/shots/chat.webp" width="1920" height="1840" loading="lazy" alt="Moneo finding a €250 PayPal payment to Bilal with a card to add the loan, then a Scalable buy order for 8 shares of MSCI World with Buy and Dismiss buttons"></figure>
     </article>
@@ -72,7 +72,7 @@
         <p class="eyebrow">Call</p>
         <h3>Call Moneo and ask several things at once</h3>
         <p>Tap <b>Call Moneo</b> and just talk. Ask three questions in one breath and Moneo works on all of them in parallel, telling you each answer as it lands. After the call you get a summary, every answer, and any cards to accept.</p>
-        <ul class="ticks"><li>Interrupt, stop a task, or type instead</li><li>Works from your phone too</li></ul>
+        <ul class="ticks"><li>Interrupt, stop a task, or type instead</li><li>Works from your phone too</li><li>Needs your own OpenAI API key</li></ul>
       </div>
       <figure class="phone"><img src="assets/shots/call.webp" width="780" height="1688" loading="lazy" alt="A live call with Moneo working on three tasks: Lisbon trip so far (done), subscriptions per year and Japan goal check (in progress)"></figure>
     </article>
@@ -81,7 +81,7 @@
       <div class="feature-text">
         <p class="eyebrow">Artifacts</p>
         <h3>Build your own pages and reports</h3>
-        <p>Describe the page you want, like a monthly money story, a subscription radar or a goals tracker, and Moneo builds it from your data. Keep it, refine it in chat, and pin it to your Home as a card.</p>
+        <p>Describe the page you want, like a monthly money story, a subscription radar or a goals tracker, and Moneo builds it from your data. Keep it, refine it in chat, and pin it to Today as a card.</p>
         <ul class="ticks"><li>Always shows your latest numbers</li><li>Runs in a sandbox with no internet access</li></ul>
       </div>
       <figure class="frame"><img src="assets/shots/artifact.webp" width="1920" height="1200" loading="lazy" alt="A Moneo artifact: a monthly money story with money in, money out, spending by category and top merchants"></figure>
@@ -89,10 +89,10 @@
 
     <article class="feature flip">
       <div class="feature-text">
-        <p class="eyebrow">Your Home</p>
-        <h3>Widgets you design yourself</h3>
-        <p>“Add a card that tracks my eating out against my budget.” Moneo turns any artifact into a Home widget that sits next to the built-in ones: net worth, budgets, goals and what's coming up. Arrange Home the way you want it.</p>
-        <ul class="ticks"><li>Small, medium or large</li><li>Updates with your data every time you open Home</li></ul>
+        <p class="eyebrow">Your Moneo</p>
+        <h3>Ask, and the app changes itself</h3>
+        <p>“Make it darker and warmer.” “A page for my trip to Japan.” “Hide what I never use.” Say it or drag it: colors, fonts, the sidebar, what each page shows and pages of your own.</p>
+        <ul class="ticks"><li>Every change can be undone</li><li>It never touches your financial data</li></ul>
       </div>
       <figure class="frame"><img src="assets/shots/widget.webp" width="1920" height="1200" loading="lazy" alt="Moneo's Home with a custom Eating out widget showing €115.40 of €250 with the top places, next to goals and upcoming payments"></figure>
     </article>
@@ -138,7 +138,7 @@
         <ol>
           <li>Download Moneo for your computer below.</li>
           <li>Open it. The first start sets up your private database (about a minute).</li>
-          <li>On Home, follow the first steps: turn on AI (sign in with ChatGPT or Claude, or paste an API key) or skip it, then import a statement from your bank. Connecting your bank directly is optional, needs a free Enable Banking account and takes about 10 minutes once.</li>
+          <li>On Today, follow the first steps: turn on AI (sign in with ChatGPT or Claude, or paste an API key) or skip it, then import a statement from your bank. Connecting your bank directly is optional, needs a free Enable Banking account and takes about 10 minutes once.</li>
         </ol>
         <a class="btn btn-primary" href="#download" data-download-primary><span aria-hidden="true">↓</span> Download</a>
       </div>
@@ -201,7 +201,7 @@ npm start</code></pre>
       <details><summary>What's the difference between the app and running from source?</summary><p>None in features. The app bundles everything, the database included, so you just install it. Running from source is for people who want to change the code; it uses Docker for the database.</p></details>
       <details><summary>Can I use it on my phone?</summary><p>Yes. Turn on phone access in Settings and connect your phone with Tailscale. Moneo stays on your computer; your phone opens it from there.</p></details>
       <details><summary>How do updates work?</summary><p>When there is a new version, an <b>Update</b> button appears at the top of Moneo. On Windows and Linux (AppImage), download it there and choose <i>Restart to install</i>; your data is kept. On a Mac it opens the download. From source: <code>git pull</code>, <code>npm ci</code>, <code>npm run setup</code>, <code>npm run build</code>, then <code>npm start</code>.</p></details>
-      <details><summary>Which banks work?</summary><p>Any bank works through statement import: download a CSV or Excel export from your online banking and drop it into Moneo. To sync automatically, Moneo uses Enable Banking, which covers banks across Europe and is free for personal use. You create a free Enable Banking account once and Moneo walks you through it in <b>Settings → Connected banks</b>.</p></details>
+      <details><summary>Which banks work?</summary><p>Any bank works through statement import: download a CSV or Excel export from your online banking and drop it into Moneo. To sync automatically, Moneo uses Enable Banking, which covers banks across Europe and is free for personal use. You create a free Enable Banking account once and Moneo walks you through it in <b>Wealth → Accounts</b>.</p></details>
     </div>
   </section>
 
