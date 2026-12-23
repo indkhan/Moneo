@@ -133,10 +133,10 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
     await page.getByRole("button", { name: "Bring back" }).click();
     await expect.poll(async () => (await db`select evidence_key from public.insight_dismissals where workspace_id=${workspace}`).length).toBe(0);
     await page.goto("/settings");
-    await page.getByRole("checkbox", { name: "Show data quality", exact: true }).uncheck();
+    await page.getByRole("checkbox", { name: "Show missing data", exact: true }).uncheck();
     await expect.poll(async () => (await db`select muted_insight_types as muted from public.workspace_settings where workspace_id=${workspace}`)[0]?.muted ?? []).toContain("data_quality");
     await page.goto("/settings");
-    await page.getByRole("checkbox", { name: "Show data quality", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Show missing data", exact: true }).check();
     await expect.poll(async () => (await db`select muted_insight_types as muted from public.workspace_settings where workspace_id=${workspace}`)[0]?.muted ?? ["data_quality"]).not.toContain("data_quality");
   } finally {
     for (const context of contexts) await context.close();

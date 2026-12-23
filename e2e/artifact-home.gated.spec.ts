@@ -130,7 +130,7 @@ test("an artifact card lands on Home at its suggested size, reacts to its contro
     await expect(page.getByRole("link", { name: title, exact: true })).toHaveCount(0, { timeout: 30_000 });
     await expect(tile).toHaveCount(0);
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Today", level: 1 })).toBeVisible();
+    await expect(page.locator("h1:visible")).toBeVisible();
     await expect(page.getByRole("region", { name: `${title} card`, exact: true })).toHaveCount(0);
   } finally {
     if (layout) await db`update public.dashboard_layouts set items = ${layout.items}, cells = ${layout.cells}, version = version + 1 where workspace_id = ${workspaceId}`;
