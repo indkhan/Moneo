@@ -145,6 +145,11 @@ begin
   if to_regclass(format('%I.scalable_value_history',app_schema)) is not null then
     insert into public.scalable_value_history(workspace_id,on_date,currency_code,securities_minor,crypto_minor,cash_minor,total_minor) values(seed_ws,'2026-10-01','EUR',1,2,3,6);
   end if;
+  if to_regclass(format('%I.mcp_connections',app_schema)) is not null then
+    insert into public.mcp_connections(id,workspace_id,name,kind,access) values(md5('mcp_connections'||seed_ws)::uuid,seed_ws,'Synthetic agent','token','write');
+    insert into public.mcp_activity(workspace_id,connection_id,request_key,input_hash,tool,status,summary)
+      values(seed_ws,md5('mcp_connections'||seed_ws)::uuid,'synthetic',repeat('a',64),'accounts_create','done','Synthetic change');
+  end if;
   -- Links that the delete guards protect: a refund of the seeded transaction.
   perform set_config('moneo.link_edit','on',true);
   insert into public.transactions(id,workspace_id,account_id,posted_on,description,amount_minor,currency_code)

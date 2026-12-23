@@ -1566,8 +1566,83 @@ export const agentProposals = pgTable("agent_proposals", {
   index("agent_proposals_workspace_status").on(table.workspaceId, table.status),
   index("agent_proposals_chat_request").on(table.chatRequestId).where(sql`${table.chatRequestId} is not null`),
   uniqueIndex("agent_proposals_standalone_conflict_key").on(table.workspaceId, table.conflictKey).where(sql`${table.runId} is null`),
-  check("agent_proposals_kind_check", sql`${table.kind} in ('categorize','recurring','budget','finding','iou_create','iou_settle','transaction_create','balance_set','recurring_edit','scalable_order','scalable_cancel','own_transfer','cash_withdrawal','organize_answer','shared_split')`),
+  check("agent_proposals_kind_check", sql`${table.kind} in ('categorize','recurring','budget','finding','iou_create','iou_settle','transaction_create','balance_set','recurring_edit','scalable_order','scalable_cancel','own_transfer','cash_withdrawal','organize_answer','shared_split','mcp_action')`),
   check("agent_proposals_status_check", sql`${table.status} in ('proposed','applying','accepted','rejected','failed')`),
   check("agent_proposals_confidence_check", sql`${table.confidence} between 0 and 100`),
   check("agent_proposals_title_check", sql`char_length(${table.title}) between 1 and 200`),
+]);
+
+export const mcpClients = pgTable("mcp_clients", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  redirectUris: text("redirect_uris").array().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const mcpConnections = pgTable("mcp_connections", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  kind: text("kind").notNull(),
+  access: text("access").notNull(),
+  clientId: text("client_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, table => [
+  unique("mcp_connections_id_workspace_id_key").on(table.id, table.workspaceId),
+  index("mcp_connections_workspace").on(table.workspaceId, table.createdAt.desc()),
+  check("mcp_connections_kind_check", sql`${table.kind} in ('token','oauth')`),
+  check("mcp_connections_access_check", sql`${table.access} in ('read','suggest','write')`),
+]);
+
+export const mcpTokens = pgTable("mcp_tokens", {
+  hash: text("hash").primaryKey(),
+  connectionId: uuid("connection_id").notNull().references(() => mcpConnections.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  resource: text("resource"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  index("mcp_tokens_connection").on(table.connectionId),
+  check("mcp_tokens_hash_check", sql`${table.hash} ~ '^[0-9a-f]{64}$'`),
+  check("mcp_tokens_kind_check", sql`${table.kind} in ('personal','access','refresh')`),
+]);
+
+export const mcpCodes = pgTable("mcp_codes", {
+  hash: text("hash").primaryKey(),
+  connectionId: uuid("connection_id").notNull().references(() => mcpConnections.id, { onDelete: "cascade" }),
+  clientId: text("client_id").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  resource: text("resource").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+}, table => [
+  index("mcp_codes_connection").on(table.connectionId),
+  check("mcp_codes_hash_check", sql`${table.hash} ~ '^[0-9a-f]{64}$'`),
+]);
+
+export const mcpActivity = pgTable("mcp_activity", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  connectionId: uuid("connection_id").notNull(),
+  requestKey: text("request_key").notNull(),
+  inputHash: text("input_hash").notNull(),
+  tool: text("tool").notNull(),
+  status: text("status").notNull(),
+  summary: text("summary").notNull(),
+  href: text("href"),
+  outcome: jsonb("outcome"),
+  undo: jsonb("undo"),
+  proposalId: uuid("proposal_id").references(() => agentProposals.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  foreignKey({ name: "mcp_activity_connection_id_workspace_id_fkey", columns: [table.connectionId, table.workspaceId], foreignColumns: [mcpConnections.id, mcpConnections.workspaceId] }).onDelete("cascade"),
+  unique("mcp_activity_connection_id_request_key_key").on(table.connectionId, table.requestKey),
+  index("mcp_activity_workspace").on(table.workspaceId, table.createdAt.desc()),
+  index("mcp_activity_proposal").on(table.proposalId).where(sql`${table.proposalId} is not null`),
+  check("mcp_activity_status_check", sql`${table.status} in ('running','done','failed','suggested','undone')`),
 ]);
