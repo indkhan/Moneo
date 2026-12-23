@@ -19,3 +19,8 @@ export function withPreset(look: Look, id: string): Look {
   const { appearance, categories, css, text, numbers } = look;
   return { ...preset.look, ...id !== "moneo" && { preset: id }, ...appearance && { appearance }, ...categories && { categories }, ...css && { css }, ...text && { text }, ...numbers && { numbers } };
 }
+
+export function presetOf(look: Look): string | null {
+  const id = look.preset ?? "moneo", colors = ({ canvas, accent, colors, light, dark }: Look) => JSON.stringify([canvas, accent, colors, light, dark]);
+  return colors(look) === colors(PRESETS[id]?.look ?? {}) ? id : null;
+}

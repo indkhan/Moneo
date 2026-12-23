@@ -8,6 +8,7 @@ import { cardSection, CHART_STYLES, COLOR_ROLES, CORNERS, DENSITIES, FONTS, NUMB
 import { pagePlaces, resolveNav, resolvePage, sectionOption } from "@/lib/customize/layout";
 import type { Change } from "@/lib/customize/patch";
 import { PRESETS } from "@/lib/customize/presets";
+import { READY_CARDS, type ReadyCardId } from "@/lib/customize/ready-cards";
 import { pageIds, pageInfo, pageOfPath, sectionInfo } from "@/lib/customize/registry";
 import { changesSchema, looseChangesSchema } from "@/lib/customize/schema";
 import { cardNames, changeStored, listVersions, readStored, restoreVersion, undoStored } from "@/lib/customize/store";
@@ -86,6 +87,12 @@ export async function buildCard(run: Pick<CustomizeRun, "build">, context: Conte
     await discard();
     return { errors: built.errors ?? ["The card could not be built"] };
   } catch (cause) { await discard(); throw cause; }
+}
+
+export function buildReadyCard(context: Context, id: ReadyCardId) {
+  const card = READY_CARDS[id], { title, preset } = card;
+  return buildCard({ build: { requestId: null, signal: AbortSignal.timeout(30_000), ensureActive: async () => undefined, scalable: null, ownerWords: [title], session: [] } }, context,
+    { title, preset, queries: [...card.queries], params: "params" in card ? [...card.params] : [], config: { ...card.config } });
 }
 
 async function change(run: CustomizeRun, input: z.infer<typeof customizeChangeInput>) {

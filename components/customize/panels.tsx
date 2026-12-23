@@ -12,7 +12,7 @@ import { APPEARANCES, CHART_STYLES, CORNERS, DENSITIES, NUMBER_SIZES, PAGE_ICON_
 import { pagePlaces, resolvePage } from "@/lib/customize/layout";
 import { buildPalette } from "@/lib/customize/look";
 import type { LookChange } from "@/lib/customize/patch";
-import { PRESET_IDS, PRESETS } from "@/lib/customize/presets";
+import { PRESET_IDS, presetOf, PRESETS } from "@/lib/customize/presets";
 import { READY_CARD_IDS, READY_CARDS, type ReadyCardId } from "@/lib/customize/ready-cards";
 import { pageInfo, pageOfPath, sectionInfo } from "@/lib/customize/registry";
 import { cn } from "@/lib/utils";
@@ -68,7 +68,7 @@ export function LookPanel() {
     if ("error" in result) say(result.error); else adopt(result.state);
   };
   return <div className="grid gap-4">
-    <div className="grid grid-cols-4 gap-2">{PRESET_IDS.map(id => <PresetTile key={id} id={id} theme={theme} on={!look.canvas && !look.accent && !look.colors && !look.light && !look.dark && (look.preset ?? "moneo") === id} onClick={() => change([{ op: "preset", preset: id }])} />)}</div>
+    <div className="grid grid-cols-4 gap-2">{PRESET_IDS.map(id => <PresetTile key={id} id={id} theme={theme} on={presetOf(look) === id} onClick={() => change([{ op: "preset", preset: id }])} />)}</div>
     <div className="grid gap-1.5">
       <Row label="Theme">{APPEARANCES.map(choice => <Choice key={choice} on={(look.appearance ?? choiceNow()) === choice} onClick={() => set({ appearance: choice })}>{APPEARANCE_NAMES[choice]}</Choice>)}</Row>
       <Row label="Background"><Swatch label="Background" value={palette.background} onChange={canvas => set({ canvas }, true)} onClear={look.canvas ? () => set({ canvas: null }) : undefined} /></Row>
@@ -140,7 +140,7 @@ export function AddPanel() {
       <form onSubmit={event => { event.preventDefault(); if (!wish.trim()) return; makeIt(`Add a card to ${label}: ${wish.trim()}`); setWish(""); }} className="flex gap-2"><input value={wish} onChange={event => setWish(event.target.value)} aria-label="Describe a new card" placeholder="Describe a new card" maxLength={600} className={cn(control, "min-w-0 flex-1")} /><button disabled={!wish.trim()} className={cn(primaryButton, "disabled:opacity-40")}>Make it</button></form>
       {(data?.cards.length ?? 0) + ready.length > 12 && <label className="flex items-center gap-2 rounded-lg bg-muted px-2.5"><Search className="size-4 text-muted-foreground" aria-hidden="true" /><input value={search} onChange={event => setSearch(event.target.value)} aria-label="Search cards" placeholder="Search cards" className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>}
       {data && (cards.length > 0 || ready.length > 0) && <ul className="-mx-2">
-        {cards.slice(0, 40).map(card => <li key={card.section}><button type="button" onClick={() => add(card.section, card.title)} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13.5px] hover:bg-muted disabled:opacity-60 max-lg:min-h-11"><span className="min-w-0 flex-1 truncate">{card.title}</span><Plus className="size-3.5 text-subtle" aria-hidden="true" /></button></li>)}
+        {cards.slice(0, 40).map(card => <li key={card.section}><button type="button" onClick={() => { const known = Object.values(READY_CARDS).find(item => item.title === card.title); add(card.section, card.title, known?.rows, known?.half); }} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13.5px] hover:bg-muted disabled:opacity-60 max-lg:min-h-11"><span className="min-w-0 flex-1 truncate">{card.title}</span><Plus className="size-3.5 text-subtle" aria-hidden="true" /></button></li>)}
         {ready.map(id => <li key={id}><button type="button" disabled={making !== null} onClick={() => void make(id)} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13.5px] hover:bg-muted disabled:opacity-60 max-lg:min-h-11"><span className="min-w-0 flex-1 truncate">{READY_CARDS[id].title}</span>{making === id ? <span role="status" className="text-xs text-muted-foreground">Adding…</span> : <Plus className="size-3.5 text-subtle" aria-hidden="true" />}</button></li>)}</ul>}
     </div>}
     <form onSubmit={event => { event.preventDefault(); addPage(); }} className="grid gap-2"><h3 className="text-[13px] text-muted-foreground">New page</h3>
