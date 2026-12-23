@@ -4,7 +4,9 @@ import { startBankSync } from "@/lib/bank/start-sync";
 import { jsonObject } from "@/lib/database";
 import { confirmImport, readStatement } from "@/lib/import/confirm";
 import { friendlyAccountName, inspectExcel, mappingSchema, previewImport, proposeAccountRoutes, proposeKnownStatementMapping, proposeStatementTimezones, provenNumericConvention, workbookScopeSchema } from "@/lib/import/csv";
+import { controlImport } from "@/lib/import/control";
 import { decideImportRow } from "@/lib/import/decide-row";
+import { findWaitingRepeats } from "@/lib/import/repeats";
 import { undoImport } from "@/lib/import/undo";
 import { scalableConfigured } from "@/lib/scalable/server";
 import { syncScalable } from "@/lib/scalable/sync";
@@ -65,6 +67,27 @@ export const imports: McpArea = {
           done(await decideImportRow(context, input.import_id, row, { sourceId: row.id, action: input.decision }));
           const decision = await context.supabase.from("import_row_decisions").select("id").eq("workspace_id", context.workspace.id).eq("source_id", row.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
           return decision.data ? { undo: [{ rpc: "undo_import_row_decision", args: { p_decision_id: decision.data.id } }] } : {};
+        } };
+    } }),
+  imports_skip_repeats: writeTool({ description: "Reject every waiting row that only repeats a transaction Moneo already has", input: noInput, scopes: ["imports", "transactions"],
+    plan: async (_input, { supabase, workspace }) => {
+      const repeats = await findWaitingRepeats(supabase, workspace.id);
+      if (!repeats.length) throw new Error("No waiting row repeats a transaction");
+      return { title: `Skip ${repeats.length} repeated statement ${repeats.length === 1 ? "row" : "rows"}`, href: "/import",
+        run: async () => {
+          for (const { sourceId } of repeats) done(await supabase.rpc("resolve_normalized_import_review", { p_source_id: sourceId, p_action: "reject" }));
+          return { data: { skipped: repeats.length } };
+        } };
+    } }),
+  imports_control: writeTool({ description: "Stop an import that is running, or retry one that failed or was stopped", input: z.object({ import_id: id, action: z.enum(["cancel", "resume"]) }).strict(), scopes: ["imports"],
+    plan: async (input, context) => {
+      const { filename, status } = await importOf(context, input.import_id), allowed = input.action === "cancel" ? ["pending", "queued", "running"] : ["failed", "canceled"];
+      if (!allowed.includes(status)) throw new Error(`This import is ${status}, so there is nothing to ${input.action}`);
+      return { title: `${input.action === "cancel" ? "Stop" : "Retry"} the import of ${filename}`, href: "/import",
+        run: async requestId => {
+          const result = await controlImport(context, input.import_id, input.action, requestId);
+          if ("error" in result) throw new Error(result.error);
+          return {};
         } };
     } }),
   imports_undo: writeTool({ description: "Undo a whole import: removes the transactions and balances only it added", input: z.object({ import_id: id }).strict(), scopes: ["imports", "transactions"], destructive: true,

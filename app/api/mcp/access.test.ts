@@ -53,6 +53,11 @@ describe("tools for agents", () => {
     expect(tools.map(([name, tool]) => [name, tool?.kind]).sort()).toEqual([["investments_prepare_cancel", "card"], ["investments_prepare_order", "card"]]);
   });
 
+  it("lets no tool confirm a payback, or change what the owner shares with AI, their models or their keys", () => {
+    const fields = Object.entries(MCP_TOOLS).flatMap(([name, tool]) => tool && tool.kind !== "read" ? [name, ...Object.keys(tool.input.shape)] : []);
+    expect(fields.filter(field => /payback|repayment|allocat|scopes|model|secret|token|password|api_key/.test(field))).toEqual([]);
+  });
+
   it("offers nothing that changes data to a connection that may only read", () => {
     const all = ["accounts", "transactions", "imports", "planning", "home"] as never[];
     const kinds = new Set(Object.values(MCP_TOOLS).filter(tool => tool && mayUse(tool, "read", all)).map(tool => tool?.kind));

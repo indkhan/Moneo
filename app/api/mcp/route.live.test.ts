@@ -171,6 +171,23 @@ live("an agent customizes the app: a suggestion waits, a write shows, undo bring
   expect(await look()).toBe("#aaaa00");
 });
 
+live("a held payment, a saved view and a card each go back to what they were with undo", { timeout: 30_000 }, async () => {
+  const write = await connectAs("write");
+  const undone = async (change: Awaited<ReturnType<typeof call>>) => { expect(change.error).toBeNull(); expect((await call(write, "history_undo", { activity_id: change.data.activity_id })).error).toBeNull(); };
+  const held = (await call(write, "transactions_create", { ...tea, status: "pending" })).data.data, release = { transaction_id: held?.transaction_id, version: held?.version, note: "Canceled" };
+  await undone(await call(write, "transactions_release_pending", release));
+  expect((await call(write, "transactions_release_pending", release)).error).toBeNull();
+  expect((await call(write, "transactions_release_pending", release)).error).toMatch(/Nothing is on hold/);
+  const view = (await call(write, "views_save", { name: "Teas", filters: { text: "tea" } })).data.data?.view_id;
+  await undone(await call(write, "views_save", { view_id: view, version: 1, name: "Coffee", filters: { text: "coffee" } }));
+  expect(await db`select name, filters from public.transaction_views where workspace_id=${workspace}`).toEqual([{ name: "Teas", filters: { q: "tea" } }]);
+  const code = (label: string) => ({ title: label, queries: [{ name: "all", source: "entities", input: {} }], source: `export const suggested = { w: 4, h: 3, why: "one figure" }; export default function Card() { return <Kit.Part id="headline" priority="always"><Kit.Stat label="${label}" value="1" /></Kit.Part>; }` });
+  const card = (await call(write, "artifacts_save_card", code("First"))).data.data?.card_id;
+  await undone(await call(write, "artifacts_save_card", { ...code("Second"), card_id: card, version: 1 }));
+  const versions = await db<{ title: string }[]>`select title from public.artifact_card_versions where workspace_id=${workspace} order by version`;
+  expect(versions.map(row => row.title)).toEqual(["First", "Second", "First"]);
+});
+
 live("a trade card cannot be accepted by an agent, even with full access", { timeout: 30_000 }, async () => {
   const [{ id }] = await db<{ id: string }[]>`insert into public.agent_proposals(workspace_id,agent,kind,conflict_key,title,detail,payload,evidence,confidence)
     values(${workspace},'mcp','scalable_order','test-order','Buy 1','',${db.json({ connectionId: account })},'{}',100) returning id`;

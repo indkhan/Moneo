@@ -7,7 +7,7 @@ import { changesSchema } from "@/lib/customize/schema";
 import { cardNames, changeStored, listVersions, readStored, restoreVersion } from "@/lib/customize/store";
 import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
 
-const NO_CARD_BUILDER = "Place an existing card by its section, such as card:<id>. Make a new one with artifacts_save_card.";
+const NO_CARD_BUILDER = "Place an existing card by its section, such as card:<id>. Make a new one with artifacts_save_card; artifacts_card_guide says how.";
 const appearance = (context: McpContext): CustomizeRun => {
   const user = { id: context.workspace.owner_id } as Awaited<ReturnType<CustomizeRun["context"]>>["user"];
   return { context: async () => ({ ...context, user }), page: null, pointed: null };

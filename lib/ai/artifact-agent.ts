@@ -242,6 +242,28 @@ async function saveCard(run: Run, card: { cardId?: string; title: string; kind: 
   return { saved: true, cardId, version, suggested: cellsLabel(card.size.cells), why: card.size.why, ...card.model ? { model: card.model } : {}, note: "It shows as a draft in the Today card tab; the user adds it to Today (or updates Today) from there.", ...card.hidden.length ? { hidden: card.hidden } : {} };
 }
 
+type CardDesign = { queries: ArtifactQuery[]; params: CardParam[]; fixedDates?: boolean } & ({ preset: PresetName; config: Record<string, unknown> } | { source: string });
+type CheckedCard = { source: string; compiled: string; suggested: Suggested; hidden: string[]; rows?: ReturnType<typeof presetRows> };
+export async function checkedCard(context: Context, design: CardDesign): Promise<CheckedCard | { errors: string[] }> {
+  const frozen = frozenDates(design.queries, design.fixedDates);
+  if (frozen.length) return { errors: frozen };
+  const parsed = "preset" in design ? PRESETS[design.preset].config.safeParse(design.config) : null;
+  if (parsed && !parsed.success) return { errors: parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`) };
+  const source = "preset" in design ? presetSource(design.preset, parsed?.data ?? {}) : design.source;
+  const checked = await checkCard(source, design.queries, design.params, context);
+  if (!checked.compiled) return { errors: checked.errors };
+  const config = parsed?.data as Record<string, unknown> | undefined;
+  const bindings = "preset" in design && config ? checkPresetBindings(design.preset, config, checked.data) : [];
+  if (bindings.length) return { errors: bindings };
+  return { source, compiled: checked.compiled, suggested: checked.suggested, hidden: checked.hidden, rows: config && presetRows(config, checked.data) };
+}
+
+export const cardGuide = () => ({
+  presets: Object.fromEntries(PRESET_NAMES.map(name => [name, { about: PRESETS[name].description, config: z.toJSONSchema(PRESETS[name].config, { io: "input" }) }])),
+  queries: queryHelp(null),
+  source: CARD_DESIGNER.replace("Reply with only the TSX code.", ""),
+});
+
 export function artifactTools(run: Run) {
   const queries = offeredQueriesSchema(run.scalable);
   const cardBase = { cardId: z.uuid().optional().describe("Set to change an existing card; leave out for a new card."), title: z.string().trim().min(1).max(80), queries, params: cardParamsSchema.default([]), fixedDates,
@@ -257,17 +279,10 @@ export function artifactTools(run: Run) {
       description: `Make or change a Today card from one of our preset shapes, when one fits exactly. config paths point into the card's data (e.g. "month.spending_formatted", "byCategory.rows"). Declared params (e.g. a month switch) show as controls above the preset automatically. Text settings take display fields (…Formatted / …_formatted, names); amount/current/target take numbers (minor units are fine); every path is checked against the live data. limit is the most rows the full view shows; Today shows the rows that fit its size.\n${PRESET_GUIDE}`,
       inputSchema: z.object({ ...cardBase, preset: z.enum(PRESET_NAMES), config: z.record(z.string(), z.unknown()) }).strict(),
       execute: async ({ cardId, title, preset, config, queries, params, fixedDates: fixed, suggested }) => {
-        const frozen = frozenDates(queries, fixed);
-        if (frozen.length) return { saved: false, errors: frozen };
-        const parsed = PRESETS[preset].config.safeParse(config);
-        if (!parsed.success) return { saved: false, errors: parsed.error.issues.map(issue => `${issue.path.join(".")}: ${issue.message}`) };
-        const source = presetSource(preset, parsed.data);
-        const checked = await checkCard(source, queries, params, run.context);
-        if (!checked.compiled) return { saved: false, errors: checked.errors };
-        const bindings = checkPresetBindings(preset, parsed.data as Record<string, unknown>, checked.data);
-        if (bindings.length) return { saved: false, errors: bindings };
+        const checked = await checkedCard(run.context, { queries, params, fixedDates: fixed, preset, config });
+        if ("errors" in checked) return { saved: false, errors: checked.errors };
         const size = chosenSize(suggested, await branchSource(cardId), checked.suggested);
-        const rows = presetRows(parsed.data as Record<string, unknown>, checked.data);
+        const { rows, source } = checked;
         const saved = await saveCard(run, { cardId, title, kind: "preset", preset, source, compiled: checked.compiled, queries, params, prompt: `${preset}: ${title}`, hidden: checked.hidden, size });
         return saved.saved && rows ? { ...saved, rows } : saved;
       },

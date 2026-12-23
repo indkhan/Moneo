@@ -255,13 +255,4 @@ export const forecast: McpArea = {
           return { data: { rate_id: requestId } };
         } };
     } }),
-  currency_set_display: writeTool({ description: "Choose the currency totals are shown in", input: z.object({ currency }).strict(), scopes: [],
-    plan: async (input, { supabase, workspace }) => {
-      minor("0", input.currency);
-      return { title: `Show totals in ${input.currency}`, href: "/plan/currency",
-        run: async () => {
-          done(await supabase.from("workspaces").update({ display_currency: input.currency }).eq("id", workspace.id));
-          return { undo: [{ tool: "currency_set_display", input: { currency: workspace.display_currency } }] };
-        } };
-    } }),
 };

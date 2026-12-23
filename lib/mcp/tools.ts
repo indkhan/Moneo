@@ -9,7 +9,8 @@ import { history, inbox } from "./areas/inbox";
 import { investments } from "./areas/investments";
 import { organize } from "./areas/organize";
 import { forecast, goals, recurring, spending } from "./areas/planning";
-import { transactions } from "./areas/transactions";
+import { settings } from "./areas/settings";
+import { transactions, views } from "./areas/transactions";
 import { people, wealth } from "./areas/wealth";
 import type { McpArea, McpTool } from "./registry";
 
@@ -26,6 +27,6 @@ const query: McpArea = {
     run: async (input, { supabase, settings }) => { const { sql, maxRows } = dataQueryInput.parse(input); return dataQueryOutput(await runDataQuery(supabase, sql, settings.ai_data_scopes, maxRows)); } },
 };
 
-export const MCP_AREAS = { accounts, transactions, organize, recurring, spending, goals, forecast, wealth, people, investments, imports, sync, inbox, history, artifacts, customize, query } satisfies Record<string, McpArea>;
+export const MCP_AREAS = { accounts, transactions, views, organize, recurring, spending, goals, forecast, wealth, people, investments, imports, sync, inbox, history, artifacts, customize, settings, query } satisfies Record<string, McpArea>;
 
 export const MCP_TOOLS: Record<string, McpTool | undefined> = { ...fromChat, ...Object.assign({}, ...Object.values(MCP_AREAS)) as McpArea };

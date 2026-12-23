@@ -68,7 +68,18 @@ export const accounts: McpArea = {
         run: async requestId => {
           insertedOnce(await context.supabase.from("own_account_identifiers").insert({ id: requestId, workspace_id: context.workspace.id, iban, account_id: account?.id ?? null, label: input.label }), "That IBAN is already saved");
           const { linked, marked } = await linkOwnTransfers(context.supabase, context.workspace.id, { locale: context.workspace.locale, timezone: context.workspace.timezone, now: new Date() });
-          return { data: { iban_id: requestId, transfers_found: linked + marked } };
+          return { data: { iban_id: requestId, transfers_found: linked + marked }, undo: [{ tool: "accounts_remove_own_iban", input: { iban_id: requestId } }] };
+        } };
+    } }),
+  accounts_remove_own_iban: writeTool({ description: "Forget a saved IBAN of the owner's. Transfers already found stay", input: z.object({ iban_id: id }).strict(), scopes: ["accounts", "transactions"],
+    plan: async ({ iban_id }, { supabase, workspace }) => {
+      const saved = found(await supabase.from("own_account_identifiers").select("iban, label, account_id").eq("workspace_id", workspace.id).eq("id", iban_id).maybeSingle(), "IBAN");
+      const { iban, label, account_id } = saved;
+      if (!iban) throw new Error("This one has no IBAN saved");
+      return { title: `Forget ${label}`, detail: `Ends in ${iban.slice(-4)}`, href: `${href}#own-accounts`,
+        run: async () => {
+          done(await supabase.from("own_account_identifiers").delete().eq("workspace_id", workspace.id).eq("id", iban_id));
+          return { undo: [{ tool: "accounts_add_own_iban", input: { iban, label, ...(account_id ? { account: account_id } : {}) } }] };
         } };
     } }),
   accounts_find_transfers: writeTool({ description: "Look for payments between the owner's own accounts and mark them as transfers", input: z.object({}).strict(), scopes: ["accounts", "transactions"],
