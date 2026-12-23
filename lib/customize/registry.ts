@@ -68,6 +68,26 @@ export const PAGES = {
     inactive: { label: "Not active" },
     edits: { label: "Goal changes" },
   } },
+  wealth: { label: "Wealth", href: "/money/wealth", sections: {
+    worth: { label: "Net worth" },
+    problems: { label: "What is missing", keep: true, close: true },
+    investments: { label: "Investments", place: "left" },
+    cash: { label: "Cash", place: "right" },
+    people: { label: "People", place: "right" },
+    things: { label: "Things you own", place: "right" },
+    debts: { label: "Debts", place: "right" },
+    edits: { label: "Wealth changes", keep: true },
+  } },
+  accounts: { label: "Accounts", href: "/money/accounts", sections: {
+    totals: { label: "In your accounts" },
+    connected: { label: "Connected", keep: true },
+    kept: { label: "Kept by you" },
+    more: { label: "Transfers, archive and history" },
+  } },
+  currency: { label: "Currency", href: "/plan/currency", sections: {
+    shown: { label: "Shown in" },
+    rates: { label: "Rates" },
+  } },
 } as const satisfies Record<string, PageInfo>;
 
 export type PageId = keyof typeof PAGES;

@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { text } from "node:stream/consumers";
 import { prerenderToNodeStream } from "react-dom/static";
 
+vi.mock("@/lib/customize/store", async () => ({ loadCustomization: async () => (await import("@/lib/customize/document")).STOCK_STATE }));
 vi.mock("@/components/safe-form", () => ({ SafeForm: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/components/connected-banks", () => ({ ConnectedArea: ({ feeds, scalable }: { feeds: Record<string, React.ReactNode>; scalable: React.ReactNode }) =>
   <>{Object.entries(feeds).map(([id, feed]) => <section key={id} data-bank={id}>{feed}</section>)}{scalable}</> }));
