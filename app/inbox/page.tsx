@@ -23,7 +23,7 @@ export const metadata = { title: "Inbox" };
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
 const failed = () => "failed" as const;
-const NOTHING_LEFT: Awaited<ReturnType<typeof loadUncategorizedGroups>> = { groups: [], categories: [] };
+const NOTHING_LEFT: Awaited<ReturnType<typeof loadUncategorizedGroups>> = { groups: [], total: 0, categories: [] };
 
 export default async function InboxPage() {
   let context: Context;
