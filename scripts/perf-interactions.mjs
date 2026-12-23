@@ -17,7 +17,7 @@ if (!["localhost", "127.0.0.1"].includes(dbUrl.hostname) || dbUrl.port !== "5452
 
 const runs = Number(runsArg ?? 3);
 const db = postgres(SUPABASE_DB_URL, { max: 1, onnotice: () => {} });
-const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+const browser = await chromium.launch();
 const out = {};
 try {
 const preflight = await browser.newContext({ baseURL: base, storageState: "e2e/.auth.json", extraHTTPHeaders: { "x-moneo-test": "1" } });
@@ -88,28 +88,6 @@ let conversationId;
   }, conversationId);
   out.historyMs = median(samples.times); out.historyBytes = samples.bytes;
   await context.close();
-}
-
-{
-  const times = [], longTasks = [], shifts = [];
-  for (let run = -1; run < runs; run++) {
-    const { context, page } = await open();
-    await page.goto("/ai?conversation=new"); await page.waitForLoadState("load"); await page.waitForTimeout(1000);
-    await page.evaluate(() => { window.__rec = { long: 0, cls: 0 };
-      new PerformanceObserver(list => { window.__rec.long += list.getEntries().length; }).observe({ type: "longtask" });
-      new PerformanceObserver(list => { for (const e of list.getEntries()) window.__rec.cls += e.value; }).observe({ type: "layout-shift" }); });
-    const mic = page.getByRole("button", { name: /^Talk/ });
-    if (!await mic.count()) { await context.close(); out.micToRecordingMs = null; break; }
-    const start = Date.now();
-    await mic.click();
-    await page.getByRole("button", { name: /^Done/ }).and(page.locator(":enabled")).waitFor({ timeout: 20_000 });
-    if (run >= 0) times.push(Date.now() - start);
-    await page.waitForTimeout(5000);
-    const rec = await page.evaluate(() => window.__rec);
-    if (run >= 0) { longTasks.push(rec.long); shifts.push(rec.cls); }
-    await context.close();
-  }
-  if (times.length) { out.micToRecordingMs = median(times); out.recordingLongTasks = median(longTasks); out.recordingCls = median(shifts); }
 }
 
 async function count(page, path, match, hidden = false) {

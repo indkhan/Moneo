@@ -3,8 +3,7 @@
 import { useId, useState } from "react";
 import { control, fieldLabel } from "@/components/form-styles";
 import { DirectionToggle } from "@/components/ui/direction";
-import { scheduleCadences } from "@/lib/finance/cadences";
-import { cadenceLabels } from "@/app/plan/ui";
+import { cadenceLabels, scheduleCadences } from "@/lib/finance/cadences";
 
 export type ScheduleDefaults = { name: string; amount: string; direction: "out" | "in"; cadence: string; startsOn: string; endsOn?: string; category: string; currencyCode?: string };
 

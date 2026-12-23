@@ -10,7 +10,7 @@ test.skip(!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.SUPABASE_DB_URL
 
 const GROUPS = 36;
 
-test("the Home review shows every uncategorized group at once, files them under one category, and lets a group be changed afterwards without the review closing itself (#230)", async ({ browser }) => {
+test("the Inbox review shows every uncategorized group, files them under one category, and lets a group be changed afterwards without the review closing itself (#230)", async ({ browser }) => {
   test.setTimeout(240_000);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
   const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -33,29 +33,27 @@ test("the Home review shows every uncategorized group at once, files them under 
     const categories = async () => (await db`select c.name, count(*)::int as count from public.transactions t left join public.categories c on c.id=t.category_id where t.workspace_id=${workspace} group by c.name`);
     const page = await context.newPage();
 
-    await page.goto("/");
-    await page.getByRole("button", { name: /^Review: .* need a category$/ }).click();
-    const sheet = page.getByRole("dialog");
-    await sheet.getByText(`Set one category for all ${GROUPS * 2} remaining`).click();
-    await expect(sheet.getByRole("combobox", { name: /^Category for Shop/ })).toHaveCount(GROUPS);
+    await page.goto("/inbox");
+    const review = page.getByRole("region", { name: "Categorize" });
+    await review.getByRole("button", { name: `${GROUPS - 8} more` }).click();
+    await expect(review.getByRole("button", { name: /^Category for / })).toHaveCount(GROUPS);
 
-    await sheet.getByRole("combobox", { name: "Category for everything left" }).fill("Everything else");
-    await sheet.getByRole("button", { name: `Apply to all ${GROUPS * 2}` }).click();
-    await expect(sheet.getByRole("status").filter({ hasText: "2 categorized as Everything else" })).toHaveCount(GROUPS, { timeout: 120_000 });
-    expect(await categories()).toEqual([{ name: "Everything else", count: GROUPS * 2 }]);
+    await review.getByRole("button", { name: `One category for all ${GROUPS * 2} left` }).click();
+    await page.getByRole("combobox", { name: `One category for all ${GROUPS * 2} left` }).fill("Everything else");
+    await page.keyboard.press("Enter");
+    await expect(review.getByRole("status").filter({ hasText: "Saved" })).toHaveCount(GROUPS, { timeout: 120_000 });
+    await expect.poll(categories, { timeout: 120_000 }).toEqual([{ name: "Everything else", count: GROUPS * 2 }]);
     await page.waitForLoadState("networkidle");
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole("button", { name: "Change" })).toHaveCount(GROUPS);
+    await expect(review.getByRole("status").filter({ hasText: "Saved" })).toHaveCount(GROUPS);
 
-    await sheet.getByRole("button", { name: "Change" }).first().click();
-    await sheet.getByRole("combobox", { name: /^Category for Shop/ }).fill("Treats");
-    await sheet.getByRole("button", { name: "Apply", exact: true }).click();
+    await review.getByRole("button", { name: /^Category for / }).first().click();
+    await page.getByRole("combobox", { name: /^Category for / }).fill("Treats");
+    await page.keyboard.press("Enter");
     await expect.poll(async () => (await categories()).find(row => row.name === "Treats")?.count, { timeout: 30_000 }).toBe(2);
     expect((await categories()).find(row => row.name === "Everything else")?.count).toBe(GROUPS * 2 - 2);
-    await expect(sheet.getByRole("status").filter({ hasText: "2 categorized as Treats" })).toHaveCount(1);
 
-    await sheet.getByRole("button", { name: "Close" }).click();
-    await expect(page.getByRole("button", { name: /^Review: .* need a category$/ })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("All clear")).toBeVisible({ timeout: 30_000 });
   } finally {
     await context.close();
     await deleteDisposableUser(db, user);

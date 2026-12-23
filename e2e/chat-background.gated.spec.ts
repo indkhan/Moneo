@@ -50,13 +50,13 @@ test("a long chat and a long chat list stay usable: the app stays on screen, eve
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 500 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
       await page.goto(`/ai?conversation=${longId}`);
-      const heading = page.getByRole("heading", { level: 1, name: `Layout QA ${tag} 0` });
+      const heading = page.locator("main h1:visible");
       await expect(heading).toBeVisible();
       const message = page.getByText(/^Synthetic message/).last();
       await expect(message).toBeVisible();
-      const sidebar = page.locator("aside");
+      const sidebar = page.locator("main aside");
       if (await sidebar.isVisible()) {
-        const older = sidebar.getByRole("button", { name: "Older conversations" });
+        const older = sidebar.getByRole("button", { name: "Older", exact: true });
         const links = sidebar.getByRole("navigation", { name: "Conversations" }).getByRole("link");
         while (await older.isVisible()) {
           const shown = await links.count();
@@ -86,16 +86,14 @@ test("a long chat and a long chat list stay usable: the app stays on screen, eve
       const search = sidebar.getByRole("searchbox", { name: "Search chats" });
       const results = sidebar.getByRole("navigation", { name: "Conversations" }).getByRole("link");
       await search.fill(`Layout QA ${tag}`);
-      await expect(sidebar.getByText("Showing 30 of 65")).toBeVisible();
       await expect(results).toHaveCount(30);
-      const olderMatches = sidebar.getByRole("button", { name: "Older matches" });
+      const olderMatches = sidebar.getByRole("button", { name: "More", exact: true });
       while (await olderMatches.isVisible()) {
         const shown = await results.count();
         await olderMatches.click();
         await expect.poll(() => results.count()).toBeGreaterThan(shown);
       }
       await expect(results).toHaveCount(65);
-      await expect(sidebar.getByText(/^Showing \d+ of/)).toHaveCount(0);
       await search.fill("");
       const rowMenu = sidebar.locator("details").filter({ has: page.getByLabel(`Actions for Layout QA ${tag} 0`, { exact: true }) });
       await sidebar.getByLabel(`Actions for Layout QA ${tag} 0`, { exact: true }).click();

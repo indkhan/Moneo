@@ -21,6 +21,7 @@ type Loaded = Awaited<ReturnType<typeof loadUncategorizedGroups>>;
 export function Categorize({ initial, locale }: { initial: Loaded; locale: string }) {
   const { date, money } = displayFormat(locale);
   const [categories, setCategories] = useState(initial.categories);
+  const [seen, setSeen] = useState(initial.groups);
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [done, setDone] = useState<Record<string, "saved" | "skipped">>({});
   const [fresh, setFresh] = useState<Record<string, UncategorizedGroup["rows"]>>({});
@@ -69,9 +70,14 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
     startTransition(refreshAfterReview);
   });
 
-  const open = initial.groups.filter(group => !done[group.key]);
+  const arrived = initial.groups.filter(group => !seen.some(known => known.key === group.key));
+  if (arrived.length) setSeen([...seen, ...arrived]);
+  const waiting = new Map(initial.groups.map(group => [group.key, group]));
+  const groups = seen.filter(group => done[group.key] || waiting.has(group.key)).map(group => waiting.get(group.key) ?? group);
+  const open = groups.filter(group => !done[group.key]);
   const suggested = open.filter(nameOf), left = open.reduce((sum, group) => sum + group.count, 0);
-  const visible = all ? initial.groups : initial.groups.slice(0, FIRST_SHOWN);
+  const visible = all ? groups : groups.slice(0, FIRST_SHOWN);
+  if (!groups.length) return null;
   return <Section title="Categorize" action={open.length > 0 && <div className="flex items-center gap-1">
     <label className={`${quietAction} cursor-pointer`} title="Also categorize future payments like these"><input type="checkbox" checked={remember} disabled={pending} onChange={event => setRemember(event.target.checked)} className="size-3.5 accent-foreground" />Always</label>
     {open.length > 1 && <CategoryPicker value={null} options={categories} disabled={pending} label={`One category for all ${left} left`} onPick={name => apply(open, Object.fromEntries(open.map(group => [group.key, name])))} className={quietAction}>All {left} to…</CategoryPicker>}
@@ -79,7 +85,7 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
     {suggested.length > 1 && <button type="button" disabled={pending} onClick={() => apply(suggested, Object.fromEntries(suggested.map(group => [group.key, nameOf(group)])))} className={`${primaryButton} ml-1`}>Accept {suggested.length}</button>}
   </div>}>
     {error && <p role="alert" className="mb-2 text-sm text-danger">{error}</p>}
-    <ul className="divide-y divide-border">{visible.map(group => {
+    <ul data-review className="divide-y divide-border">{visible.map(group => {
       const state = done[group.key], name = nameOf(group), currency = group.recent[0]?.currency, oneCurrency = group.count <= group.recent.length && group.recent.every(row => row.currency === currency);
       const total = group.recent.reduce((sum, row) => sum + BigInt(row.amountMinor), 0n);
       return <li key={group.key} className="flex min-h-14 items-center gap-3 py-2">
@@ -96,6 +102,6 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
           <button type="button" disabled={pending} aria-label={`Skip ${group.label}`} title="Skip" onClick={() => setDone(current => ({ ...current, [group.key]: "skipped" }))} className={iconButton}><X className="size-4" aria-hidden="true" /></button></span>}
       </li>;
     })}</ul>
-    {initial.groups.length > visible.length && <button type="button" onClick={() => setAll(true)} className={`${quietAction} mt-1`}>{initial.groups.length - visible.length} more</button>}
+    {groups.length > visible.length && <button type="button" onClick={() => setAll(true)} className={`${quietAction} mt-1`}>{groups.length - visible.length} more</button>}
   </Section>;
 }

@@ -9,7 +9,7 @@ export const NAVIGATION = [
     { id: "rules", label: "Rules", href: "/money/organization", go: "o", keywords: "organization categories merchants tags rules" },
     { id: "labels", label: "AI labels", href: "/money/organize", keywords: "organizer auto categories payees" },
     { id: "compare", label: "Compare", href: "/money/investigations", keywords: "investigations periods difference" },
-    { id: "import", label: "Import", href: "/import", go: "i", keywords: "upload csv xlsx pdf statement" },
+    { id: "import", label: "Import", href: "/import", go: "i", keywords: "upload csv xlsx statement" },
   ] },
   { id: "spending", label: "Spending", href: "/plan/spending", go: "b", keywords: "budgets limits categories" },
   { id: "plan", label: "Plan", href: "/plan", tabs: [

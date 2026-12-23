@@ -107,7 +107,7 @@ export function CardResizer({ cardId, version, label, suggested, original, home,
   return <div className="flex min-w-0 flex-col gap-3">
     <div role="group" aria-label={`Size of ${label}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-xs">
       <span className="font-mono text-foreground">{cellsLabel(phone ? phoneCells(shown) : shown)}{phone ? " on a phone" : ""}{shown.w <= least.w && shown.h <= least.h ? " · smallest" : ""}</span>
-      <span className="text-muted-foreground">{same(shown, original) ? "Suggested size" : `Suggested ${cellsLabel(original)}`}{home && !same(home, shown) ? ` · Home shows it at ${cellsLabel(home)}` : ""}</span>
+      <span className="text-muted-foreground">{same(shown, original) ? "Suggested size" : `Suggested ${cellsLabel(original)}`}{home && !same(home, shown) ? ` · Today shows it at ${cellsLabel(home)}` : ""}</span>
       {fit.hint && <span className="min-w-0 truncate text-muted-foreground">{fit.hint}</span>}
       <button type="button" disabled={!reset || pending} onClick={reset} className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-lg px-2 font-medium hover:bg-muted disabled:opacity-40 disabled:hover:bg-transparent">
         <RotateCcw className="size-3.5" aria-hidden="true" />Reset to suggested</button>

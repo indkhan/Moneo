@@ -3,8 +3,7 @@ import { useState } from "react";
 import { verifiedLinkSafely } from "./actions";
 import { SafeForm } from "@/components/safe-form";
 import { amountControl, control, fieldLabel, primaryButton, quietLink } from "@/components/form-styles";
-import { parseManualAmount } from "@/lib/finance/transaction-input";
-import { formatMoney as formatCurrency } from "@/lib/finance/format";
+import { formatMoney as formatCurrency, parseManualAmount } from "@/lib/finance/format";
 import { comparisonMinor, transferPrincipal, type LinkRate } from "@/lib/finance/verified-links";
 export type LinkPosting = { id: string; version: number; posted_on: string; description: string; amount_minor: string; currency_code: string };
 export function VerifiedLinkEditor({ primary, candidates, rates, categories, operation, query, locale }: { primary:LinkPosting; candidates:LinkPosting[]; rates:(LinkRate & {id:string;rate_date:string;source:string})[]; categories:{id:string;name:string}[]; operation:"transfer"|"refund"; query:string;locale?:string }) {

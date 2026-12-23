@@ -3,24 +3,10 @@ import { parseManualAmount } from "@/lib/finance/format";
 
 export { parseManualAmount };
 
-const magnitude = (value: string, currency: string) => { const minor = parseManualAmount(value, currency); return minor < 0n ? -minor : minor; };
-
 export function directedAmount(value: string, direction: string, currency: string): bigint {
   const minor = parseManualAmount(value, currency);
   if (minor < 0n) throw new Error("Enter the amount without a minus sign, and choose Money out or Money in");
   return direction === "out" ? -minor : minor;
-}
-
-export function amountBounds(direction: string, from: string, to: string, currency: string) {
-  if (direction !== "outflow" && direction !== "income") return { minAmount: from ? parseManualAmount(from, currency) : undefined, maxAmount: to ? parseManualAmount(to, currency) : undefined };
-  const low = from ? magnitude(from, currency) : undefined, high = to ? magnitude(to, currency) : undefined;
-  return direction === "income" ? { minAmount: low, maxAmount: high } : { minAmount: high === undefined ? undefined : -high, maxAmount: low === undefined ? undefined : -low };
-}
-
-export function shownBounds(direction: string | undefined, minAmount?: string, maxAmount?: string) {
-  if (direction !== "outflow") return { from: minAmount, to: maxAmount };
-  const positive = (minor?: string) => minor === undefined ? undefined : minor.replace(/^-/, "");
-  return { from: positive(maxAmount), to: positive(minAmount) };
 }
 
 export const versionedRows = z.array(z.object({ id: z.uuid(), version: z.number().int().min(0).max(2147483647) }).strict()).min(1).max(50)

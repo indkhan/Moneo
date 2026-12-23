@@ -50,7 +50,6 @@ for (const terminal of ["canceled", "completed"] as const) {
     if (terminal === "canceled") {
       await history.getByRole("button", { name: "Resume import", exact: true }).click();
       await expect(history.getByRole("status")).toHaveText("queued");
-      await expect(history).toContainText("25 new");
     }
   });
 }
@@ -71,5 +70,5 @@ test("a newer poll with an older queued snapshot cannot regress running progress
   await (await stale).finished();
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expect(history.getByRole("status")).toHaveText("running");
-  await expect(history).toContainText("25 new");
+  await expect(history).toContainText("25 of 75");
 });

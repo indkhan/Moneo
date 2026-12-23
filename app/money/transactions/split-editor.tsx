@@ -5,8 +5,8 @@ import { Layers, Plus, Users, X } from "lucide-react";
 import { SafeForm } from "@/components/safe-form";
 import { amountControl, chip, control, ghostButton, primaryButton } from "@/components/form-styles";
 import { splitTransactionSafely } from "./actions";
-import { parseManualAmount, splitInput } from "@/lib/finance/transaction-input";
-import { formatMoney as formatCurrency } from "@/lib/finance/format";
+import { formatMoney as formatCurrency, parseManualAmount } from "@/lib/finance/format";
+import type { splitInput } from "@/lib/finance/transaction-input";
 import type { ExpensePerson } from "@/lib/finance/shared-expense-types";
 import { PeopleSplit } from "./people-split";
 
@@ -17,7 +17,7 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
   const formatMoney = (amount: Parameters<typeof formatCurrency>[0], shareCurrency: string) => formatCurrency(amount, shareCurrency, locale);
   const [mode, setMode] = useState<"people" | "categories" | null>(null);
   const [rows, setRows] = useState([{ amount: "", categoryId: "", note: "" }, { amount: "", categoryId: "", note: "" }]);
-  const [preview, setPreview] = useState(false);
+  const [preview, setPreview] = useState<ReturnType<typeof splitInput> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const parent = BigInt(amountMinor), total = parent < 0n ? -parent : parent;
   const moneyOut = parent < 0n;
@@ -26,12 +26,16 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
   let allocated: bigint | null = 0n;
   for (const row of rows) { if (!row.amount.trim()) continue; try { const minor = parseManualAmount(row.amount.trim().replace(/^-/, ""), currency); allocated = allocated === null ? null : allocated + minor; } catch { allocated = null; } }
   const left = allocated === null ? null : total - allocated;
-  const invalidate = () => { setPreview(false); setError(null); };
+  const invalidate = () => { setPreview(null); setError(null); };
   function change(index: number, key: "amount" | "categoryId" | "note", value: string) {
     setRows(rows.map((row, i) => i === index ? { ...row, [key]: value } : row)); invalidate();
   }
-  const confirmPreview = () => {
-    try { splitInput(input, currency, BigInt(amountMinor)); setPreview(true); setError(null); } catch (cause) { setError(cause instanceof Error ? cause.message : "Invalid allocations"); }
+  const confirmPreview = async () => {
+    try {
+      const { splitInput } = await import("@/lib/finance/transaction-input");
+      setPreview(splitInput(input, currency, BigInt(amountMinor)));
+      setError(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Invalid allocations"); }
   };
   const toggle = (next: "people" | "categories") => { setMode(current => current === next ? null : next); invalidate(); };
 
@@ -50,18 +54,18 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
           <div className="flex items-center gap-2">
             <select aria-label="Category" value={row.categoryId} onChange={event => change(index, "categoryId", event.target.value)} className={`${control} flex-1`}><option value="">Uncategorized</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
             <input aria-label={`Amount (${currency})`} value={row.amount} onChange={event => change(index, "amount", event.target.value)} required inputMode="decimal" placeholder="0.00" className={`${amountControl} w-28`} />
-            {rows.length > 2 && <button type="button" aria-label="Remove allocation" onClick={() => { setRows(rows.filter((_, i) => i !== index)); setPreview(false); }} className={`${ghostButton} shrink-0`}><X className="size-4" aria-hidden="true" /></button>}
+            {rows.length > 2 && <button type="button" aria-label="Remove allocation" onClick={() => { setRows(rows.filter((_, i) => i !== index)); setPreview(null); }} className={`${ghostButton} shrink-0`}><X className="size-4" aria-hidden="true" /></button>}
           </div>
           <input aria-label="Allocation note" value={row.note} maxLength={500} onChange={event => change(index, "note", event.target.value)} placeholder="Note" className={`${control} w-full`} />
         </li>)}</ul>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {rows.length < 20 && <button type="button" onClick={() => { setRows([...rows, { amount: "", categoryId: "", note: "" }]); setPreview(false); }} className={`${ghostButton} -ml-3`}><Plus className="size-4" aria-hidden="true" />Add allocation</button>}
+          {rows.length < 20 && <button type="button" onClick={() => { setRows([...rows, { amount: "", categoryId: "", note: "" }]); setPreview(null); }} className={`${ghostButton} -ml-3`}><Plus className="size-4" aria-hidden="true" />Add allocation</button>}
           <p role="status" className={`ml-auto text-right font-mono text-sm tabular-nums ${left !== null && left < 0n ? "text-danger" : "text-muted-foreground"}`}>{left === null ? "Check the amounts" : left === 0n ? `All ${formatMoney(total, currency)} allocated` : left > 0n ? `${formatMoney(left, currency)} left of ${formatMoney(total, currency)}` : `${formatMoney(-left, currency)} over ${formatMoney(total, currency)}`}</p>
         </div>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        {!preview && <button type="button" onClick={confirmPreview} className={`${primaryButton} self-start`}>Preview splits</button>}
+        {!preview && <button type="button" onClick={() => void confirmPreview()} className={`${primaryButton} self-start`}>Preview splits</button>}
         {preview && <div className="flex flex-col gap-3 rounded-lg bg-muted p-3 text-sm">
-          <ul className="space-y-1">{splitInput(input, currency, BigInt(amountMinor)).map((row, index) => <li key={index} className="flex justify-between gap-3"><span className="min-w-0">{categories.find(category => category.id === row.category_id)?.name ?? "Uncategorized"}{row.note ? <span className="text-muted-foreground"> · {row.note}</span> : null}</span><span className="shrink-0 font-mono tabular-nums">{formatMoney(row.amount_minor, currency)}</span></li>)}</ul>
+          <ul className="space-y-1">{preview.map((row, index) => <li key={index} className="flex justify-between gap-3"><span className="min-w-0">{categories.find(category => category.id === row.category_id)?.name ?? "Uncategorized"}{row.note ? <span className="text-muted-foreground"> · {row.note}</span> : null}</span><span className="shrink-0 font-mono tabular-nums">{formatMoney(row.amount_minor, currency)}</span></li>)}</ul>
           <p className="text-muted-foreground">Spending uses these parts. The amount, balance and source stay the same.</p>
           <input type="hidden" name="confirmed" value="true" /><button className={`${primaryButton} self-start`}>Confirm splits</button>
         </div>}

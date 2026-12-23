@@ -12,7 +12,7 @@ import { scheduleCadences } from "@/lib/finance/cadences";
 import { formatInputAmount } from "@/lib/finance/format";
 import { addScenarioEventSafely, createScenarioSafely } from "./actions";
 import { removeScenarioRecordSafely, updateScenarioEventSafely, updateScenarioSafely } from "./scenario-actions";
-import { cadenceLabels } from "./ui";
+import { cadenceLabels } from "@/lib/finance/cadences";
 
 export type Scenario = { id: string; name: string; description: string | null; version: number };
 type Account = { id: string; name: string; currency_code: string };

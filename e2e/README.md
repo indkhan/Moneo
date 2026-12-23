@@ -50,4 +50,4 @@ A skipped spec is not a pass: it means a prerequisite (backend, QA session, serv
 
 ## Interaction timings
 
-Run `npm run qa:auth`, then start `npm run qa:server -- --production --mock-ai`. In another terminal, run `node scripts/perf-interactions.mjs http://localhost:3100 example 5`. The script requires the disposable QA session and database. Chat streams a synthetic reply through the real server and records timings in `.qa/interactions-example.json`. The microphone timing uses Chromium's fake microphone and the QA server's synthetic batch session.
+Run `npm run qa:auth`, then start `npm run qa:server -- --production --mock-ai`. In another terminal, run `node scripts/perf-interactions.mjs http://localhost:3100 example 5`. The script requires the disposable QA session and database. Chat streams a synthetic reply through the real server and records timings in `.qa/interactions-example.json`.

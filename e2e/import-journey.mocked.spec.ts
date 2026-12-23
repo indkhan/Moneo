@@ -18,11 +18,11 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
     await page.goto("/import");
     await expect(page.getByLabel("Financial statement files")).toBeEnabled();
     await page.getByLabel("Financial statement files").setInputFiles({ name: "synthetic.csv", mimeType: "text/csv", buffer: Buffer.from(AUGUST_CSV) });
-    await expect(page.getByRole("button", { name: "Start import", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /^Import \d+ rows/ })).toBeDisabled();
     await page.getByRole("combobox", { name: "Number format in your file" }).selectOption("decimal-comma");
-    await expect(page.getByRole("button", { name: "Start import", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Preview correction" }).click();
-    await expect(page.getByRole("button", { name: "Start import", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: /^Import \d+ rows/ })).toHaveCount(0);
+    await page.getByRole("button", { name: "Update preview" }).click();
+    await expect(page.getByRole("button", { name: /^Import \d+ rows/ })).toBeEnabled();
     expect(selected).toBe("decimal-comma");
   });
   test("keeps the statement picker disabled until its upload handler hydrates", async ({ page }) => {
@@ -37,7 +37,7 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
     } finally { releaseScripts(); }
     await expect(page.getByLabel("Financial statement files")).toBeEnabled();
     await page.getByLabel("Financial statement files").setInputFiles({ name: "august.csv", mimeType: "text/csv", buffer: Buffer.from(AUGUST_CSV) });
-    await expect(page.getByText("august.csv (1 of 1)")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "august.csv" })).toBeVisible();
   });
   test("a stalled history refresh cannot leave a confirmed import busy forever", async ({ page }) => {
     let confirmed = false;
@@ -53,7 +53,7 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
     await expect(page.getByText("No imports yet.")).toBeVisible();
     await expect(page.getByLabel("Financial statement files")).toBeEnabled();
     await page.getByLabel("Financial statement files").setInputFiles({ name: "august.csv", mimeType: "text/csv", buffer: Buffer.from(AUGUST_CSV) });
-    await page.getByRole("button", { name: "Start import", exact: true }).click();
+    await page.getByRole("button", { name: /^Import \d+ rows/ }).click();
     await expect(page.locator("main").getByRole("alert").filter({ hasText: "Import history" })).toHaveText("Import history is unavailable. Try again.", { timeout: 15_000 });
     await expect(page.getByLabel("Financial statement files")).toBeEnabled();
     await expect(page.getByText("Working…", { exact: true })).toHaveCount(0);
@@ -108,7 +108,7 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
 
     await page.goto("/import");
     await expect(
-      page.getByRole("heading", { name: "Import financial data" }),
+      page.getByRole("heading", { name: "Import", exact: true }),
     ).toBeVisible();
     await expect(page.getByText("No imports yet.")).toBeVisible();
 
@@ -121,18 +121,18 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
         buffer: Buffer.from(AUGUST_CSV, "utf-8"),
       });
 
-    await expect(page.getByText("august.csv (1 of 1)")).toBeVisible();
-    await expect(page.getByText("Checking").first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "august.csv" })).toBeVisible();
+    await expect(page.getByLabel("Account name")).toHaveValue("Checking");
     await expect(
       page.getByText("2 rows", { exact: true }),
     ).toBeVisible();
     await expect(page.getByText("Salary Acme")).toBeVisible();
     await expect(page.getByText("AMZN MKTP DE")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Start import", exact: true }),
+      page.getByRole("button", { name: /^Import \d+ rows/ }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Correct", exact: true }),
+      page.getByRole("button", { name: "Edit columns" }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Cancel", exact: true }),
@@ -140,28 +140,26 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
     expect(inspectCalls).toBe(1);
 
     await page
-      .getByRole("button", { name: "Correct", exact: true })
+      .getByRole("button", { name: "Edit columns" })
       .click();
     await expect(
-      page.getByRole("button", { name: "Preview correction" }),
+      page.getByRole("button", { name: "Update preview" }),
     ).toBeVisible();
     await page
-      .getByRole("button", { name: "Preview correction" })
+      .getByRole("button", { name: "Update preview" })
       .click();
-    await expect(page.getByText("Checking (corrected)", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Account name")).toHaveValue("Checking (corrected)");
     expect(inspectCalls).toBe(2);
 
     await page
-      .getByRole("button", { name: "Start import", exact: true })
+      .getByRole("button", { name: /^Import \d+ rows/ })
       .click();
     await expect(page.getByText("august.csv")).toBeVisible();
     await expect(
-      page.getByText(
-        "2 new · 0 already imported · 0 to review · 0 left out · 2 total",
-      ),
+      page.getByRole("region", { name: "Import history" }).getByText("2 new"),
     ).toBeVisible();
     await expect(
-      page.getByText("august.csv (1 of 1)"),
+      page.getByRole("heading", { name: "august.csv" }),
     ).toHaveCount(0);
     expect(unmocked).toEqual([]);
     expect(openAiCalls).toEqual([]);
@@ -201,11 +199,11 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
         mimeType: "text/csv",
         buffer: Buffer.from(AUGUST_CSV, "utf-8"),
       });
-    await expect(page.getByText("august.csv (1 of 1)")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "august.csv" })).toBeVisible();
 
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(
-      page.getByText("august.csv (1 of 1)"),
+      page.getByRole("heading", { name: "august.csv" }),
     ).toHaveCount(0);
     await expect(page.getByText("No imports yet.")).toBeVisible();
     expect(confirmCalled).toBe(false);
@@ -228,11 +226,11 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
     await page.getByLabel("Financial statement files").setInputFiles({
       name: "august.csv", mimeType: "text/csv", buffer: Buffer.from(AUGUST_CSV, "utf-8"),
     });
-    await expect(page.getByRole("button", { name: "Preview correction" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Start import", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Update preview" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Import \d+ rows/ })).toHaveCount(0);
     await page.getByLabel("Amount signs").selectOption("signed");
-    await page.getByRole("button", { name: "Preview correction" }).click();
-    await expect(page.getByRole("button", { name: "Start import", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Update preview" }).click();
+    await expect(page.getByRole("button", { name: /^Import \d+ rows/ })).toBeVisible();
   });
 
   test("selects matching headers when automatic interpretation fails", async ({ page }) => {
@@ -256,12 +254,12 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
     await expect(page.getByRole("combobox", { name: "Date", exact: true })).toHaveValue("Completed Date");
     await expect(page.getByRole("combobox", { name: "Description", exact: true })).toHaveValue("Description");
     await expect(page.getByRole("combobox", { name: "Amount", exact: true })).toHaveValue("Amount");
-    await expect(page.getByRole("button", { name: "Start import" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Import \d+ rows/ })).toHaveCount(0);
     await expect(page.getByRole("combobox", { name: "Transaction ID", exact: true })).toHaveCount(0);
-    await page.getByRole("radio", { name: "Two columns, money out and money in" }).check();
+    await page.getByRole("radio", { name: "Money out and money in" }).check();
     await expect(page.getByRole("combobox", { name: "Amount", exact: true })).toHaveCount(0);
     await expect(page.getByRole("combobox", { name: "Money out", exact: true })).toHaveValue("");
-    await page.getByRole("radio", { name: "One column, like -12.50 or 12.50" }).check();
+    await page.getByRole("radio", { name: "One amount column" }).check();
     await expect(page.getByRole("combobox", { name: "Amount", exact: true })).toHaveValue("");
   });
 });

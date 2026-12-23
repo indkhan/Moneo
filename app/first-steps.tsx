@@ -8,7 +8,7 @@ import { SkipAiSetup } from "./skip-ai-setup";
 
 const WAYS = [
   { href: "/money/accounts?connect=bank#connected", icon: Landmark, title: "Connect a bank", detail: "Keeps itself up to date. 10 minutes, once." },
-  { href: "/import", icon: FileUp, title: "Import a statement", detail: "A CSV, Excel or PDF from your bank." },
+  { href: "/import", icon: FileUp, title: "Import a statement", detail: "A CSV or Excel file from your bank." },
 ] as const;
 
 function Step({ done, title, children }: { done?: boolean; title: string; children?: ReactNode }) {

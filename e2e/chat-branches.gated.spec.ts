@@ -106,9 +106,9 @@ test("an artifact's page follows the reply on screen, and the next request conti
     await expect(chat.getByText("Monthly built")).toBeVisible();
     await expect(shown.getByText("Monthly page")).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(new RegExp(`branch=${first}`));
-    await page.getByRole("link", { name: "Home card", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Create a Home card" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add to Home" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Card", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Make a card" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to Today" })).toHaveCount(0);
     await page.getByRole("link", { name: "Page", exact: true }).click();
     await expect(page).toHaveURL(/tab=page/);
 

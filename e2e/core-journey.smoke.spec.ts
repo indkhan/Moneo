@@ -59,7 +59,7 @@ test.describe("core journey smoke (no session, no live AI)", () => {
       const expectSetupHelp = async () => {
         await page.goto("/");
         await expect(page).toHaveURL(/\/setup$/);
-        await expect(page.getByRole("heading", { name: "Moneo could not sign you in" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Moneo couldn’t open your data" })).toBeVisible();
         await expect(page.getByText("npm run setup")).toBeVisible();
       };
       if (hasSupabaseEnv()) await withDisposableUser(context, { revoked: true }, expectSetupHelp);
@@ -103,35 +103,30 @@ test.describe("core journey smoke (no session, no live AI)", () => {
     test.describe("a fresh workspace", () => {
       test.use({ storageState: { cookies: [], origins: [] } });
       test.skip(!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.SUPABASE_DB_URL, "Needs the service key to create a disposable user");
-      test("Home starts with the first steps: AI can be skipped, money has two routes, and the agent team waits for transactions", async ({ page, context }) => {
+      test("Today starts with the first steps: AI can be skipped, money has two routes, and the agent team waits for transactions", async ({ page, context }) => {
         await withDisposableUser(context, { revoked: false }, async (db, workspace) => {
           const aiOn = (await (await page.request.get("/api/ai/status")).json()).ai as boolean;
           await page.goto("/");
           const steps = page.getByRole("region", { name: "Get started" });
           await expect(steps).toBeVisible();
-          const [first] = await page.locator("main section").evaluateAll(nodes => nodes.map(node => node.getAttribute("aria-labelledby")));
-          expect(first).toBe("first-steps");
-          await expect(page.getByRole("button", { name: "Customize", exact: true })).toHaveCount(0);
-          await expect(page.getByRole("button", { name: "Add widget" })).toHaveCount(0);
-          await expect(page.getByRole("link", { name: /^Call Moneo/ })).toBeVisible();
+          await expect(steps.getByRole("heading", { name: "All your money, in one place." })).toBeVisible();
           if (!aiOn) {
             await steps.getByRole("button", { name: "Skip for now" }).click();
-            await expect(steps.getByRole("heading", { name: "AI skipped" })).toBeVisible();
+            await expect(steps.getByText("AI is off")).toBeVisible();
             await page.reload();
-            await expect(steps.getByRole("heading", { name: "AI skipped" })).toBeVisible();
-          } else await expect(steps.getByRole("heading", { name: "AI is on" })).toBeVisible();
-          await expect(steps.getByRole("link", { name: "Import a statement" })).toHaveAttribute("href", "/import");
-          await expect(steps.getByRole("link", { name: "Connect a bank" })).toBeVisible();
-          await expect(steps.getByText("Needs a free Enable Banking account")).toBeVisible();
-          await expect(steps.getByRole("heading", { name: "Run the agent team" })).toHaveCount(0);
+            await expect(steps.getByText("AI is off")).toBeVisible();
+          } else await expect(steps.getByText("AI is on")).toBeVisible();
+          await expect(steps.getByRole("link", { name: /^Import a statement/ })).toHaveAttribute("href", "/import");
+          await expect(steps.getByRole("link", { name: /^Connect a bank/ })).toHaveAttribute("href", "/money/accounts?connect=bank#connected");
+          await expect(steps.getByText("Sort payments, find bills")).toHaveCount(0);
 
           const [account] = await db`insert into public.accounts(workspace_id,name,type,currency_code) values(${workspace},'First checking','checking','EUR') returning id`;
           await db`insert into public.transactions(workspace_id,account_id,posted_on,description,amount_minor,currency_code) values(${workspace},${account.id},'2026-10-01','First coffee',-350,'EUR')`;
           await page.reload();
-          await expect(page.getByRole("button", { name: "Customize", exact: true })).toBeVisible();
+          await expect(steps.getByRole("link", { name: /^Import a statement/ })).toHaveCount(0);
           if (aiOn) {
-            await expect(steps.getByRole("heading", { name: "Money added" })).toBeVisible();
-            await expect(steps.getByRole("button", { name: "Run agent team" })).toBeVisible();
+            await expect(steps.getByText("Sort payments, find bills")).toBeVisible();
+            await expect(steps.getByRole("button", { name: "Run", exact: true })).toBeVisible();
           } else await expect(steps).toHaveCount(0);
         });
       });

@@ -21,7 +21,7 @@ async function workspaceId() {
 }
 const day = (offset: number) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
 
-test("a bank transfer with one side so far, and money moved between accounts, stay honest on Home and Wealth", async ({ page }) => {
+test("a bank transfer with one side so far, and money moved between accounts, stay honest on Wealth", async ({ page }) => {
   test.setTimeout(120_000);
   const workspace = await workspaceId(), suffix = randomUUID().slice(0, 8);
   const [bank] = await db`insert into public.accounts(workspace_id,name,currency_code,type) values(${workspace},${`Transit bank ${suffix}`},'EUR','checking') returning id`;
@@ -35,13 +35,10 @@ test("a bank transfer with one side so far, and money moved between accounts, st
   await db`insert into public.scalable_transfers(workspace_id,provider_id,type,amount_minor,currency_code,occurred_at,on_date,status,description) values(${workspace},${provider},'DEPOSIT',${deposit},'EUR',${`${day(-1)}T10:00:00Z`},${day(-1)},'SETTLED','Synthetic deposit')`;
   try {
     await page.goto("/money/wealth");
-    await expect(page.getByRole("heading", { name: "Needs a look" })).toBeVisible({ timeout: 30_000 });
-    await page.getByText(/one side so far/).click();
-    await expect(page.getByRole("listitem").filter({ hasText: "Scalable deposit" }).filter({ hasText: `€${(deposit / 100).toFixed(2)}` })).toHaveCount(1);
+    await expect(page.getByRole("heading", { name: "Check", exact: true })).toBeVisible({ timeout: 30_000 });
+    await page.getByText(/still on the way/).click();
+    await expect(page.getByRole("region", { name: "Check" }).locator("li li").filter({ hasText: "Scalable deposit" }).filter({ hasText: `€${(deposit / 100).toFixed(2)}` })).toHaveCount(1);
     await shot(page, "wealth-problems");
-    await page.goto("/");
-    await expect(page.getByText(/one side showing so far/)).toBeVisible({ timeout: 30_000 });
-    await shot(page, "home-net-worth");
   } finally {
     await db`delete from public.scalable_transfers where workspace_id=${workspace} and provider_id=${provider}`;
     await db`delete from public.correction_events where transaction_id in (${out},${into})`;
@@ -60,21 +57,12 @@ test("archiving an account with money asks what happened to it, and moving it ke
   await db`insert into public.accounts(workspace_id,name,currency_code,type) values(${workspace},${name},'EUR','checking'),(${workspace},${target},'EUR','savings')`;
   const accounts = await db`select id,name from public.accounts where name in (${name},${target})`;
   for (const account of accounts) await db`insert into public.balance_snapshots(workspace_id,account_id,amount_minor,currency_code,as_of,provenance,boundary_kind) values(${workspace},${account.id},${account.name === name ? 25000 : 5000},'EUR',${`${day(-10)}T00:00:00Z`},'synthetic','date_only')`;
-  await page.goto("/money/accounts");
-  const article = page.locator("article, li, section").filter({ has: page.getByRole("textbox", { name: `Name of ${name}`, exact: true }) }).last();
   const totalBefore = await db`select sum(amount_minor)::text total from public.balance_snapshots where account_id in (${accounts[0].id},${accounts[1].id})`;
-  await article.getByText("More", { exact: true }).click();
-  await article.getByRole("button", { name: `Archive ${name}`, exact: true }).click();
-  await expect(article.getByText(/still holds €250.00. What happens to it\?/)).toBeVisible();
-  await shot(page, "accounts-archive-question");
-  await article.getByRole("radio", { name: "Moved to another account" }).check();
-  await article.getByRole("combobox").last().selectOption({ label: target });
-  await article.getByRole("button", { name: "Archive account", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Archived accounts" }).getByRole("textbox", { name: `Name of ${name}`, exact: true })).toBeVisible({ timeout: 30_000 });
+  await archive(page, name, "Another account", { amount: "€250.00", target });
   const rows = await db`select amount_minor::text,kind,transfer_id is not null linked from public.transactions where account_id in (${accounts[0].id},${accounts[1].id}) order by amount_minor`;
   expect(rows).toEqual([{ amount_minor: "-25000", kind: "transfer", linked: true }, { amount_minor: "25000", kind: "transfer", linked: true }]);
   expect(totalBefore[0].total).toBe("30000");
-  await expect(page.getByRole("textbox", { name: `Name of ${target}`, exact: true }).locator("xpath=ancestor::*[self::article or self::li or self::section][1]")).toContainText("€300.00");
+  await expect(page.getByRole("link", { name: target, exact: true })).toContainText("€300.00");
 });
 
 async function seedAccount(workspace: string, name: string, minor: number) {
@@ -82,14 +70,18 @@ async function seedAccount(workspace: string, name: string, minor: number) {
   await db`insert into public.balance_snapshots(workspace_id,account_id,amount_minor,currency_code,as_of,provenance,boundary_kind) values(${workspace},${account.id},${minor},'EUR',${`${day(-10)}T00:00:00Z`},'synthetic','date_only')`;
   return account.id as string;
 }
-async function archive(page: Page, name: string, choice: string) {
+async function archive(page: Page, name: string, choice: string, { amount, target, hint }: { amount?: string; target?: string; hint?: string } = {}) {
   await page.goto("/money/accounts");
-  const card = page.getByRole("article", { name, exact: true });
-  await card.getByText("More", { exact: true }).click();
-  await card.getByRole("button", { name: `Archive ${name}`, exact: true }).click();
-  await card.getByRole("radio", { name: choice }).check();
-  await card.getByRole("button", { name: "Archive account", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Archived accounts" }).getByRole("textbox", { name: `Name of ${name}`, exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name, exact: true }).click();
+  const panel = page.getByRole("complementary", { name, exact: true });
+  await panel.getByRole("button", { name: `Archive ${name}`, exact: true }).click();
+  if (amount) await expect(panel.getByText(`still has ${amount}. Where did it go?`)).toBeVisible();
+  await panel.locator("label").filter({ hasText: choice }).getByRole("radio").check();
+  if (target) await panel.getByRole("combobox", { name: "To" }).selectOption({ label: target });
+  if (hint) await expect(panel).toContainText(hint);
+  await shot(page, "accounts-archive-question");
+  await panel.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(page.locator("details").filter({ hasText: /^Archived/ }).getByRole("link", { name, exact: true })).toBeVisible({ timeout: 30_000 });
 }
 const clearCash = (workspace: string) => db`update public.accounts set archived_at=now() where workspace_id=${workspace} and type='cash' and archived_at is null`;
 
@@ -100,13 +92,13 @@ test("archiving as cash makes a Cash account holding the money, and gone records
   const cashName = `Going to cash ${suffix}`, goneName = `Gone bank ${suffix}`;
   const toCash = await seedAccount(workspace, cashName, 12000), gone = await seedAccount(workspace, goneName, 3400);
 
-  await archive(page, cashName, "Took it out as cash");
+  await archive(page, cashName, "Cash");
   const [cash] = await db`select id from public.accounts where workspace_id=${workspace} and type='cash' and archived_at is null`;
   expect(await db`select amount_minor::text,kind,transfer_id is not null linked from public.transactions where account_id in (${toCash},${cash.id}) order by amount_minor`)
     .toEqual([{ amount_minor: "-12000", kind: "transfer", linked: true }, { amount_minor: "12000", kind: "transfer", linked: true }]);
-  await expect(page.getByRole("region", { name: "Imported and entered by hand" }).getByRole("article", { name: "Cash", exact: true })).toContainText("€120.00");
+  await expect(page.getByRole("link", { name: "Cash", exact: true })).toContainText("€120.00");
 
-  await archive(page, goneName, "It's gone");
+  await archive(page, goneName, "It’s gone");
   expect(await db`select amount_minor::text,kind,transfer_id from public.transactions where account_id=${gone}`).toEqual([{ amount_minor: "-3400", kind: "ordinary", transfer_id: null }]);
   const [closed] = await db`select archived_at from public.accounts where id=${gone}`;
   expect(closed.archived_at).not.toBeNull();
@@ -124,7 +116,7 @@ test("a cash machine card adds the money to Cash once, counts nothing until acce
     return title;
   };
   const accept = async (title: string, label: string) => {
-    await page.goto("/");
+    await page.goto("/inbox");
     const card = page.getByRole("region", { name: "Cash withdrawal proposal" }).filter({ hasText: title });
     await expect(card).toBeVisible({ timeout: 30_000 });
     await card.getByRole("button", { name: `${label}: ${title}`, exact: true }).dblclick();
@@ -133,7 +125,7 @@ test("a cash machine card adds the money to Cash once, counts nothing until acce
     await expect(page.getByRole("region", { name: "Cash withdrawal proposal" }).filter({ hasText: title })).toHaveCount(0);
   };
   const dismiss = async (title: string) => {
-    await page.goto("/");
+    await page.goto("/inbox");
     const card = page.getByRole("region", { name: "Cash withdrawal proposal" }).filter({ hasText: title });
     await expect(card).toBeVisible({ timeout: 30_000 });
     await card.getByRole("button", { name: `Dismiss: ${title}`, exact: true }).dblclick();
@@ -141,7 +133,7 @@ test("a cash machine card adds the money to Cash once, counts nothing until acce
     await page.reload();
     await expect(card).toHaveCount(0);
   };
-  const cashBalance = async () => { await page.goto("/money/accounts"); return page.getByRole("region", { name: "Imported and entered by hand" }).getByRole("article", { name: "Cash", exact: true }); };
+  const cashBalance = async () => { await page.goto("/money/accounts"); return page.getByRole("link", { name: "Cash", exact: true }); };
 
   await accept(await raise(4000, day(-4)), "Create Cash account and add");
   const [cash] = await db`select id from public.accounts where workspace_id=${workspace} and type='cash' and archived_at is null`;
@@ -173,10 +165,10 @@ test("a repeated bank row can be resolved from review without posting twice, and
   await db`update public.imports set status='completed',review_rows=1 where id=${imported}`;
   try {
     await page.goto(`/import/${imported}/review`);
-    await expect(page.getByText(/repeats? what your ledger already has/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/^1 row is a repeat/)).toBeVisible({ timeout: 30_000 });
     await shot(page, "import-repeats");
-    await page.getByRole("button", { name: /Resolve/ }).click();
-    await expect(page.getByText(/repeats? what your ledger already has/)).toHaveCount(0, { timeout: 30_000 });
+    await page.getByRole("button", { name: "Leave it out" }).click();
+    await expect(page.getByText(/^1 row is a repeat/)).toHaveCount(0, { timeout: 30_000 });
     const [saved] = await db`select status from public.source_transactions where id=${source}`;
     expect(saved.status).toBe("rejected");
     const [count] = await db`select count(*)::int n from public.transactions where account_id=${account}`;
@@ -203,20 +195,13 @@ test("archiving into a bank-synced account adds only the outgoing row, and the b
   const [connection] = await db`insert into public.bank_connections(workspace_id,aspsp_name,aspsp_country,status) values(${workspace},'Synthetic bank','DE','error') returning id`;
   await db`insert into public.bank_connection_accounts(connection_id,workspace_id,provider_account_uid,currency_code,account_name) values(${connection.id},${workspace},${`uid-${suffix}`},'EUR',${target})`;
   try {
-    await page.goto("/money/accounts");
-    const card = page.getByRole("article", { name, exact: true });
-    await card.getByText("More", { exact: true }).click();
-    await card.getByRole("button", { name: `Archive ${name}`, exact: true }).click();
-    await card.getByRole("radio", { name: "Moved to another account" }).check();
-    await card.getByRole("combobox").last().selectOption({ label: target });
-    await expect(card).toContainText("Your bank's own row completes the transfer");
-    await card.getByRole("button", { name: "Archive account", exact: true }).click();
-    await expect(page.getByRole("region", { name: "Archived accounts" }).getByRole("textbox", { name: `Name of ${name}`, exact: true })).toBeVisible({ timeout: 30_000 });
+    await archive(page, name, "Another account", { target, hint: "Completes when your bank shows it." });
     expect(await db`select amount_minor::text,kind from public.transactions where account_id=${old}`).toEqual([{ amount_minor: "-8100", kind: "ordinary" }]);
     expect(await db`select id from public.transactions where account_id=${synced}`).toEqual([]);
     await db`insert into public.transactions(workspace_id,account_id,posted_on,description,amount_minor,currency_code,status,kind) values(${workspace},${synced},${day(0)},'Synthetic bank row',8100,'EUR','posted','ordinary')`;
-    await page.reload();
-    await page.getByRole("button", { name: "Mark transfers between my accounts" }).click();
+    await page.goto("/money/accounts");
+    await page.getByRole("button", { name: /^Your own IBANs/ }).click();
+    await page.getByRole("button", { name: "Find transfers" }).click();
     await expect.poll(async () => (await db`select kind,transfer_id is not null linked from public.transactions where account_id=${old}`)[0], { timeout: 30_000 }).toEqual({ kind: "transfer", linked: true });
   } finally {
     await db`delete from public.bank_connections where id=${connection.id}`;

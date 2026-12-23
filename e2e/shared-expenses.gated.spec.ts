@@ -44,24 +44,31 @@ test("a split dinner and a loan to the same person are owed in Wealth, paid back
     await expect(shared.getByRole("link", { name: "In Wealth" })).toBeVisible();
 
     await page.goto("/money/wealth");
-    await expect(page.getByRole("heading", { name: "People", exact: true })).toBeVisible({ timeout: 30_000 });
-    const aliStatement = page.getByRole("article").filter({ has: page.getByRole("heading", { name: ali, exact: true }) });
-    const saraStatement = page.getByRole("article").filter({ has: page.getByRole("heading", { name: sara, exact: true }) });
-    await expect(aliStatement).toContainText(/owes you/);
-    await expect(aliStatement).toContainText(eur(30));
-    await expect(saraStatement).toContainText(/owes you/);
-    await expect(aliStatement).toContainText("••3000");
-    await aliStatement.getByRole("link", { name: "Find payback" }).click();
+    const people = page.getByRole("region", { name: "People" }), personRow = (name: string) => people.getByRole("button", { name: new RegExp(name) });
+    const personDrawer = (name: string) => page.getByRole("dialog", { name });
+    const openPerson = async (name: string) => {
+      await page.goto("/money/wealth");
+      const settled = people.getByText(/^Settled \d+$/);
+      await expect(people).toBeVisible({ timeout: 30_000 });
+      if (await settled.count() && !await personRow(name).isVisible()) await settled.click();
+      await personRow(name).click();
+      return personDrawer(name);
+    };
+    await expect(personRow(ali)).toContainText("owes you", { timeout: 30_000 });
+    await expect(personRow(ali)).toContainText(eur(30));
+    await expect(personRow(sara)).toContainText("owes you");
+    const aliDrawer = await openPerson(ali);
+    await expect(aliDrawer).toContainText("••3000");
+    await aliDrawer.getByRole("link", { name: "Find the payback" }).click();
     await page.getByRole("link", { name: `${ali} dinner payback ${tag}`, exact: true }).click();
     const prepared = drawer.getByRole("region", { name: "Payback question" });
     await expect(prepared.getByRole("group", { name: "Who sent this?" }).getByRole("button", { name: ali, exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
     await expect(prepared.getByRole("checkbox", { name: new RegExp(`Team dinner ${tag}`) })).toBeChecked();
-    await page.goto("/money/wealth");
-    await page.getByRole("link", { name: new RegExp(`Team dinner ${tag}`) }).first().click();
+    await (await openPerson(ali)).getByRole("link", { name: new RegExp(`Team dinner ${tag}`) }).click();
     await expect(drawer.getByRole("region", { name: "Shared with people" })).toBeVisible({ timeout: 30_000 });
 
-    await page.goto("/ai/activity?filter=attention");
-    const paybackCard = page.getByRole("region", { name: "Payback questions" }).locator(":scope > div").filter({ hasText: `dinner payback ${tag}` });
+    await page.goto("/inbox");
+    const paybackCard = page.getByRole("region", { name: "Paid back?" }).locator("div.py-4").filter({ hasText: `dinner payback ${tag}` });
     const questions = paybackCard.getByText(new RegExp(`${ali} sent`));
     await expect(questions).toHaveCount(1, { timeout: 30_000 });
     await expect(questions).toContainText(eur(30));
@@ -75,33 +82,35 @@ test("a split dinner and a loan to the same person are owed in Wealth, paid back
     await expect(drawer.getByText(eur(30)).first()).toBeVisible();
     await page.reload();
     await expect(drawer).toContainText("Paid back");
-    await page.goto("/money/wealth");
-    await expect(page.getByText(new RegExp(`^${ali} owes you`))).toHaveCount(0, { timeout: 30_000 });
-    const aliHistory = page.getByRole("article").filter({ has: page.getByRole("heading", { name: ali, exact: true }) });
+    const aliHistory = await openPerson(ali);
+    await expect(aliHistory).toContainText("settled");
     await expect(aliHistory.getByRole("link", { name: new RegExp(`Team dinner ${tag}`) })).toHaveAttribute("href", `/money/transactions?transaction=${dinner.id}`);
     await expect(aliHistory.getByRole("link", { name: new RegExp(`dinner payback ${tag}`) })).toHaveAttribute("href", `/money/transactions?transaction=${payment.id}`);
 
-    await page.goto("/ai/activity");
-    const history = page.locator("section[aria-label='Payback history'] > div").filter({ hasText: `dinner payback ${tag}` });
+    await page.goto("/ai/activity?filter=paybacks");
+    const history = page.locator("main div.py-4").filter({ hasText: `dinner payback ${tag}` });
     await expect(history).toBeVisible({ timeout: 30_000 });
     await expect(history.getByRole("link", { name: new RegExp(`Team dinner ${tag}`) })).toBeVisible();
     await history.getByRole("button", { name: "Undo", exact: true }).click();
     await page.goto(`/money/transactions?transaction=${dinner.id}`);
     await expect(drawer.getByRole("region", { name: "Shared with people" }).getByRole("listitem").filter({ hasText: ali }).first()).toContainText(/owed/);
-    await page.goto("/ai/activity?filter=attention");
+    await page.goto("/inbox");
     await expect(questions).toHaveCount(1, { timeout: 30_000 });
     await paybackCard.getByRole("button", { name: "Not a payback" }).click();
     await expect(questions).toHaveCount(0, { timeout: 30_000 });
 
     await page.goto("/money/wealth");
-    await page.getByText("+ Add loan").click();
-    const addLoan = page.getByRole("region", { name: "Add wealth" });
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    const addLoan = page.getByRole("dialog", { name: "Add" });
+    await addLoan.getByRole("button", { name: "Loan to someone" }).click();
     await addLoan.getByRole("combobox", { name: "Person" }).fill(ali);
     await addLoan.getByRole("textbox", { name: "Amount" }).fill("50");
     await addLoan.getByRole("textbox", { name: "Date", exact: true }).fill(await db`select (current_date - 3)::text as day`.then(([row]) => row.day));
-    await addLoan.getByRole("button", { name: "Add loan" }).click();
+    await addLoan.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(personRow(ali)).toContainText(eur(80), { timeout: 30_000 });
+    await openPerson(ali);
     await expect(aliHistory).toContainText(eur(80), { timeout: 30_000 });
-    await expect(aliHistory).toContainText(/Loan ·/);
+    await expect(aliHistory).toContainText("Loan");
     await expect(aliHistory).toContainText(`Team dinner ${tag}`);
 
     await page.goto(`/money/transactions?transaction=${both.id}`);
@@ -114,14 +123,13 @@ test("a split dinner and a loan to the same person are owed in Wealth, paid back
     await question.getByRole("button", { name: "Confirm", exact: true }).click();
     await expect(question).toContainText("paid back", { timeout: 30_000 });
     expect(await db`select kind, sum(amount_minor)::int as minor from public.effective_transactions where parent_transaction_id=${both.id} group by kind order by kind`).toEqual([{ kind: "ordinary", minor: 2000 }, { kind: "transfer", minor: 8000 }]);
-    await page.goto("/money/wealth");
-    await expect(aliHistory).toContainText("All settled", { timeout: 30_000 });
+    await expect(await openPerson(ali)).toContainText("settled", { timeout: 30_000 });
 
     await page.goto(`/money/transactions?transaction=${both.id}`);
     await question.getByRole("listitem").filter({ hasText: "Loan" }).getByRole("button", { name: "Undo" }).click();
     await expect(question.getByRole("button", { name: "Undo" })).toHaveCount(1, { timeout: 30_000 });
     await page.goto("/money/wealth");
-    await expect(aliHistory).toContainText(/€50(\.00)?owes you/, { timeout: 30_000 });
+    await expect(personRow(ali)).toContainText(/€50(\.00)?owes you/, { timeout: 30_000 });
   } finally {
     try {
       await db.begin(async tx => {

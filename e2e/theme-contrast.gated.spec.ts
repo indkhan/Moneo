@@ -100,34 +100,32 @@ test("money and import text stays readable in persisted light, dark and system t
 
     async function expectMoneyReadable(theme: string) {
       await page.goto("/money/transactions");
-      await expect(page.getByText("2 transactions", { exact: true })).toBeVisible();
+      await expect(outRow).toBeVisible();
       await expectReadable(page, page.getByRole("link", { name: outDesc }), `${theme} description`);
       await expectReadable(page, outRow.locator("td").last(), `${theme} negative amount`);
       await expectReadable(page, inRow.locator("td").last(), `${theme} positive amount`);
       await expectReadable(page, page.getByLabel("Describe what to find"), `${theme} filter input`);
+      await expectReadable(page, page.getByRole("rowheader").first(), `${theme} day heading`);
+      await expectReadable(page, outRow.getByRole("button", { name: /^Category for / }), `${theme} category label`);
+      await expectReadable(page, page.getByText("View", { exact: true }), `${theme} toolbar`);
+      await page.getByLabel("Saved views", { exact: true }).first().click();
       await expectReadable(page, page.getByRole("link", { name: viewName }), `${theme} saved-view label`);
-      await expectReadable(page, page.getByText("2 transactions", { exact: true }), `${theme} muted count`);
-      await expectReadable(page, page.getByRole("columnheader", { name: "Description" }), `${theme} table header`);
-      await expectReadable(page, outRow.getByText("Uncategorized", { exact: true }), `${theme} category label`);
-      await expectReadable(page, page.getByText("Group", { exact: true }), `${theme} group toolbar`);
       await page.getByRole("link", { name: viewName }).click();
-      await expect(page.locator("p").filter({ hasText: `Showing ${viewName}.` })).toBeVisible();
+      await expect(page.getByRole("list", { name: "Active filters" })).toContainText(viewName);
+      await expectReadable(page, page.getByRole("list", { name: "Active filters" }).getByRole("link", { name: "Clear" }), `${theme} muted count`);
       await page.goto(`/money/transactions?view=${badView}`);
       await expectReadable(page, page.locator('section[aria-label="Invalid saved view"]').getByRole("alert"), `${theme} saved-view error`);
     }
 
     async function expectPlanReadable(theme: string) {
       await page.goto("/plan");
-      await expect(page.getByRole("heading", { name: "Plan", exact: true })).toBeVisible();
-      await expectReadable(page, page.getByText("Where your cash is heading, what is due, and what your goals need.", { exact: true }), `${theme} plan subtitle`);
-      await expect(page.getByText("Forecast unavailable", { exact: false })).toBeVisible();
-      await expectReadable(page, page.getByText("Forecast unavailable", { exact: false }), `${theme} plan unavailable`);
+      await expectReadable(page, page.getByRole("heading", { name: "The forecast needs a few things first" }), `${theme} plan unavailable`);
     }
 
     await expectMoneyReadable("light");
     await expectPlanReadable("light");
     await page.goto("/money/transactions");
-    await expect(page.getByText("2 transactions", { exact: true })).toBeVisible();
+    await expect(outRow).toBeVisible();
     await page.screenshot({ path: ".qa/mne044-transactions-light.png" });
     await page.goto("/settings");
     const appearance = page.getByRole("combobox", { name: "Appearance", exact: true });
@@ -139,10 +137,9 @@ test("money and import text stays readable in persisted light, dark and system t
     await expectMoneyReadable("dark");
     await expectPlanReadable("dark");
     await page.goto("/import");
-    await expect(page.getByRole("heading", { name: "Import financial data" })).toBeVisible();
-    await expectReadable(page, page.getByText("Drop CSV or XLSX statements.", { exact: false }), "dark import muted");
+    await expectReadable(page, page.getByText("CSV or Excel, several at once"), "dark import muted");
     await page.goto("/money/transactions");
-    await expect(page.getByText("2 transactions", { exact: true })).toBeVisible();
+    await expect(outRow).toBeVisible();
     await page.screenshot({ path: ".qa/mne044-transactions-dark.png", fullPage: true });
     await page.goto("/settings");
     await page.getByRole("combobox", { name: "Appearance", exact: true }).selectOption(originalTheme);

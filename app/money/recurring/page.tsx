@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { addAssumptionSafely, deleteAssumptionSafely, toggleAssumptionSafely, updateAssumptionSafely } from "@/app/plan/actions";
 import { PlanningHistory } from "@/app/plan/history";
-import { cadenceLabels } from "@/app/plan/ui";
+import { cadenceLabels } from "@/lib/finance/cadences";
 import { ghostButton, primaryButton } from "@/components/form-styles";
 import { PageSections } from "@/components/customize/page-sections";
 import { SafeForm } from "@/components/safe-form";

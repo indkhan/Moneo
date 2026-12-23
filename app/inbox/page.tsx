@@ -23,6 +23,7 @@ export const metadata = { title: "Inbox" };
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
 const failed = () => "failed" as const;
+const NOTHING_LEFT: Awaited<ReturnType<typeof loadUncategorizedGroups>> = { groups: [], categories: [] };
 
 export default async function InboxPage() {
   let context: Context;
@@ -52,8 +53,8 @@ async function Inbox({ context }: { context: Context }) {
   const incomplete = !review || !proposals || groups === "failed" || paybacks === "failed" || attention === "failed" || questions.error;
   const rules = questions.data ?? [];
   const empty = !incomplete && !groups?.groups.length && !review.findings.length && !proposals.length && !paybacks && !attention.length && !rules.length;
-  const allClear = <div className="grid place-items-center gap-4 pb-24 pt-[16vh] text-center"><span className="grid size-14 place-items-center rounded-full bg-lime"><Check className="size-6" strokeWidth={2.5} aria-hidden="true" /></span><p className="text-lg font-semibold tracking-[-0.02em]">All clear</p></div>;
-  return <div className="max-w-[860px]">
+  const allClear = <div className="grid place-items-center gap-4 group-has-[[data-review]]:hidden pb-24 pt-[16vh] text-center"><span className="grid size-14 place-items-center rounded-full bg-lime"><Check className="size-6" strokeWidth={2.5} aria-hidden="true" /></span><p className="text-lg font-semibold tracking-[-0.02em]">All clear</p></div>;
+  return <div className="group max-w-[860px]">
     {empty && allClear}
     {incomplete && <p role="alert" className="mb-11 text-sm text-danger">Some of this could not load. <Link href="/inbox" className="underline">Try again</Link></p>}
     <PageSections page="inbox" context={context} sections={{
@@ -67,7 +68,7 @@ async function Inbox({ context }: { context: Context }) {
     </ul></Section>,
       proposals: proposals && <Proposals proposals={proposals} locale={locale} />,
       findings: review && <Findings findings={review.findings} locale={locale} />,
-      categorize: groups && groups !== "failed" && groups.groups.length > 0 && <Categorize initial={groups} locale={locale} />,
+      categorize: groups !== "failed" && <Categorize initial={groups ?? NOTHING_LEFT} locale={locale} />,
     }} />
   </div>;
 }
