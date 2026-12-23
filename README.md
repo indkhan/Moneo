@@ -149,7 +149,7 @@ Artifact Pages and Today cards can show your Scalable portfolio, recent activity
 
 ### Connect your own agent (optional)
 
-Moneo is an MCP server, so Claude Code, Codex, OpenClaw and other agents can read your money and, if you allow it, change it. Open **Settings → Connections** and copy the setup for your agent; for Claude Code from a source installation it is:
+Moneo is an MCP server, so Claude Code, Codex, OpenClaw and other agents can read your money and, if you allow it, change it. Open **Settings → Agents → Connect** and copy the setup for your agent; for Claude Code from a source installation it is:
 
 ```
 claude mcp add --transport http moneo http://localhost:3000/api/mcp
@@ -159,11 +159,11 @@ The desktop app uses its own address, shown in the same place. Your agent then o
 
 - **Read**: it changes nothing.
 - **Read and suggest**: its changes wait in your Inbox until you accept them.
-- **Read and write**: its changes apply at once. They are listed under Activity log → Agents, where most can be undone.
+- **Read and write**: its changes apply at once. They are listed under **Ask → Log → Agents**, where most can be undone.
 
-If your agent only accepts a header, press **New token** and use `Authorization: Bearer <token>`. Moneo shows a token once and stores only its hash. You can change the access or revoke a connection at any time.
+If your agent can't open a browser, create a token in the same place and use `Authorization: Bearer <token>`. Moneo shows a token once and stores only its hash. You can change the access or disconnect an agent at any time.
 
-An agent sees only the data you share with AI, and what it reads goes to the company that runs it. It can prepare a Scalable order, but only you can place it, in Moneo.
+An agent can do nearly everything you can do in Moneo: sort and split transactions, plan bills, limits and goals, import statements, build pages and cards, and change how Moneo looks. It sees only the data you share with AI, and what it reads goes to the company that runs it. Some things stay with you, in Moneo: placing or cancelling a Scalable order (it can prepare one), confirming that a payment pays back a debt, connecting banks, keys, AI models, what is shared with AI, and starting over.
 
 ### Use it from your phone or tablet (optional)
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { requestedAccess, type Access } from "./access";
-import { isLoopback, resourceUrl } from "./address";
+import { isLoopback, resourceUrl, sameResource } from "./address";
 import { loadClient, redirectMatches, type McpClient } from "./clients";
 
 export const AUTHORIZE_FIELDS = ["response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "resource"] as const;
@@ -28,7 +28,7 @@ export async function readAuthorization(fields: AuthorizeFields, origin: string)
   const fail = (error: string, error_description: string) => ({ redirect: answerTo(redirectUri, origin, fields.state, { error, error_description }) });
   if (fields.response_type !== "code") return fail("unsupported_response_type", "Only the code flow is supported");
   if (fields.code_challenge_method !== "S256" || !/^[\w-]{43}$/.test(fields.code_challenge ?? "")) return fail("invalid_request", "PKCE with S256 is required");
-  if (fields.resource !== undefined && fields.resource !== resourceUrl(origin)) return fail("invalid_target", "This is not the address of this Moneo");
+  if (fields.resource !== undefined && !sameResource(fields.resource, resourceUrl(origin))) return fail("invalid_target", "This is not the address of this Moneo");
   const target = new URL(redirectUri);
   return { ask: { client, redirectUri, returnsTo: target.host, onThisComputer: isLoopback(target.hostname), codeChallenge: fields.code_challenge ?? "", resource: resourceUrl(origin), asked: requestedAccess(fields.scope) } };
 }

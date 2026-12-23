@@ -104,7 +104,7 @@ export async function versionsOf(context: McpContext, ids: string[]) {
   return rows;
 }
 
-type Versioned = "accounts" | "goals" | "financial_assumptions" | "spending_plans" | "scenarios" | "scenario_overrides" | "wealth_items" | "transactions" | "forecast_preferences";
+type Versioned = "accounts" | "transaction_views" | "goals" | "financial_assumptions" | "spending_plans" | "scenarios" | "scenario_overrides" | "wealth_items" | "transactions" | "forecast_preferences";
 export async function currentVersion(context: McpContext, table: Versioned, recordId: string) {
   const column = table === "forecast_preferences" ? "workspace_id" : "id";
   const row = checked(await context.supabase.from(table as "goals").select("version").eq("workspace_id", context.workspace.id).eq(column as "id", recordId).single());

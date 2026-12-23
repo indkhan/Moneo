@@ -110,15 +110,19 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `accounts_find_transfers` | write | Look for payments between the owner's own accounts and mark them as transfers | `lib/mcp/areas/accounts.ts` |
 | `accounts_list` | read | Accounts with the version each edit needs, archived ones included | `lib/mcp/areas/accounts.ts` |
 | `accounts_own_ibans` | read | IBANs of the owner's other accounts, used to spot transfers between them | `lib/mcp/areas/accounts.ts` |
+| `accounts_remove_own_iban` | write | Forget a saved IBAN of the owner's. | `lib/mcp/areas/accounts.ts` |
 | `accounts_set_balance` | write | Record what an account held on a date. | `lib/mcp/areas/accounts.ts` |
-| `artifacts_edit` | write | Rename an artifact, delete it or bring it back | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_card_guide` | read | How to make a card with artifacts_save_card: the ready shapes, the queries a card can read, and h… | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_edit` | write | Rename an artifact, delete it, bring it back, or go back to an earlier version of its page | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_edit_card` | write | Delete a card, bring it back, or go back to an earlier version of it | `lib/mcp/areas/artifacts.ts` |
 | `artifacts_list` | read | Saved interactive pages about the owner's money | `lib/mcp/areas/artifacts.ts` |
-| `artifacts_read` | read | One artifact's page: its HTML, its queries and, with with_data, what they return now | `lib/mcp/areas/artifacts.ts` |
-| `artifacts_restore_page` | write | Bring back an earlier version of an artifact's page | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_read` | read | One artifact: its page with HTML and queries, its cards with their code, and, with with_data, wha… | `lib/mcp/areas/artifacts.ts` |
+| `artifacts_save_card` | write | Make a small live card, or change one, from a ready shape (preset and config) or your own code (s… | `lib/mcp/areas/artifacts.ts` |
 | `artifacts_save_page` | write | Create an artifact, or save a new version of one. | `lib/mcp/areas/artifacts.ts` |
 | `categories_create` | write | Add a category | `lib/mcp/areas/organize.ts` |
 | `categories_list` | read | All categories | `lib/mcp/areas/organize.ts` |
-| `currency_set_display` | write | Choose the currency totals are shown in | `lib/mcp/areas/planning.ts` |
+| `customize_change` | write | Change how Moneo looks or what is on screen: theme, colors, fonts, spacing, the sidebar, a page's… | `lib/mcp/areas/customize.ts` |
+| `customize_read` | read | How Moneo looks and is arranged, and what can change. layout: one page's sections, the sidebar an… | `lib/mcp/areas/customize.ts` |
 | `forecast_edit_settings` | write | Change the forecast's safety buffer, estimated daily spending or uncertainty | `lib/mcp/areas/planning.ts` |
 | `forecast_settings` | read | The forecast's safety buffer, estimated daily spending and uncertainty | `lib/mcp/areas/planning.ts` |
 | `goals_create` | write | Add a savings goal | `lib/mcp/areas/planning.ts` |
@@ -127,12 +131,14 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `goals_reserve` | write | Set how much of an account's cash is kept for a goal. | `lib/mcp/areas/planning.ts` |
 | `history_list` | read | Changes made by connected agents, newest first, and whether each can be undone | `lib/mcp/areas/inbox.ts` |
 | `history_undo` | write | Undo a change from history_list. | `lib/mcp/areas/inbox.ts` |
+| `imports_control` | write | Stop an import that is running, or retry one that failed or was stopped | `lib/mcp/areas/imports.ts` |
 | `imports_decide_row` | write | Accept or reject a statement row waiting for review | `lib/mcp/areas/imports.ts` |
 | `imports_inspect` | read | Read a bank statement without importing it: its columns, a proposed mapping and a preview. | `lib/mcp/areas/imports.ts` |
 | `imports_review_rows` | read | Statement rows waiting for a decision | `lib/mcp/areas/imports.ts` |
+| `imports_skip_repeats` | write | Reject every waiting row that only repeats a transaction Moneo already has | `lib/mcp/areas/imports.ts` |
 | `imports_start` | write | Import a bank statement. | `lib/mcp/areas/imports.ts` |
 | `imports_undo` | write | Undo a whole import: removes the transactions and balances only it added | `lib/mcp/areas/imports.ts` |
-| `inbox_decide` | write | Accept or dismiss a suggestion or finding from inbox_list | `lib/mcp/areas/inbox.ts` |
+| `inbox_decide` | write | Accept or dismiss a suggestion or finding from inbox_list, or dismiss a failed item that has an id | `lib/mcp/areas/inbox.ts` |
 | `inbox_list` | read | What waits for the owner: suggested changes, the AI team's findings, paybacks to confirm and fail… | `lib/mcp/areas/inbox.ts` |
 | `investments_portfolio` | read | Live Scalable Capital portfolio: positions, cash and gains per period | `lib/mcp/areas/investments.ts` |
 | `investments_prepare_cancel` | suggest only | Prepare cancelling an open order (its id from investments_transactions). | `lib/mcp/areas/investments.ts` |
@@ -163,21 +169,25 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `schedules_create` | write | Add a bill, subscription, salary or one-off planned payment | `lib/mcp/areas/planning.ts` |
 | `schedules_edit` | write | Change a planned payment, switch it off, or remove it | `lib/mcp/areas/planning.ts` |
 | `schedules_list` | read | Every planned payment and income the forecast uses, one-off and switched-off ones included, with… | `lib/mcp/areas/planning.ts` |
+| `settings_change` | write | Change preferences from settings_read. | `lib/mcp/areas/settings.ts` |
+| `settings_read` | read | The preferences settings_change can change: currency, time zone, formats, summaries and findings | `lib/mcp/areas/settings.ts` |
 | `spending_month` | read | One month's spending: total, daily pace, the month before, categories, merchants and income sources. | `lib/mcp/areas/planning.ts` |
 | `sync_start` | write | Fetch new data from one connected bank or from Scalable. | `lib/mcp/areas/imports.ts` |
 | `sync_status` | read | Connected banks and Scalable: when each last synced and whether it needs the owner | `lib/mcp/areas/imports.ts` |
 | `transactions_create` | write | Add a transaction by hand | `lib/mcp/areas/transactions.ts` |
-| `transactions_edit` | write | Change a transaction's category, merchant, tags or event | `lib/mcp/areas/transactions.ts` |
-| `transactions_edit_many` | write | Set the same category, merchant, tags or event on up to 50 transactions | `lib/mcp/areas/transactions.ts` |
+| `transactions_edit` | write | Set the category, merchant, tags or event of one transaction, or the same ones on up to 50 | `lib/mcp/areas/transactions.ts` |
 | `transactions_history` | read | Every recorded change to one transaction, newest first | `lib/mcp/areas/transactions.ts` |
 | `transactions_link` | write | Link two transactions: transfer (first the money out, then the money in) or refund (first the ref… | `lib/mcp/areas/transactions.ts` |
 | `transactions_list` | read | Transactions, newest first, page by page, with the version each edit needs. | `lib/mcp/areas/transactions.ts` |
+| `transactions_release_pending` | write | Say what became of a pending payment that never cleared by itself: booked as another transaction… | `lib/mcp/areas/transactions.ts` |
 | `transactions_set_note` | write | Write or clear the note on a transaction | `lib/mcp/areas/transactions.ts` |
 | `transactions_settle_kind` | write | Settle an unclear transaction (review_reasons is not empty) as ordinary, refund or transfer | `lib/mcp/areas/transactions.ts` |
 | `transactions_split` | write | Split a transaction between categories. | `lib/mcp/areas/transactions.ts` |
 | `transactions_split_with_people` | write | Split a payment with people, who then owe their share. | `lib/mcp/areas/transactions.ts` |
 | `transactions_undo_last` | write | Undo the latest change to a transaction, whoever made it. | `lib/mcp/areas/transactions.ts` |
 | `transactions_unlink` | write | Remove the transfer or refund link from a transaction | `lib/mcp/areas/transactions.ts` |
+| `views_list` | read | The owner's saved transaction filters | `lib/mcp/areas/transactions.ts` |
+| `views_save` | write | Save a transaction filter under a name, or rename, change or remove a saved one | `lib/mcp/areas/transactions.ts` |
 | `wealth_create` | write | Add an asset, an investment holding or a debt. | `lib/mcp/areas/wealth.ts` |
 | `wealth_edit` | write | Update what an item is worth or its details, or remove it | `lib/mcp/areas/wealth.ts` |
 | `wealth_records` | read | Assets, holdings, debts and loans with the version each edit needs | `lib/mcp/areas/wealth.ts` |
@@ -280,7 +290,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | --- | --- | --- |
 | `agentTeam` | `workflows/agent-team.ts` | `lib/ai/agent-dispatch.ts` |
 | `financialReview` | `workflows/financial-review.ts` | `lib/finance/start-review.ts` |
-| `importFile` | `workflows/import-file.ts` | `app/api/imports/[id]/control/route.ts`, `lib/import/confirm.ts` |
+| `importFile` | `workflows/import-file.ts` | `lib/import/confirm.ts`, `lib/import/control.ts` |
 | `retryFirstBankSync` | `workflows/bank-sync.ts` | `workflows/bank-sync.ts` |
 | `syncBankConnection` | `workflows/bank-sync.ts` | `lib/bank/start-sync.ts` |
 

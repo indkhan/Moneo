@@ -51,21 +51,23 @@ export async function readFor(name: string, tool: Extract<McpTool, { kind: "read
   return shown;
 }
 
+export const toolTitle = (name: string) => { const [area = name, ...rest] = name.split("_"); return `${area[0]?.toUpperCase() ?? ""}${area.slice(1)}${rest.length ? `: ${rest.join(" ")}` : ""}`; };
+
 export const toolsFor = (context: McpContext) => Object.entries(MCP_TOOLS).flatMap(([name, tool]) => tool && mayUse(tool, context.connection.access, context.settings.ai_data_scopes) ? [[name, tool] as const] : []);
 
 export function buildServer(context: McpContext, { origin, onChange }: { origin: string; onChange: () => void }) {
   const { connection, settings } = context, scopes = settings.ai_data_scopes;
   const server = new McpServer({ name: "moneo", title: "Moneo", version: moneoVersion() || "0.0.0" }, { instructions: instructions(connection.access, context.workspace.timezone) });
   for (const [name, tool] of toolsFor(context)) {
-    const description = typeof tool.description === "string" ? tool.description : tool.description(scopes), openWorldHint = tool.outside ?? false;
+    const title = toolTitle(name), description = typeof tool.description === "string" ? tool.description : tool.description(scopes), openWorldHint = tool.outside ?? false;
     const attempt = async (work: () => Promise<Record<string, unknown>>) => {
       try { return answer(await work()); } catch (cause) { return { content: [{ type: "text" as const, text: readable(cause) }], isError: true }; }
     };
     if (tool.kind === "read") {
-      server.registerTool(name, { description, inputSchema: tool.input, annotations: { readOnlyHint: true, openWorldHint } }, input => attempt(() => readFor(name, tool, input, context)));
+      server.registerTool(name, { title, description, inputSchema: tool.input, annotations: { readOnlyHint: true, openWorldHint } }, input => attempt(() => readFor(name, tool, input, context)));
       continue;
     }
-    server.registerTool(name, { description, inputSchema: tool.input.safeExtend({ request_id: requestId }), outputSchema: writeOutput,
+    server.registerTool(name, { title, description, inputSchema: tool.input.safeExtend({ request_id: requestId }), outputSchema: writeOutput,
       annotations: { readOnlyHint: false, destructiveHint: tool.kind === "write" && tool.destructive && connection.access === "write", idempotentHint: false, openWorldHint } },
       ({ request_id, ...input }) => attempt(async () => {
         const { href, ...result } = await runWrite(name, tool, input, context, z.string().optional().parse(request_id));
@@ -87,7 +89,7 @@ export function buildServer(context: McpContext, { origin, onChange }: { origin:
     server.registerPrompt("review_month", { title: "Review a month", description: "Where the money went and what changed", argsSchema: z.object({ month: z.string().regex(/^\d{4}-\d{2}$/).optional().describe("YYYY-MM, this month by default") }) },
       ({ month }) => ({ messages: [{ role: "user", content: { type: "text", text: `Review my spending for ${month ?? "this month"} with spending_month. Compare it with the month before, name the biggest categories and merchants, and point out anything unusual with its transactions.` } }] }));
     if (connection.access !== "read") server.registerPrompt("sort_uncategorized", { title: "Sort uncategorized transactions", description: "Give every uncategorized transaction a category" },
-      () => ({ messages: [{ role: "user", content: { type: "text", text: "List my uncategorized transactions with transactions_list, match them to categories_list, and set each clear one with transactions_edit_many. Ask me about the ones you are not sure of." } }] }));
+      () => ({ messages: [{ role: "user", content: { type: "text", text: "List my uncategorized transactions with transactions_list, match them to categories_list, and set the clear ones with transactions_edit. Ask me about the ones you are not sure of." } }] }));
   }
   return server;
 }

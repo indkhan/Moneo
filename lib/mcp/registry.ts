@@ -9,7 +9,7 @@ export type McpContext = WorkspaceContext & { connection: Pick<McpConnection, "i
 export const REVERSALS = {
   clear_transaction_link: false, edit_assumption: true, edit_goal_plan: true, edit_money_metadata: true, edit_scenario_record: true, edit_spending_plan: true, edit_wealth_item: true,
   remove_organize_memory: false, save_organization_rule: false, undo_ai_organization: false, undo_forecast_preferences: false, undo_import_row_decision: false, undo_goal_plan: false, undo_goal_reservation: false,
-  undo_manual_balance: false, undo_manual_transaction: false, undo_money_metadata: true, undo_own_account_transfer: false, undo_planning_event: false, undo_recurring_occurrence: false,
+  undo_manual_balance: false, undo_manual_transaction: false, undo_money_metadata: true, undo_own_account_transfer: false, undo_pending_hold_resolution: false, undo_planning_event: false, undo_recurring_occurrence: false,
   undo_scenario_record: false, undo_transaction_batch: false, undo_transaction_classification: false, undo_transaction_correction: false, undo_transaction_link: false, undo_transaction_splits: false,
   undo_wealth_event: false,
 } as const;

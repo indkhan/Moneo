@@ -7,16 +7,21 @@ import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { TRADE_KINDS } from "@/lib/scalable/orders";
 import { listTool, writeTool, type McpArea } from "../registry";
 import { undoActivity } from "../run";
-import { found, id, listInput, noInput, page } from "../support";
+import { done, found, id, listInput, noInput, page } from "../support";
 
 export const inbox: McpArea = {
   inbox_list: listTool({ description: "What waits for the owner: suggested changes, the AI team's findings, paybacks to confirm and failed or unfinished work. Only the owner confirms paybacks and trades, in Moneo", input: noInput, scopes: ["accounts", "transactions", "planning"],
     run: async (_input, { supabase, workspace }) => {
       const [cards, { findings }, paybacks, attention] = await Promise.all([openStandaloneProposals(supabase, workspace.id), agentFindings(supabase, workspace.id), listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }), loadAttention(supabase, workspace.id)]);
-      return { suggestions: cards.map(({ id, kind, title, detail, status }) => ({ id, kind, title, detail, status })), findings, paybacks, attention: attention.map(({ title, detail, href }) => ({ title, detail, link: href })), link: "/inbox" };
+      return { suggestions: cards.map(({ id, kind, title, detail, status }) => ({ id, kind, title, detail, status })), findings, paybacks, attention: attention.map(({ id, title, detail, href, dismissible }) => ({ ...(dismissible ? { id } : {}), title, detail, link: href })), link: "/inbox" };
     } }),
-  inbox_decide: writeTool({ description: "Accept or dismiss a suggestion or finding from inbox_list", input: z.object({ id, decision: z.enum(["accept", "dismiss"]) }).strict(), scopes: ["accounts", "transactions", "planning"], needs: "write",
+  inbox_decide: writeTool({ description: "Accept or dismiss a suggestion or finding from inbox_list, or dismiss a failed item that has an id", input: z.object({ id, decision: z.enum(["accept", "dismiss"]) }).strict(), scopes: ["accounts", "transactions", "planning"], needs: "write",
     plan: async (input, context) => {
+      const notice = (await loadAttention(context.supabase, context.workspace.id)).find(item => item.id === input.id && item.dismissible);
+      if (notice) {
+        if (input.decision === "accept") throw new Error("This can only be dismissed");
+        return { title: `Dismiss: ${notice.title}`, href: "/inbox", run: async () => { done(await context.supabase.rpc("dismiss_attention_item", { p_kind: notice.kind, p_id: notice.id })); return {}; } };
+      }
       const card = found(await context.supabase.from("agent_proposals").select("title, kind, status").eq("workspace_id", context.workspace.id).eq("id", input.id).maybeSingle(), "Suggestion");
       if (TRADE_KINDS.includes(card.kind)) throw new Error("Only the owner can decide a trade, in Moneo");
       if (card.status !== "proposed" && card.status !== "failed") throw new Error("This was already decided");

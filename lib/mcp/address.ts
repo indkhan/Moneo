@@ -22,6 +22,10 @@ export function serverOrigin(headers: Headers): string | null {
 export const resourceUrl = (origin: string) => `${origin}${MCP_PATH}`;
 export const resourceMetadataUrl = (origin: string) => `${origin}/.well-known/oauth-protected-resource${MCP_PATH}`;
 
+export function sameResource(asked: string, resource: string) {
+  try { return new URL(asked).href.replace(/\/$/, "") === resource; } catch { return false; }
+}
+
 export function trustedOrigin(headers: Headers, options: { sameOriginOnly?: boolean } = {}): string | null {
   const own = serverOrigin(headers);
   if (!own) return null;

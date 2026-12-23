@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loadPendingResolutions, releasedPendingMinor } from "@/lib/finance/pending-holds";
 import { splitInput } from "@/lib/finance/transaction-input";
 import { applySharedSplitProposal, resolveSharedSplitDraft } from "@/lib/ai/shared-split";
 import { listSharedExpenseShares } from "@/lib/finance/shared-expenses";
@@ -6,7 +7,7 @@ import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-pay
 import { undoAnswer } from "@/lib/organize/owner";
 import { logError } from "@/lib/log";
 import { listTool, writeTool, type McpArea, type McpContext, type UndoStep } from "../registry";
-import { accountOf, amount, byName, categoryOf, changed, checked, day, direction, done, id, listInput, merchantOf, money, page, positive, recordedAs, signed, transactionLink, transactionOf, version, versionsOf } from "../support";
+import { accountOf, amount, byName, categoryOf, changed, checked, day, direction, done, found, given, id, insertedOnce, listInput, merchantOf, money, page, positive, recordedAs, signed, transactionLink, transactionOf, undoEvent, version, versionsOf } from "../support";
 
 const ROW = "id, posted_on, description, amount_minor::text, currency_code, status, kind, account_id, category_id, merchant_id, tags, event_name, note, transfer_id, refund_of_id, review_reasons, version";
 const target = { transaction_id: id, version };
@@ -66,7 +67,7 @@ async function refreshPaybacks(context: McpContext, change: { paymentId: string 
 }
 
 export const transactions: McpArea = {
-  transactions_list: listTool({ description: "Transactions, newest first, page by page, with the version each edit needs. Filters combine",
+  transactions_list: listTool({ description: "Transactions, newest first, page by page, with the version each edit needs. Filters combine. To find one from a loose name or an amount, use transactions_search",
     input: listInput.extend({ from: day.optional(), to: day.optional(), account: byName.optional(), category: byName.optional(), merchant: byName.optional(), uncategorized: z.boolean().optional(), text: z.string().trim().min(2).max(100).optional(),
       status: z.enum(["posted", "pending"]).optional(), kind: z.enum(["ordinary", "transfer", "refund"]).optional() }), scopes: ["transactions"],
     run: async (input, context) => {
@@ -102,15 +103,12 @@ export const transactions: McpArea = {
           return { data: { transaction_id: entry.id, version: row?.version ?? 0 }, href: transactionLink(entry.id), undo: [{ rpc: "undo_manual_transaction", args: { p_entry_id: entry.entryId, p_entry_version: entryVersion, p_expected_version: row?.version ?? 0 } }] };
         } };
     } }),
-  transactions_edit: writeTool({ description: "Change a transaction's category, merchant, tags or event", input: z.object({ ...target, ...labels }).strict(), scopes: ["transactions"],
+  transactions_edit: writeTool({ description: "Set the category, merchant, tags or event of one transaction, or the same ones on up to 50", input: z.object({ transactions: picked, ...labels }).strict(), scopes: ["transactions"],
     plan: async (input, context) => {
-      const row = await transactionOf(context, input.transaction_id), { words, run } = await relabel(context, [{ id: input.transaction_id, version: input.version }], input);
+      const [first, ...others] = input.transactions, { words, run } = await relabel(context, input.transactions, input);
+      if (!first || others.length) return { title: `${input.transactions.length} transactions: ${words}`, href: "/money/transactions", run };
+      const row = await transactionOf(context, first.id);
       return { title: `${row.description}: ${words}`, detail: `${row.posted_on} · ${money(context, row.amount_minor, row.currency_code)}`, href: transactionLink(row.id), run };
-    } }),
-  transactions_edit_many: writeTool({ description: "Set the same category, merchant, tags or event on up to 50 transactions", input: z.object({ transactions: picked, ...labels }).strict(), scopes: ["transactions"],
-    plan: async (input, context) => {
-      const { words, run } = await relabel(context, input.transactions, input);
-      return { title: `${input.transactions.length} transactions: ${words}`, href: "/money/transactions", run };
     } }),
   transactions_set_note: writeTool({ description: "Write or clear the note on a transaction", input: z.object({ ...target, note: z.string().max(2000) }).strict(), scopes: ["transactions"],
     plan: async (input, context) => {
@@ -188,6 +186,20 @@ export const transactions: McpArea = {
           return { data: { transaction_id: row.id, version: settled.version }, undo: [{ rpc: "undo_transaction_classification", args: { p_event_id: settled.eventId, p_expected_version: settled.version } }] };
         } };
     } }),
+  transactions_release_pending: writeTool({ description: "Say what became of a pending payment that never cleared by itself: booked as another transaction (settled_by), or canceled. It then stops counting as money on hold", scopes: ["accounts", "transactions"],
+    input: z.object({ ...target, settled_by: z.object({ transaction_id: id, version }).strict().optional().describe("The booked payment it became; leave out when it was canceled"), amount: amount.optional().describe("The part to release; everything still on hold by default"), note: z.string().trim().min(1).max(500) }).strict(),
+    plan: async (input, context) => {
+      const row = await transactionOf(context, input.transaction_id), booked = input.settled_by ? await transactionOf(context, input.settled_by.transaction_id) : null;
+      const released = releasedPendingMinor(await loadPendingResolutions(context.supabase, context.workspace.id, row.id)), open = -BigInt(row.amount_minor) - released;
+      if (row.status !== "pending" || open <= 0n) throw new Error("Nothing is on hold for this transaction");
+      const value = input.amount ? positive(input.amount, row.currency_code) : open;
+      return { title: `Release ${money(context, value, row.currency_code)} on hold for ${row.description}`, detail: booked ? `Booked as ${booked.description} on ${booked.posted_on}` : "Canceled", href: transactionLink(row.id),
+        run: async requestId => {
+          const resolved = z.object({ resolutionId: id }).parse(checked(await context.supabase.rpc("resolve_pending_hold", { p_pending_id: row.id, p_expected_version: input.version, p_expected_released_minor: released.toString(),
+            p_posted_id: booked?.id ?? null, p_posted_version: input.settled_by?.version ?? null, p_released_minor: value.toString(), p_note: input.note, p_request_id: requestId })));
+          return { data: { transaction_id: row.id, released_minor: value.toString(), currency_code: row.currency_code }, undo: [{ rpc: "undo_pending_hold_resolution", args: { p_resolution_id: resolved.resolutionId } }] };
+        } };
+    } }),
   transactions_undo_last: writeTool({ description: "Undo the latest change to a transaction, whoever made it. For your own changes use history_undo", input: z.object(target).strict(), scopes: ["transactions"], destructive: true,
     plan: async (input, context) => {
       const row = await transactionOf(context, input.transaction_id);
@@ -202,6 +214,44 @@ export const transactions: McpArea = {
           else if (after.operation === "metadata") done(await context.supabase.rpc("undo_transaction_metadata", args));
           else done(await context.supabase.rpc("undo_transaction_correction", args));
           return {};
+        } };
+    } }),
+};
+
+const VIEW = "transaction_view" as const;
+const viewFilters = z.object({ text: z.string().trim().min(1).max(200), from: day, to: day, account: byName, category: byName.describe("Name or id, or none for uncategorized"), merchant: byName.describe("Name or id, or none for unknown"), status: z.enum(["posted", "pending"]), kind: z.enum(["ordinary", "transfer", "refund"]),
+  direction: z.enum(["income", "outflow"]), tag: z.string().trim().toLowerCase().min(1).max(40), event: z.string().trim().min(1).max(120), min_minor: z.string().regex(/^\d{1,18}$/), max_minor: z.string().regex(/^\d{1,18}$/) }).partial().strict();
+
+async function storedFilters(context: McpContext, { text, account, category, merchant, event, min_minor, max_minor, ...same }: z.infer<typeof viewFilters>) {
+  const [accountId, categoryId, merchantId] = await Promise.all([account && accountOf(context, account), category && category !== "none" && categoryOf(context, category), merchant && merchant !== "none" && merchantOf(context, merchant)].map(async item => (await item || undefined)?.id));
+  return given({ ...same, q: text, accountId, categoryId, uncategorized: category === "none" || undefined, merchantId, merchantUnknown: merchant === "none" || undefined, eventName: event, minAmountMinor: min_minor, maxAmountMinor: max_minor });
+}
+
+export const views: McpArea = {
+  views_list: listTool({ description: "The owner's saved transaction filters", input: listInput, scopes: ["transactions"],
+    run: async (input, { supabase, workspace }) => {
+      const { rows, nextCursor } = await page(input, (from, to) => supabase.from("transaction_views").select("id, name, filters, version").eq("workspace_id", workspace.id).is("removed_at", null).order("name").order("id").range(from, to));
+      return { views: rows, nextCursor };
+    } }),
+  views_save: writeTool({ description: "Save a transaction filter under a name, or rename, change or remove a saved one", scopes: ["transactions"],
+    input: z.object({ view_id: id.optional().describe("Leave out to save a new one"), version: version.optional().describe("Needed with view_id"), name: z.string().trim().min(1).max(80).optional(), filters: viewFilters.optional().describe("Replaces all filters"), removed: z.boolean().optional() }).strict(),
+    plan: async (input, context) => {
+      const { supabase, workspace } = context, filters = input.filters && await storedFilters(context, input.filters), viewLink = (viewId: string) => `/money/transactions?view=${viewId}`;
+      if (!input.view_id) {
+        const { name } = input;
+        if (!name || !filters || input.removed !== undefined) throw new Error("A new view needs a name and filters");
+        return { title: `Save the view ${name}`,
+          run: async requestId => {
+            insertedOnce(await supabase.from("transaction_views").insert({ id: requestId, workspace_id: workspace.id, name, filters }));
+            return { data: { view_id: requestId, version: 1 }, href: viewLink(requestId), undo: [{ tool: "views_save", input: { view_id: requestId, version: 1, removed: true } }] };
+          } };
+      }
+      const viewId = input.view_id, patch = changed({ name: input.name, filters, removed: input.removed });
+      const view = found(await supabase.from("transaction_views").select("name, version").eq("workspace_id", workspace.id).eq("id", viewId).maybeSingle(), "View");
+      return { title: `${patch.removed ? "Remove" : "Change"} the view ${view.name}`, href: patch.removed ? "/money/transactions" : viewLink(viewId),
+        run: async requestId => {
+          done(await supabase.rpc("edit_money_metadata", { p_entity_type: VIEW, p_id: viewId, p_expected_version: input.version ?? view.version, p_patch: patch, p_request_id: requestId }));
+          return { data: { view_id: viewId }, undo: [await undoEvent(context, "undo_money_metadata", "money_metadata_events", requestId, "transaction_views", viewId)] };
         } };
     } }),
 };

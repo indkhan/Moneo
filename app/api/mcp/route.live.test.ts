@@ -30,14 +30,15 @@ beforeEach(async () => {
   [{ id: account }] = await db<{ id: string }[]>`insert into public.accounts(workspace_id,name,type,currency_code) values(${workspace},'Main','checking','EUR') returning id`;
   return async () => {
     await db`delete from public.mcp_connections where workspace_id=${workspace}`;
-    await db`set session_replication_role = replica`;
-    for (const { table_name: table } of await db<{ table_name: string }[]>`select c.table_name from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
-      where c.table_schema='public' and c.column_name='workspace_id' and t.table_type='BASE TABLE'`) await db.unsafe(`delete from public."${table}" where workspace_id = $1`, [workspace]);
-    await db`delete from public.workspaces where id=${workspace}`;
-    await db`set session_replication_role = default`;
+    await db.begin(async sql => {
+      await sql`set local session_replication_role = replica`;
+      for (const { table_name: table } of await sql<{ table_name: string }[]>`select c.table_name from information_schema.columns c join information_schema.tables t using (table_schema, table_name)
+        where c.table_schema='public' and c.column_name='workspace_id' and t.table_type='BASE TABLE'`) await sql.unsafe(`delete from public."${table}" where workspace_id = $1`, [workspace]);
+      await sql`delete from public.workspaces where id=${workspace}`;
+    });
     await db`delete from auth.users where id=${user}`;
   };
-});
+}, 30_000);
 afterAll(async () => { await db?.end(); });
 
 const withHost = (init: RequestInit | undefined, extra: Record<string, string> = {}) => { const headers = new Headers(init?.headers); headers.set("host", HOST); for (const [name, value] of Object.entries(extra)) headers.set(name, value); return { ...init, headers }; };
@@ -141,14 +142,50 @@ live("a write keeps history, applies once per request id, refuses a stale versio
   expect((await call(write, "transactions_create", { ...tea, amount: "9", request_id: "one" })).error).toMatch(/different change/);
   const [transaction, ...others] = await booked();
   expect(others).toEqual([]);
-  const edit = await call(write, "transactions_edit", { transaction_id: transaction.id, version: 0, category: "Test food" });
+  const edit = await call(write, "transactions_edit", { transactions: [{ id: transaction.id, version: 0 }], category: "Test food" });
   expect((await booked())[0].category_id).toBe(food);
-  expect((await call(write, "transactions_edit", { transaction_id: transaction.id, version: 0, category: "Test food" })).error).toMatch(/changed/);
+  expect((await call(write, "transactions_edit", { transactions: [{ id: transaction.id, version: 0 }], category: "Test food" })).error).toMatch(/changed/);
   expect(await db`select 1 from public.correction_events where workspace_id=${workspace} and transaction_id=${transaction.id}`).toHaveLength(1);
   const [entry] = await db<{ tool: string; connection: string }[]>`select a.tool, c.name as connection from public.mcp_activity a join public.mcp_connections c on c.id=a.connection_id where a.id=${edit.data.activity_id!}`;
   expect(entry).toEqual({ tool: "transactions_edit", connection: "Test write" });
   expect((await call(write, "history_undo", { activity_id: edit.data.activity_id })).error).toBeNull();
   expect((await booked())[0].category_id).toBeNull();
+});
+
+live("an agent customizes the app: a suggestion waits, a write shows, undo brings back the look before it and never overwrites a later change", { timeout: 30_000 }, async () => {
+  const [suggest, write] = [await connectAs("suggest"), await connectAs("write")];
+  const look = async () => (await db<{ look: { accent?: string } }[]>`select document->'look' as look from public.customizations where workspace_id=${workspace}`)[0]?.look.accent;
+  const accent = (color: string) => ({ changes: [{ op: "look", set: { accent: color } }] });
+  expect((await call(suggest, "customize_change", accent("#aa0000"))).data.status).toBe("suggested");
+  expect(await look()).toBeUndefined();
+  expect((await call(write, "customize_change", { changes: [{ op: "hide", page: "today", section: "nonsense" }] })).error).toMatch(/not on today/);
+  await call(write, "customize_change", accent("#00aa00"));
+  const second = await call(write, "customize_change", accent("#0000aa"));
+  expect(await look()).toBe("#0000aa");
+  expect((await call(write, "customize_change", accent("#0000aa"))).data.can_undo).toBe(false);
+  expect((await call(write, "history_undo", { activity_id: second.data.activity_id })).error).toBeNull();
+  expect(await look()).toBe("#00aa00");
+  const third = await call(write, "customize_change", accent("#0000aa"));
+  await call(write, "customize_change", accent("#aaaa00"));
+  expect((await call(write, "history_undo", { activity_id: third.data.activity_id })).error).toMatch(/customized since/);
+  expect(await look()).toBe("#aaaa00");
+});
+
+live("a held payment, a saved view and a card each go back to what they were with undo", { timeout: 30_000 }, async () => {
+  const write = await connectAs("write");
+  const undone = async (change: Awaited<ReturnType<typeof call>>) => { expect(change.error).toBeNull(); expect((await call(write, "history_undo", { activity_id: change.data.activity_id })).error).toBeNull(); };
+  const held = (await call(write, "transactions_create", { ...tea, status: "pending" })).data.data, release = { transaction_id: held?.transaction_id, version: held?.version, note: "Canceled" };
+  await undone(await call(write, "transactions_release_pending", release));
+  expect((await call(write, "transactions_release_pending", release)).error).toBeNull();
+  expect((await call(write, "transactions_release_pending", release)).error).toMatch(/Nothing is on hold/);
+  const view = (await call(write, "views_save", { name: "Teas", filters: { text: "tea" } })).data.data?.view_id;
+  await undone(await call(write, "views_save", { view_id: view, version: 1, name: "Coffee", filters: { text: "coffee" } }));
+  expect(await db`select name, filters from public.transaction_views where workspace_id=${workspace}`).toEqual([{ name: "Teas", filters: { q: "tea" } }]);
+  const code = (label: string) => ({ title: label, queries: [{ name: "all", source: "entities", input: {} }], source: `export const suggested = { w: 4, h: 3, why: "one figure" }; export default function Card() { return <Kit.Part id="headline" priority="always"><Kit.Stat label="${label}" value="1" /></Kit.Part>; }` });
+  const card = (await call(write, "artifacts_save_card", code("First"))).data.data?.card_id;
+  await undone(await call(write, "artifacts_save_card", { ...code("Second"), card_id: card, version: 1 }));
+  const versions = await db<{ title: string }[]>`select title from public.artifact_card_versions where workspace_id=${workspace} order by version`;
+  expect(versions.map(row => row.title)).toEqual(["First", "Second", "First"]);
 });
 
 live("a trade card cannot be accepted by an agent, even with full access", { timeout: 30_000 }, async () => {
