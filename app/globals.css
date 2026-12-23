@@ -149,11 +149,13 @@ body {
   animation-timeline: scroll(self);
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  [tabindex="-1"]:focus-visible { outline: none; }
 }
-[tabindex="-1"]:focus-visible { outline: none; }
 
 fieldset { min-width: 0; }
 main { overflow-wrap: anywhere; }

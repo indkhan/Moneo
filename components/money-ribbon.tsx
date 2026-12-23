@@ -100,7 +100,7 @@ export function MoneyRibbon({ ribbon, locale, figure = "cash", period = 92 }: { 
     </div>
     {chart && <div className="relative mt-5" onPointerLeave={() => setActive(null)}>
       <div className="pointer-events-none absolute inset-x-0 top-0" style={{ height: HEIGHT }} aria-hidden="true">
-        {chart.ticks.map(tick => <div key={tick} className="absolute inset-x-0 border-t border-border/70" style={{ top: chart.y(tick) }}><span className="absolute right-0 -top-[18px] text-[11px] text-subtle">{formatWholeMoney(BigInt(Math.round(tick)), currency, locale)}</span></div>)}
+        {chart.ticks.map(tick => <div key={tick} className="absolute inset-x-0 border-t border-border/70" style={{ top: chart.y(tick) }}><span className="absolute right-0 -top-[18px] z-10 text-[11px] text-subtle">{formatWholeMoney(BigInt(Math.round(tick)), currency, locale)}</span></div>)}
       </div>
       <svg role="img" aria-label={`${NAMES[key]} by day. Use the arrow keys to read each day.`} tabIndex={0} viewBox={`0 0 100 ${HEIGHT}`} preserveAspectRatio="none" style={{ height: HEIGHT }}
         onKeyDown={onKeyDown} onBlur={() => setActive(null)} onPointerMove={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())} onPointerDown={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())}

@@ -33,7 +33,7 @@ export function ArtifactPrompt({ defaultValue = "", placeholder, examples }: { d
       <label htmlFor="artifact-prompt" className="sr-only">What to build</label>
       <textarea ref={input} id="artifact-prompt" name="prompt" required maxLength={4000} rows={2} defaultValue={defaultValue} placeholder={placeholder}
         onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) event.currentTarget.form?.requestSubmit(); }}
-        className="block max-h-72 w-full resize-none bg-transparent px-3 py-2.5 text-[15px] [field-sizing:content] outline-none!" />
+        className="block max-h-72 w-full resize-none bg-transparent px-3 py-2.5 text-[15px] [field-sizing:content] outline-none" />
       <div className="flex items-center gap-1.5 pl-1">
         <ModelPicker agent="artifacts" name="model" value={model} onChange={setModel} title="Model for this page" />
         <span className="ml-auto" /><VoiceInput onSend={text => speak(text, true)} onDone={text => speak(text, false)} />

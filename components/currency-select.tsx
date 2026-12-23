@@ -43,7 +43,7 @@ export function CurrencySelect({ name, label, defaultValue = "", locale, onChang
   useEffect(() => { if (active >= 0) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" }); }, [active, id]);
   const type = (next: string) => { setText(next); setOpen(true); setActive(-1); onChange?.(currencyCode(options, next)); };
   const choose = (option: CurrencyOption) => { setText(option.label); setOpen(false); setActive(-1); onChange?.(option.code); };
-  return <span className={cn("relative block w-56 max-w-full", className)}>
+  return <span className={cn("relative block w-full", className)}>
     <input type="hidden" name={name} value={code} />
     <input role="combobox" aria-label={label} aria-expanded={shown.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
       autoComplete="off" required value={text} className={field} suppressHydrationWarning

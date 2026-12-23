@@ -35,11 +35,11 @@ export function Decided({ decisions, total, source, page, categories, merchants,
             <p className="truncate text-[13px] text-muted-foreground" title={row.ai_reason ?? undefined}><span className="text-foreground">{category ?? "No category"}</span>{row.ai_confidence && row.ai_confidence !== "high" && " · not sure"}{row.ai_reason && ` · ${row.ai_reason}`}</p>
           </div>
           <span className="relative flex shrink-0 items-center lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
-            {row.source === "ai" && <Action action={confirmSafely} fields={[["row", row.id]]} label={<Check className="size-4" aria-hidden="true" />} name={`Confirm the labels on ${row.description}`} look="icon" />}
+            {row.source === "ai" && <span className="max-sm:hidden"><Action action={confirmSafely} fields={[["row", row.id]]} label={<Check className="size-4" aria-hidden="true" />} name={`Confirm the labels on ${row.description}`} look="icon" /></span>}
             {row.organize_op_id && <Action action={undoSafely} fields={[["op", row.organize_op_id]]} label={<Undo2 className="size-4" aria-hidden="true" />} name={`Undo the labels on ${row.description}`} look="icon" />}
           </span>
           <span className="hidden w-24 shrink-0 text-right text-[13px] text-muted-foreground sm:block">{date(row.posted_on)}</span>
-          <Amount minor={row.amount_minor} currency={row.currency_code} locale={locale} className="w-24 shrink-0 text-right font-medium" />
+          <Amount minor={row.amount_minor} currency={row.currency_code} locale={locale} className="shrink-0 text-right font-medium sm:w-24" />
         </article></li>;
       })}</ul>}
     {total > PAGE_SIZE && <div className="flex flex-wrap items-center gap-2 text-sm">

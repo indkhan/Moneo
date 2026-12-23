@@ -19,5 +19,5 @@ export function SetupChecks() {
 }
 
 export function HealthRow({ name, state, ok }: { name: string; state: string; ok: boolean }) {
-  return <li className="flex min-h-9 items-center gap-3"><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${ok ? "bg-success" : "bg-danger"}`} /><span className="min-w-0 flex-1 truncate">{name}</span><span className={`text-[13px] tabular-nums ${ok ? "text-muted-foreground" : "text-danger"}`}>{state}</span></li>;
+  return <li className="flex min-h-9 items-center gap-3"><span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${ok ? "bg-success" : "bg-danger"}`} /><span className="min-w-0 flex-1 truncate">{name}</span><span className={`max-w-3/5 text-right text-[13px] tabular-nums ${ok ? "text-muted-foreground" : "text-danger"}`}>{state}</span></li>;
 }

@@ -23,8 +23,8 @@ export function RateFields({ from: initialFrom, to: initialTo, today, locale }: 
   const [rate, setRate] = useState("");
   const preview = ratePreview(from, to, rate, locale);
   return <div className="grid grid-cols-2 gap-x-3 gap-y-4">
-    <label className={fieldLabel}>From<CurrencySelect name="from" label="From currency" defaultValue={initialFrom} locale={locale} onChange={setFrom} className="w-full" /></label>
-    <label className={fieldLabel}>To<CurrencySelect name="to" label="To currency" defaultValue={initialTo} locale={locale} onChange={setTo} className="w-full" /></label>
+    <label className={fieldLabel}>From<CurrencySelect name="from" label="From currency" defaultValue={initialFrom} locale={locale} onChange={setFrom} /></label>
+    <label className={fieldLabel}>To<CurrencySelect name="to" label="To currency" defaultValue={initialTo} locale={locale} onChange={setTo} /></label>
     <label className={fieldLabel}>Rate<input name="rate" required placeholder="1.08" inputMode="decimal" aria-label="Rate" value={rate} onChange={event => setRate(event.target.value)} className={control} /></label>
     <label className={fieldLabel}>On<input name="rateDate" required type="date" defaultValue={today} max={today} aria-label="Rate date" className={control} /></label>
     <p aria-live="polite" className="col-span-2 min-h-5 text-sm">{preview}</p>

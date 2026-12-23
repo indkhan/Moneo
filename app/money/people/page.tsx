@@ -38,13 +38,13 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
 }
 
 async function loadSplittable({ supabase, workspace }: Context) {
-  const { data, error } = await supabase.from("transactions").select("id, version, description, amount_minor::text, currency_code, posted_on").eq("workspace_id", workspace.id).eq("status", "posted").eq("kind", "ordinary")
+  const { data, error } = await supabase.from("transactions").select("id, version, description, amount_minor::text, currency_code, posted_on, merchants(name)").eq("workspace_id", workspace.id).eq("status", "posted").eq("kind", "ordinary")
     .lt("amount_minor", 0).is("transfer_id", null).is("refund_of_id", null).filter("review_reasons", "eq", "{}").order("posted_on", { ascending: false }).order("id").limit(RECENT_PAYMENTS);
   if (error) throw new Error(error.message);
   const split = await supabase.from("transaction_split_sets").select("transaction_id").eq("workspace_id", workspace.id).is("undone_at", null).in("transaction_id", data.map(row => row.id));
   if (split.error) throw new Error(split.error.message);
   const taken = new Set(split.data.map(row => row.transaction_id));
-  return data.filter(row => !taken.has(row.id));
+  return data.filter(row => !taken.has(row.id)).map(({ merchants, ...row }) => ({ ...row, description: merchants?.name ?? row.description }));
 }
 
 async function People({ context, person }: { context: Context; person?: string }) {

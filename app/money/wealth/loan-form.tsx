@@ -21,7 +21,7 @@ export function LoanForm({ loan, people, today, currency, locale }: { loan?: Per
     <datalist id={`people-${id}`}>{people.map(person => <option key={person.id} value={person.name} />)}</datalist>
     <label className={fieldLabel}>{loan ? "Still open" : "Amount"}<input name="amount" required inputMode="decimal" defaultValue={loan ? formatInputAmount(absMinor(loan.openMinor), loan.currencyCode) : ""} placeholder="0.00" className={control} /></label>
     {loan ? <input type="hidden" name="currency" value={loan.currencyCode} />
-      : <label className={fieldLabel}>Currency<CurrencySelect name="currency" label="Currency" defaultValue={currency} locale={locale} className="w-full" /></label>}
+      : <label className={fieldLabel}>Currency<CurrencySelect name="currency" label="Currency" defaultValue={currency} locale={locale} /></label>}
     <label className={fieldLabel}>Date<input name="date" type="date" required max={today} defaultValue={loan?.valuedOn ?? today} className={control} /></label>
     <button className={`${primaryButton} col-span-2 mt-1`}>{loan ? "Save" : "Add"}</button>
   </SafeForm>;

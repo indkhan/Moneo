@@ -48,7 +48,7 @@ export default async function CurrencyPage({ searchParams }: { searchParams?: Pr
       <SafeForm action={addFxRateSafely}><RateFields from={from} to={to} today={today} locale={locale} /></SafeForm></Drawer>} />
     <div className="max-w-[860px]"><PageSections page="currency" context={context} sections={{
       shown: <div><Figures><Figure label="Everything shown in" value={display} highlight note={nameOf.of(display)} /></Figures>
-        <Drawer key={display} title="Shown in" trigger="Change" triggerLabel="Change the display currency" triggerClassName={`${quietAction} -ml-2 mt-2`}><SafeForm action={setDisplayCurrencySafely} className="grid gap-4"><label className={fieldLabel}>Currency<CurrencySelect name="currency" label="Display currency" defaultValue={display} locale={locale} className="w-full" /></label><button className={primaryButton}>Save</button></SafeForm></Drawer></div>,
+        <Drawer key={display} title="Shown in" trigger="Change" triggerLabel="Change the display currency" triggerClassName={`${quietAction} -ml-2 mt-2`}><SafeForm action={setDisplayCurrencySafely} className="grid gap-4"><label className={fieldLabel}>Currency<CurrencySelect name="currency" label="Display currency" defaultValue={display} locale={locale} /></label><button className={primaryButton}>Save</button></SafeForm></Drawer></div>,
       rates: <Section title="Rates">
         <MissingRates currencies={missing} to={display} className="mb-4" />
         {quotes.length > 0 && <ul className="mb-6 divide-y divide-border">{quotes.map(({ currency, quote }) => <li key={currency} className="flex min-h-14 items-center gap-3 text-sm">
