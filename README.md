@@ -101,6 +101,8 @@ Opening Moneo or coming back to it also syncs in the background (Scalable at mos
 
 Money in several currencies adds up in the one you choose. Once a second currency is in use, Moneo downloads the public daily rates of the European Central Bank (the same file for everyone; the request says nothing about you) and values each payment at the rate of its day. A rate you add yourself wins on that day. **Plan → Currency** shows the rates and turns the download off; a currency without a rate is named, never counted as zero.
 
+When you pay for friends, open the payment and choose **Split with friends**, or split a whole evening at once on **Wealth → People**. When someone sends money back, Moneo asks whether it settles what they owe, with the answer filled in, also when they send another currency. People also writes the message that asks for the money, with a code they can scan in their banking app, and records cash. Nobody else needs Moneo.
+
 New transactions are organized for you. Moneo first uses what your bank sent (merchant codes, counterparty, your own accounts for transfers and currency exchanges) and what you have already confirmed; the AI labels the rest. Labels the AI is sure about are applied right away and marked as AI; it never asks you to label anything, and rows it isn't sure about stay unlabelled. **Activity → AI labels** lists every decision: confirm or undo any of them, and edit what Moneo remembers. You can also ask about them in chat.
 
 ## Keys and connections

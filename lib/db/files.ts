@@ -47,14 +47,15 @@ export function filesFetch(root: string, allowed: (workspaceId: string) => Promi
     const { pathname } = new URL(input instanceof Request ? input.url : String(input));
     const name = decodeURIComponent(pathname.replace(/^.*\/storage\/v1\/object\//, "")).replace(/^authenticated\//, "");
     const method = init?.method ?? "GET";
-    const options = typeof init?.body === "string" ? JSON.parse(init.body) as { prefix?: string; limit?: number; prefixes?: string[] } : {};
+    const asked = () => JSON.parse(String(init?.body)) as { prefix?: string; limit?: number; prefixes?: string[] };
     if (method === "POST" && name.startsWith("list/")) {
+      const options = asked();
       const folder = located(root, `${name.slice(5)}/${options.prefix ?? ""}`);
       return folder && await allowed(options.prefix ?? "") ? list(folder, options.limit ?? 100) : problem(400, "Unknown folder");
     }
-    if (method === "DELETE" && options.prefixes) {
+    if (method === "DELETE") {
       const removed: { name: string }[] = [];
-      for (const prefix of options.prefixes) {
+      for (const prefix of asked().prefixes ?? []) {
         const file = located(root, `${name}/${prefix}`);
         if (!file || !await allowed(prefix.split("/")[0] ?? "")) return problem(400, "Unknown file");
         try { await fs.rm(file); removed.push({ name: prefix }); } catch (error) { if (!missing(error)) throw error; }

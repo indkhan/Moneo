@@ -87,7 +87,7 @@ jobs:
           console.log("Slowest 10 test files:");
           for (const f of files.slice(0, 10)) console.log(`${f.seconds.toFixed(2).padStart(7)} s  ${f.file}`);
           const slow = files.filter(f => f.seconds > limit);
-          for (const f of slow) console.log(`::error file=${f.file}::${f.file} took ${f.seconds.toFixed(1)} s; a test file may take at most ${limit} s. Split it, or mock the slow part (AGENTS.md Tests).`);
+          for (const f of slow) console.log(`::error file=${f.file}::${f.file} took ${f.seconds.toFixed(1)} s; a test file may take at most ${limit} s. Split it, or mock the slow part.`);
           if (slow.length) process.exit(1);
           EOF
 

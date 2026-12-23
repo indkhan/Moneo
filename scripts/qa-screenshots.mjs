@@ -4,7 +4,7 @@ import { chromium, devices } from "@playwright/test";
 
 const QA_APP = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 if (new URL(QA_APP).port === "3000") {
-  console.error("Port 3000 is the owner's app. Screenshots come from the QA app only (AGENTS.md Test backend).");
+  console.error("Port 3000 is the owner's app. Screenshots come from the QA app only.");
   process.exit(2);
 }
 const SESSION = process.env.E2E_STORAGE_STATE ?? "e2e/.auth.json";

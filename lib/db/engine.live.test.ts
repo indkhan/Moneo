@@ -67,7 +67,7 @@ describe.skipIf(!enabled)("the in-app database layer", () => {
     await as(stranger).from("accounts").update({ name: "Taken" }).eq("id", account);
     expect((await as(owner).from("accounts").select("name")).data).toEqual([{ name: "Checking" }]);
     const path = `${workspace}/${randomUUID()}.csv`;
-    expect((await as(owner).storage.from("imports").upload(path, new TextEncoder().encode("a,b"), { contentType: "text/csv" })).error).toBeNull();
+    expect((await as(owner).storage.from("imports").upload(path, "a,b", { contentType: "text/csv" })).error).toBeNull();
     expect(await (await as(owner).storage.from("imports").download(path)).data?.text()).toBe("a,b");
     expect((await as(owner).storage.from("imports").upload(path, new TextEncoder().encode("changed"))).error).not.toBeNull();
     expect((await as(stranger).storage.from("imports").download(path)).error).not.toBeNull();
