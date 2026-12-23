@@ -120,7 +120,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
       waiting: <><HomeOrganize db={supabase} workspace={workspace} />{awaitedLater(waiting())}</>,
       month: <MonthSpending data={awaitedLater(loadHomeSpending(supabase, workspace.id, currency, today))} currency={currency} locale={locale} />,
       bills: awaitedLater(bills()),
-      briefing: <Suspense fallback={null}>{awaitedLater(headsUp())}</Suspense>,
+      briefing: awaitedLater(headsUp()),
       latest: <Latest db={supabase} workspaceId={workspace.id} locale={locale} today={today} count={optionsOf(document, "today", "latest").number("rows")} />,
       goals: <GoalsList db={supabase} workspaceId={workspace.id} currency={currency} today={today} locale={locale} />,
       pinned: <Pinned context={context} resetLayout={resetLayout} />,

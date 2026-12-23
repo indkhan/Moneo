@@ -235,7 +235,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
     balances: { accounts: balanceEvidence.accounts, snapshots: balanceEvidence.snapshots, ledger: balanceEvidence.ledger },
     wealth, debts, preferences, preferencesVersion, allocations, assumptions, rates, recurringSeries, settlements, sourceMetadata, scenario: scenarioEvidence, conversions, people };
   return { forecast, available, liquidity: accountLiquidity(input), input, preferences, preferencesVersion, sourceCoverage, asOf: balanceEvidence.asOf, peopleOwed,
-    calculationEvidence, sourceVersion: evidenceFingerprint(calculationEvidence),
+    calculationEvidence, get sourceVersion() { return evidenceFingerprint(calculationEvidence); },
     accountLabels: spendable.map(account => ({ id: account.id, name: account.name })),
     resultBasis: "accepted balance evidence and confirmed assumptions; source completeness unknown" };
 }

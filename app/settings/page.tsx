@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { InsightSettings } from "./insights";
 import { requireWorkspace } from "@/lib/auth";
-import { SkeletonCard } from "@/components/skeleton";
 import { AiModelSettings, GeneralSettings, InsightSwitches, VoiceSettings } from "./form";
 import { SettingsAutosave } from "./autosave";
 import { ResetData } from "./reset";
@@ -47,7 +46,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <InsightSwitches settings={settings}><InsightSettings /></InsightSwitches>
         </SettingsAutosave>
         <ConnectionsSection />
-        <Suspense fallback={<SkeletonCard lines={2} />}><PhoneAccessSection /></Suspense>
+        <Suspense fallback={<Group id="phone" title="Phone"><Row label="Phone and tablet" detail="Checking…" /></Group>}><PhoneAccessSection /></Suspense>
         <Group id="data" title="Data">
           <Row label="Banks and Scalable" control={<Link href="/money/accounts#connected" className={outlineButton}>Accounts</Link>} />
           <Row label="Diagnostics" detail="AI usage, jobs and logs" control={<Link href="/settings/diagnostics" className={outlineButton}>Open</Link>} />

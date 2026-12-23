@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkedDayTime } from "./calendar";
 import { convertFx, minorDigits, rateBook, type StoredRate } from "./fx";
 
 export type ExpenditurePosting = { id: string; parentTransactionId?: string; amountMinor: bigint; currencyCode: string; postedOn: string; status: string; kind: string; reviewReasons?: string[]; version?: number; accountId?: string; personId?: string | null };
@@ -29,7 +30,7 @@ export function reportExpenditure(rows: ExpenditurePosting[], rates: StoredRate[
   const parents = new Map<string, { metadata: string; amount: bigint | null; kind: string | null; effectiveAmount: bigint; kinds: Set<string>; personTransfers: number; plainTransfers: number }>();
   const ids = new Set<string>();
   for (const row of rows) {
-    z.iso.date().parse(row.postedOn);
+    checkedDayTime(row.postedOn);
     if (typeof row.amountMinor !== "bigint") throw new Error("Bigint minor units required");
     minorDigits(row.currencyCode);
     if (ids.has(row.id)) throw new Error("Duplicate effective posting evidence");

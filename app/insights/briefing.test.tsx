@@ -6,7 +6,7 @@ import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type { Insight } from "@/lib/finance/insights";
 import { WeeklyBriefing } from "./panel";
 
-const fixture = vi.hoisted(() => ({ insights: [] as unknown[], wording: new Map<string, string>() }));
+const fixture = vi.hoisted(() => ({ insights: [] as unknown[], wording: new Map<string, string>() as Map<string, string> | Promise<never> }));
 vi.mock("next/link", () => ({ default: "a", useLinkStatus: () => ({ pending: false }) }));
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 vi.mock("./actions", () => ({ dismissInsight: "dismiss", dismissInsights: "dismiss-all", muteInsightType: "mute" }));
@@ -47,4 +47,10 @@ it("offers to preview the suggested move on an account shortfall", async () => {
 it("is hidden when nothing big happened", async () => {
   fixture.insights = [insight("c", "upcoming_obligations", "Rent is upcoming", "€1,150.00 confirmed for 2026-11-01.")];
   expect(await WeeklyBriefing(props)).toBeNull();
+});
+
+it("shows the computed text at once when the AI has not answered yet", async () => {
+  fixture.insights = [insight("a", "cash_shortfall", "Forecast cash shortfall", "-€88.00 at the conservative limiting date 2026-11-03.")];
+  fixture.wording = new Promise<never>(() => {});
+  expect(renderToStaticMarkup(await WeeklyBriefing(props))).toContain("-€88.00");
 });

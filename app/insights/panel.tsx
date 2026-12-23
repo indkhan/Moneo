@@ -1,3 +1,4 @@
+import { setTimeout as wait } from "node:timers/promises";
 import Link from "next/link";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
@@ -138,6 +139,7 @@ const LABELS: Partial<Record<Insight["type"], string>> = { cash_shortfall: "Shor
 const cachedWording = unstable_cache(async (workspaceId: string, modelId: string, findings: Pick<Insight, "key" | "type" | "title" | "detail">[]) =>
   Object.fromEntries(await rephraseFindings(await getModel(modelId, { workspaceId: workspaceId, task: "insights" }), findings)), ["weekly-briefing-wording", "v2"], { revalidate: 7 * 86400 });
 
+const WORDING_WAIT_MS = 60;
 let plainWordsUntil = 0;
 
 async function wording(props: InsightPanelProps, findings: Insight[]) {
@@ -149,11 +151,13 @@ async function wording(props: InsightPanelProps, findings: Insight[]) {
   } catch { plainWordsUntil = Date.now() + 3_600_000; return new Map<string, string>(); }
 }
 
+const plainForNow = () => wait(WORDING_WAIT_MS, new Map<string, string>());
+
 export async function WeeklyBriefing(props: InsightPanelProps) {
   let findings: Insight[];
   try { findings = briefingFindings(await loadInsights(props)); } catch (error) { logError("server", "insights_failed", "Worth knowing could not be worked out", error); return null; }
   if (!findings.length) return null;
-  const sentences = await wording(props, findings);
+  const sentences = await Promise.race([wording(props, findings), plainForNow()]);
   const types = [...new Set(findings.map(finding => finding.type))];
   return <Section title="Worth knowing" action={<div className="flex items-center gap-1">
       <DetailsMenu label="Hide a kind" summary={<EllipsisVertical className="size-4" aria-hidden="true" />} summaryClassName={quietAction} panelClassName="absolute right-0 top-full z-10 mt-1 min-w-44 rounded-lg border border-border bg-card p-1 shadow-lg">

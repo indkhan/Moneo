@@ -43,12 +43,31 @@ export function calendarDayBoundary(date: string, timeZone: string): string {
 
 const DAY_MS = 86_400_000;
 
-export const dayTime = (day: string) => Date.parse(`${day}T00:00:00Z`);
+const REMEMBERED_DAYS = 40_000;
+const times = new Map<string, number>(), days = new Map<number, string>();
+
+export function dayTime(day: string): number {
+  const known = times.get(day);
+  if (known !== undefined) return known;
+  const time = Date.parse(`${day}T00:00:00Z`);
+  if (times.size >= REMEMBERED_DAYS) times.clear();
+  times.set(day, time);
+  return time;
+}
+
+function dayAt(time: number): string {
+  const known = days.get(time);
+  if (known) return known;
+  const day = new Date(time).toISOString().slice(0, 10);
+  if (days.size >= REMEMBERED_DAYS) days.clear();
+  days.set(time, day);
+  return day;
+}
 
 export function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const time = dayTime(value);
-  return Number.isFinite(time) && new Date(time).toISOString().startsWith(value);
+  return Number.isFinite(time) && dayAt(time) === value;
 }
 
 export function checkedDayTime(value: string): number {
@@ -56,6 +75,6 @@ export function checkedDayTime(value: string): number {
   return dayTime(value);
 }
 
-export const daysAfter = (day: string, days: number) => new Date(dayTime(day) + days * DAY_MS).toISOString().slice(0, 10);
+export const daysAfter = (day: string, count: number) => dayAt(dayTime(day) + count * DAY_MS);
 export const daysBefore = (day: string, days: number) => daysAfter(day, -days);
 export const daysBetween = (a: string, b: string) => Math.abs(dayTime(a) - dayTime(b)) / DAY_MS;

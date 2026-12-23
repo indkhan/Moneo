@@ -1,5 +1,3 @@
-import { Suspense } from "react";
-import { Skeleton } from "@/components/skeleton";
 import { Columns, Page, PageHeader, Section } from "@/components/ui/page";
 import { parseUsageWindow } from "@/lib/ai/usage";
 import { logFilterSchema } from "@/lib/logs/store";
@@ -10,8 +8,6 @@ import { Logs } from "./logs";
 
 export const metadata = { title: "Diagnostics" };
 
-const waiting = <Skeleton className="h-40" />;
-
 export default async function DiagnosticsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams, usageWindow = parseUsageWindow(params.usage);
   const logFilter = logFilterSchema.parse({ level: params.level, area: params.area, window: params.window, q: params.q || undefined });
@@ -20,14 +16,14 @@ export default async function DiagnosticsPage({ searchParams }: { searchParams: 
     <div className="grid grid-cols-1 gap-12">
       <Section id="health" title="Health">
         <Columns>
-          <Suspense fallback={waiting}><BackendStatus><SetupChecks /></BackendStatus></Suspense>
-          <Suspense fallback={waiting}><Connections /></Suspense>
-          <Suspense fallback={waiting}><RecentJobs /></Suspense>
-          <Suspense fallback={waiting}><ScheduledSummaries /></Suspense>
+          <BackendStatus><SetupChecks /></BackendStatus>
+          <Connections />
+          <RecentJobs />
+          <ScheduledSummaries />
         </Columns>
       </Section>
-      <Section id="usage" title="AI usage" action={<UsagePeriod window={usageWindow} />}><Suspense fallback={<Skeleton className="h-80" />}><AiUsage window={usageWindow} /></Suspense></Section>
-      <Section id="logs" title="Logs"><Suspense fallback={<Skeleton className="h-80" />}><Logs filter={logFilter} /></Suspense></Section>
+      <Section id="usage" title="AI usage" action={<UsagePeriod window={usageWindow} />}><AiUsage window={usageWindow} /></Section>
+      <Section id="logs" title="Logs"><Logs filter={logFilter} /></Section>
     </div>
   </Page>;
 }
