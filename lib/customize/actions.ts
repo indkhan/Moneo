@@ -6,6 +6,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { readableError } from "@/lib/readable-error";
 import type { CustomizeState } from "./document";
 import { changesSchema, customizationSchema, lookFileSchema } from "./schema";
+import { READY_CARD_IDS, READY_CARDS } from "./ready-cards";
 import { changeStored, readStored, replaceStored, restoreVersion } from "./store";
 
 export type ActionResult = { state: CustomizeState; notes: string[] } | { error: string };
@@ -32,6 +33,15 @@ export async function putBackApp(document: unknown, summary: string): Promise<Ac
     refresh();
     return { state, notes: [] };
   });
+}
+
+export async function makeReadyCard(id: string): Promise<{ section: string } | { error: string }> {
+  try {
+    const card = READY_CARDS[z.enum(READY_CARD_IDS).parse(id)], context = await requireWorkspace(), { buildCard } = await import("@/lib/ai/customize-tools");
+    const { title, preset } = card, queries = [...card.queries], params = "params" in card ? [...card.params] : [], config = { ...card.config };
+    const built = await buildCard({ build: { requestId: null, signal: AbortSignal.timeout(30_000), ensureActive: async () => undefined, scalable: null, ownerWords: [title], session: [] } }, context, { title, queries, params, preset, config });
+    return "errors" in built ? { error: built.errors[0] ?? "The card could not be made" } : { section: built.section };
+  } catch (cause) { return { error: readableError(cause) }; }
 }
 
 export async function restoreApp(version: number): Promise<ActionResult> {

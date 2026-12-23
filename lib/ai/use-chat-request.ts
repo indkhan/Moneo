@@ -41,7 +41,7 @@ export function useChatRequest() {
   const [error, setError] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
 
-  async function send(payload: { conversationId: string; message: string; regenerates?: string; parent?: string; edits?: string; model?: string; context?: Record<string, unknown>; attachments?: ChatAttachment[] }, onEvent?: (event: ChatStreamEvent) => void) {
+  async function send(payload: { conversationId: string; message: string; regenerates?: string; parent?: string; edits?: string; model?: string; context?: Record<string, unknown>; attachments?: ChatAttachment[] }, onEvent?: (event: ChatStreamEvent) => void, onProblem?: (problem: string) => void) {
     if (active.current) return null;
     const run = { requestId: crypto.randomUUID(), controller: new AbortController() };
     active.current = run;
@@ -57,7 +57,7 @@ export function useChatRequest() {
       setStatus("completed");
       return { ...result.body, requestId: run.requestId, ...(payload.regenerates && { regenerates: payload.regenerates }) } as ChatAnswer & { requestId: string };
     } catch (cause) {
-      if (active.current === run) { setStatus("failed"); setError(cause instanceof Error ? cause.message : "Could not answer"); }
+      if (active.current === run) { const problem = cause instanceof Error ? cause.message : "Could not answer"; setStatus("failed"); setError(problem); onProblem?.(problem); }
       return null;
     } finally { if (active.current === run) active.current = null; }
   }

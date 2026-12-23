@@ -1,4 +1,4 @@
-import { navEntry } from "@/lib/navigation";
+import { isTab, namedEntry, navEntry } from "@/lib/navigation";
 import { sanitizeCss } from "./css";
 import { cardOfSection, cardSection, LIMITS, ownPageId, ownPageOf, STOCK, type Customization, type Look, type OptionValue, type OwnPage, type PageIcon, type PageLayout, type Place, type Shade, type Split } from "./document";
 import { pagePlaces, placeSection, resolveNav, resolvePage, type Spot } from "./layout";
@@ -13,7 +13,7 @@ export type ShadeChange = Omit<Clearable<Shade>, "colors"> & { colors?: Clearabl
 export type Change =
   | { op: "preset"; preset: string }
   | { op: "look"; set: LookChange }
-  | { op: "nav"; order?: string[]; hide?: string[]; show?: string[]; rename?: Record<string, string | null>; start?: string | null }
+  | { op: "nav"; order?: string[]; hide?: string[]; show?: string[]; unpin?: string[]; rename?: Record<string, string | null>; start?: string | null }
   | { op: "place"; page: string; section: string; place?: Place; before?: string; after?: string; rows?: number }
   | { op: "hide"; page: string; section: string }
   | { op: "show"; page: string; section: string }
@@ -67,7 +67,7 @@ const lacking = <Value>(record: Record<string, Value>, key: string): Record<stri
 const slug = (title: string) => title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "page";
 
 function lookSummary(set: LookChange) {
-  const names: Record<string, string> = { appearance: "light or dark", canvas: "background", accent: "accent", colors: "colors", light: "light colors", dark: "dark colors", categories: "category colors", font: "font", corners: "corners", density: "spacing", text: "text size", charts: "charts", css: "details" };
+  const names: Record<string, string> = { appearance: "light or dark", canvas: "background", accent: "accent", colors: "colors", light: "light colors", dark: "dark colors", categories: "category colors", font: "font", corners: "corners", density: "spacing", text: "text size", numbers: "size of the numbers", charts: "charts", css: "details" };
   return `Changed the ${Object.keys(set).map(key => names[key] ?? key).join(", ")}`;
 }
 
@@ -84,10 +84,14 @@ function applyOne(document: Customization, change: Change, names: Names): [Custo
     }
     case "look": return [{ ...document, look: changeLook(document.look, change.set) }, lookSummary(change.set)];
     case "nav": {
-      const rows = resolveNav({ ...document, nav: { ...document.nav, order: [...document.nav.order ?? [], ...change.show ?? []] } }), ids = rows.map(row => row.id);
-      const label = (id: string) => rows.find(row => row.id === id)?.label ?? navEntry(id)?.label ?? id;
-      const wanted = [...change.order ?? [], ...change.hide ?? [], ...change.show ?? [], ...Object.keys(change.rename ?? {}), ...change.start ? [change.start] : []];
-      for (const id of wanted) if (!ids.includes(id) && !navEntry(id)) refuse(`"${id}" is not a sidebar item`);
+      const wasHidden = new Set(document.nav.hidden ?? []), pinning = (change.show ?? []).filter(id => isTab(id) && !wasHidden.has(id)), listed = (document.nav.order ?? []).filter(id => !change.unpin?.includes(id));
+      const rows = resolveNav({ ...document, nav: { ...document.nav, order: [...listed, ...pinning] } }), ids = rows.map(row => row.id).filter(id => !isTab(id) || listed.includes(id) || pinning.includes(id));
+      const label = (id: string) => rows.find(row => row.id === id)?.label ?? document.nav.labels?.[id] ?? namedEntry(id)?.label ?? id;
+      const wanted = [...change.order ?? [], ...change.hide ?? [], ...change.show ?? [], ...change.unpin ?? [], ...change.start ? [change.start] : []];
+      for (const id of wanted) if (!rows.some(row => row.id === id) && !navEntry(id)) refuse(`"${id}" is not a sidebar item`);
+      for (const id of Object.keys(change.rename ?? {})) if (!rows.some(row => row.id === id) && !namedEntry(id)) refuse(`"${id}" is not a page`);
+      const pinned = change.unpin?.find(id => !isTab(id));
+      if (pinned) refuse(`${label(pinned)} is always in the sidebar or hidden; hide it instead`);
       if (change.hide?.includes("settings")) refuse("Settings always stays in the sidebar");
       const labels = { ...document.nav.labels };
       const own = [...document.own];
@@ -97,12 +101,12 @@ function applyOne(document: Customization, change: Change, names: Names): [Custo
         else if (name) labels[id] = name; else delete labels[id];
       }
       const hidden = new Set([...document.nav.hidden ?? [], ...change.hide ?? []].filter(id => !change.show?.includes(id)));
-      const order = change.order ? [...new Set([...change.order, ...ids])] : ids;
+      const order = change.order ? [...new Set([...change.order.filter(id => !isTab(id) || ids.includes(id) || !wasHidden.has(id)), ...ids])] : ids;
       const start = change.start === undefined ? document.nav.start : change.start === null || change.start === "today" ? undefined : change.start;
-      const nav = tidy({ order: change.order || change.show || document.nav.order ? order : undefined, hidden: hidden.size ? [...hidden] : undefined, labels: Object.keys(labels).length ? labels : undefined, start });
-      const text = [change.hide?.length && `Hid ${change.hide.map(label).join(", ")}`, change.show?.length && `Added ${change.show.map(label).join(", ")}`, change.rename && `Renamed ${Object.entries(change.rename).map(([id, name]) => `${label(id)}${name ? ` to ${name}` : " back"}`).join(", ")}`,
-        change.start !== undefined && `Start on ${label(change.start ?? "today")}`].filter(Boolean).join(", ") || "Reordered";
-      return [{ ...document, nav, own }, `${text} in the sidebar`];
+      const nav = tidy({ order: change.order || pinning.length || listed.length ? order : undefined, hidden: hidden.size ? [...hidden] : undefined, labels: Object.keys(labels).length ? labels : undefined, start });
+      const text = [change.hide?.length && `Hid ${change.hide.map(label).join(", ")}`, change.show?.length && `${pinning.length ? "Added" : "Brought back"} ${change.show.map(label).join(", ")}`, change.unpin?.length && `Unpinned ${change.unpin.map(label).join(", ")}`, change.rename && `Renamed ${Object.entries(change.rename).map(([id, name]) => `${label(id)}${name ? ` to ${name}` : " back"}`).join(", ")}`,
+        change.start !== undefined && `Start on ${label(change.start ?? "today")}`].filter(Boolean).join(", ") || "Reordered the sidebar";
+      return [{ ...document, nav, own }, text];
     }
     case "place": {
       const page = checkedPage(document, change.page), sections = resolvePage(change.page, document), id = cardOfSection(change.section) ? cardSection(cardOfSection(change.section) ?? "") : change.section;

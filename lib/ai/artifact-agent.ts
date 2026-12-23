@@ -20,7 +20,7 @@ import { draftCardPath, draftPagePath, type PreviewCells, type PreviewTheme } fr
 import { logError } from "@/lib/log";
 
 type Context = WorkspaceContext;
-export type Run = { context: Context; artifactId: string; requestId: string; branch: Set<string>; model?: string; signal: AbortSignal; ensureActive: () => Promise<void>; scalable: ScalableArtifactAccess; ownerWords: string[]; session: Session };
+export type Run = { context: Context; artifactId: string; requestId: string | null; branch: Set<string>; model?: string; signal: AbortSignal; ensureActive: () => Promise<void>; scalable: ScalableArtifactAccess; ownerWords: string[]; session: Session };
 
 const SCALABLE_HELP: Record<"snapshot" | "live", string> = {
   snapshot: "Scalable sources show the portfolio as of the last sync (dataFrom last_sync, syncedAt), the same figures as Wealth: say \"as of\" with that date. Your investments_ tools read Scalable live and their fields differ, so take field paths for a brief from the sample the designer gets, not from them. Quotes, charts and news for other securities need live Scalable data, which the owner can turn on in Settings.",

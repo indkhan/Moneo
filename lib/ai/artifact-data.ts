@@ -132,7 +132,7 @@ export async function runArtifactSource(source: ArtifactSource, input: unknown, 
   const results = shared.results ??= new Map();
   let result = results.get(key);
   if (!result) {
-    result = Promise.all([definition.run(parsed, context, shared), entityNames(context, shared)]).then(([output, names]) => readableToolOutput(output, names));
+    result = Promise.all([definition.run(parsed, context, shared), entityNames(context, shared)]).then(([output, names]) => readableToolOutput(output, names, context.workspace.locale));
     results.set(key, result);
   }
   return result;

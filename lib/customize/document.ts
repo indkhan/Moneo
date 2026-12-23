@@ -3,6 +3,7 @@ export const FONTS = ["hanken", "inter", "figtree", "serif", "mono", "system"] a
 export const CORNERS = ["square", "soft", "round"] as const;
 export const DENSITIES = ["compact", "normal", "roomy"] as const;
 export const TEXT_SIZES = ["small", "normal", "large", "larger"] as const;
+export const NUMBER_SIZES = ["normal", "large", "larger"] as const;
 export const CHART_STYLES = ["fine", "normal", "bold"] as const;
 export const PLACES = ["wide", "left", "right"] as const;
 export const SPLITS = ["even", "left", "right"] as const;
@@ -19,7 +20,7 @@ export type PageIcon = typeof PAGE_ICON_NAMES[number];
 export type Shade = { canvas?: string; accent?: string; colors?: Partial<Record<ColorRole, string>> };
 export type Look = Shade & {
   preset?: string; appearance?: Appearance; light?: Shade; dark?: Shade; categories?: Record<string, string>;
-  font?: Font; corners?: typeof CORNERS[number]; density?: typeof DENSITIES[number]; text?: typeof TEXT_SIZES[number]; charts?: typeof CHART_STYLES[number]; css?: string;
+  font?: Font; corners?: typeof CORNERS[number]; density?: typeof DENSITIES[number]; text?: typeof TEXT_SIZES[number]; numbers?: typeof NUMBER_SIZES[number]; charts?: typeof CHART_STYLES[number]; css?: string;
 };
 export type SectionEntry = { id: string; place: Place; rows?: number };
 export type OptionValue = string | string[];
