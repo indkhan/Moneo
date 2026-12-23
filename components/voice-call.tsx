@@ -69,9 +69,9 @@ export function VoiceCallView({ call, onClose }: { call: ReturnType<typeof useVo
   const busy = call.tasks.length > 0 || call.cards.length > 0;
   const round = "grid size-16 place-items-center rounded-full transition-[background-color,transform] active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ai disabled:opacity-40";
 
-  return <section role="dialog" aria-modal="true" aria-label="Voice call with Moneo" className="fixed inset-0 z-50 flex flex-col bg-background max-lg:bg-[radial-gradient(120%_55%_at_50%_0%,var(--color-ai-soft),var(--color-background)_75%)] lg:sticky lg:top-19 lg:z-auto lg:h-[calc(100dvh-4.75rem)]">
-    <header className="flex items-center justify-between gap-3 border-b border-border px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 max-lg:flex-col max-lg:gap-1 max-lg:border-0 max-lg:pt-[calc(env(safe-area-inset-top)+2.5rem)] max-lg:pb-0 sm:px-8 lg:pt-3">
-      <p className="font-display text-lg font-semibold max-lg:text-[32px] max-lg:leading-tight max-lg:tracking-tight"><span className="max-lg:hidden">Call with </span>Moneo</p>
+  return <section role="dialog" aria-modal="true" aria-label="Voice call with Moneo" className="fixed inset-0 z-50 flex flex-col bg-background max-lg:bg-[radial-gradient(120%_55%_at_50%_0%,var(--color-ai-soft),var(--color-background)_75%)] lg:static lg:z-auto lg:min-h-0 lg:flex-1">
+    <header className="flex items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 max-lg:flex-col max-lg:gap-1 max-lg:pt-[calc(env(safe-area-inset-top)+2.5rem)] max-lg:pb-0 sm:px-8 lg:px-10 lg:pt-9">
+      <p className="page-title max-lg:text-[32px] max-lg:leading-tight">Moneo</p>
       <p aria-hidden="true" className="text-[15px] text-muted-foreground tabular-nums lg:hidden">{live ? <CallClock /> : label}</p>
       {live && <span className="max-lg:hidden inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success"><span className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" aria-hidden="true" />Live</span>}
     </header>
@@ -79,7 +79,7 @@ export function VoiceCallView({ call, onClose }: { call: ReturnType<typeof useVo
       <div className={`flex flex-col items-center pt-4 sm:pt-8 ${busy ? "" : "max-lg:my-auto max-lg:pb-10"}`}>
         <div className={busy ? "max-lg:-mt-4 max-lg:-mb-8 max-lg:scale-[0.62]" : ""}><Orb levels={call.levels} state={state} /></div>
         <p role="status" className="flex h-7 items-center gap-2 font-display text-lg font-medium">{state === "connecting" && <Loader2 className="size-4 text-ai motion-safe:animate-spin" aria-hidden="true" />}{label}</p>
-        {!call.tasks.length && live && <p className="mt-6 max-w-xs text-center text-[15px] text-muted-foreground sm:max-w-none sm:text-base">Say hi, ask about your money, or tell Moneo what you spent.</p>}
+        {!call.tasks.length && live && <p className="mt-6 max-w-xs text-center text-[15px] text-muted-foreground sm:max-w-none sm:text-base">Ask, or say what you spent.</p>}
       </div>
       {call.error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger"><AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{call.error}</p>}
       {call.tasks.length > 0 && <div className="mt-5">
@@ -93,12 +93,12 @@ export function VoiceCallView({ call, onClose }: { call: ReturnType<typeof useVo
         </ul>
       </div>}
       {call.cards.length > 0 && <div aria-label="Cards to review" role="region" className="mt-5">
-        <p className="eyebrow">Tap to save · nothing is saved until you do</p>
+        <p className="eyebrow">To review</p>
         {call.cards.map(id => <IouCard key={id} id={id} />)}
       </div>}
       <div className="h-4 shrink-0" />
     </div>
-    <footer className="border-t border-border px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:border-0 max-lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8">
+    <footer className="px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-lg:pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8">
       {live && <form onSubmit={event => { event.preventDefault(); call.typed(text); setText(""); }} className={`mx-auto mb-4 flex max-w-[720px] items-center gap-2 ${typing ? "" : "max-lg:hidden"}`}>
         <label className="sr-only" htmlFor="call-text">Type to Moneo</label>
         <input id="call-text" autoFocus={typing} value={text} onChange={event => setText(event.target.value)} maxLength={4000} placeholder="Or type a message…" autoComplete="off"

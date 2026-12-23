@@ -40,3 +40,5 @@ export function reviewedLocalTimestamp(value: string, timeZone: string): string 
 export function calendarDayBoundary(date: string, timeZone: string): string {
   return reviewedLocalTimestamp(`${date}T00:00:00`, timeZone);
 }
+
+export const daysBefore = (today: string, days: number) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);

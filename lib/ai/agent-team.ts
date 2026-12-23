@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AiDataScope } from "@/lib/settings";
 import { formatMoney } from "@/lib/finance/format";
+import { daysBefore } from "@/lib/finance/calendar";
 import { minorDigits } from "@/lib/finance/fx";
 import { recurringCadences } from "@/lib/finance/cadences";
 
@@ -49,7 +50,6 @@ const median = (values: bigint[]) => {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle] + 1n) / 2n;
 };
 export const reviewed = (row: LedgerRow) => row.status === "posted" && row.kind === "ordinary" && !row.reviewReasons.length;
-export const daysBefore = (today: string, days: number) => new Date(Date.parse(`${today}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
 
 export type Profile = { transactions: number; unorganized: number; months: number; spendingLimits: number; scopes: AiDataScope[] };
 export type PlannedTask = { agent: AgentId; wave: number; status: "pending" | "skipped"; reason: string };

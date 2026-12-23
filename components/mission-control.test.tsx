@@ -21,7 +21,7 @@ const run = (status: string): AgentRunView => ({ id: "00000000-0000-4000-8000-00
 const stopControl = 'lucide-square ';
 
 it("streams each agent's step, tool calls, duration and skip reason while the run is live, with no decisions to take yet", () => {
-  const html = renderToStaticMarkup(<MissionControl initial={run("running")} locale="en-GB" />);
+  const html = renderToStaticMarkup(<MissionControl initial={run("running")} locale="en-GB" timeZone="Europe/Berlin" />);
   expect(html).toContain("Asking the model about 12 unfamiliar descriptions");
   expect(html).toContain("generateObject: suggest owned categories");
   expect(html).toContain("4 patterns detected");
@@ -31,10 +31,10 @@ it("streams each agent's step, tool calls, duration and skip reason while the ru
   expect(html).not.toContain('aria-label="Accept ');
 });
 
-it("ends with the briefing and a review screen with evidence, lead notes, undo paths and a link to Home", () => {
-  const html = renderToStaticMarkup(<MissionControl initial={run("completed")} locale="en-GB" />);
+it("ends with the briefing and a review screen with evidence, lead notes, undo paths and a link to the Inbox", () => {
+  const html = renderToStaticMarkup(<MissionControl initial={run("completed")} locale="en-GB" timeZone="Europe/Berlin" />);
   expect(html).toContain("You paid EUR 5.00 in fees.");
-  expect(html).toContain('href="/"');
+  expect(html).toContain('href="/inbox"');
   expect(html).toContain("Monthly account fee");
   expect(html).toContain("2 rows proposed for this category are not in this history yet");
   expect(html).toContain('href="/plan/spending"');
@@ -42,24 +42,19 @@ it("ends with the briefing and a review screen with evidence, lead notes, undo p
   expect(html).not.toContain(stopControl);
 });
 
-it("counts open decisions, filters by agent and previews a bulk accept instead of applying it at once", () => {
+it("counts open decisions and offers the ones that belong here, sending the rest to the Inbox", () => {
   const initial = run("completed");
-  const limit = (n: number, confidence: number) => ({ ...initial.proposals[1], id: `00000000-0000-4000-8000-00000000010${n}`, title: `Limit ${n}`, status: "proposed", result: null, notes: [], confidence });
-  const html = renderToStaticMarkup(<MissionControl initial={{ ...initial, proposals: [...initial.proposals, limit(1, 75), limit(2, 55)] }} locale="en-GB" />);
+  const limit = (n: number) => ({ ...initial.proposals[1], id: `00000000-0000-4000-8000-00000000010${n}`, title: `Limit ${n}`, status: "proposed", result: null, notes: [] });
+  const html = renderToStaticMarkup(<MissionControl initial={{ ...initial, proposals: [...initial.proposals, limit(1), limit(2)] }} locale="en-GB" timeZone="Europe/Berlin" />);
   expect(html).toContain("3 open decisions");
-  expect(html).toContain("2 here, 1 on Home");
-  expect(html).toContain("Accept 1 high confidence");
-  expect(html).not.toContain('aria-label="Confirm accepting these"');
-  expect(html).toContain('aria-label="Show results from"');
-  expect(html).toContain("All (4)");
+  expect(html).toContain("1 in Inbox");
+  expect(html).toContain("Accept all 2");
   expect(html).toContain('aria-label="Accept Limit 1"');
 });
 
 it("offers bulk decisions only within the 100 the action accepts", () => {
   const initial = run("completed");
-  const limits = Array.from({ length: 101 }, (_, index) => ({ ...initial.proposals[1], id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`, title: `Limit ${index}`, status: "proposed", result: null, notes: [], confidence: 75 }));
-  const html = renderToStaticMarkup(<MissionControl initial={{ ...initial, proposals: limits }} locale="en-GB" />);
-  expect(html).toContain("Accept 100 high confidence");
-  expect(html).toContain("Accept first 100");
-  expect(html).toContain("Reject first 100");
+  const limits = Array.from({ length: 101 }, (_, index) => ({ ...initial.proposals[1], id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`, title: `Limit ${index}`, status: "proposed", result: null, notes: [] }));
+  const html = renderToStaticMarkup(<MissionControl initial={{ ...initial, proposals: limits }} locale="en-GB" timeZone="Europe/Berlin" />);
+  expect(html).toContain("Accept all 100");
 });

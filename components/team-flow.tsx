@@ -1,45 +1,25 @@
+import { Check, X } from "lucide-react";
 import { AGENTS, WAVES, type AgentId } from "@/lib/ai/agent-team";
+import { cn } from "@/lib/utils";
 
-type Status = string | undefined;
-const TERMINAL = new Set(["done", "failed", "skipped", "canceled"]);
-const LABEL: Record<string, string> = { running: "Running…", done: "Done", failed: "Failed", skipped: "Skipped", canceled: "Canceled", pending: "Waiting" };
-const DOT: Record<string, string> = { running: "bg-ai animate-pulse", done: "bg-brand", failed: "bg-danger", skipped: "bg-input", canceled: "bg-input", pending: "bg-input" };
+const LABEL: Record<string, string> = { running: "Working", done: "Done", failed: "Failed", skipped: "Not needed", canceled: "Stopped", pending: "Waiting" };
+const SHORT: Record<AgentId, string> = { lead: "Plan", categorizer: "Sort payments", recurring: "Find bills", anomaly: "Spot odd charges", budget: "Suggest limits", forecaster: "Look ahead", writer: "Write it up" };
 
-const Agent = ({ agent, status }: { agent: AgentId; status?: Status }) => <div data-status={status ?? "idle"}
-  className={`flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-muted p-2.5 transition-opacity duration-500 ${status === "skipped" || status === "canceled" ? "opacity-50" : ""}`}>
-  <span className="flex items-center gap-2 text-[13px]"><span className={`size-1.5 shrink-0 rounded-full ${status ? DOT[status] ?? "bg-input" : "bg-ai"}`} aria-hidden="true" />{AGENTS[agent].name}</span>
-  <span className={`text-xs ${status ? "font-mono" : ""} ${status === "failed" ? "text-danger" : status === "running" ? "text-ai" : "text-muted-foreground"}`}>{status ? LABEL[status] ?? status : AGENTS[agent].role}</span>
-</div>;
+function Step({ name, title, status }: { name: string; title: string; status?: string }) {
+  return <li data-status={status ?? "idle"} title={title} className={cn("flex min-h-9 items-center gap-2 whitespace-nowrap rounded-lg bg-muted px-3 text-[13px] transition-opacity duration-500",
+    status === "running" && "bg-lime text-[#14161a]", status === "pending" && "text-muted-foreground", (status === "skipped" || status === "canceled") && "text-muted-foreground opacity-50 line-through")}>
+    {status === "done" && <Check className="size-3.5 text-success" aria-hidden="true" />}{status === "failed" && <X className="size-3.5 text-danger" aria-hidden="true" />}
+    {status === "running" && <span className="size-1.5 rounded-full bg-current motion-safe:animate-pulse" aria-hidden="true" />}{name}{status && <span className="sr-only">: {LABEL[status] ?? status}</span>}</li>;
+}
 
-const Stage = ({ n, title, lead, wide, status, children }: { n: number; title: string; lead?: boolean; wide?: boolean; status?: Status; children: React.ReactNode }) =>
-  <li data-status={status ?? "idle"} className={`flex min-w-0 flex-col gap-2.5 rounded-[14px] border p-3.5 ${wide ? "flex-[3_1_420px]" : "flex-[1_1_150px]"} ${lead ? "border-ai-border bg-ai-soft" : "border-border"} ${status === "running" ? "ring-2 ring-ai/30" : ""}`}>
-    <span className={`font-mono text-[11px] uppercase ${lead ? "text-ai" : "text-subtle"}`}>{String(n).padStart(2, "0")} · {title}{status ? ` · ${LABEL[status] ?? status}` : ""}</span>
-    {children}
-  </li>;
-
-export function TeamFlow({ statuses, finished }: { statuses?: Partial<Record<AgentId, string>>; finished?: boolean }) {
-  const live = Boolean(statuses);
-  const of = (agent: AgentId): Status => live ? statuses?.[agent] ?? "pending" : undefined;
-  const started = (agents: AgentId[]) => agents.some(agent => of(agent) !== "pending");
-  const settled = (agents: AgentId[]) => agents.every(agent => TERMINAL.has(of(agent) ?? ""));
-  const writers = WAVES[WAVES.length - 1], beforeWriters = WAVES.slice(0, -1).flat();
-  const plan: Status = !live ? undefined : started(WAVES[0]) || finished ? "done" : of("lead") === "failed" ? "failed" : "running";
-  const merge: Status = !live ? undefined : started(writers) || finished ? "done" : settled(beforeWriters) ? "running" : "pending";
-  return <section aria-label="How a run works" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6">
-    <h2 className="text-sm font-medium">{live ? "Live run" : "How a run works"}</h2>
-    <ol className="flex flex-wrap items-stretch gap-2.5">
-      <Stage n={1} title="Plan" lead status={plan}><span className="text-sm font-medium">Lead</span><span className="text-xs text-muted-foreground">Decides which checks your data needs</span></Stage>
-      {WAVES.slice(0, -1).map((wave, index) => <Stage key={index} n={index + 2} title={wave.length > 1 ? "In parallel" : "Next"} wide>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))] gap-2">{wave.map(agent => <Agent key={agent} agent={agent} status={of(agent)} />)}</div>
-      </Stage>)}
-      <Stage n={WAVES.length + 1} title="Check + write" lead status={merge}>
-        <span className="text-sm font-medium">Lead · {writers.map(agent => AGENTS[agent].name).join(" · ")}</span>
-        <span className="text-xs text-muted-foreground">Settles overlaps, checks findings, writes the summary</span>
-      </Stage>
-      <Stage n={WAVES.length + 2} title="You decide" status={live ? finished ? "done" : "pending" : undefined}>
-        <span className="text-sm font-medium">{live && finished ? "Ready: review the proposals below" : "Review each proposal: accept or dismiss"}</span>
-      </Stage>
-    </ol>
-    {!live && <p className="text-xs text-muted-foreground">Agents with nothing to do are skipped. Category changes it is sure of happen automatically and can be undone. Everything else waits for your decision.</p>}
-  </section>;
+export function TeamFlow({ statuses, finished, open = 0 }: { statuses?: Partial<Record<AgentId, string>>; finished?: boolean; open?: number }) {
+  const of = (agent: AgentId) => statuses ? statuses[agent] ?? "pending" : undefined;
+  const first = WAVES[0] ?? [], planned = !statuses ? undefined : finished || first.some(agent => of(agent) !== "pending") ? "done" : of("lead") === "failed" ? "failed" : "running";
+  const decided = statuses ? !finished ? "pending" : open ? "running" : "done" : undefined;
+  const columns = [[{ agent: "lead" as AgentId, status: planned }], ...WAVES.map(wave => wave.map(agent => ({ agent, status: of(agent) })))];
+  return <section aria-label="How a check works" className="-mx-5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0"><ol className="flex w-max items-center">
+    {columns.map((column, index) => <li key={index} className="flex items-center">{index > 0 && <span aria-hidden="true" className="h-px w-5 bg-input lg:w-7" />}
+      <ul className="grid gap-1.5">{column.map(({ agent, status }) => <Step key={agent} name={SHORT[agent]} title={`${AGENTS[agent].name}: ${AGENTS[agent].role}`} status={status} />)}</ul></li>)}
+    <li className="flex items-center"><span aria-hidden="true" className="h-px w-5 bg-input lg:w-7" /><ul><Step name="You decide" title="Anything unsure waits in your Inbox" status={decided} /></ul></li>
+  </ol></section>;
 }

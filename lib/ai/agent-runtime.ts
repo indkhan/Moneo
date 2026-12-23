@@ -16,7 +16,8 @@ import { refreshPaybacksForOpenPeople } from "@/lib/organize/shared-payback-revi
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { openRecurringProposals, syncRecurringProposals } from "@/lib/ai/recurring-proposals";
 import { AGENTS, WAVES, aiConfidence, anomalyFindings, budgetProposals, deterministicBriefing, mergeProposals, planRun, verifiedBriefing,
-  daysBefore, payloadSchemas, type AgentId, type BriefingFacts, type LedgerRow, type Proposal } from "@/lib/ai/agent-team";
+  payloadSchemas, type AgentId, type BriefingFacts, type LedgerRow, type Proposal } from "@/lib/ai/agent-team";
+import { daysBefore } from "@/lib/finance/calendar";
 import { serviceRoleConfig } from "@/lib/env";
 import { logError } from "@/lib/log";
 

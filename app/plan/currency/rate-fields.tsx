@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CurrencySelect } from "@/components/currency-select";
-import { control, fieldLabel } from "@/components/form-styles";
+import { control, fieldLabel, primaryButton } from "@/components/form-styles";
 import { convertFx, minorDigits } from "@/lib/finance/fx";
 import { formatMoney } from "@/lib/finance/format";
 

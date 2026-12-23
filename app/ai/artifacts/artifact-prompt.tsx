@@ -1,54 +1,46 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { useRef, useState } from "react";
+import { chip, primaryButton } from "@/components/form-styles";
 import { VoiceInput } from "@/components/voice-input";
 import { withSpoken } from "@/components/chat-composer";
 import { SafeForm } from "@/components/safe-form";
 import { ModelPicker } from "@/components/model-picker";
 import { createArtifactSafely } from "./actions";
 
-const EXAMPLE_EVENT = "moneo-artifact-example";
+type Example = { title: string; prompt: string };
 
-export function ArtifactExamples({ examples }: { examples: readonly { title: string; summary: string; prompt: string }[] }) {
-  return <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{examples.map(example => <li key={example.title}>
-    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(EXAMPLE_EVENT, { detail: example.prompt }))} className="block h-full w-full rounded-xl border border-border bg-card p-4 text-left hover:bg-muted">
-      <span className="block font-medium">{example.title}</span>
-      <span className="mt-1 block text-xs text-muted-foreground">{example.summary}</span>
-    </button></li>)}</ul>;
-}
-
-export function ArtifactPrompt({ defaultValue = "", placeholder }: { defaultValue?: string; placeholder: string }) {
+export function ArtifactPrompt({ defaultValue = "", placeholder, examples }: { defaultValue?: string; placeholder: string; examples: readonly Example[] }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const [replaced, setReplaced] = useState("");
   const [model, setModel] = useState("");
   const lastExample = useRef("");
-  useEffect(() => {
-    const use = (event: Event) => {
-      const field = input.current;
-      if (!field) return;
-      if (field.value.trim() && field.value !== lastExample.current) setReplaced(field.value);
-      field.value = lastExample.current = (event as CustomEvent<string>).detail;
-      field.focus();
-    };
-    window.addEventListener(EXAMPLE_EVENT, use);
-    return () => window.removeEventListener(EXAMPLE_EVENT, use);
-  }, []);
+  function fill(prompt: string) {
+    const field = input.current;
+    if (!field) return;
+    if (field.value.trim() && field.value !== lastExample.current) setReplaced(field.value);
+    field.value = lastExample.current = prompt;
+    field.focus();
+  }
   function speak(text: string, submit: boolean) {
     const field = input.current;
     if (!field) return;
     field.value = withSpoken(field.value, text).slice(0, 4000);
     if (submit) field.form?.requestSubmit(); else field.focus();
   }
-  return <SafeForm action={createArtifactSafely} className="relative grid gap-2">
-    <label htmlFor="artifact-prompt" className="text-sm font-medium">Describe your report or tool</label>
-    <textarea ref={input} id="artifact-prompt" name="prompt" required maxLength={4000} rows={4} defaultValue={defaultValue} placeholder={placeholder} aria-describedby="artifact-prompt-help"
-      onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) event.currentTarget.form?.requestSubmit(); }}
-      className="w-full resize-y rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
-    {replaced && <button type="button" onClick={() => { if (input.current) { input.current.value = replaced; input.current.focus(); } setReplaced(""); }} className="justify-self-start text-xs underline">Restore my text</button>}
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <span id="artifact-prompt-help" className="text-xs text-muted-foreground">Build uses an AI request and your real data, read-only. Ctrl or Cmd+Enter also builds. Usage is under Settings.</span>
-      <span className="flex items-center gap-1.5"><ModelPicker agent="artifacts" name="model" value={model} onChange={setModel} title="Model for this artifact; the default comes from Settings" /><VoiceInput onSend={text => speak(text, true)} onDone={text => speak(text, false)} /><button type="submit" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 whitespace-nowrap"><Sparkles className="size-3.5" aria-hidden="true" />Build</button></span>
-    </div>
-  </SafeForm>;
+  return <>
+    <SafeForm action={createArtifactSafely} className="relative grid rounded-2xl border border-input bg-card p-2 shadow-[0_8px_30px_-18px_rgb(0_0_0/0.35)] transition-colors focus-within:border-muted-foreground/50">
+      <label htmlFor="artifact-prompt" className="sr-only">What to build</label>
+      <textarea ref={input} id="artifact-prompt" name="prompt" required maxLength={4000} rows={2} defaultValue={defaultValue} placeholder={placeholder}
+        onKeyDown={event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) event.currentTarget.form?.requestSubmit(); }}
+        className="block max-h-72 w-full resize-none bg-transparent px-3 py-2.5 text-[15px] [field-sizing:content] outline-none!" />
+      <div className="flex items-center gap-1.5 pl-1">
+        <ModelPicker agent="artifacts" name="model" value={model} onChange={setModel} title="Model for this page" />
+        <span className="ml-auto" /><VoiceInput onSend={text => speak(text, true)} onDone={text => speak(text, false)} />
+        <button type="submit" className={`${primaryButton} rounded-full`}>Build</button>
+      </div>
+    </SafeForm>
+    <div className="mt-3 flex flex-wrap gap-1.5">{replaced ? <button type="button" onClick={() => { if (input.current) { input.current.value = replaced; input.current.focus(); } setReplaced(""); }} className={chip(false)}>Bring back my text</button>
+      : examples.map(example => <button key={example.title} type="button" onClick={() => fill(example.prompt)} className={`${chip(false)} font-normal text-muted-foreground hover:text-foreground`}>{example.title}</button>)}</div>
+  </>;
 }

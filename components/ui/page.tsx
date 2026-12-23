@@ -10,7 +10,7 @@ export function Page({ children, className, width = "max-w-[1180px]" }: { childr
 export function PageHeader({ path, title, back, actions, meta }: { path: string; title?: string; back?: { label: string; href: string }; actions?: ReactNode; meta?: ReactNode }) {
   const current = activeItem(path);
   const tabs = !title && !back ? sectionOf(current)?.tabs : undefined;
-  return <header className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 lg:mb-8">
+  return <header className="mb-6 flex min-h-9 flex-wrap items-center gap-x-6 gap-y-3 lg:mb-8">
     {tabs ? <nav aria-label={sectionOf(current)?.label} className="-mx-5 min-w-0 overflow-x-auto px-5 sm:mx-0 sm:px-0"><ul className="flex w-max items-baseline gap-5">
       {tabs.map(tab => <li key={tab.href}>{tab === current
         ? <h1 className="page-title"><span aria-current="page">{tab.label}</span></h1>
