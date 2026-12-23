@@ -1,5 +1,7 @@
-.bar { position: fixed; inset: 0 0 auto; height: env(titlebar-area-height, 0px); -webkit-app-region: drag; }
+.bar { position: fixed; z-index: 1; inset: 0 0 auto; height: env(titlebar-area-height, 0px); -webkit-app-region: drag; }
 body { margin: 0; font: 500 13.5px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; }
+html { overflow: hidden; }
+.view { display: block; }
 main { height: 100dvh; display: grid; place-content: center; justify-items: center; }
 .mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: #c8f542; color: #14161a; font-size: 25px; font-weight: 800; line-height: 1; padding-bottom: 2px; box-sizing: border-box; animation: appear 0.3s 0.25s backwards; }
 p { display: none; margin: 14px 0 -36px; color: #8b9098; animation: appear 0.6s 1.5s backwards; }

@@ -28,7 +28,7 @@ export function log(message: string, file = "main.log") {
   if (!app.isPackaged) process.stdout.write(line);
 }
 
-export type ShellSettings = { port?: number; trayNoticeShown?: boolean; lastBackupAt?: string; bankCertificateTrusted?: boolean; startAtLoginDefaulted?: boolean; frame?: { bounds: Electron.Rectangle; maximized: boolean }; background?: string };
+export type ShellSettings = { port?: number; trayNoticeShown?: boolean; lastBackupAt?: string; bankCertificateTrusted?: boolean; startAtLoginDefaulted?: boolean; frame?: { bounds: Electron.Rectangle; maximized: boolean }; background?: string; view?: { width: number; height: number; scale: number } };
 const settingsFile = () => path.join(home(), "shell.json");
 
 export function readSettings(): ShellSettings {

@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, nativeTheme, screen, session, shell, type W
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { trustBankCertificate } from "./certificate";
+import { rememberView, showLastView } from "./last-view";
 import { isAppUrl, isBankConsent, isExternalAllowed } from "./navigation";
 import { log, readSettings, updateSettings } from "./paths";
 
@@ -59,7 +60,7 @@ const isDark = (color: string) => {
   const [red = 0, green = 0, blue = 0] = color.match(/[\da-f]{2}/gi)?.map(part => parseInt(part, 16)) ?? [];
   return red * 0.3 + green * 0.59 + blue * 0.11 < 128;
 };
-const BAR_HEIGHT = 36;
+const BAR_HEIGHT = 36, ROUNDING = 12;
 const windowButtons = (background: string) => ({ color: background, symbolColor: isDark(background) ? "#ececee" : "#14161a", height: BAR_HEIGHT });
 
 function lastFrame() {
@@ -85,11 +86,16 @@ export function createAppWindow(hooks: { onClose(event: Electron.Event): void; o
     if (process.platform !== "darwin") window.setTitleBarOverlay(windowButtons(color));
     updateSettings({ background: color });
   });
-  const rememberFrame = () => updateSettings({ frame: { bounds: window.getNormalBounds(), maximized: window.isMaximized() } });
+  const rememberFrame = () => {
+    const now = window.getNormalBounds(), { bounds } = frame;
+    const untouched = bounds && (["x", "y", "width", "height"] as const).every(side => Math.abs(now[side] - bounds[side]) <= ROUNDING);
+    updateSettings({ frame: { bounds: untouched ? bounds : now, maximized: window.isMaximized() } });
+  };
   window.on("hide", rememberFrame);
   window.on("close", rememberFrame);
   window.on("close", hooks.onClose);
   window.on("session-end", hooks.onSessionEnd);
+  window.on("blur", () => void rememberView(window));
   window.on("focus", () => {
     if (!reloadOnFocus) return;
     reloadOnFocus = false;
@@ -100,6 +106,7 @@ export function createAppWindow(hooks: { onClose(event: Electron.Event): void; o
 
 export async function showStart(window: BrowserWindow, firstRun: boolean) {
   await window.loadFile(path.join(__dirname, "..", "setup", "start.html"), { hash: firstRun ? "new" : "" });
+  if (!firstRun) await showLastView(window);
   window.show();
 }
 

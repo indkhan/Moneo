@@ -8,6 +8,7 @@ import { renderPage } from "./render";
 import { ensureBankCertificate } from "./certificate";
 import { NextServer } from "./next-server";
 import { backupsDir, home, log, readSettings, resources, setupHome, updateSettings } from "./paths";
+import { forgetView, rememberView } from "./last-view";
 import { choosePort } from "./port";
 import { closeSetup, focusSetup, registerSetupIpc, showSetup } from "./setup-window";
 import { openedAtLogin, startAtLoginByDefault } from "./login-item";
@@ -15,6 +16,7 @@ import { createTray, type TrayActions } from "./tray";
 import { createUpdater } from "./updates";
 
 const debug = process.env.MONEO_DESKTOP_DEBUG === "1";
+const VIEW_SETTLES_MS = 2000;
 const DEBUG_SWITCHES = ["remote-debugging-port", "remote-debugging-pipe", "inspect", "inspect-brk", "inspect-port", "inspect-brk-node", "inspect-publish-uid"];
 
 setupHome();
@@ -135,6 +137,7 @@ function main() {
     await window.loadURL(`http://localhost:${port}/`).catch(error => log(`First page load: ${message(error)}`));
     log(`Home loaded in ${Date.now() - started} ms`);
     if (visible) window.show();
+    setTimeout(() => void rememberView(window), VIEW_SETTLES_MS);
   }
 
   function openWindow() {
@@ -192,6 +195,7 @@ function main() {
       showSetup({ phase: "restoring" });
       await stopServices();
       await restore(paths, folder);
+      forgetView();
       log(`Restored from ${folder}`);
     } catch (error) {
       busy = false;
@@ -214,6 +218,7 @@ function main() {
     quitPromise ??= (async () => {
       quitting = true;
       log("Quitting");
+      if (window && !booting) await rememberView(window);
       window?.hide();
       closeSetup();
       if (booting) await Promise.race([booting, new Promise(resolve => setTimeout(resolve, 180_000))]);
