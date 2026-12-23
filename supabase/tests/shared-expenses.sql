@@ -30,6 +30,7 @@ declare
   imp uuid; src uuid;
   req uuid;
   dummy jsonb;
+  hotel uuid; ali_hotel uuid; hotel_pay uuid; hotel_alloc uuid; treat uuid;
 begin
   insert into auth.users(id,email) values(actor,'qa-'||actor||'@example.invalid'),(stranger,'qa-'||stranger||'@example.invalid');
   select id into strict workspace from public.workspaces where owner_id=actor;
@@ -531,5 +532,38 @@ begin
   perform set_config('request.jwt.claim.sub',actor::text,true);
   perform public.set_expense_person_account(ali,null);
   perform public.set_expense_person_account(sara,'BE68539007547034');
+
+  hotel := (public.create_manual_transaction(usd_account,'2026-10-20','Hotel','-22000','posted',null,'',gen_random_uuid())->>'id')::uuid;
+  perform public.split_transaction(hotel,0,jsonb_build_array(
+    jsonb_build_object('amount_minor','-11000','category_id',null,'note',''),
+    jsonb_build_object('amount_minor','-11000','category_id',null,'note','','person_id',ali)),gen_random_uuid());
+  select id into strict ali_hotel from public.transaction_splits where parent_transaction_id=hotel and person_id=ali;
+  hotel_pay := (public.create_manual_transaction(account,'2026-10-21','Ali hotel','9800','posted',null,'',gen_random_uuid())->>'id')::uuid;
+  begin
+    perform public.decide_shared_payback(hotel_pay,0,gen_random_uuid(),jsonb_build_object('kind','confirm','shares',jsonb_build_array(jsonb_build_object('shareId',ali_hotel,'transactionVersion',1,'amountMinor','9800'))));
+    raise exception 'Another currency accepted without saying what it settles' using errcode='ZX001';
+  exception when sqlstate '22023' then null; end;
+  begin
+    perform public.decide_shared_payback(hotel_pay,0,gen_random_uuid(),jsonb_build_object('kind','confirm','shares',jsonb_build_array(jsonb_build_object('shareId',ali_hotel,'transactionVersion',1,'amountMinor','9800','shareMinor','11001'))));
+    raise exception 'More settled than was open' using errcode='ZX001';
+  exception when sqlstate '22023' then null; end;
+  perform public.decide_shared_payback(hotel_pay,0,gen_random_uuid(),jsonb_build_object('kind','confirm','shares',jsonb_build_array(jsonb_build_object('shareId',ali_hotel,'transactionVersion',1,'amountMinor','9800','shareMinor','11000'))));
+  if public.shared_share_open_minor(ali_hotel) <> 0 or (select remaining_minor from public.shared_payback_review_rows where payment_id=hotel_pay) <> 0
+    or not exists(select 1 from public.shared_payback_allocation_rows where payment_id=hotel_pay and amount_minor=9800 and currency_code='EUR' and share_minor=11000 and share_currency='USD')
+    then raise exception 'Payback in another currency did not settle the share'; end if;
+  if (select sum(amount_minor) from public.effective_transactions where parent_transaction_id=hotel_pay) <> 9800 then raise exception 'Payback in another currency changed the payment'; end if;
+  select id into strict hotel_alloc from public.shared_payback_allocations where payment_id=hotel_pay and undone_at is null;
+  perform public.undo_shared_payback(hotel_alloc,1,gen_random_uuid());
+  if public.shared_share_open_minor(ali_hotel) <> 11000 then raise exception 'Undo did not reopen the share in its own currency'; end if;
+
+  treat := (public.create_manual_transaction(account,'2026-10-22','Paid for Ali','-1500','posted',dining,'',gen_random_uuid())->>'id')::uuid;
+  begin
+    perform public.split_transaction(treat,0,jsonb_build_array(jsonb_build_object('amount_minor','-1500','category_id',dining,'note','')),gen_random_uuid());
+    raise exception 'One-part category split accepted' using errcode='ZX001';
+  exception when sqlstate '22023' then null; end;
+  perform public.split_transaction(treat,0,jsonb_build_array(jsonb_build_object('amount_minor','-1500','category_id',null,'note','','person_id',ali)),gen_random_uuid());
+  if (select open_minor from public.shared_expense_shares where transaction_id=treat) <> 1500
+    or exists(select 1 from public.effective_transactions where parent_transaction_id=treat and person_id is null)
+    then raise exception 'Payment made entirely for someone wrong'; end if;
 end;
 $$;

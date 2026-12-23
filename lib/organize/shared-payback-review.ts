@@ -5,6 +5,9 @@ import {
   listSharedPaybackReviews,
   queueSharedPaybackReviews,
 } from "@/lib/finance/shared-expenses";
+import { rateBook, type RateBook } from "@/lib/finance/fx";
+import { linesPaidBack } from "@/lib/finance/paybacks";
+import { loadRates } from "@/lib/finance/rates";
 import { isLoanLine, type ExpensePerson, type PersonLine, type SharedPaybackReview, type SharedPaybackSuggestion } from "@/lib/finance/shared-expense-types";
 import { loadRawContext, type RawContext } from "@/lib/bank/raw-context";
 import { loadOwnAccounts, sourceIbans } from "@/lib/finance/own-transfers";
@@ -13,7 +16,7 @@ import { wealthAmount } from "@/lib/finance/wealth";
 import { serviceDb } from "@/lib/service-db";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { logError } from "@/lib/log";
-import { normalizeName, normalizeText } from "./identity";
+import { looksLikePerson, normalizeName, normalizeText } from "./identity";
 
 type Payment = {
   id: string;
@@ -76,6 +79,11 @@ function counterpartyNames(originalRows: unknown[]): string[] {
 
 function originalTexts(originalRows: unknown[]): string[] {
   return originalRows.flatMap(row => isRecord(row) ? Object.values(row).filter((value): value is string => typeof value === "string") : []);
+}
+
+function hasNameParts(fullName: string, savedName: string): boolean {
+  const parts = normalizeName(savedName).split(" ").filter(Boolean), full = fullName.split(" ");
+  return parts.some(part => part.length >= 3) && parts.every(part => full.includes(part));
 }
 
 function toPayment(row: Record<string, unknown>, originalRows: unknown[]): Payment | null {
@@ -168,17 +176,15 @@ async function loadPersonPayments(db: Db, workspaceId: string, personIds: string
   const names = [...new Set(people.map(person => normalizeName(person.name)).filter(Boolean))];
   const [linked, aliased, merchants] = await Promise.all([
     checked(await db.from("organize_identities").select("id").eq("workspace_id", workspaceId).in("person_id", ids).limit(MAX_PERSON_PAYMENTS)),
-    names.length
-      ? checked(await db.from("organize_identity_aliases").select("identity_id").eq("workspace_id", workspaceId).eq("alias_type", "counterparty_name").in("value", names).limit(MAX_PERSON_PAYMENTS))
-      : Promise.resolve([] as { identity_id: string }[]),
+    checked(await db.from("organize_identity_aliases").select("identity_id, value").eq("workspace_id", workspaceId).eq("alias_type", "counterparty_name").order("created_at", { ascending: false }).limit(5000)),
     checked(await db.from("merchants").select("id, name").eq("workspace_id", workspaceId).order("name").limit(5000)),
   ]);
   const identityIds = [...new Set([
     ...(linked as { id: string }[]).map(row => row.id),
-    ...(aliased as { identity_id: string }[]).map(row => row.identity_id),
+    ...(aliased as { identity_id: string; value: string }[]).filter(row => names.some(name => hasNameParts(row.value, name))).map(row => row.identity_id),
   ])].sort();
   const merchantIds = [...new Set((merchants as { id: string; name: string }[])
-    .filter(merchant => names.includes(normalizeName(merchant.name))).map(merchant => merchant.id))].sort();
+    .filter(merchant => names.some(name => hasNameParts(normalizeName(merchant.name), name))).map(merchant => merchant.id))].sort();
   const byDescription: Payment[] = [];
   for (const person of people.slice(0, MAX_PERSONS)) {
     const needle = person.name.replace(/[%_\\]/g, "\\$&");
@@ -244,23 +250,37 @@ function instructedMinor(raw: RawContext | null): { currency: string; amount: bi
   }
 }
 
-function suggestLines(payment: Payment, open: PersonLine[], raw: RawContext | null): string[] {
+function suggestLines(payment: Payment, open: PersonLine[], raw: RawContext | null, book: RateBook): string[] {
   const texts = [payment.description, raw?.counterparty_name ?? "", ...originalTexts(payment.originalRows)].join(" ");
-  const referenced = open.filter(line => texts.includes(line.id) || (!isLoanLine(line) && texts.includes(line.transactionId))).slice(0, MAX_SUGGESTED_SHARES);
-  if (referenced.length) return referenced.map(line => line.id);
+  const referenced = open.filter(line => texts.includes(line.id) || (!isLoanLine(line) && texts.includes(line.transactionId)));
+  if (referenced.length) return referenced.slice(0, MAX_SUGGESTED_SHARES).map(line => line.id);
   const instructed = instructedMinor(raw);
   if (instructed && instructed.currency !== payment.currencyCode) {
     const converted = open.find(line => line.currencyCode === instructed.currency && owedMinor(line, payment) === instructed.amount);
     if (converted) return [converted.id];
   }
-  const sameCurrency = open.filter(line => line.currencyCode === payment.currencyCode);
-  const paid = payment.amountMinor < 0n ? -payment.amountMinor : payment.amountMinor;
-  const exact = sameCurrency.filter(line => owedMinor(line, payment) === paid);
-  const likely = exact.length ? exact : sameCurrency;
-  return likely.length === 1 ? likely.map(line => line.id) : [];
+  return linesPaidBack(open, payment, book).slice(0, MAX_SUGGESTED_SHARES).map(line => line.id);
 }
 
-async function suggestionsForPayments(db: Db, workspaceId: string, payments: Payment[], open: OpenLines): Promise<SharedPaybackSuggestion[]> {
+function rateBooks(db: Db, workspaceId: string, payments: Payment[]) {
+  const days = payments.map(payment => payment.postedOn).sort(), from = days[0], to = days.at(-1);
+  const books = new Map<string, RateBook>();
+  return async (payment: Payment, lines: PersonLine[]): Promise<RateBook> => {
+    if (!from || !to || lines.every(line => line.currencyCode === payment.currencyCode)) return rateBook([], payment.currencyCode);
+    const known = books.get(payment.currencyCode);
+    if (known) return known;
+    const book = rateBook(await loadRates(db, workspaceId, payment.currencyCode, { from, to }), payment.currencyCode);
+    books.set(payment.currencyCode, book);
+    return book;
+  };
+}
+
+function onlyEqualLine(payment: Payment, lines: PersonLine[]): PersonLine | null {
+  const equal = lines.filter(line => line.currencyCode === payment.currencyCode && canSettle(line, payment) && line.postedOn <= payment.postedOn && owedMinor(line, payment) === payment.amountMinor);
+  return equal.length === 1 ? equal[0] ?? null : null;
+}
+
+async function suggestionsForPayments(db: Db, workspaceId: string, payments: Payment[], open: OpenLines, askAboutUnknownSenders: boolean): Promise<SharedPaybackSuggestion[]> {
   if (!payments.length) return [];
   const [raw, own, identities, people, loanPayouts] = await Promise.all([
     loadRawContext(db, workspaceId, payments.map(payment => payment.id)),
@@ -283,6 +303,7 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
     ibanIdentities.set(iban, loaded);
     return loaded;
   };
+  const bookFor = rateBooks(db, workspaceId, payments);
   const ownIbans = new Set([...own.tracked.keys(), ...own.untracked.keys()]);
   const suggestions: SharedPaybackSuggestion[] = [];
   for (const payment of payments) {
@@ -295,12 +316,9 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
     const allIbans = [...new Set([rawIban, ...originalIbans].filter((iban): iban is string => !!iban))].sort();
     if (allIbans.some(iban => own.untracked.has(iban) || (own.tracked.has(iban) && own.tracked.get(iban) !== payment.accountId))) continue;
     const senderIbans = allIbans.filter(iban => !ownIbans.has(iban));
-    const explicitNames = new Set<string>();
-    for (const name of [context?.counterparty_name ?? null, ...counterpartyNames(payment.originalRows),
-      payment.merchantId ? merchants.get(payment.merchantId) ?? null : null, identity?.displayName ?? null]) {
-      const normalized = name ? normalizeName(name) : "";
-      if (normalized) explicitNames.add(normalized);
-    }
+    const senderNames = [context?.counterparty_name, ...counterpartyNames(payment.originalRows),
+      payment.merchantId ? merchants.get(payment.merchantId) : null, identity?.displayName].filter((name): name is string => !!name);
+    const explicitNames = new Set(senderNames.map(normalizeName).filter(Boolean));
     const trustedPersonIds = new Set<string>();
     for (const iban of senderIbans) {
       for (const linked of (await identitiesForIban(iban)).values()) {
@@ -310,11 +328,10 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
     const candidateIds = new Set(trustedPersonIds);
     if (!candidateIds.size) {
       if (identity?.personId) candidateIds.add(identity.personId);
-      let explicitMatch = false;
-      for (const person of people) {
-        const normalized = normalizeName(person.name);
-        if (normalized && explicitNames.has(normalized)) { candidateIds.add(person.id); explicitMatch = true; }
-      }
+      const exact = people.filter(person => explicitNames.has(normalizeName(person.name)));
+      const named = exact.length ? exact : people.filter(person => [...explicitNames].some(name => hasNameParts(name, person.name)));
+      for (const person of named) candidateIds.add(person.id);
+      const explicitMatch = named.length > 0;
       if (!explicitMatch && !identity?.personId) {
         const description = ` ${normalizeText(payment.description)} `;
         for (const person of people) {
@@ -325,7 +342,11 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
     }
     const settleable = open.lines.filter(line => candidateIds.has(line.personId) && canSettle(line, payment));
     const openCandidates = [...new Set(settleable.map(line => line.personId))].sort();
-    if (!openCandidates.length) continue;
+    if (!openCandidates.length) {
+      const equal = askAboutUnknownSenders && !candidateIds.size && senderNames.some(looksLikePerson) ? onlyEqualLine(payment, open.lines) : null;
+      if (equal) suggestions.push({ paymentId: payment.id, paymentVersion: payment.version, personId: null, candidatePersonIds: [equal.personId], suggestedShareIds: [equal.id] });
+      continue;
+    }
     const [only] = openCandidates;
     if (openCandidates.length > 1 || !only) {
       suggestions.push({ paymentId: payment.id, paymentVersion: payment.version, personId: null, candidatePersonIds: openCandidates, suggestedShareIds: [] });
@@ -336,7 +357,7 @@ async function suggestionsForPayments(db: Db, workspaceId: string, payments: Pay
       paymentVersion: payment.version,
       personId: trustedPersonIds.size === 1 && trustedPersonIds.has(only) ? only : null,
       candidatePersonIds: [only],
-      suggestedShareIds: suggestLines(payment, settleable, context),
+      suggestedShareIds: suggestLines(payment, settleable, context, await bookFor(payment, settleable)),
     });
   }
   return suggestions;
@@ -368,11 +389,12 @@ export async function refreshSharedPaybackReviews(
   const open = await loadOpenLines(db, workspaceId);
   if (!open.lines.length) return;
   const seen = new Set<string>();
+  const askAboutUnknownSenders = "importId" in target;
   const process = async (payments: Payment[]) => {
     const unseen = payments.filter(payment => !seen.has(payment.id));
     for (const payment of unseen) seen.add(payment.id);
     if (!unseen.length) return;
-    await queueNewSuggestions(db, workspaceId, await suggestionsForPayments(db, workspaceId, unseen, open));
+    await queueNewSuggestions(db, workspaceId, await suggestionsForPayments(db, workspaceId, unseen, open, askAboutUnknownSenders));
   };
   if ("importId" in target) {
     for await (const payments of importPaymentChunks(db, workspaceId, target.importId, open)) await process(payments);

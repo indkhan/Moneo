@@ -15,7 +15,7 @@ const decisionInput = z.object({
 }).and(z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("confirm"),
-    shares: z.array(z.object({ shareId: z.uuid(), transactionVersion: z.number().int().min(0).max(2147483647), amountMinor: positiveMinor }).strict()).max(50)
+    shares: z.array(z.object({ shareId: z.uuid(), transactionVersion: z.number().int().min(0).max(2147483647), amountMinor: positiveMinor, shareMinor: positiveMinor.optional() }).strict()).max(50)
       .refine(rows => new Set(rows.map(row => row.shareId)).size === rows.length, "Add each share once"),
     loans: z.array(z.object({ itemId: z.uuid(), amountMinor: positiveMinor }).strict()).max(50).default([])
       .refine(rows => new Set(rows.map(row => row.itemId)).size === rows.length, "Add each loan once"),
@@ -56,6 +56,13 @@ export async function listExpensePersonAccounts(db: ReadonlyDb, workspaceId: str
   }));
 }
 
+export async function expensePersonIban(db: ReadonlyDb, workspaceId: string, personId: string): Promise<string | null> {
+  const identities = await rows(db.from("organize_identities").select("id").eq("workspace_id", workspaceId).eq("person_id", personId).limit(100));
+  if (!identities.length) return null;
+  const aliases = await rows(db.from("organize_identity_aliases").select("value").eq("workspace_id", workspaceId).eq("alias_type", "iban").in("identity_id", identities.map(identity => identity.id)).order("created_at", { ascending: false }).limit(1));
+  return aliases[0]?.value ?? null;
+}
+
 export async function setExpensePersonAccount(db: Db, personId: string, iban: string | null): Promise<void> {
   const value = iban === null ? null : checkedIban(iban);
   if (iban !== null && !value) throw new Error("Check the IBAN");
@@ -88,6 +95,14 @@ const loanRepayments = (db: ReadonlyDb, workspaceId: string) => db.from("iou_rep
   .select("id, item_id, transaction_id, applied_minor::text, currency_code, transaction_posted_on, wealth_event_id, transactions(version, description), wealth_items!inner(version), wealth_events!inner(settled:after->>removed_at)")
   .eq("workspace_id", workspaceId).is("undone_at", null);
 
+export async function sharedWith(db: ReadonlyDb, workspaceId: string, transactionIds: string[]): Promise<Record<string, string[]>> {
+  if (!transactionIds.length) return {};
+  const names: Record<string, string[]> = {};
+  for (const row of await rows(db.from("shared_expense_shares").select("transaction_id, person_name").eq("workspace_id", workspaceId).in("transaction_id", transactionIds).order("person_name").limit(5000)))
+    if (row.transaction_id && row.person_name && !names[row.transaction_id]?.includes(row.person_name)) (names[row.transaction_id] ??= []).push(row.person_name);
+  return names;
+}
+
 export async function listLoanRepayments(db: ReadonlyDb, workspaceId: string, filter?: { paymentId?: string }): Promise<LoanRepayment[]> {
   let query = loanRepayments(db, workspaceId);
   if (filter?.paymentId) query = query.eq("transaction_id", z.uuid().parse(filter.paymentId));
@@ -99,6 +114,8 @@ export async function listLoanRepayments(db: ReadonlyDb, workspaceId: string, fi
     shareId: row.item_id,
     amountMinor: minorText.parse(row.applied_minor),
     currencyCode: row.currency_code,
+    settledMinor: row.applied_minor,
+    settledCurrency: row.currency_code,
     description: row.transactions.description,
     postedOn: row.transaction_posted_on,
     wealthEventId: row.wealth_event_id,
@@ -171,7 +188,7 @@ export async function listSharedPaybackReviews(db: ReadonlyDb, workspaceId: stri
 
 export async function listSharedPaybackAllocations(db: ReadonlyDb, workspaceId: string, filter?: { paymentId?: string; shareIds?: string[] }): Promise<SharedPaybackAllocation[]> {
   let query = db.from("shared_payback_allocation_rows")
-    .select("id, payment_id, payment_version, share_id, amount_minor::text, currency_code, description, posted_on")
+    .select("id, payment_id, payment_version, share_id, amount_minor::text, currency_code, share_minor::text, share_currency, description, posted_on")
     .eq("workspace_id", workspaceId);
   if (filter?.paymentId) query = query.eq("payment_id", z.uuid().parse(filter.paymentId));
   if (filter?.shareIds?.length) query = query.in("share_id", filter.shareIds.map(id => z.uuid().parse(id)));
@@ -183,6 +200,8 @@ export async function listSharedPaybackAllocations(db: ReadonlyDb, workspaceId: 
     shareId: row.share_id,
     amountMinor: minorText.parse(row.amount_minor),
     currencyCode: row.currency_code,
+    settledMinor: minorText.parse(row.share_minor ?? row.amount_minor),
+    settledCurrency: row.share_currency ?? row.currency_code,
     description: row.description,
     postedOn: row.posted_on,
   }));
@@ -234,7 +253,9 @@ export type SharedEffectivePersonRow = {
   refund_of_id: string | null;
 };
 
-export function sharedPeopleMovementsFromRows(rows: SharedEffectivePersonRow[], allocations: Pick<SharedPaybackAllocation, "id" | "shareId">[]): SharedPeopleMovement[] {
+type SettledShare = Pick<SharedPaybackAllocation, "id" | "shareId" | "settledMinor" | "settledCurrency">;
+
+export function sharedPeopleMovementsFromRows(rows: SharedEffectivePersonRow[], allocations: SettledShare[]): SharedPeopleMovement[] {
   const byId = new Map(allocations.map(allocation => [allocation.id, allocation]));
   const movements: SharedPeopleMovement[] = [];
   for (const row of rows) {
@@ -245,7 +266,7 @@ export function sharedPeopleMovementsFromRows(rows: SharedEffectivePersonRow[], 
     const amount = BigInt(row.amount_minor);
     const allocation = byId.get(row.id);
     if (allocation) {
-      movements.push({ personId, currencyCode: row.currency_code, postedOn: row.posted_on, deltaMinor: (-amount).toString(), source: "payback", sourceTransactionId: row.parent_transaction_id, shareId: allocation.shareId });
+      movements.push({ personId, currencyCode: allocation.settledCurrency, postedOn: row.posted_on, deltaMinor: (-BigInt(allocation.settledMinor)).toString(), source: "payback", sourceTransactionId: row.parent_transaction_id, shareId: allocation.shareId });
     } else if (row.refund_of_id) {
       movements.push({ personId, currencyCode: row.currency_code, postedOn: row.posted_on, deltaMinor: (-(amount < 0n ? -amount : amount)).toString(), source: "refund", sourceTransactionId: row.parent_transaction_id, shareId: null });
     } else {
@@ -261,11 +282,11 @@ export async function loadSharedPeopleMovements(db: ReadonlyDb, workspaceId: str
     allPages<SharedEffectivePersonRow>((start, end, count) => db.from("effective_transactions")
       .select("id, parent_transaction_id, person_id, amount_minor::text, currency_code, posted_on, refund_of_id", count ? { count } : undefined)
       .eq("workspace_id", workspace).eq("status", "posted").eq("kind", "transfer").not("person_id", "is", null).order("id").range(start, end)),
-    allPages<Pick<SharedPaybackAllocation, "id" | "shareId"> & { share_id: string }>((start, end, count) => db.from("shared_payback_allocation_rows")
-      .select("id, share_id", count ? { count } : undefined)
+    allPages<{ id: string; share_id: string; share_minor: string; share_currency: string }>((start, end, count) => db.from("shared_payback_allocation_rows")
+      .select("id, share_id, share_minor::text, share_currency", count ? { count } : undefined)
       .eq("workspace_id", workspace).order("id").range(start, end)),
   ]);
-  return sharedPeopleMovementsFromRows(rows, allocations.map(row => ({ id: row.id, shareId: row.share_id })));
+  return sharedPeopleMovementsFromRows(rows, allocations.map(row => ({ id: row.id, shareId: row.share_id, settledMinor: row.share_minor, settledCurrency: row.share_currency })));
 }
 
 export function sharedPeopleTotals(movements: SharedPeopleMovement[], asOf: string) {

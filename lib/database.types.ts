@@ -1945,14 +1945,14 @@ isOneToOne: false
                   ]
                 },"shared_payback_allocations": {
                   Row: {
-                    "actor_id": string,"amount_minor": number,"correction_event_id": string | null,"created_at": string,"currency_code": string,"id": string,"payer_person_id": string | null,"payment_id": string,"person_id": string,"request_id": string,"share_id": string,"undone_at": string | null,"undone_by": string | null,"undone_request_id": string | null,"workspace_id": string
+                    "actor_id": string,"amount_minor": number,"correction_event_id": string | null,"created_at": string,"currency_code": string,"id": string,"payer_person_id": string | null,"payment_id": string,"person_id": string,"request_id": string,"share_currency": string | null,"share_id": string,"share_minor": number | null,"undone_at": string | null,"undone_by": string | null,"undone_request_id": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id": string,"amount_minor": number,"correction_event_id"?: string | null,"created_at"?: string,"currency_code": string,"id"?: string,"payer_person_id"?: string | null,"payment_id": string,"person_id": string,"request_id": string,"share_id": string,"undone_at"?: string | null,"undone_by"?: string | null,"undone_request_id"?: string | null,"workspace_id": string
+                    "actor_id": string,"amount_minor": number,"correction_event_id"?: string | null,"created_at"?: string,"currency_code": string,"id"?: string,"payer_person_id"?: string | null,"payment_id": string,"person_id": string,"request_id": string,"share_currency"?: string | null,"share_id": string,"share_minor"?: number | null,"undone_at"?: string | null,"undone_by"?: string | null,"undone_request_id"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "actor_id"?: string,"amount_minor"?: number,"correction_event_id"?: string | null,"created_at"?: string,"currency_code"?: string,"id"?: string,"payer_person_id"?: string | null,"payment_id"?: string,"person_id"?: string,"request_id"?: string,"share_id"?: string,"undone_at"?: string | null,"undone_by"?: string | null,"undone_request_id"?: string | null,"workspace_id"?: string
+                    "actor_id"?: string,"amount_minor"?: number,"correction_event_id"?: string | null,"created_at"?: string,"currency_code"?: string,"id"?: string,"payer_person_id"?: string | null,"payment_id"?: string,"person_id"?: string,"request_id"?: string,"share_currency"?: string | null,"share_id"?: string,"share_minor"?: number | null,"undone_at"?: string | null,"undone_by"?: string | null,"undone_request_id"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2561,14 +2561,14 @@ isOneToOne: false
                   ]
                 },"workspace_settings": {
                   Row: {
-                    "ai_data_scopes": (string)[],"ai_models": NonNullable<Json>,"ai_setup_skipped_at": string | null,"artifact_scalable_data": string,"exchange_rates": string,"locale": string,"log_retention": string,"muted_insight_types": (string)[],"summary_cadence": string,"summary_time": string,"theme": string,"timezone": string,"uncategorized_skipped_at": string | null,"updated_at": string,"voice": string,"workspace_id": string
+                    "ai_data_scopes": (string)[],"ai_models": NonNullable<Json>,"ai_setup_skipped_at": string | null,"artifact_scalable_data": string,"exchange_rates": string,"locale": string,"log_retention": string,"muted_insight_types": (string)[],"payee_iban": string | null,"payee_name": string | null,"summary_cadence": string,"summary_time": string,"theme": string,"timezone": string,"uncategorized_skipped_at": string | null,"updated_at": string,"voice": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "ai_data_scopes"?: (string)[],"ai_models"?: NonNullable<Json>,"ai_setup_skipped_at"?: string | null,"artifact_scalable_data"?: string,"exchange_rates"?: string,"locale"?: string,"log_retention"?: string,"muted_insight_types"?: (string)[],"summary_cadence"?: string,"summary_time"?: string,"theme"?: string,"timezone": string,"uncategorized_skipped_at"?: string | null,"updated_at"?: string,"voice"?: string,"workspace_id": string
+                    "ai_data_scopes"?: (string)[],"ai_models"?: NonNullable<Json>,"ai_setup_skipped_at"?: string | null,"artifact_scalable_data"?: string,"exchange_rates"?: string,"locale"?: string,"log_retention"?: string,"muted_insight_types"?: (string)[],"payee_iban"?: string | null,"payee_name"?: string | null,"summary_cadence"?: string,"summary_time"?: string,"theme"?: string,"timezone": string,"uncategorized_skipped_at"?: string | null,"updated_at"?: string,"voice"?: string,"workspace_id": string
                   }
                   Update: {
-                    "ai_data_scopes"?: (string)[],"ai_models"?: NonNullable<Json>,"ai_setup_skipped_at"?: string | null,"artifact_scalable_data"?: string,"exchange_rates"?: string,"locale"?: string,"log_retention"?: string,"muted_insight_types"?: (string)[],"summary_cadence"?: string,"summary_time"?: string,"theme"?: string,"timezone"?: string,"uncategorized_skipped_at"?: string | null,"updated_at"?: string,"voice"?: string,"workspace_id"?: string
+                    "ai_data_scopes"?: (string)[],"ai_models"?: NonNullable<Json>,"ai_setup_skipped_at"?: string | null,"artifact_scalable_data"?: string,"exchange_rates"?: string,"locale"?: string,"log_retention"?: string,"muted_insight_types"?: (string)[],"payee_iban"?: string | null,"payee_name"?: string | null,"summary_cadence"?: string,"summary_time"?: string,"theme"?: string,"timezone"?: string,"uncategorized_skipped_at"?: string | null,"updated_at"?: string,"voice"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -2638,7 +2638,7 @@ isOneToOne: false
                   ]
                 },"shared_payback_allocation_rows": {
                   Row: {
-                    "amount_minor": number,"created_at": string,"currency_code": string,"description": string,"id": string,"payer_person_id": string | null,"payment_id": string,"payment_version": number,"person_id": string,"posted_on": string,"share_id": string,"workspace_id": string
+                    "amount_minor": number,"created_at": string,"currency_code": string,"description": string,"id": string,"payer_person_id": string | null,"payment_id": string,"payment_version": number,"person_id": string,"posted_on": string,"share_currency": string | null,"share_id": string,"share_minor": number | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Relationships: [

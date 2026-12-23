@@ -92,6 +92,8 @@ export const sharedPaybackAllocations = pgTable("shared_payback_allocations", {
   payerPersonId: uuid("payer_person_id").references(() => expensePeople.id, { onDelete: "set null" }),
   amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
   currencyCode: text("currency_code").notNull(),
+  shareMinor: bigint("share_minor", { mode: "bigint" }),
+  shareCurrency: text("share_currency"),
   requestId: uuid("request_id").notNull(),
   actorId: uuid("actor_id").notNull().references(() => authUsers.id),
   correctionEventId: uuid("correction_event_id").references((): AnyPgColumn => correctionEvents.id, { onDelete: "set null" }),
@@ -107,6 +109,8 @@ export const sharedPaybackAllocations = pgTable("shared_payback_allocations", {
   index("shared_payback_allocations_person").on(table.personId).where(sql`${table.undoneAt} is null`),
   check("shared_payback_allocations_amount_minor_check", sql`${table.amountMinor} <> 0`),
   check("shared_payback_allocations_currency_code_check", sql`${table.currencyCode} ~ '^[A-Z]{3}$'`),
+  check("shared_payback_allocations_share_currency_check", sql`(${table.shareMinor} is null and ${table.shareCurrency} is null)
+    or (${table.shareMinor} is not null and ${table.shareMinor} <> 0 and sign(${table.shareMinor}) = sign(${table.amountMinor}) and ${table.shareCurrency} is not null and ${table.shareCurrency} <> ${table.currencyCode})`),
 ]);
 
 export const transactionSplits = pgTable("transaction_splits", {
@@ -1416,6 +1420,8 @@ export const workspaceSettings = pgTable("workspace_settings", {
   artifactScalableData: text("artifact_scalable_data").notNull().default("snapshot"),
   logRetention: text("log_retention").notNull().default("14"),
   exchangeRates: text("exchange_rates").notNull().default("daily"),
+  payeeName: text("payee_name"),
+  payeeIban: text("payee_iban"),
   uncategorizedSkippedAt: timestamp("uncategorized_skipped_at", { withTimezone: true }),
   aiSetupSkippedAt: timestamp("ai_setup_skipped_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -1432,6 +1438,8 @@ export const workspaceSettings = pgTable("workspace_settings", {
   check("workspace_settings_artifact_scalable_data_check", sql`${table.artifactScalableData} in ('snapshot','live')`),
   check("workspace_settings_log_retention_check", sql`${table.logRetention} in ('7','14','30','90','forever')`),
   check("workspace_settings_exchange_rates_check", sql`${table.exchangeRates} in ('daily','manual')`),
+  check("workspace_settings_payee_name_check", sql`char_length(${table.payeeName}) between 1 and 70`),
+  check("workspace_settings_payee_iban_check", sql`${table.payeeIban} ~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{8,30}$'`),
 ]);
 
 export const voiceCalls = pgTable("voice_calls", {

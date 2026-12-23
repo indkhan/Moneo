@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   ownTracked: new Map<string, string>(),
   ownUntracked: new Map<string, string>(),
   loanPayouts: new Set<string>(),
+  rates: [] as Row[],
 }));
 
 vi.mock("@/lib/finance/shared-expenses", () => ({
@@ -165,7 +166,7 @@ function makeDb() {
   };
   return {
     from,
-    rpc: vi.fn(async (name: string) => { state.rpcCalls.push(name); return { data: null, error: null }; }),
+    rpc: vi.fn(async (name: string) => { if (name === "exchange_rates_for") return { data: [...state.rates], error: null }; state.rpcCalls.push(name); return { data: null, error: null }; }),
   } as never;
 }
 
@@ -187,6 +188,7 @@ function reset() {
   state.ownTracked.clear();
   state.ownUntracked.clear();
   state.loanPayouts.clear();
+  state.rates.length = 0;
 }
 
 function payment(over: Partial<Row> = {}): Row {
@@ -271,7 +273,7 @@ it("queues an excess payment against the open share", async () => {
   expect(queuedFlat()).toMatchObject([{ paymentId: "pay-1", suggestedShareIds: ["share-ali-1"] }]);
 });
 
-it("queues a wrong-currency payment without an amount suggestion", async () => {
+it("asks about a payment in another currency without a guess when there is no rate", async () => {
   trustedAli();
   addPayment(payment({ amount_minor: "3000", currency_code: "USD" }));
   state.rawByPayment.set("pay-1", raw());
@@ -288,6 +290,37 @@ it("uses instructed conversion evidence only to suggest a cross-currency share",
   state.rawByPayment.set("pay-1", raw({ instructed_amount: "30.00", instructed_currency: "EUR" }));
   await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
   expect(queuedFlat()).toMatchObject([{ paymentId: "pay-1", suggestedShareIds: ["share-ali-1"] }]);
+});
+
+it("recognises a payment in another currency by the day's rate", async () => {
+  trustedAli();
+  state.rates.push({ id: "r1", from_currency: "EUR", to_currency: "USD", rate_text: "1.10", rate_date: "2026-10-01", source: "synthetic" });
+  addPayment(payment({ amount_minor: "3300", currency_code: "USD" }));
+  state.rawByPayment.set("pay-1", raw());
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  expect(queuedFlat()).toMatchObject([{ paymentId: "pay-1", suggestedShareIds: ["share-ali-1"] }]);
+});
+
+it("knows a friend saved by first name when the bank sends the full name", async () => {
+  state.people = [{ id: "ali", name: "Ali" }, { id: "al", name: "Al" }];
+  state.shares.set("ali", [share("ali")]);
+  state.shares.set("al", [share("al")]);
+  addPayment(payment({ description: "SEPA credit", identity_id: null }));
+  state.rawByPayment.set("pay-1", raw());
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  expect(queuedFlat()).toEqual([{ paymentId: "pay-1", paymentVersion: 1, personId: null, candidatePersonIds: ["ali"], suggestedShareIds: ["share-ali-1"] }]);
+});
+
+it("asks about an unknown person who sends exactly one open share, and about nobody else", async () => {
+  state.people = [{ id: "mimi", name: "Mimi" }];
+  state.shares.set("mimi", [share("mimi", { originalMinor: "2340", openMinor: "2340" })]);
+  const unknown = { description: "Thanks", identity_id: null };
+  addPayment(payment({ ...unknown, id: "exact", amount_minor: "2340" }), { counterparty: "Maria Schmidt" });
+  addPayment(payment({ ...unknown, id: "other-amount", amount_minor: "2300" }), { counterparty: "Maria Schmidt" });
+  addPayment(payment({ ...unknown, id: "company", amount_minor: "2340" }), { counterparty: "Online Handel GmbH" });
+  addPayment(payment({ ...unknown, id: "before", amount_minor: "2340", posted_on: "2026-09-30" }), { counterparty: "Maria Schmidt" });
+  await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
+  expect(queuedFlat()).toEqual([{ paymentId: "exact", paymentVersion: 1, personId: null, candidatePersonIds: ["mimi"], suggestedShareIds: ["share-mimi-1"] }]);
 });
 
 it("treats a name-only sender as a candidate, never as trusted", async () => {
@@ -326,7 +359,7 @@ it("asks who sent it when two people share the name", async () => {
   }]);
 });
 
-it("keeps conflicting remembered bank identities and equally sized shares as choices", async () => {
+it("keeps conflicting remembered bank identities as a choice and starts with the first of equal shares", async () => {
   trustedAli();
   const secondIban = "GB82WEST12345698765432";
   state.people.push({ id: "sara", name: "Sara" });
@@ -341,7 +374,7 @@ it("keeps conflicting remembered bank identities and equally sized shares as cho
   await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
   expect(queuedFlat()).toMatchObject([
     { paymentId: "pay-conflicting", personId: null, candidatePersonIds: ["ali", "sara"], suggestedShareIds: [] },
-    { paymentId: "pay-same-amount", personId: "ali", candidatePersonIds: ["ali"], suggestedShareIds: [] },
+    { paymentId: "pay-same-amount", personId: "ali", candidatePersonIds: ["ali"], suggestedShareIds: ["share-ali-1"] },
   ]);
 });
 
@@ -435,23 +468,23 @@ it("asks about a loan repayment from the remembered account, whatever the paymen
   expect(queuedFlat()).toEqual([{ paymentId: "pay-1", paymentVersion: 1, personId: "ali", candidatePersonIds: ["ali"], suggestedShareIds: ["loan-1"] }]);
 });
 
-it("guesses nothing when a payment could be for several open loans and shares", async () => {
+it("starts with the oldest when a payment covers only part of what is open", async () => {
   trustedAli();
   state.shares.set("ali", [share("ali"), loan(), loan({ id: "loan-2", openMinor: "8000" })]);
   addPayment(payment({ amount_minor: "20000" }));
   state.rawByPayment.set("pay-1", raw());
   await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
-  expect(queuedFlat()).toMatchObject([{ paymentId: "pay-1", suggestedShareIds: [] }]);
+  expect(queuedFlat()).toMatchObject([{ paymentId: "pay-1", suggestedShareIds: ["loan-1"] }]);
 });
 
-it("drops its guess when a new loan makes an open question ambiguous", async () => {
+it("updates an open question when a new loan changes the best answer", async () => {
   trustedAli();
   addPayment(payment({ amount_minor: "20000" }));
   state.rawByPayment.set("pay-1", raw());
   await refreshSharedPaybackReviews(makeDb(), WS, { importId: "import-1" });
   state.shares.set("ali", [share("ali"), loan()]);
   await refreshSharedPaybackReviews(makeDb(), WS, { personIds: ["ali"] });
-  expect(queuedFlat().map(row => row.suggestedShareIds)).toEqual([["share-ali-1"], []]);
+  expect(queuedFlat().map(row => row.suggestedShareIds)).toEqual([["share-ali-1"], ["loan-1"]]);
 });
 
 it("asks about money sent only when the owner owes that person", async () => {
