@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ status: "queued", workflow_run_id: null as str
 vi.mock("workflow/api", () => ({ start: vi.fn(async () => ({runId: "run"})), getRun: () => ({ get exists() { return Promise.resolve(true); }, get status() { return Promise.resolve(state.runtimeStatus); } }) }));
 vi.mock("@/workflows/financial-review", () => ({ financialReview: vi.fn() }));
 const service = vi.hoisted(() => ({ rpc: vi.fn(), from: vi.fn() }));
-vi.mock("@supabase/supabase-js", () => ({createClient: () => service}));
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => service}));
 vi.stubEnv("DATABASE_URL", "synthetic-test-key");
 beforeEach(() => {
   Object.assign(state, { status: "queued", workflow_run_id: null, runtimeStatus: "running", registerError: false, started: true });

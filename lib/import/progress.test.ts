@@ -9,7 +9,7 @@ function syntheticCsv() { return "Date,Description,Amount,Type,Fee,Balance\n" + 
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
 vi.mock("@/workflows/financial-review", () => ({ financialReview: vi.fn() }));
 vi.mock("@/lib/ai/provider", () => ({ getModel: vi.fn() }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   storage: { from: () => ({ download: async () => ({ data: new Blob([syntheticCsv()]), error: null }) }) },
   rpc: async (name: string, args: Record<string, unknown>) => {
     if (name === "finish_import_run") {

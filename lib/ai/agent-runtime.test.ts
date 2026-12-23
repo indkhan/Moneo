@@ -6,7 +6,7 @@ const db = vi.hoisted(() => ({ run: {} as Record<string, unknown>, settings: {} 
   writes: [] as { table: string; op: string; value: unknown }[], dropOnce: null as null | { table: string; op: string }, proposals: [] as Record<string, unknown>[],
   rpcs: [] as { name: string; args: Record<string, unknown> }[] }));
 vi.mock("@/lib/ai/provider", () => ({ modelForSettings: vi.fn(async () => { throw new Error("no model in tests"); }) }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   rpc: async (name: string, args: Record<string, unknown>) => { db.rpcs.push({ name, args }); return { data: name === "apply_ai_organization" ? { applied: 1, transactionIds: [id(10)], skipped: {} } : false, error: null }; },
   from: (table: string) => {
     const filters: Record<string, unknown> = {};

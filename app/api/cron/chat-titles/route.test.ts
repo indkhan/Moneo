@@ -11,7 +11,7 @@ const { db, updates } = vi.hoisted(() => {
   } };
   return { db, updates };
 });
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => db }));
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => db }));
 vi.mock("@/lib/ai/configured", () => ({ aiConfigured: vi.fn(async () => true) }));
 vi.mock("@/lib/ai/provider", () => ({ modelForSettings: vi.fn() }));
 vi.mock("@/lib/ai/chat-title", () => ({ conversationWords: vi.fn(), saveTitle: vi.fn(), writeTitle: vi.fn() }));

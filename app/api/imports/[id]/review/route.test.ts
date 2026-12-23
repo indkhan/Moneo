@@ -7,7 +7,7 @@ function csv() {
   const count = Math.max(Number(fixture.source.row_number)-1, ...(fixture.mapping.rowDecisions as { rowNumber: number }[] ?? []).map(item => item.rowNumber-1));
   return Papa.unparse(Array.from({ length: count }, (_, index) => index+2 === fixture.source.row_number ? fixture.source.original_row as Record<string,string> : { ...(fixture.source.original_row as Record<string,string>), Date: "2026-09-02", ...(Object.hasOwn(fixture.source.original_row as object, "Currency") ? { Currency: "EUR" } : {}), ...(Object.hasOwn(fixture.source.original_row as object, "State") ? { State: "posted" } : {}) }));
 }
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ storage: { from: () => ({ download: async () => ({ data: new Blob([csv()]), error: null }) }) },
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({ storage: { from: () => ({ download: async () => ({ data: new Blob([csv()]), error: null }) }) },
   rpc: async (name: string, args: Record<string,unknown>) => { fixture.calls.push({ ...args, rpcName: name }); return { error: null }; } }) }));
 const fixture = vi.hoisted(() => ({ source: {} as Record<string, unknown>, mapping: {} as Record<string, unknown>, calls: [] as Record<string, unknown>[] }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id: "workspace" }, supabase: {

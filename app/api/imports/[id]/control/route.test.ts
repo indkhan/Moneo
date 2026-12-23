@@ -2,11 +2,11 @@ import { expect, it, vi } from "vitest";
 import { POST } from "./route";
 import { requireWorkspace } from "@/lib/auth";
 import { start } from "workflow/api";
-import { createClient } from "@supabase/supabase-js";
+import { serviceDb } from "@/lib/service-db";
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 vi.mock("workflow/api", () => ({ start: vi.fn(async () => ({})) }));
 vi.mock("@/workflows/import-file", () => ({ importFile: vi.fn() }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: vi.fn() }));
 it("returns effective cancellation and starts only a newly resumed version", async () => {
   const rpc = vi.fn().mockResolvedValueOnce({ data: { status: "canceled", started: true, runVersion: 2 }, error: null })
     .mockResolvedValueOnce({ data: { status: "queued", started: true, runVersion: 3, totalRows: 27 }, error: null })
@@ -28,7 +28,7 @@ it("persists a launch failure against its version and preserves a concurrent can
   const rpc = vi.fn().mockResolvedValueOnce({ data: { status: "queued", started: true, runVersion: 3, totalRows: 27 }, error: null })
     .mockResolvedValueOnce({ data: { status: "canceled", started: false, runVersion: 4 }, error: null });
   const finish = vi.fn().mockResolvedValue({ data: "canceled", error: null });
-  vi.mocked(createClient).mockReturnValue({ rpc: finish } as unknown as ReturnType<typeof createClient>);
+  vi.mocked(serviceDb).mockReturnValue({ rpc: finish } as unknown as ReturnType<typeof serviceDb>);
   vi.mocked(requireWorkspace).mockResolvedValue({ supabase: { rpc }, workspace: { id: "workspace" } } as unknown as Awaited<ReturnType<typeof requireWorkspace>>);
   vi.stubEnv("DATABASE_URL", "test");
   const id = "00000000-0000-4000-8000-000000000001";

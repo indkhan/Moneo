@@ -7,7 +7,7 @@ const csv = () => `Date,Description,Amount\n${Array.from({ length: fixture.exclu
 const correctionCsv = "Date,Description,Amount,State,Type,Fee\nbad,Refund,2,unsupported,Card refund,1";
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
 vi.mock("@/workflows/financial-review", () => ({ financialReview: vi.fn() }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   rpc: async (name: string, args: Record<string, unknown>) => {
     fixture.calls.push({ name, args });
     if (name === "import_batch_candidates") return { data: fixture.correction ? [{ rowNumber: 2, hasExternalId: false, status: "pending", candidates: [] }] : [], error: null };

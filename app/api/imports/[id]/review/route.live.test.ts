@@ -19,7 +19,7 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id:
     return query;
   }, rpc: (name: string, args: Record<string, unknown>) => fixture.rpc(false, name, args),
 } }) }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   storage: { from: () => ({ download: async () => ({ data: new Blob([fixture.csv + (fixture.tampered ? "changed" : "")]), error: null }) }) },
   rpc: (name: string, args: Record<string, unknown>) => fixture.rpc(true, name, args),
 }) }));
