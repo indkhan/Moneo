@@ -6,9 +6,11 @@ import { useHydrated } from "@/lib/use-hydrated";
 import { usePolling } from "@/lib/use-polling";
 import type { ImportMapping, SourceRow, WorkbookScope } from "@/lib/import/csv";
 import { WorkbookScopeReview, type WorkbookSheet } from "./workbook-scope";
+import { CircleAlert, CirclePause, FileUp, LoaderCircle, Play, Sparkles, Square, Undo2 } from "lucide-react";
 import { formatMoney } from "@/lib/finance/format";
-import { PhoneCollapse } from "@/components/phone-collapse";
-import { chip, chipInput } from "@/components/form-styles";
+import { chip, chipInput, control as input, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
+import { Page, PageHeader, Section, Empty, listRow } from "@/components/ui/page";
+import { iconButton } from "@/components/ui/inspector";
 
 type Preview = {
   accountName: string;
@@ -33,10 +35,6 @@ type HistoryUpdate = Partial<ImportStatus> & Pick<ImportStatus, "id" | "status" 
 type UndoPreview = { import_id: string; filename: string; status: string; deletable_transactions: number; deletable_balances: number; blockers: string[]; safe: boolean };
 
 const HISTORY_UNAVAILABLE = "Import history is unavailable. Try again.";
-const STEPS = ["Drop files", "Check mapping", "Review flagged rows", "Confirm", "Progress & summary"];
-const input = "min-h-10 rounded-lg border border-border bg-card px-3 py-2 text-sm font-normal";
-const primary = "min-h-10 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50";
-const secondary = "min-h-10 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50";
 const active = (status: string) => status === "queued" || status === "running";
 const MORE_COLUMNS: [string, keyof ImportMapping][] = [
   ["Currency", "currencyColumn"], ["Balance", "balanceColumn"], ["Account name or number", "accountColumn"], ["Product", "productColumn"],
@@ -68,25 +66,32 @@ function SourceRowReview({ row, nextRow, mapping, onDecision }: { row: { rowNumb
     if (column) mappedColumns.push(column);
   }
   const correction = parserReview ? { ...changes, ...Object.fromEntries(mappedColumns.map(column => [column, values[column] ?? ""])) } : changes;
-  return <article id={`flagged-row-${row.rowNumber}`} tabIndex={-1} className="scroll-mt-20 space-y-4 rounded-lg border border-warning/40 bg-card p-4 text-sm outline-none">
-    <div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-medium">Source row {row.rowNumber}</h3><p className="text-muted-foreground">{row.message.replace(/^Row \d+: /, "")}</p></div>
-      {nextRow != null && <a className="underline" href={`#flagged-row-${nextRow}`}>Next flagged row</a>}</div>
-    {parserReview && <p>This row has a different number of cells than the headers. Check each cell against the original row before correcting it.</p>}
-    <div className="grid gap-3 sm:grid-cols-3">{Object.keys(row.sourceRow).filter(column => !column.startsWith("__moneo_csv_")).map(column => <label key={column} className="grid gap-1 font-medium">{column}<input aria-label={`Source row ${row.rowNumber} ${column}`} className={input} value={values[column]} onChange={event => setValues({ ...values, [column]: event.target.value })} /></label>)}</div>
-    <div className="flex flex-wrap items-end gap-3">
-      <button type="button" className={secondary} disabled={!Object.keys(correction).length} onClick={() => onDecision({ rowNumber: row.rowNumber, action: "correct", values: correction })}>Use correction for row {row.rowNumber}</button>
-      <span className="pb-2.5 text-muted-foreground">or</span>
-      <label className="grid min-w-56 flex-1 gap-1 font-medium">Exclusion reason for row {row.rowNumber}<input className={input} maxLength={500} placeholder="e.g. statement footer" value={reason} onChange={event => setReason(event.target.value)} /></label>
-      <button type="button" className={secondary} disabled={!reason.trim()} onClick={() => onDecision({ rowNumber: row.rowNumber, action: "exclude", reason })}>Exclude row {row.rowNumber}</button>
+  return <article id={`flagged-row-${row.rowNumber}`} tabIndex={-1} className="scroll-mt-20 border-t border-border py-4 text-sm outline-none">
+    <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="font-medium">Row {row.rowNumber} <span className="ml-1 font-normal text-muted-foreground">{row.message.replace(/^Row \d+: /, "")}</span></h3>
+      {nextRow != null && <a className={quietLink} href={`#flagged-row-${nextRow}`}>Next</a>}</div>
+    {parserReview && <p className="mt-1 text-warning">Its cells don’t line up with the headers. Check each one.</p>}
+    <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{Object.keys(row.sourceRow).filter(column => !column.startsWith("__moneo_csv_")).map(column => <label key={column} className={fieldLabel}>{column}<input aria-label={`Source row ${row.rowNumber} ${column}`} className={input} value={values[column]} onChange={event => setValues({ ...values, [column]: event.target.value })} /></label>)}</div>
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <button type="button" className={outlineButton} disabled={!Object.keys(correction).length} aria-label={`Use correction for row ${row.rowNumber}`} onClick={() => onDecision({ rowNumber: row.rowNumber, action: "correct", values: correction })}>Use correction</button>
+      <span className="px-1 text-muted-foreground">or</span>
+      <input className={`${input} w-56 max-sm:flex-1`} maxLength={500} aria-label={`Exclusion reason for row ${row.rowNumber}`} placeholder="Why leave it out?" value={reason} onChange={event => setReason(event.target.value)} />
+      <button type="button" className={outlineButton} disabled={!reason.trim()} aria-label={`Exclude row ${row.rowNumber}`} onClick={() => onDecision({ rowNumber: row.rowNumber, action: "exclude", reason })}>Leave out</button>
     </div>
-    <details><summary className="cursor-pointer text-muted-foreground">Original row</summary><div className="mt-2 rounded-lg bg-muted p-3"><SourceFields row={row.sourceRow} /></div></details>
+    <details className="mt-3"><summary className={`cursor-pointer ${quietLink}`}>Original row</summary><div className="mt-2"><SourceFields row={row.sourceRow} /></div></details>
   </article>;
+}
+
+const statementName = (filename: string) => filename.replace(/\.(csv|xlsx)$/i, "").replace(/ bank sync \d{4}-\d{2}-\d{2}$/, "");
+
+function outcome(item: ImportStatus) {
+  const parts = [item.new_rows ? `${item.new_rows} new` : "", item.matched_rows ? `${item.matched_rows} known` : "", item.rejected_rows ? `${item.rejected_rows} left out` : ""].filter(Boolean);
+  return parts.join(" · ") || "Nothing new";
 }
 
 function dayLabel(iso: string) {
   const date = new Date(iso), today = new Date();
   const days = Math.round((new Date(today.toDateString()).getTime() - new Date(date.toDateString()).getTime()) / 86_400_000);
-  return days === 0 ? "Today" : days === 1 ? "Yesterday" : date.toLocaleDateString(undefined, { dateStyle: "medium" });
+  return days === 0 ? "Today" : days === 1 ? "Yesterday" : date.toLocaleDateString(undefined, date.getFullYear() === today.getFullYear() ? { day: "numeric", month: "short" } : { dateStyle: "medium" });
 }
 
 export default function ImportPage() {
@@ -320,7 +325,7 @@ export default function ImportPage() {
   }
 
   const chooseColumn = (label: string, key: keyof ImportMapping, optional = false) => (
-    <label className="grid gap-1 text-sm" key={key}>
+    <label className={fieldLabel} key={key}>
       {label}
       <select className={input} value={String(mapping?.[key] ?? "")}
         onChange={(event) => edit({ [key]: event.target.value || undefined,
@@ -339,27 +344,16 @@ export default function ImportPage() {
   const namesMissing = !!mapping && (mapping.accountRoutes?.length ? mapping.accountRoutes.some(route => !route.accountName.trim()) : !mapping.accountName.trim());
   const mappingReady = !!result && !stale && !!mapping?.numericConvention && (!result.timestampReviewRequired || !!mapping.timestampTimezoneConfirmed) && !namesMissing;
   const flaggedReady = !unresolved.length && (!decisions.length || rowsReviewed);
-  const step = !file || !inspection ? (confirmedIds.length ? 4 : 0) : !mappingReady ? 1 : !flaggedReady ? 2 : 3;
   const visibleHistory = history.filter((item) => item.status !== "undone");
-  const days = visibleHistory.reduce((groups, item) => {
-    const label = dayLabel(item.created_at);
-    (groups.get(label) ?? groups.set(label, []).get(label)!).push(item);
-    return groups;
-  }, new Map<string, ImportStatus[]>());
-  const extension = file?.name.toLowerCase().endsWith(".xlsx") ? "Excel workbook" : "CSV";
+  const blocked = !result || stale ? "" : !mapping?.numericConvention ? "Choose the number format" : namesMissing ? "Name every account" : !mappingReady ? "Confirm the time zone" : unresolved.length ? `${unresolved.length} ${unresolved.length === 1 ? "row needs" : "rows need"} a decision` : !flaggedReady ? "Confirm your row changes" : "";
 
-  return <main className="mx-auto w-full max-w-[1400px] space-y-8 px-4 py-6 sm:px-8 lg:py-8">
-    <header className="space-y-5">
-      <div><p className="eyebrow">Money · Import</p><h1 className="mt-2 page-title">Import financial data</h1><p className="mt-2 text-sm text-muted-foreground">Drop CSV or XLSX statements. Only rows that need a decision are shown. Afterwards you can review each import and undo it if nothing depends on it.</p></div>
-      {file && <PhoneCollapse label={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step]}`}><ol className="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Import steps">{STEPS.map((label, i) =>
-        <li key={label} aria-current={i === step ? "step" : undefined} className={`flex items-center gap-2 ${i === step ? "font-medium text-foreground" : i < step ? "text-foreground" : "text-muted-foreground"}`}>
-          <span className={`grid size-6 place-items-center rounded-full text-xs ${i === step ? "bg-brand text-white" : i < step ? "bg-muted text-brand" : "border border-border"}`}>{i < step ? "✓" : i + 1}</span>{label}
-        </li>)}</ol></PhoneCollapse>}
-    </header>
+  return <Page>
+    <PageHeader path="/import" />
 
-    <label className={`relative block rounded-xl border border-dashed border-border bg-card text-center transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-brand ${file ? "p-5" : "p-10"}`}>
-      <span className="block text-base font-semibold">{file ? "Drop more statements to replace this selection" : "Drop statements here, or click to choose"}</span>
-      <span className="mt-1 block text-sm text-muted-foreground">CSV or XLSX, up to 10 MB each. Several files are imported one after another.</span>
+    <label className={`group relative flex items-center gap-4 rounded-2xl border border-dashed border-input px-5 transition-colors hover:border-foreground/40 hover:bg-muted/50 focus-within:border-foreground ${file ? "py-4" : "py-9 sm:px-8"}`}>
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-lime text-[#14161a] transition-transform group-hover:-translate-y-0.5"><FileUp className="size-5" aria-hidden="true" /></span>
+      <span className="min-w-0"><span className="block text-[15px] font-semibold tracking-[-0.015em]">{file ? "Choose other statements" : "Drop your statements"}</span>
+        <span className="block text-sm text-muted-foreground">CSV or Excel, several at once</span></span>
       <input className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed" type="file" accept=".csv,.xlsx" multiple disabled={!hydrated || busy} aria-label="Financial statement files"
         onChange={(event) => {
           const selected = Array.from(event.target.files ?? []);
@@ -371,183 +365,154 @@ export default function ImportPage() {
           if (selected[0]) void inspect(selected[0]);
           event.target.value = "";
         }} />
+      {!file && <Link className={`${outlineButton} relative ml-auto bg-background max-sm:hidden`} href="/money/accounts?connect=bank#connected">Connect a bank instead</Link>}
     </label>
-    {!file && <p className="text-sm text-muted-foreground">Or <Link className="underline" href="/money/accounts?connect=bank#connected">connect a bank</Link> to sync automatically.</p>}
+    {!file && <Link className={`${quietLink} mt-3 inline-block sm:hidden`} href="/money/accounts?connect=bank#connected">Connect a bank instead</Link>}
 
-    {busy && <p role="status" className="text-sm text-muted-foreground">{interpreting ? `Reading ${file?.name ?? "statement"}…` : "Working…"}{interpreting && <button type="button" className="ml-3 underline" onClick={clearFiles}>Cancel interpretation</button>}</p>}
-    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+    {busy && <p role="status" className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{interpreting ? `Reading ${file?.name ?? "statement"}…` : "Working…"}{interpreting && <button type="button" className={ghostButton} onClick={clearFiles}>Cancel</button>}</p>}
+    {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
 
-    {file && inspection && <section className="space-y-6 rounded-xl border border-border bg-card p-4 sm:p-6" aria-label="Statement review">
-      <div className="space-y-1">
+    {file && inspection && <section className="mt-10 grid gap-8" aria-label="Statement review">
+      <div>
         <p role="status" className="sr-only">{result ? `Statement ready to review. ${unresolved.length ? `${unresolved.length} flagged rows need a decision.` : "No flagged rows."}` : "Statement read. Choose its columns."}</p>
-        <h2 ref={reviewHeading} tabIndex={-1} className="truncate text-sm font-medium text-foreground outline-none" title={`${file.name} (${index + 1} of ${files.length})`}>{file.name} <span className="font-normal text-muted-foreground">({index + 1} of {files.length})</span></h2>
-        {files.length > 1 && <p className="text-sm text-muted-foreground">Next: {files.slice(index + 1).map(item => item.name).join(", ") || "none"}</p>}
-        <p className="text-sm text-muted-foreground">{inspection.format ? `Recognized ${inspection.format} statement` : inspection.interpretation === "proposed" ? "Columns proposed automatically. Check the preview." : inspection.interpretation === "reviewed" ? "Your reviewed mapping" : "Unrecognized layout"} · {extension}</p>
+        <h2 ref={reviewHeading} tabIndex={-1} className="truncate text-lg font-semibold tracking-[-0.02em] outline-none" title={file.name}>{file.name}{files.length > 1 && <span className="ml-2 text-sm font-normal text-muted-foreground">{index + 1} of {files.length}</span>}</h2>
+        <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">
+          {inspection.format && <span>{inspection.format}</span>}
+          {result && <>{inspection.format && <span aria-hidden="true">·</span>}<span>{result.totalRows} rows</span>
+            {result.dateRange.from && <><span aria-hidden="true">·</span><span>{result.dateRange.from} – {result.dateRange.to}</span></>}
+            <span aria-hidden="true">·</span><span>{result.currencyCode}</span>
+            {!!result.pendingRows && <><span aria-hidden="true">·</span><span>{result.pendingRows} pending</span></>}
+            {!!result.classificationReviewRows && <><span aria-hidden="true">·</span><span>{result.classificationReviewRows} to categorize later</span></>}</>}
+        </p>
       </div>
       {inspection.workbook && <WorkbookScopeReview key={`${index}:${file.name}:${file.lastModified}:${file.size}`} inventory={inspection.workbook.inventory} initialScope={inspection.workbookScope} busy={busy}
         onEdit={() => { setEdited(true); setMapping(null); setEditorOpen(false); setStale(false); setRowsReviewed(false); setInspection(previous => previous ? {...previous,preview:null} : null); }}
         onPreview={scope => void inspect(file, undefined, scope)} />}
-      {inspection.aiError && <p className="text-sm text-muted-foreground">Automatic interpretation unavailable. Choose the columns below.</p>}
+      {inspection.aiError && <p className="text-sm text-muted-foreground">Moneo couldn’t read the layout. Choose the columns below.</p>}
       {inspection.previewError && <p role="alert" className="text-sm text-danger">{inspection.previewError}</p>}
 
-      {result && <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span className="text-muted-foreground">Into</span>
-          <strong className="font-semibold">{mapping?.accountRoutes?.length ? `${mapping.accountRoutes.length} accounts` : mapping?.accountName ?? result.accountName}</strong>
-          <span className="text-muted-foreground">·</span><span className="text-muted-foreground">{result.currencyCode}</span>
-          <span className="text-muted-foreground">·</span><span className="text-muted-foreground">{result.totalRows} rows</span>
-          {result.dateRange.from && <span className="text-muted-foreground">· {result.dateRange.from} → {result.dateRange.to}</span>}
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {mapping?.debitColumn ? "Separate money out and money in columns" : mapping?.amountSign === "outflow-positive" ? "Positive amounts = outgoing" : "Positive amounts = incoming"}
-          {result.pendingRows ? ` · ${result.pendingRows} pending` : ""}
-          {result.classificationReviewRows ? ` · ${result.classificationReviewRows} need category review after import` : ""}
-        </p>
+      {mapping && <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+        {mapping.accountRoutes?.length
+          ? mapping.accountRoutes.map((route, routeIndex) => <label className={fieldLabel} key={routeIndex}>Account for {[route.accountValue, route.productValue, route.currencyCode].filter(Boolean).join(" / ")}<input className={input} maxLength={100} value={route.accountName} onChange={event => setMapping({ ...mapping, accountRoutes: mapping.accountRoutes?.map((item, i) => i === routeIndex ? { ...item, accountName: event.target.value } : item) })} /></label>)
+          : <label className={fieldLabel}>Account name<input className={input} maxLength={100} value={mapping.accountName} onChange={(e) => setMapping({ ...mapping, accountName: e.target.value })} /></label>}
+        <label className={fieldLabel}>Number format in your file
+          <select className={input} value={mapping.numericConvention ?? ""} onChange={event => edit({ numericConvention: event.target.value as ImportMapping["numericConvention"] || undefined })}>
+            <option value="">Choose…</option>
+            <option value="decimal-dot">1,234.56</option>
+            <option value="decimal-comma">1.234,56</option>
+          </select>
+          {sourceAmount && <span>Your file has <span className="font-mono text-foreground">{sourceAmount}</span></span>}
+        </label>
+        {result?.timestampReviewRequired && <div className="grid gap-2">
+          <label className={fieldLabel}>Timezone used by the statement<input className={input} list="import-timezones" placeholder="Europe/Berlin" value={mapping.timestampTimezone ?? ""} onChange={event => edit({ timestampTimezone: event.target.value, timestampTimezoneConfirmed: false })} /></label>
+          <datalist id="import-timezones">{Intl.supportedValuesOf("timeZone").map(zone => <option key={zone} value={zone} />)}</datalist>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mapping.timestampTimezoneConfirmed ?? false} onChange={event => setMapping({ ...mapping, timestampTimezoneConfirmed: event.target.checked })} />This timezone matches the statement.</label>
+        </div>}
       </div>}
 
-      {mapping && <div className="grid gap-4 sm:grid-cols-2">
-        <fieldset className="grid gap-3"><legend className="mb-2 text-sm font-medium">Accounts</legend>
-          {mapping.accountRoutes?.length
-            ? mapping.accountRoutes.map((route, routeIndex) => <label className="grid gap-1 text-sm" key={routeIndex}>Account for {[route.accountValue, route.productValue, route.currencyCode].filter(Boolean).join(" / ")}<input className={input} maxLength={100} value={route.accountName} onChange={event => setMapping({ ...mapping, accountRoutes: mapping.accountRoutes?.map((item, i) => i === routeIndex ? { ...item, accountName: event.target.value } : item) })} /></label>)
-            : <label className="grid gap-1.5 text-sm font-medium">Account name<input className={input} maxLength={100} value={mapping.accountName} onChange={(e) => setMapping({ ...mapping, accountName: e.target.value })} /></label>}
-          <p className="text-xs text-muted-foreground">Proposed from the bank and account. Rename before continuing; existing accounts with the same name and currency are reused.</p>
-        </fieldset>
-        <div className="grid content-start gap-3">
-          <label className="grid gap-1.5 text-sm font-medium">Number format in your file
-            <select className={input} value={mapping.numericConvention ?? ""} onChange={event => edit({ numericConvention: event.target.value as ImportMapping["numericConvention"] || undefined })}>
-              <option value="">Select number format</option>
-              <option value="decimal-dot">1,234.56</option>
-              <option value="decimal-comma">1.234,56</option>
-            </select>
-          </label>
-          {sourceAmount && <p className="text-xs text-muted-foreground">An amount from your file: <span className="font-mono">{sourceAmount}</span>. Compare it with the preview below.</p>}
-          {result?.timestampReviewRequired && <div className="space-y-2 rounded-lg border border-warning/40 p-3 text-sm">
-            <p>The file has times without a timezone. A wrong one can move entries near midnight to another day and change balance order.</p>
-            <label className="grid gap-1.5 font-medium">Timezone used by the statement<input className={input} list="import-timezones" placeholder="e.g. Europe/Berlin" value={mapping.timestampTimezone ?? ""} onChange={event => edit({ timestampTimezone: event.target.value, timestampTimezoneConfirmed: false })} /></label>
-            <datalist id="import-timezones">{Intl.supportedValuesOf("timeZone").map(zone => <option key={zone} value={zone} />)}</datalist>
-            <label className="flex gap-2"><input type="checkbox" checked={mapping.timestampTimezoneConfirmed ?? false} onChange={event => setMapping({ ...mapping, timestampTimezoneConfirmed: event.target.checked })} />This timezone matches the statement.</label>
-          </div>}
-        </div>
-      </div>}
-
-      {result && <section className="space-y-3" aria-label="Flagged rows">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-sm font-semibold">{unresolved.length ? `${unresolved.length} flagged ${unresolved.length === 1 ? "row needs" : "rows need"} a decision` : "No flagged rows"}</h3>
-          {result.acceptedRows != null && <p className="text-sm text-muted-foreground">{result.acceptedRows} accepted · {result.correctedRows ?? 0} corrected · {result.excludedRows?.length ?? 0} excluded · {unresolved.length} unresolved</p>}
-        </div>
-        {!!unresolved.length && <p role="alert" className="text-sm text-muted-foreground">Correct each row or exclude it with a reason. The original row is always kept.</p>}
+      {result && (!!unresolved.length || !!decisions.length || !!result.excludedRows?.length) && <Section title={unresolved.length ? `${unresolved.length} ${unresolved.length === 1 ? "row needs" : "rows need"} a decision` : "Row changes"}
+        action={result.acceptedRows != null && <span className="pr-2 text-[13px] text-muted-foreground">{[`${result.acceptedRows} accepted`, result.correctedRows ? `${result.correctedRows} corrected` : "", result.excludedRows?.length ? `${result.excludedRows.length} left out` : ""].filter(Boolean).join(" · ")}</span>}>
         {unresolved.map((row, rowIndex) => <SourceRowReview key={row.rowNumber} row={row} nextRow={unresolved[rowIndex + 1]?.rowNumber} mapping={mapping!} onDecision={decision => setRowDecision(decision.rowNumber, decision)} />)}
-        {decisions.filter(row => row.action === "correct").map(row => <details key={row.rowNumber} className="rounded-lg border border-border p-4 text-sm"><summary className="cursor-pointer">Corrected source row {row.rowNumber}</summary>
+        {decisions.filter(row => row.action === "correct").map(row => <details key={row.rowNumber} className="border-t border-border py-3 text-sm"><summary className="cursor-pointer">Row {row.rowNumber} corrected</summary>
           <div className="mt-3"><SourceFields row={row.values} /></div>
-          <button type="button" className="mt-3 underline" onClick={() => setRowDecision(row.rowNumber)}>Reset review for row {row.rowNumber}</button>
+          <button type="button" className={`${outlineButton} mt-3`} aria-label={`Reset review for row ${row.rowNumber}`} onClick={() => setRowDecision(row.rowNumber)}>Reset</button>
         </details>)}
-        {result.excludedRows?.map(row => <details key={row.rowNumber} className="rounded-lg border border-border p-4 text-sm"><summary className="cursor-pointer">Excluded source row {row.rowNumber}: {row.reason}</summary>
-          <div className="mt-3 rounded-lg bg-muted p-3"><SourceFields row={row.sourceRow} /></div>
-          <button type="button" className="mt-3 underline" onClick={() => setRowDecision(row.rowNumber)}>Reset review for row {row.rowNumber}</button>
+        {result.excludedRows?.map(row => <details key={row.rowNumber} className="border-t border-border py-3 text-sm"><summary className="cursor-pointer">Row {row.rowNumber} left out: {row.reason}</summary>
+          <div className="mt-3"><SourceFields row={row.sourceRow} /></div>
+          <button type="button" className={`${outlineButton} mt-3`} aria-label={`Reset review for row ${row.rowNumber}`} onClick={() => setRowDecision(row.rowNumber)}>Reset</button>
         </details>)}
-        {!!decisions.length && <label className="flex gap-2 text-sm"><input type="checkbox" checked={rowsReviewed} onChange={event => setRowsReviewed(event.target.checked)} />I checked the corrections and exclusions against the original file.</label>}
-      </section>}
+        {!!decisions.length && <label className="flex items-center gap-2 border-t border-border pt-3 text-sm"><input type="checkbox" checked={rowsReviewed} onChange={event => setRowsReviewed(event.target.checked)} />I checked these against the original file.</label>}
+      </Section>}
 
       {inspection.warnings?.map(warning => <p key={warning} className="text-sm text-warning">{warning}</p>)}
 
-      {result && <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Mapping preview</h3>
-        <div className="rounded-lg border border-border bg-card md:overflow-x-auto"><table className="w-full text-left text-sm max-md:block md:table-fixed [&_th]:bg-muted/60 [&_th]:px-3 [&_th]:py-2 [&_th]:text-sm [&_th]:font-medium [&_th]:text-muted-foreground md:[&_td]:px-3 md:[&_td]:py-2.5 md:[&_td]:align-top"><colgroup className="max-md:hidden"><col className="w-24" /><col /><col className="w-28" /><col className="w-20" /><col className="w-28" /><col className="w-28" /></colgroup><thead className="max-md:hidden"><tr><th>Date</th><th>Description</th><th className="text-right">Amount</th><th>Status</th><th>Merchant</th><th>Category</th></tr></thead><tbody className="max-md:block">
-          {result.examples.slice(0, 10).map((row, i) => <tr key={i} className="border-border max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:p-3 [&:not(:first-child)]:border-t md:border-t">
-            <td className="whitespace-nowrap tabular-nums text-muted-foreground max-md:text-xs">{row.postedOn}</td>
-            <td className="break-words max-md:order-first max-md:col-span-2 max-md:font-medium md:max-w-0"><span title={row.description} className="md:line-clamp-2">{row.description}</span></td>
-            <td className={`whitespace-nowrap text-right tabular-nums font-medium ${BigInt(row.amountMinor) < 0n ? "text-foreground" : "text-success"}`}>{formatMinor(row.amountMinor, row.currencyCode)}</td>
-            <td className="max-md:col-span-2"><span className="inline-block rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{row.status ?? "posted"}</span></td>
-            <td className="break-words max-md:col-span-2 max-md:text-xs max-md:text-muted-foreground md:truncate" title={row.merchant ?? ""}><span className="md:hidden">Merchant: </span>{row.merchant ?? "—"}</td>
-            <td className="break-words max-md:col-span-2 max-md:text-xs max-md:text-muted-foreground md:truncate" title={row.category ?? ""}><span className="md:hidden">Category: </span>{row.category ?? "Uncategorized"}</td>
-          </tr>)}
-        </tbody></table></div>
-        <p className="text-xs text-muted-foreground">First {Math.min(result.examples.length, 10)} interpreted entries. Signs, dates and amounts should match your statement.</p>
-      </div>}
-
-      {editorOpen && mapping && <div className="space-y-4 rounded-lg border border-border p-4">
-        <h3 className="text-sm font-semibold">Columns</h3>
-        <p className="text-xs text-muted-foreground md:hidden">The first rows of your file. Swipe sideways to see every column.</p>
-        <div tabIndex={0} role="region" aria-label="First rows of your file" className="overflow-x-auto rounded-lg border border-border bg-card"><table className="w-full text-left text-sm [&_td]:max-w-64 [&_td]:truncate [&_td]:px-3 [&_td]:py-2 [&_th]:bg-muted/60 [&_th]:px-3 [&_th]:py-2 [&_th]:text-sm [&_th]:font-medium [&_th]:text-muted-foreground"><thead><tr>{inspection.headers.map((header) => <th key={header} title={header}>{header}</th>)}</tr></thead><tbody>
+      {editorOpen && mapping && <Section title="Columns">
+        <div tabIndex={0} role="region" aria-label="First rows of your file" className="overflow-x-auto rounded-xl bg-muted/60"><table className="w-full text-left text-[13px] [&_td]:max-w-64 [&_td]:truncate [&_td]:px-3 [&_td]:py-1.5 [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium [&_th]:text-muted-foreground"><thead><tr>{inspection.headers.map((header) => <th key={header} title={header}>{header}</th>)}</tr></thead><tbody>
           {inspection.sample.slice(0, 3).map((row, i) => <tr className="border-t border-border" key={i}>{inspection.headers.map((header) => <td key={header} title={row[header]}>{row[header]}</td>)}</tr>)}
         </tbody></table></div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {chooseColumn("Date", "dateColumn")}
-          <label className="grid gap-1.5 text-sm">Date format<select className={input} value={mapping.dateFormat} onChange={(e) => edit({ dateFormat: e.target.value as ImportMapping["dateFormat"] })}><option value="iso">YYYY-MM-DD</option><option value="dmy">DD/MM/YYYY</option><option value="mdy">MM/DD/YYYY</option></select></label>
-          {chooseColumn("Description", "descriptionColumn")}
-        </div>
-        <fieldset className="space-y-3"><legend className="text-sm font-medium">How does your file show amounts?</legend>
-          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <label className={chip(!splitAmounts)}><input type="radio" className={chipInput} name="amount-layout" checked={!splitAmounts} onChange={() => { setSplitAmounts(false); edit({ debitColumn: undefined, creditColumn: undefined }); }} />One column, like -12.50 or 12.50</label>
-            <label className={chip(splitAmounts)}><input type="radio" className={chipInput} name="amount-layout" checked={splitAmounts} onChange={() => { setSplitAmounts(true); edit({ amountColumn: undefined }); }} />Two columns, money out and money in</label>
+        <fieldset className="mt-5 grid gap-3"><legend className="sr-only">How does your file show amounts?</legend>
+          <div className="flex flex-wrap gap-2">
+            <label className={chip(!splitAmounts)}><input type="radio" className={chipInput} name="amount-layout" checked={!splitAmounts} onChange={() => { setSplitAmounts(false); edit({ debitColumn: undefined, creditColumn: undefined }); }} />One amount column</label>
+            <label className={chip(splitAmounts)}><input type="radio" className={chipInput} name="amount-layout" checked={splitAmounts} onChange={() => { setSplitAmounts(true); edit({ amountColumn: undefined }); }} />Money out and money in</label>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-3">
+            {chooseColumn("Date", "dateColumn")}
+            <label className={fieldLabel}>Date format<select className={input} value={mapping.dateFormat} onChange={(e) => edit({ dateFormat: e.target.value as ImportMapping["dateFormat"] })}><option value="iso">YYYY-MM-DD</option><option value="dmy">DD/MM/YYYY</option><option value="mdy">MM/DD/YYYY</option></select></label>
+            {chooseColumn("Description", "descriptionColumn")}
             {splitAmounts ? <>{chooseColumn("Money out", "debitColumn")}{chooseColumn("Money in", "creditColumn")}</> : <>
               {chooseColumn("Amount", "amountColumn")}
-              <label className="grid gap-1.5 text-sm">Amount signs<select className={input} value={mapping.amountSign} onChange={(e) => edit({ amountSign: e.target.value as ImportMapping["amountSign"] })}><option value="signed">Positive is incoming (a purchase is -12.50)</option><option value="outflow-positive">Positive is outgoing (a purchase is 12.50)</option></select></label>
+              <label className={fieldLabel}>Amount signs<select className={input} value={mapping.amountSign} onChange={(e) => edit({ amountSign: e.target.value as ImportMapping["amountSign"] })}><option value="signed">A purchase is -12.50</option><option value="outflow-positive">A purchase is 12.50</option></select></label>
             </>}
-            <label className="grid gap-1.5 text-sm">Currency code<input className={input} maxLength={3} value={mapping.currencyCode} onChange={(e) => edit({ currencyCode: e.target.value.toUpperCase() })} /></label>
+            <label className={fieldLabel}>Currency code<input className={input} maxLength={3} value={mapping.currencyCode} onChange={(e) => edit({ currencyCode: e.target.value.toUpperCase() })} /></label>
           </div>
         </fieldset>
-        <details open={moreColumnsOpen} onToggle={event => setMoreColumnsOpen(event.currentTarget.open)}>
-          <summary className="cursor-pointer text-sm font-medium">More columns (optional)</summary>
-          <p className="mt-2 text-sm text-muted-foreground">Choose these only if your file has them. Currency is for files with several currencies, and Account and Product split one file across accounts. Transaction type holds words like Transfer or Refund. Fee is a separate charge on the row. Transaction ID is the bank reference, which helps spot duplicates.</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">{MORE_COLUMNS.map(([label, key]) => chooseColumn(label, key, true))}</div>
+        <details className="mt-4" open={moreColumnsOpen} onToggle={event => setMoreColumnsOpen(event.currentTarget.open)}>
+          <summary className={`cursor-pointer ${quietLink}`}>More columns</summary>
+          <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-3">{MORE_COLUMNS.map(([label, key]) => chooseColumn(label, key, true))}</div>
         </details>
-      </div>}
+      </Section>}
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-        {result && !stale && <p className="w-full text-sm text-muted-foreground">This is the last step before anything is saved. Start import adds up to {result.acceptedRows ?? result.totalRows} rows to {mapping?.accountRoutes?.length ? `${mapping.accountRoutes.length} accounts` : mapping?.accountName || result.accountName}{result.excludedRows?.length ? ` and leaves out ${result.excludedRows.length}` : ""}. Rows you already imported are skipped, and rows that may overlap are held for your review. It runs in the background, so you can leave this page.</p>}
-        {result && !stale && <button type="button" className={primary} disabled={busy || !mappingReady || !flaggedReady} onClick={() => void confirm()}>Start import</button>}
-        {mapping && (editorOpen || stale) && <button type="button" className={stale ? primary : secondary} disabled={busy} onClick={() => void inspect(file, mapping)}>Preview correction</button>}
-        {result && !editorOpen && <button type="button" className={secondary} onClick={() => setEditorOpen(true)}>Correct</button>}
-        {index + 1 < files.length && <button type="button" className={secondary} disabled={busy} onClick={skipFile}>Skip this file</button>}
-        <button type="button" className={secondary} onClick={() => { if (discardConfirmed()) clearFiles(); }}>{files.length > 1 ? "Cancel all files" : "Cancel"}</button>
-        {result && !stale && !mappingReady && <p className="text-sm text-muted-foreground">{!mapping?.numericConvention ? "Choose the number format to continue." : namesMissing ? "Name every account to continue." : "Confirm the timezone to continue."}</p>}
+      {result && <Section title="Preview" action={!editorOpen && <button type="button" className={ghostButton} onClick={() => setEditorOpen(true)}>Edit columns</button>}>
+        <ol className={stale ? "opacity-50" : ""}>
+          {result.examples.slice(0, 10).map((row, i) => <li key={i} className={listRow}>
+            <span className="w-20 shrink-0 text-[13px] tabular-nums text-muted-foreground">{row.postedOn}</span>
+            <span className="min-w-0 flex-1"><span title={row.description} className="block truncate font-medium">{row.description}</span>
+              {(row.merchant || row.category) && <span className="block truncate text-[13px] text-muted-foreground">{[row.merchant, row.category].filter(Boolean).join(" · ")}</span>}</span>
+            {row.status && row.status !== "posted" && <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{row.status}</span>}
+            <span className="shrink-0 font-medium tabular-nums">{formatMinor(row.amountMinor, row.currencyCode)}</span>
+          </li>)}
+        </ol>
+        {result.totalRows > Math.min(result.examples.length, 10) && <p className="mt-1 text-[13px] text-muted-foreground">and {result.totalRows - Math.min(result.examples.length, 10)} more</p>}
+      </Section>}
+
+      <div className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center gap-2 border-t border-border bg-background/95 px-5 py-3 backdrop-blur sm:mx-0 sm:px-0">
+        {result && !stale && <button type="button" className={primaryButton} disabled={busy || !mappingReady || !flaggedReady} onClick={() => void confirm()}>Import {result.acceptedRows ?? result.totalRows} rows</button>}
+        {mapping && (editorOpen || stale) && <button type="button" className={stale ? primaryButton : outlineButton} disabled={busy} onClick={() => void inspect(file, mapping)}>Update preview</button>}
+        {index + 1 < files.length && <button type="button" className={outlineButton} disabled={busy} title={`Next: ${files.slice(index + 1).map(item => item.name).join(", ")}`} onClick={skipFile}>Skip this file</button>}
+        <button type="button" className={ghostButton} onClick={() => { if (discardConfirmed()) clearFiles(); }}>{files.length > 1 ? "Cancel all" : "Cancel"}</button>
+        {blocked && <p className="text-sm text-muted-foreground">{blocked}</p>}
       </div>
     </section>}
 
-    <section id="import-history" className="scroll-mt-20 space-y-4" aria-label="Import history">
-      <h2 className="text-sm font-medium text-foreground">Import history</h2>
-      {historyState === "failed" && <div className="space-y-1"><p role="alert" className="text-sm text-danger">{HISTORY_UNAVAILABLE}</p><button type="button" className="text-sm underline" onClick={() => void loadHistory()}>Reload history</button></div>}
+    <section id="import-history" className="mt-10 scroll-mt-6" aria-label="Import history">
+      {historyState === "failed" && <div className="flex items-center gap-3"><p role="alert" className="text-sm text-danger">{HISTORY_UNAVAILABLE}</p><button type="button" className={outlineButton} onClick={() => void loadHistory()}>Reload history</button></div>}
       {historyState === "loading" && <p role="status" className="text-sm text-muted-foreground">Loading imports…</p>}
-      {historyState === "loaded" && !visibleHistory.length && <p className="text-sm text-muted-foreground">No imports yet.</p>}
-      {visibleHistory.length > 0 && <p className="text-sm text-muted-foreground">{history.length >= 30 ? "Your 30 most recent imports. " : ""}Already imported rows were in Moneo before and are not added twice. Left out rows stay on record but are not in your totals.</p>}
-      {[...days].map(([label, items]) => <div key={label} className="space-y-3">
-        <h3 className="eyebrow">{label}</h3>
-        <ol className="space-y-3 border-l border-border pl-5">{items.map((item) => {
-          const processed = item.new_rows + item.matched_rows + item.review_rows + item.rejected_rows;
+      {historyState === "loaded" && !visibleHistory.length && <Empty>No imports yet.</Empty>}
+      {visibleHistory.length > 0 && <h2 className="mb-2 text-[15px] font-semibold tracking-[-0.015em]">Past imports</h2>}
+        {visibleHistory.map((item) => {
+          const processed = Math.min(item.new_rows + item.matched_rows + item.review_rows + item.rejected_rows, item.total_rows);
+          const waiting = item.review_rows + (item.classification_review_rows ?? 0);
           const recent = confirmedIds.includes(item.id);
-          return <li key={item.id} className="relative">
-            <span aria-hidden className={`absolute -left-[26px] top-6 size-2.5 rounded-full ring-4 ring-background ${item.status === "failed" ? "bg-danger" : active(item.status) ? "bg-warning" : item.status === "canceled" ? "bg-muted-foreground" : "bg-brand"}`} />
-            <article className={`space-y-3 rounded-xl border bg-card p-5 ${recent ? "border-brand" : "border-border"}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2"><strong className="truncate">{item.filename}</strong>
-                <span className="flex items-center gap-3 text-xs text-muted-foreground">{new Date(item.created_at).toLocaleTimeString(undefined, { timeStyle: "short" })}<span role="status" className="rounded-lg bg-muted px-2.5 py-1 font-medium capitalize text-brand">{item.status}</span></span></div>
-              {active(item.status) && <div className="space-y-1"><progress className="h-2 w-full overflow-hidden rounded-full accent-brand" aria-label={`Progress for ${item.filename}`} max={Math.max(item.total_rows, 1)} value={Math.min(processed, item.total_rows)} />
-                <p className="text-xs text-muted-foreground">{item.status === "queued" ? "Waiting to start" : `${Math.min(processed, item.total_rows)} of ${item.total_rows} processed`}. You can leave this page; the import keeps running.</p></div>}
-              <p className="text-sm text-muted-foreground">{item.new_rows} new · {item.matched_rows} already imported · {item.review_rows} to review · {item.rejected_rows} left out · {item.total_rows} total{item.classification_review_rows ? `. ${item.classification_review_rows} new rows need a transaction type.` : ""}</p>
-              {recent && item.status === "completed" && <p className="text-sm">{item.review_rows || item.classification_review_rows ? "Imported. A few rows need your decision before totals are complete." : "Imported. Nothing needs review. If anything looks wrong, Undo import shows what it would remove."}</p>}
-              {item.error && <p className="text-sm text-danger">{item.error}</p>}
-              {item.status === "canceled" && <p className="text-sm text-muted-foreground">Stopped. Rows already imported are kept, and resuming will not duplicate them.</p>}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><Link className="underline" href={`/import/${item.id}/review`}>Review rows and source coverage{item.classification_review_rows ? ` · ${item.classification_review_rows} need a type` : ""}</Link>
-                <Link className="underline" href={`/money/organization?import=${item.id}`}>Organize imported spending</Link>
-                {item.status === "completed" && <Link className="font-medium text-brand underline" href={`/ai/agents?import=${item.id}`}>Watch the agent team</Link>}
-                {active(item.status) && <button className="underline" type="button" disabled={busy} onClick={() => void control(item, "cancel")}>Stop import</button>}
-                {["failed", "canceled"].includes(item.status) && <button className="underline" type="button" disabled={busy} onClick={() => void control(item, "resume")}>{item.status === "canceled" ? "Resume import" : "Retry"}</button>}
-                {item.status === "completed" && <button className="ml-auto text-danger underline" type="button" disabled={busy} onClick={() => void showUndo(item.id)}>Undo import</button>}</div>
-              {undoId === item.id && preview && <div className="space-y-3 rounded-lg bg-muted p-4 text-sm">
-                <p><strong>Undo impact:</strong> remove {preview.deletable_transactions} transactions and {preview.deletable_balances} balance snapshots. This import will disappear from history. The source file and matched links are kept.</p>
-                {preview.blockers.length > 0
-                  ? <ul className="list-disc pl-5">{preview.blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>
-                  : <div className="flex flex-wrap gap-2">
-                      <button type="button" className={primary} disabled={busy} onClick={() => void confirmUndo()}>Confirm undo {preview.deletable_transactions} transactions</button>
-                      <button type="button" className={secondary} disabled={busy} onClick={() => { setUndoId(null); setPreview(null); }}>Keep import</button>
-                    </div>}
-              </div>}
-            </article>
-          </li>;
-        })}</ol>
-      </div>)}
+          return <article key={item.id} id={item.id} className="group scroll-mt-20 target:[&>div]:bg-muted">
+            <div className={`${listRow} relative`}>
+              <Link href={`/import/${item.id}/review`} className="min-w-0 flex-1 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-brand" title={item.filename}>
+                <span className={`block truncate ${item.new_rows || waiting || item.status !== "completed" ? "font-medium" : "text-muted-foreground"}`}>{statementName(item.filename)}</span>
+                <span className="block text-[13px] text-muted-foreground">{active(item.status) ? item.status === "queued" ? "Waiting to start" : `${processed} of ${item.total_rows}` : outcome(item)}<span className="sm:hidden"> · {dayLabel(item.created_at)}</span></span>
+              </Link>
+              {waiting > 0 && !active(item.status) && <span className="rounded-full bg-lime px-2 py-0.5 text-xs font-medium text-[#14161a]">{waiting} to review</span>}
+              <span role="status" className={item.status === "completed" ? "sr-only" : `flex items-center gap-1.5 text-[13px] capitalize ${item.status === "failed" ? "text-danger" : "text-muted-foreground"}`}>
+                {active(item.status) ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : item.status === "failed" ? <CircleAlert className="size-3.5" aria-hidden="true" /> : item.status === "canceled" ? <CirclePause className="size-3.5" aria-hidden="true" /> : null}{item.status}</span>
+              <span className={`relative flex items-center ${recent || item.status !== "completed" ? "" : "lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"}`}>
+                {recent && item.status === "completed" && <Link className={ghostButton} href={`/ai/agents?import=${item.id}`}>Watch the agents</Link>}
+                <Link className={iconButton} href={`/money/organization?import=${item.id}`} aria-label={`Organize ${item.filename}`} title="Organize"><Sparkles className="size-4" aria-hidden="true" /></Link>
+                {active(item.status) && <button className={iconButton} type="button" disabled={busy} aria-label="Stop import" title="Stop" onClick={() => void control(item, "cancel")}><Square className="size-3.5 fill-current" aria-hidden="true" /></button>}
+                {["failed", "canceled"].includes(item.status) && <button className={iconButton} type="button" disabled={busy} aria-label={item.status === "canceled" ? "Resume import" : "Retry"} title={item.status === "canceled" ? "Resume" : "Retry"} onClick={() => void control(item, "resume")}><Play className="size-4" aria-hidden="true" /></button>}
+                {item.status === "completed" && <button className={iconButton} type="button" disabled={busy} aria-label="Undo import" title="Undo import" onClick={() => void showUndo(item.id)}><Undo2 className="size-4" aria-hidden="true" /></button>}
+              </span>
+              <time dateTime={item.created_at} className="w-32 shrink-0 text-right text-[13px] tabular-nums text-muted-foreground max-sm:hidden">{dayLabel(item.created_at)} {new Date(item.created_at).toLocaleTimeString(undefined, { timeStyle: "short" })}</time>
+            </div>
+            {active(item.status) && <progress className="mb-2 block h-1 w-full overflow-hidden rounded-full accent-foreground" aria-label={`Progress for ${item.filename}`} max={Math.max(item.total_rows, 1)} value={processed} />}
+            {item.error && <p className="pb-2 text-sm text-danger">{item.error}</p>}
+            {undoId === item.id && preview && <div className="mb-3 mt-1 grid gap-3 rounded-xl bg-muted p-4 text-sm">
+              <p>{preview.blockers.length ? "This import can’t be undone yet." : `Removes ${preview.deletable_transactions} transactions${preview.deletable_balances ? ` and ${preview.deletable_balances} balances` : ""}. The file is kept.`}</p>
+              {preview.blockers.length > 0 && <ul className="list-disc pl-5 text-muted-foreground">{preview.blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+              <div className="flex flex-wrap gap-2">
+                {!preview.blockers.length && <button type="button" className={primaryButton} disabled={busy} onClick={() => void confirmUndo()}>Undo import of {preview.deletable_transactions}</button>}
+                <button type="button" className={ghostButton} disabled={busy} onClick={() => { setUndoId(null); setPreview(null); }}>{preview.blockers.length ? "Close" : "Keep"}</button>
+              </div>
+            </div>}
+          </article>;
+        })}
     </section>
-  </main>;
+  </Page>;
 }

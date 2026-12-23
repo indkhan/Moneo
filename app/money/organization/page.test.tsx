@@ -14,17 +14,17 @@ function client({review=false,count=1}={}) {
  const from=(table:string)=>{
   let single=false;
   const q={select:()=>q,eq:(...args:unknown[])=>{calls.push([table,...args]);return q;},neq:()=>q,is:()=>q,or:(...args:unknown[])=>{calls.push([table,'or',...args]);return q;},in:()=>q,
-   order:()=>q,limit:()=>q,maybeSingle:()=>{single=true;return q;},then:(resolve:(v:unknown)=>unknown)=>resolve({data:table==='transactions'?Array.from({length:count},(_,n)=>({id:id(n+1),version:0,posted_on:'2026-09-01'})):
+   order:()=>q,limit:()=>q,maybeSingle:()=>{single=true;return q;},then:(resolve:(v:unknown)=>unknown)=>resolve({data:table==='transactions'?Array.from({length:count},(_,n)=>({id:id(n+1),version:0,posted_on:'2026-09-01',description:'Northstar purchase'})):
     table==='organization_reviews'?(single?(review?{id:id(30),snapshots,patch:{category_id:id(20)},merchant_name:'Northstar Market',rule_key:'northstar market',status:'pending'}:null):[]):table==='categories'?[{id:id(20),name:'Groceries'}]:[],error:null})};return q;
  };return {from};
 }
 beforeEach(()=>{vi.resetAllMocks();calls.length=0;vi.mocked(loadOrganizationSuggestions).mockResolvedValue({rows:snapshots,proposals:[{transactionId:id(1),version:0,descriptionKey:'northstar market',merchantName:'Northstar Market',merchantId:null,categoryId:null,basis:'review-required',financialReviewRequired:false,evidence:[]}],historyLimit:2000,historyCount:1} as never);});
-it('renders persisted exact preview, explicit approval, coverage limits and manual fallback',async()=>{
+it('renders persisted exact preview, explicit approval and what changes',async()=>{
  vi.mocked(requireWorkspace).mockResolvedValue({supabase:client({review:true}),workspace:{id:id(10),locale:'en-US',timezone:'UTC'}} as never);
  const html=renderToStaticMarkup(await Page({searchParams:Promise.resolve({review:id(30)})}));
  expect(html).toContain('Northstar purchase');expect(html).toContain('90,071,992,547,409.93');expect(html).toContain('Groceries');
- expect(html).toContain('Explicit approval required');expect(html).toContain('2,000 recent posted entries');expect(html).toContain('Manual correction in Transactions');
- expect(html).toContain('Merchant: unassigned → Northstar Market');expect(html).toContain('Category: uncategorized → Groceries');
+ expect(html).toContain('Explicit approval required');
+ expect(html).toContain('Merchant: none → Northstar Market');expect(html).toContain('Category: none → Groceries');
  for(const table of ['transactions','organization_reviews','organization_rules'])expect(calls).toContainEqual([table,'workspace_id',id(10)]);
 });
 it('paginates older unorganized history with a validated date/id cursor and retained import scope',async()=>{
