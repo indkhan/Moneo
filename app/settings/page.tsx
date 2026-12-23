@@ -14,6 +14,7 @@ import { claudeAccount } from "@/lib/ai/claude";
 import { serviceKeyStatus } from "@/lib/service-keys";
 import { SetupSecrets } from "./setup-secrets";
 import { PhoneAccessSection } from "./phone-access";
+import { ConnectionsSection } from "./connections";
 import { SETTINGS_SECTIONS } from "@/components/settings-sections";
 
 export const metadata = { title: "Settings" };
@@ -46,6 +47,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <VoiceSettings settings={settings} connections={connections} />
           <InsightSwitches settings={settings}><Suspense fallback={<SkeletonCard lines={4} />}><InsightSettings /></Suspense></InsightSwitches>
         </SettingsAutosave>
+        <div id="connections" className="scroll-mt-20"><Suspense fallback={<SkeletonCard lines={2} />}><ConnectionsSection /></Suspense></div>
         <div id="phone" className="scroll-mt-20"><Suspense fallback={<SkeletonCard lines={2} />}><PhoneAccessSection /></Suspense></div>
         <div id="data" className="scroll-mt-20"><ResetData /></div>
       </div>

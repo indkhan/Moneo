@@ -33,6 +33,7 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
   const own = proposal.kind === "own_transfer";
   const organize = proposal.kind === "organize_answer";
   const shared = proposal.kind === "shared_split";
+  const agent = proposal.kind === "mcp_action";
   const cashWithdrawal = proposal.kind === "cash_withdrawal";
   const chosen = account ?? proposal.selected ?? "";
   const createsCash = (transaction || cashWithdrawal) && !chosen && !!proposal.createsCash;
@@ -50,7 +51,8 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
   });
   const named = (verb: string) => recurring ? undefined : `${verb}: ${proposal.title}`;
   const open = proposal.status === "proposed" || proposal.status === "failed";
-  const done = transaction ? <>Added. {proposal.result?.href && <Link href={proposal.result.href} className="underline">Open transaction</Link>}
+  const done = agent ? <>Done. {proposal.result?.href && <Link href={proposal.result.href} className="underline">Open</Link>}</>
+    : transaction ? <>Added. {proposal.result?.href && <Link href={proposal.result.href} className="underline">Open transaction</Link>}
     {proposal.result?.createdAccount && <> A Cash account was created; <Link href="/money/accounts" className="underline">set its balance</Link> to count it in net worth.</>}</>
     : balance ? <>Saved. <Link href="/money/accounts" className="underline">See it on Accounts</Link></>
     : recurring ? <>Saved. <Link href="/money/recurring" className="underline">See it on Recurring</Link></>
@@ -59,7 +61,7 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
     : shared ? <>Split. {proposal.result?.href && <Link href={proposal.result.href} className="underline">Open transaction</Link>}</>
     : organize ? <>Labelled. <Link href="/money/organize" className="underline">See it in the AI organizer</Link></>
     : <>Added. <Link href="/money/wealth" className="underline">See it in Wealth</Link></>;
-  return <section aria-label={transaction ? "Transaction proposal" : balance ? "Balance proposal" : recurring ? "Recurring proposal" : own ? "Own account proposal" : shared ? "Shared split proposal" : organize ? "Organize proposal" : cashWithdrawal ? "Cash withdrawal proposal" : "Loan proposal"} className={decisionCard}>
+  return <section aria-label={agent ? "Agent proposal" : transaction ? "Transaction proposal" : balance ? "Balance proposal" : recurring ? "Recurring proposal" : own ? "Own account proposal" : shared ? "Shared split proposal" : organize ? "Organize proposal" : cashWithdrawal ? "Cash withdrawal proposal" : "Loan proposal"} className={decisionCard}>
     <div className={decisionBody}><div className="min-w-56 flex-1">
     <p className="font-medium">{proposal.title}</p>
     {proposal.detail && <p className="mt-0.5 text-pretty text-muted-foreground">{proposal.detail}</p>}
@@ -76,7 +78,7 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
           {!chosen && <option value="">{createsCash ? "New Cash account" : "Choose an account"}</option>}
           {proposal.accounts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></label>}
-      <button type="button" aria-label={named(own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add")} disabled={pending || needsChoice} onClick={() => decide("accept")} className={primaryButton}>{proposal.conflict_key?.startsWith("recurring_new:") ? "Yes, recurring" : recurring ? "Confirm" : own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label rows" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add"}</button>
+      <button type="button" aria-label={named(agent ? "Apply" : own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add")} disabled={pending || needsChoice} onClick={() => decide("accept")} className={primaryButton}>{agent ? "Apply" : proposal.conflict_key?.startsWith("recurring_new:") ? "Yes, recurring" : recurring ? "Confirm" : own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label rows" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add"}</button>
       <button type="button" aria-label={named(own ? "Not mine" : "Dismiss")} disabled={pending} onClick={() => decide("reject")} className={outlineButton}>{proposal.conflict_key?.startsWith("recurring_new:") ? "Not recurring" : proposal.conflict_key?.startsWith("recurring_price:") ? "Keep old amount" : own ? "Not mine" : "Dismiss"}</button>
     </div> : <p role="status" className="text-muted-foreground">{proposal.status === "accepted" ? done : "Dismissed"}</p>}
     </div>

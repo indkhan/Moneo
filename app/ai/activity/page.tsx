@@ -7,6 +7,7 @@ import { SkeletonTable } from "@/components/skeleton";
 import { usageLabel, type ReportedUsage } from "@/lib/ai/usage";
 import { answerCardIds, STANDALONE_KINDS } from "@/lib/ai/open-proposals";
 import { DismissAttention } from "./dismiss-button";
+import { UndoAgentChange } from "./undo-agent-change";
 import { listSharedExpensePeople, listLoanRepayments, listPersonLines, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import type { ReadonlyDb } from "@/lib/database";
 import { PaybackReview } from "../../money/shared-expenses/payback-review";
@@ -14,14 +15,15 @@ import { dedupePaybackReviews } from "../../money/shared-expenses/share-view";
 
 export const metadata = { title: "Activity log" };
 
-const FILTERS = { all: "All", attention: "Needs attention", imports: "Imports", analyses: "Reviews", chats: "Chats" } as const;
+const FILTERS = { all: "All", attention: "Needs attention", imports: "Imports", analyses: "Reviews", chats: "Chats", agents: "Agents" } as const;
 type Filter = keyof typeof FILTERS;
-type Kind = "imports" | "analyses" | "chats";
+type Kind = "imports" | "analyses" | "chats" | "agents";
 type DismissTarget = { kind: "import" | "analysis" | "chat"; id: string };
-type Item = { key: string; kind: Kind; at: string; badge: string; title: string; detail: string; href: string; attention: boolean; quiet?: boolean; state: string; action?: string; dismiss?: DismissTarget };
+type Item = { key: string; kind: Kind; at: string; badge: string; title: string; detail: string; href: string; attention: boolean; quiet?: boolean; state: string; action?: string; dismiss?: DismissTarget; undo?: string };
 
 const JOB_STATE: Record<string, string> = { queued: "In progress", running: "In progress", completed: "Completed", failed: "Failed", canceled: "Stopped" };
-const EMPTY: Record<Exclude<Filter, "all" | "attention">, string> = { imports: "No imports yet.", analyses: "No deep reviews yet.", chats: "No chat activity yet." };
+const AGENT_STATE: Record<string, string> = { running: "In progress", done: "Completed", failed: "Failed", suggested: "Suggested", undone: "Undone" };
+const EMPTY: Record<Exclude<Filter, "all" | "attention">, string> = { imports: "No imports yet.", analyses: "No deep reviews yet.", chats: "No chat activity yet.", agents: "No agent changes yet." };
 const truncate = (value: string | null | undefined, max = 160) => !value ? "" : value.length > max ? `${value.slice(0, max)}…` : value;
 const CHUNK = 100;
 
@@ -77,7 +79,7 @@ async function ActivityFeed({ filter, context }: { filter: Filter; context: Awai
     return query.or(heldRequests.length ? `${failedClause},id.in.(${heldRequests.join(",")})` : failedClause).limit(100);
   };
 
-  const [imports, jobs, conversations, requests, held, homeCards, paybacks] = await Promise.all([
+  const [imports, jobs, conversations, requests, held, homeCards, paybacks, agents] = await Promise.all([
     wants("imports") ? (query => attention ? query.or("and(status.eq.failed,attention_dismissed_at.is.null),review_rows.gt.0,classification_review_rows.gt.0").limit(100) : query.limit(20))(supabase.from("imports")
       .select("id, filename, status, total_rows, new_rows, matched_rows, review_rows, classification_review_rows, rejected_rows, error, attention_dismissed_at, created_at")
       .eq("workspace_id", workspace.id).neq("status", "undone").order("created_at", { ascending: false })) : none,
@@ -89,6 +91,7 @@ async function ActivityFeed({ filter, context }: { filter: Filter; context: Awai
     heldCards,
     attention ? supabase.from("agent_proposals").select("id", { count: "exact", head: true }).eq("workspace_id", workspace.id).is("run_id", null).is("chat_request_id", null).in("kind", STANDALONE_KINDS).in("status", ["proposed", "failed"]) : none,
     loadPaybackActivity(supabase, workspace.id, filter),
+    !attention && wants("agents") ? supabase.from("mcp_activity").select("id, tool, summary, status, href, undo, created_at, mcp_connections(name)").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(filter === "agents" ? 100 : 20) : none,
   ]);
 
   const jobIds = !attention && wants("analyses") ? (jobs.data ?? []).map(row => row.id as string) : [];
@@ -141,7 +144,7 @@ async function ActivityFeed({ filter, context }: { filter: Filter; context: Awai
   };
   const waiting = (id: string) => requestCards(id).length;
   const subject = (id: string) => { const first = requestCards(id).find(Boolean); return first ? truncate(first, 120) : null; };
-  const errors = [held, imports, jobs, saved, conversations, requests, recoveredChats, homeCards, ...openResults].map(result => result.error).filter(Boolean);
+  const errors = [held, imports, jobs, saved, conversations, requests, recoveredChats, homeCards, agents, ...openResults].map(result => result.error).filter(Boolean);
   const titles = new Map((saved.data ?? []).map(row => [row.job_id, row.title]));
   const homeWaitingCount = attention ? (homeCards.count ?? 0) : 0;
 
@@ -163,6 +166,10 @@ async function ActivityFeed({ filter, context }: { filter: Filter; context: Awai
         dismiss: unresolvedFailure ? { kind: "import" as const, id: row.id } : undefined,
       };
     }),
+    ...(agents.data ?? []).map(row => ({
+      key: `agent:${row.id}`, kind: "agents" as const, at: row.created_at, badge: "Agent", title: row.summary, detail: `${row.mcp_connections.name} · ${row.tool}`,
+      href: row.href ?? "/ai/activity?filter=agents", attention: false, state: AGENT_STATE[row.status] ?? row.status, undo: row.status === "done" && row.undo ? row.id : undefined,
+    })),
     ...(jobs.data ?? []).map(row => {
       const unresolvedFailure = row.status === "failed" && !row.attention_dismissed_at;
       return {
@@ -240,6 +247,7 @@ async function ActivityFeed({ filter, context }: { filter: Filter; context: Awai
               {item.action && <span className="mt-1 inline-block text-xs font-medium text-foreground underline underline-offset-2">{item.action}</span>}
             </span>
           </Link>
+          {item.undo && <UndoAgentChange id={item.undo} />}
           {item.dismiss && <DismissAttention kind={item.dismiss.kind} id={item.dismiss.id} />}
         </li>)}</ul>
     </section>)}
