@@ -1,21 +1,22 @@
 "use client";
 
-import { Bookmark, Download, Search, Upload, X } from "lucide-react";
+import { Bookmark, Download, Plus, Search, Upload, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { control, outlineButton, primaryButton } from "@/components/form-styles";
 import { PAGE_ICONS } from "@/components/nav-items";
 import { categoryStyle } from "@/lib/category-style";
-import { importLook, nameVersion } from "@/lib/customize/actions";
+import { importLook, makeReadyCard, nameVersion } from "@/lib/customize/actions";
 import { toHex } from "@/lib/customize/color";
-import { APPEARANCES, CHART_STYLES, CORNERS, DENSITIES, PAGE_ICON_NAMES, ownPageHref, TEXT_SIZES, type Font, type Look, type PageIcon } from "@/lib/customize/document";
+import { APPEARANCES, CHART_STYLES, CORNERS, DENSITIES, NUMBER_SIZES, PAGE_ICON_NAMES, ownPageHref, TEXT_SIZES, type Font, type Look, type PageIcon } from "@/lib/customize/document";
 import { pagePlaces, resolvePage } from "@/lib/customize/layout";
 import { buildPalette } from "@/lib/customize/look";
 import type { LookChange } from "@/lib/customize/patch";
 import { PRESET_IDS, PRESETS } from "@/lib/customize/presets";
+import { READY_CARD_IDS, READY_CARDS, type ReadyCardId } from "@/lib/customize/ready-cards";
 import { pageInfo, pageOfPath, sectionInfo } from "@/lib/customize/registry";
 import { cn } from "@/lib/utils";
-import { askToChange } from "./editor";
+import { makeIt } from "./make-it";
 import { useCustomize } from "./provider";
 import { Choice } from "./section-tools";
 import { useEditData } from "./edit-data";
@@ -55,7 +56,7 @@ export function LookPanel() {
   }, []);
   const set = (changes: LookChange, still?: boolean) => change([{ op: "look", set: changes }], { still });
   const { palette } = buildPalette(look, theme);
-  const pick = <Value extends string>(key: "corners" | "density" | "text" | "charts", choices: readonly Value[], standard: Value) => choices.map(choice => <Choice key={choice} on={(look[key] ?? standard) === choice} onClick={() => set({ [key]: choice === standard ? null : choice } as LookChange)}>{title(choice)}</Choice>);
+  const pick = <Value extends string>(key: "corners" | "density" | "text" | "numbers" | "charts", choices: readonly Value[], standard: Value) => choices.map(choice => <Choice key={choice} on={(look[key] ?? standard) === choice} onClick={() => set({ [key]: choice === standard ? null : choice } as LookChange)}>{title(choice)}</Choice>);
   const download = () => {
     const link = document.createElement("a"), url = URL.createObjectURL(new Blob([JSON.stringify({ moneoLook: 1, look }, null, 2)], { type: "application/json" }));
     Object.assign(link, { href: url, download: "moneo-look.json" });
@@ -79,7 +80,8 @@ export function LookPanel() {
       <Row label="Corners">{pick("corners", CORNERS, "soft")}</Row>
       <Row label="Spacing">{pick("density", DENSITIES, "normal")}</Row>
       <Row label="Charts">{pick("charts", CHART_STYLES, "normal")}</Row>
-      <Row label="Text"><div className="flex flex-wrap justify-end gap-1">{pick("text", TEXT_SIZES, "normal")}</div></Row>
+      <Row label="Text">{pick("text", TEXT_SIZES, "normal")}</Row>
+      <Row label="Numbers">{pick("numbers", NUMBER_SIZES, "normal")}</Row>
     </div>
     {data && data.categories.length > 0 && <details><summary className="cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">Categories</summary><div className="mt-1 grid">{data.categories.map(name => <Row key={name} label={name}><CategorySwatch name={name} look={look} onChange={(value, still) => set({ categories: { [name]: value } }, still)} /></Row>)}</div></details>}
     <div className="flex gap-1 border-t border-border pt-3">
@@ -108,13 +110,21 @@ function PresetTile({ id, theme, on, onClick }: { id: string; theme: "light" | "
 }
 
 export function AddPanel() {
-  const { document: customization, change, pointed, openPanel } = useCustomize(), router = useRouter(), page = pageOfPath(usePathname());
-  const { data } = useEditData();
-  const [search, setSearch] = useState(""), [wish, setWish] = useState(""), [name, setName] = useState(""), [icon, setIcon] = useState<PageIcon>("grid");
+  const { document: customization, change, pointed, openPanel, say } = useCustomize(), router = useRouter(), page = pageOfPath(usePathname());
+  const { data, reload } = useEditData();
+  const [making, setMaking] = useState<ReadyCardId | null>(null), [search, setSearch] = useState(""), [wish, setWish] = useState(""), [name, setName] = useState(""), [icon, setIcon] = useState<PageIcon>("grid");
   const placed = page ? resolvePage(page, customization) : [], hidden = placed.filter(section => section.hidden);
   const cards = (data?.cards ?? []).filter(card => !placed.some(section => section.id === card.section) && card.title.toLowerCase().includes(search.trim().toLowerCase()));
   const label = page ? pageInfo(page)?.label ?? customization.own.find(own => `own:${own.id}` === page)?.title ?? "this page" : null;
   const after = pointed && pointed.page === page ? pointed.section : placed.at(-1)?.id;
+  const ready = READY_CARD_IDS.filter(id => !data?.cards.some(card => card.title === READY_CARDS[id].title) && READY_CARDS[id].title.toLowerCase().includes(search.trim().toLowerCase()));
+  const add = (section: string, title: string, rows?: number) => { if (page) change([{ op: "place", page, section, place: pagePlaces(page).length > 1 && pointed?.page === page ? undefined : "wide", rows, ...after && { after } }], { say: `Added ${title}` }); };
+  const make = async (id: ReadyCardId) => {
+    setMaking(id);
+    const made = await makeReadyCard(id).catch(() => ({ error: "The card could not be made; try again" }));
+    setMaking(null);
+    if ("error" in made) say(made.error); else { add(made.section, READY_CARDS[id].title, READY_CARDS[id].rows); reload(); }
+  };
   const addPage = () => {
     const wanted = name.trim();
     if (!wanted) return;
@@ -126,9 +136,11 @@ export function AddPanel() {
   return <div className="grid gap-5">
     {page && <div className="grid gap-2"><h3 className="text-[13px] text-muted-foreground">On {label}</h3>
       {hidden.length > 0 && <div className="flex flex-wrap gap-1">{hidden.map(section => <button key={section.id} type="button" onClick={() => change([{ op: "show", page, section: section.id }])} className="h-7 rounded-md border border-input px-2.5 text-[12.5px] font-medium hover:bg-muted max-lg:h-9">{sectionInfo(page, section.id)?.label ?? "Card"}</button>)}</div>}
-      <form onSubmit={event => { event.preventDefault(); if (!wish.trim()) return; askToChange(`Add a card to ${label}: ${wish.trim()}`); setWish(""); openPanel(null); }} className="flex gap-2"><input value={wish} onChange={event => setWish(event.target.value)} aria-label="Describe a new card" placeholder="Describe a new card" maxLength={600} className={cn(control, "min-w-0 flex-1")} /><button disabled={!wish.trim()} className={cn(primaryButton, "disabled:opacity-40")}>Make it</button></form>
-      {(data?.cards.length ?? 0) > 6 && <label className="flex items-center gap-2 rounded-lg bg-muted px-2.5"><Search className="size-4 text-muted-foreground" aria-hidden="true" /><input value={search} onChange={event => setSearch(event.target.value)} aria-label="Search cards" placeholder="Search cards" className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>}
-      {cards.length > 0 && <ul className="-mx-2">{cards.slice(0, 40).map(card => <li key={card.section}><button type="button" onClick={() => change([{ op: "place", page, section: card.section, place: pagePlaces(page).length > 1 && pointed?.page === page ? undefined : "wide", ...after && { after } }], { say: `Added ${card.title}` })} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13.5px] hover:bg-muted max-lg:min-h-11"><span className="min-w-0 flex-1 truncate">{card.title}</span><span className="text-xs text-muted-foreground">Add</span></button></li>)}</ul>}
+      <form onSubmit={event => { event.preventDefault(); if (!wish.trim()) return; makeIt(`Add a card to ${label}: ${wish.trim()}`); setWish(""); }} className="flex gap-2"><input value={wish} onChange={event => setWish(event.target.value)} aria-label="Describe a new card" placeholder="Describe a new card" maxLength={600} className={cn(control, "min-w-0 flex-1")} /><button disabled={!wish.trim()} className={cn(primaryButton, "disabled:opacity-40")}>Make it</button></form>
+      {(data?.cards.length ?? 0) + ready.length > 12 && <label className="flex items-center gap-2 rounded-lg bg-muted px-2.5"><Search className="size-4 text-muted-foreground" aria-hidden="true" /><input value={search} onChange={event => setSearch(event.target.value)} aria-label="Search cards" placeholder="Search cards" className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>}
+      {data && (cards.length > 0 || ready.length > 0) && <ul className="-mx-2">
+        {cards.slice(0, 40).map(card => <li key={card.section}><button type="button" onClick={() => add(card.section, card.title)} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13.5px] hover:bg-muted disabled:opacity-60 max-lg:min-h-11"><span className="min-w-0 flex-1 truncate">{card.title}</span><Plus className="size-3.5 text-subtle" aria-hidden="true" /></button></li>)}
+        {ready.map(id => <li key={id}><button type="button" disabled={making !== null} onClick={() => void make(id)} className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-left text-[13.5px] hover:bg-muted disabled:opacity-60 max-lg:min-h-11"><span className="min-w-0 flex-1 truncate">{READY_CARDS[id].title}</span>{making === id ? <span role="status" className="text-xs text-muted-foreground">Adding…</span> : <Plus className="size-3.5 text-subtle" aria-hidden="true" />}</button></li>)}</ul>}
     </div>}
     <form onSubmit={event => { event.preventDefault(); addPage(); }} className="grid gap-2"><h3 className="text-[13px] text-muted-foreground">New page</h3>
       <div className="flex gap-2"><input value={name} onChange={event => setName(event.target.value)} aria-label="Page name" placeholder="Name" maxLength={40} className={cn(control, "min-w-0 flex-1")} /><button disabled={!name.trim()} className={cn(outlineButton, "disabled:opacity-40")}>Create</button></div>

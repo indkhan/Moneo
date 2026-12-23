@@ -15,7 +15,7 @@ import { IntentLink } from "@/components/intent-link";
 import { activeItem, activity, allItems, ask, inbox, navIcon, plan, sectionOf, sections, settings, today, type NavItem } from "@/components/nav-items";
 import { ownPageHref } from "@/lib/customize/document";
 import { resolveNav, type NavRow } from "@/lib/customize/layout";
-import { navEntry } from "@/lib/navigation";
+import { isTab, navEntry } from "@/lib/navigation";
 import { UpdatePill, useAppUpdate } from "@/components/update-pill";
 import { cn } from "@/lib/utils";
 import { isDraftCardPreview } from "@/lib/draft-preview";
@@ -99,7 +99,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
   const link = (row: NavRow): NavLink => ({ ...row, icon: navIcon(row.id, customization.own) });
   const visible = rows.filter(row => !row.hidden).map(link), hidden = rows.filter(row => row.hidden).map(link);
   const lit = visible.find(row => plainPath(row.href) === pathname && !sections.some(item => item.id === row.id))?.id ?? visible.find(row => row.id === current?.id)?.id ?? section?.id;
-  const rearranged = !!(customization.nav.order || customization.nav.hidden);
+  const rearranged = !!(customization.nav.order || customization.nav.hidden?.some(id => !isTab(id)));
   const tabs = (rearranged ? visible.filter(row => row.id !== "inbox").slice(0, 4) : [today, activity, ask, plan].map(item => rows.find(row => row.id === item.id)).filter(row => row !== undefined).map(link));
 
   useEffect(() => {

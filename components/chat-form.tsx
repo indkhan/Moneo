@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChartNoAxesColumn, PencilLine, ScanSearch, Telescope } from "lucide-react";
+import { ChartNoAxesColumn, LayoutDashboard, Paintbrush, PencilLine, ScanSearch, Telescope } from "lucide-react";
 import { selectConversation } from "@/lib/ai/selected-conversation";
 import { useChatRequest, type ChatAnswer, type ChatStreamEvent } from "@/lib/ai/use-chat-request";
 import { useChatQueue } from "@/lib/ai/use-chat-queue";
@@ -20,6 +20,8 @@ const suggestions = [
   { icon: Telescope, prompt: "Can I afford a €600 trip next month?" },
   { icon: PencilLine, prompt: "Put my last payment in Groceries" },
   { icon: ChartNoAxesColumn, prompt: "Chart my spending by category this year" },
+  { icon: Paintbrush, prompt: "Make Moneo warmer, with a serif font" },
+  { icon: LayoutDashboard, prompt: "Put upcoming bills at the top of Today" },
 ];
 
 export type ChatFormEvents = {

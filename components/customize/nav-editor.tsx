@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Eye, EyeOff, GripVertical, House, Pencil, Pin, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, GripVertical, House, Pencil, Pin, PinOff, Plus, Trash2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { navIcon } from "@/components/nav-items";
@@ -52,7 +52,7 @@ export function NavEditor() {
   const keys = (event: KeyboardEvent, id: string) => { const by = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0; if (by) { event.preventDefault(); step(id, by); } };
   const rename = (row: NavRow, name: string) => { setNaming(null); if (name.trim() !== row.label) change([{ op: "nav", rename: { [row.id]: name.trim() || null } }]); };
   const remove = (row: NavRow) => { change([{ op: "remove_page", page: row.id }], { say: `Removed ${row.label}` }); if (pathname === row.href) router.push("/"); };
-  const pins = PINNABLE.filter(item => !ids.includes(item.id) || rows.find(row => row.id === item.id)?.hidden);
+  const pins = PINNABLE.filter(item => !ids.includes(item.id));
 
   return <div className="grid gap-2">
     <ul ref={list} aria-label="Sidebar" className="grid gap-0.5">{shown.map(row => {
@@ -67,6 +67,7 @@ export function NavEditor() {
           <button type="button" aria-label={`Rename ${row.label}`} title="Rename" onClick={() => setNaming(row.id)} className={tool}><Pencil className="size-3.5" aria-hidden="true" /></button>
           {!row.hidden && !first && <button type="button" aria-label={`Start on ${row.label}`} title="Open Moneo here" onClick={() => change([{ op: "nav", start: row.id }], { say: `Moneo opens on ${row.label}` })} className={cn(tool, "max-lg:hidden")}><House className="size-3.5" aria-hidden="true" /></button>}
           {row.kind === "own" ? <button type="button" aria-label={`Remove ${row.label}`} title="Remove" onClick={() => remove(row)} className={tool}><Trash2 className="size-3.5" aria-hidden="true" /></button>
+            : row.kind === "pinned" && !row.hidden ? <button type="button" aria-label={`Unpin ${row.label}`} title="Unpin" onClick={() => change([{ op: "nav", unpin: [row.id] }])} className={tool}><PinOff className="size-3.5" aria-hidden="true" /></button>
             : <button type="button" aria-label={row.hidden ? `Show ${row.label}` : `Hide ${row.label}`} title={row.hidden ? "Show" : "Hide"} onClick={() => change([{ op: "nav", [row.hidden ? "show" : "hide"]: [row.id] }])} className={tool}>{row.hidden ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}</button>}
         </span>
         {first && start !== "today" && <House aria-label="Opens first" className="mr-2 size-3.5 shrink-0 text-subtle group-hover/row:hidden" />}
