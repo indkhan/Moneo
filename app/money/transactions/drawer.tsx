@@ -15,9 +15,11 @@ import { VerifiedLinkEditor, type LinkPosting } from "./verified-link-editor";
 import { PendingHoldPanel } from "./pending-hold-panel";
 import { similarRows } from "./similar";
 import { describeChanges, kindLabel, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
-import { listExpensePersonAccounts, listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { PaybackReview } from "../shared-expenses/payback-review";
-import { absMinor, dedupePaybackReviews, settleableMinor } from "../shared-expenses/share-view";
+import { loadPaybackRates } from "../shared-expenses/payback-rates";
+import { absMinor, dedupePaybackReviews, recentCompany } from "../shared-expenses/share-view";
+import { paybackValue } from "@/lib/finance/paybacks";
 import { PeopleShares } from "./people-shares";
 import { LinkChoices } from "./link-choices";
 import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
@@ -27,8 +29,8 @@ const LINK_COLUMNS = "id, version, description, posted_on, amount_minor::text, c
 
 function escapeLike(value: string) { return value.replace(/[%_]/g, "\\$&"); }
 
-export async function TransactionDrawer({ id, query, linkSearch, linkPanel, accountNames, categories, merchants, paybackRefreshFailed = false, paybackShareId }: {
-  id: string; query: string; linkSearch: string; linkPanel?: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; paybackRefreshFailed?: boolean; paybackShareId?: string;
+export async function TransactionDrawer({ id, query, linkSearch, linkPanel, accountNames, categories, merchants, paybackRefreshFailed = false, paybackShareId, split = false }: {
+  id: string; query: string; linkSearch: string; linkPanel?: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; paybackRefreshFailed?: boolean; paybackShareId?: string; split?: boolean;
 }) {
   const { supabase, workspace } = await requireWorkspace();
   const money = (amount: string | bigint, currency: string) => formatMoney(amount, currency, workspace.locale);
@@ -70,12 +72,12 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   ]);
   for (const result of [splitRows, fees, transferCandidates, refundCandidates, untrackedOwn]) if (result.error) throw result.error;
   const similar = splitSet.data ? [] : (await similarRows(supabase, ws, selected)).rows;
-  const [sharedPeople, personAccounts, sharesForTransaction, paybackReviews] = await Promise.all([
+  const [sharedPeople, allShares, paybackReviews] = await Promise.all([
     listSharedExpensePeople(supabase, ws),
-    listExpensePersonAccounts(supabase, ws),
-    listSharedExpenseShares(supabase, ws, { transactionId: id }),
+    listSharedExpenseShares(supabase, ws),
     listSharedPaybackReviews(supabase, ws, { paymentId: id }),
   ]);
+  const sharesForTransaction = allShares.filter(share => share.transactionId === id);
   const paybackReview = dedupePaybackReviews(paybackReviews)[0] ?? null;
   const canChoosePayback = !paybackReview && canLinkTransfer && !splitSet.data && !selected.transfer_id && !selected.refund_of_id
     && !inboundRefunds.data?.length && !inboundTransfer.data?.length && sharedPeople.length > 0 && amount !== 0n;
@@ -84,9 +86,8 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
     paybackReview ? Promise.all([listSharedPaybackAllocations(supabase, ws, { paymentId: id }), listLoanRepayments(supabase, ws, { paymentId: id })]).then(links => links.flat()) : Promise.resolve([]),
     sharesForTransaction.length ? listSharedPaybackAllocations(supabase, ws, { shareIds: sharesForTransaction.map(share => share.id) }) : Promise.resolve([]),
   ]);
-  const manualChoices = canChoosePayback ? paybackShares.filter(share => settleableMinor(share, { amountMinor: selected.amount_minor, postedOn: selected.posted_on }) > 0n) : [];
-  const targetShare = paybackShares.find(share => share.id === paybackShareId && share.currencyCode === selected.currency_code
-    && settleableMinor(share, { amountMinor: selected.amount_minor, postedOn: selected.posted_on }) > 0n);
+  const asPayment = { amountMinor: amount, currencyCode: selected.currency_code, postedOn: selected.posted_on }, paybackRates = await loadPaybackRates(supabase, ws, asPayment, paybackShares), paymentBook = rateBook(paybackRates, selected.currency_code);
+  const settleable = paybackShares.filter(share => paybackValue(share, asPayment, paymentBook) > 0n), manualChoices = canChoosePayback ? settleable : [], targetShare = settleable.find(share => share.id === paybackShareId);
 
   const inBase = selected.currency_code === workspace.display_currency ? null : rateBook(rates, workspace.display_currency).convert(amount, selected.currency_code, selected.posted_on);
   const categoryNames = Object.fromEntries(categories.map(row => [row.id, row.name]));
@@ -143,12 +144,12 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
 
       {paybackRefreshFailed && <p role="status" className="rounded-xl bg-muted px-4 py-3 text-sm">Saved. Payback suggestions couldn’t refresh.</p>}
 
-      {paybackReview && <section aria-label="Payback question" className="rounded-lg border border-border p-3">
-        <PaybackReview key={`${selected.id}:${selected.version}:${targetShare?.id ?? ""}`} review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} locale={workspace.locale} targetShare={targetShare} />
+      {paybackReview && <section aria-label="Payback question" className="rounded-xl border border-border p-4">
+        <PaybackReview key={`${selected.id}:${selected.version}:${targetShare?.id ?? ""}`} review={paybackReview} people={sharedPeople} shares={paybackShares} allocations={allocationsForPayment} rates={paybackRates} locale={workspace.locale} targetShare={targetShare} />
       </section>}
-      {canChoosePayback && manualChoices.length > 0 && <details open={targetShare ? true : undefined} className="space-y-2 rounded-lg border border-border p-3">
-        <summary className="cursor-pointer text-sm font-medium">Link a payback</summary>
-        <PaybackReview manual people={sharedPeople} shares={manualChoices} allocations={[]} locale={workspace.locale} targetShare={targetShare} review={{
+      {canChoosePayback && manualChoices.length > 0 && <details open={targetShare ? true : undefined} className="rounded-xl border border-border px-4 py-3">
+        <summary className="mb-1 cursor-pointer text-sm font-medium">{amount > 0n ? "Someone paid me back" : "I paid someone back"}</summary>
+        <PaybackReview manual people={sharedPeople} shares={manualChoices} allocations={[]} rates={paybackRates} locale={workspace.locale} targetShare={targetShare} review={{
           paymentId: id, paymentVersion: selected.version, personId: null,
           candidatePersonIds: [...new Set(manualChoices.map(share => share.personId))], suggestedShareIds: [],
           description: selected.description, postedOn: selected.posted_on, currencyCode: selected.currency_code,
@@ -156,7 +157,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
         }} />
       </details>}
 
-      {canSplit && !splitSet.data && <SplitEditor locale={workspace.locale} id={selected.id} version={selected.version} amountMinor={selected.amount_minor} currency={selected.currency_code} categories={categories} query={query} requestId={crypto.randomUUID()} people={sharedPeople} accounts={personAccounts} currentCategoryId={selected.category_id ?? null} />}
+      {canSplit && !splitSet.data && <SplitEditor locale={workspace.locale} id={selected.id} version={selected.version} amountMinor={selected.amount_minor} currency={selected.currency_code} categories={categories} query={query} requestId={crypto.randomUUID()} company={recentCompany(allShares, sharedPeople)} currentCategoryId={selected.category_id ?? null} open={split} />}
 
       {sharesForTransaction.length > 0 && <PeopleShares shares={sharesForTransaction} allocations={allocationsForShares} amountMinor={amount} currency={selected.currency_code} locale={workspace.locale} openTransaction={open}
         undo={splitSet.data && <SafeForm action={undoTransactionSplitsSafely}>{hidden("setId", splitSet.data.id)}{hidden("id", selected.id)}{hidden("version", selected.version)}{hidden("query", query)}<button className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">Undo split</button></SafeForm>} />}

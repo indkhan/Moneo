@@ -84,6 +84,12 @@ export const PAGES = {
     kept: { label: "Kept by you" },
     more: { label: "Transfers, archive and history" },
   } },
+  people: { label: "People", href: "/money/people", sections: {
+    totals: { label: "Owed" },
+    paybacks: { label: "Paid back?", keep: true },
+    people: { label: "People", keep: true, place: "left" },
+    shared: { label: "You paid", place: "right" },
+  } },
   currency: { label: "Currency", href: "/plan/currency", sections: {
     shown: { label: "Shown in" },
     rates: { label: "Rates" },

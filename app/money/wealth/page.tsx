@@ -19,7 +19,7 @@ import { firstRealValue, loadWealthEvents } from "@/lib/finance/net-worth";
 import { loadImportStates, loadRepaymentLinks, netWorthFindings } from "@/lib/finance/net-worth-checks";
 import { convertedNetWorth, currenciesWithoutRate, loadNetWorthEvidence, netWorthModel } from "@/lib/finance/net-worth-source";
 import { isLoanLine } from "@/lib/finance/shared-expense-types";
-import { listExpensePersonAccounts, listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
+import { listPersonLines, listSharedExpensePeople } from "@/lib/finance/shared-expenses";
 import { loadWealthItems } from "@/lib/finance/wealth";
 import { worthDates, worthHistory } from "@/lib/finance/worth-history";
 import { chartedIsins } from "@/lib/scalable/charts";
@@ -27,7 +27,7 @@ import { scalableItemId, type ScalablePortfolio } from "@/lib/scalable/portfolio
 import { scalablePortfolioHistory } from "@/lib/scalable/portfolio-history";
 import { valueHistoryView } from "@/lib/scalable/value-history";
 import { MissingRates } from "../../plan/currency/missing-rates";
-import { groupSharesByPerson } from "../shared-expenses/share-view";
+import { summarizePeople } from "../shared-expenses/share-view";
 import { undoWealthEventSafely } from "./actions";
 import { AddWealth } from "./add-wealth";
 import { WealthForm } from "./form";
@@ -56,7 +56,7 @@ async function Wealth({ context, params }: { context: Context; params: WealthPar
   const { supabase, workspace } = context, { id, locale, timezone, display_currency: currency } = workspace, db = supabase as SupabaseClient;
   const today = calendarDate(new Date(), timezone), format = displayFormat(locale, timezone), { money, dateTime } = format;
   const itemsPromise = loadWealthItems(supabase, id, true), eventsPromise = loadWealthEvents(db, id), balancesPromise = loadBalanceEvidence(db, id, new Date().toISOString());
-  const [items, accounts, assumptions, pending, events, scalable, evidence, imports, repayments, charted, people, personLines, openPaybacks, sharedAllocations, loanRepayments, personAccounts] = await Promise.all([
+  const [items, accounts, assumptions, pending, events, scalable, evidence, imports, repayments, charted, people, personLines] = await Promise.all([
     itemsPromise,
     supabase.from("accounts").select("id, name, type, currency_code, archived_at").eq("workspace_id", id).order("name"),
     supabase.from("financial_assumptions").select("id, name, amount_minor::text, currency_code, starts_on").eq("workspace_id", id).eq("confirmed", true).eq("enabled", true).eq("cadence", "monthly").is("removed_at", null).order("name"),
@@ -64,7 +64,7 @@ async function Wealth({ context, params }: { context: Context; params: WealthPar
     eventsPromise,
     supabase.from("scalable_connections").select("status, last_synced_at, portfolio, history_status").eq("workspace_id", id).in("status", ["active", "expired", "error"]).not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     loadNetWorthEvidence(db, workspace, { balances: balancesPromise, items: itemsPromise, events: eventsPromise }), loadImportStates(db, id), loadRepaymentLinks(db, id), chartedIsins(db, id),
-    listSharedExpensePeople(supabase, id), listPersonLines(supabase, id), listSharedPaybackReviews(supabase, id, { openOnly: true }), listSharedPaybackAllocations(supabase, id), listLoanRepayments(supabase, id), listExpensePersonAccounts(supabase, id),
+    listSharedExpensePeople(supabase, id), listPersonLines(supabase, id),
   ]);
   for (const result of [accounts, assumptions, pending]) if (result.error) throw result.error;
   const active = items.filter(item => !item.removed_at), names = new Map(active.map(item => [item.id, item.name]));
@@ -81,8 +81,7 @@ async function Wealth({ context, params }: { context: Context; params: WealthPar
   const portfolioHistory = portfolio ? scalablePortfolioHistory({ evidence, model: worth, portfolio, today, timeZone: timezone }) : { points: [], calculatedBefore: null };
   const findings = netWorthFindings({ accounts: worth.accounts, snapshots: evidence.balances.snapshots, ledger: evidence.balances.ledger, timeZone: timezone, locale, portfolio, imports, repayments,
     lastCalculated: worth.calculated.rows.at(-1) ?? null, firstReal: firstRealValue(worth.valuations, evidence.scalable.knownIds, worth.calculated.before, portfolio?.currency ?? "EUR"), movedOnBoundaryMinor: worth.movedOnBoundaryMinor });
-  const loanIds = new Set(personLines.filter(isLoanLine).map(loan => loan.id)), groups = groupSharesByPerson(personLines);
-  const waiting = new Set(openPaybacks.flatMap(review => review.personId ? [review.personId] : review.candidatePersonIds));
+  const loanIds = new Set(personLines.filter(isLoanLine).map(loan => loan.id)), owing = summarizePeople(personLines, book, today).filter(person => person.open.length > 0);
   const own = (kind: string) => active.filter(item => item.kind === kind && !scalableIds.has(item.id) && !loanIds.has(item.id));
   const days = worthHistory(worth.points(worthDates(earliest, today)), book, { loans: loanIds, things: new Set(items.filter(item => item.kind === "asset" && !evidence.scalable.knownIds.has(item.id) && !loanIds.has(item.id)).map(item => item.id)) });
   const holdings = own("holding"), assets = own("asset"), debts = own("debt"), cash = worth.accounts.filter(account => account.balance.amount_minor !== null).sort((a, b) => Number(BigInt(b.balance.amount_minor ?? 0) - BigInt(a.balance.amount_minor ?? 0)));
@@ -100,7 +99,7 @@ async function Wealth({ context, params }: { context: Context; params: WealthPar
       investments: (portfolio || holdings.length > 0) && <Investments portfolio={portfolio} positions={positions.map(item => ({ item, href: `/money/wealth?position=${isins.get(item.id) ?? item.id}` }))} others={holdings} choices={choices} book={book} history={portfolioHistory.points} calculatedBefore={portfolioHistory.calculatedBefore}
           historyFailed={scalable.data?.history_status === "failed"} syncedAt={scalable.data?.last_synced_at ?? null} active={scalable.data?.status === "active"} locale={locale} timeZone={timezone} />,
       cash: cash.length > 0 && <Section title="Cash" action={<Link href="/money/accounts" className={quietAction}>Accounts<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}><ul>{cash.map(account => <li key={account.id}><Link href={`/money/accounts?account=${account.id}`} className={listRow}><span className="min-w-0 flex-1 truncate font-medium">{account.name}</span><InBase minor={BigInt(account.balance.amount_minor ?? "0")} currency={account.currency_code} book={book} date={today} locale={locale} /></Link></li>)}</ul></Section>,
-      people: groups.length > 0 && <People groups={groups} payments={[...sharedAllocations, ...loanRepayments]} waiting={waiting} people={people} accounts={personAccounts} today={today} locale={locale} />,
+      people: owing.length > 0 && <People people={owing} book={book} today={today} locale={locale} />,
       things: list("Things you own", assets),
       debts: list("Debts", debts),
       edits: <History events={events} items={items} all={params.history === "all"} removed={params.removed === "1"} format={(minor, code) => formatMoney(minor, code, locale)} when={dateTime} />,

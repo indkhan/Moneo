@@ -7,15 +7,15 @@ import { amountControl, chip, control, ghostButton, primaryButton } from "@/comp
 import { splitTransactionSafely } from "./actions";
 import { formatMoney as formatCurrency, parseManualAmount } from "@/lib/finance/format";
 import type { splitInput } from "@/lib/finance/transaction-input";
-import type { ExpensePerson } from "@/lib/finance/shared-expense-types";
+import type { Company } from "../shared-expenses/people-picker";
 import { PeopleSplit } from "./people-split";
 
-export function SplitEditor({ id, version, amountMinor, currency, categories, query, requestId, locale, people = [], accounts = {}, currentCategoryId = null }: {
+export function SplitEditor({ id, version, amountMinor, currency, categories, query, requestId, locale, company, currentCategoryId = null, open = false }: {
   id: string; version: number; amountMinor: string; currency: string; categories: { id: string; name: string }[]; query: string; requestId: string; locale?: string;
-  people?: ExpensePerson[]; accounts?: Record<string, string>; currentCategoryId?: string | null;
+  company: Company; currentCategoryId?: string | null; open?: boolean;
 }) {
   const formatMoney = (amount: Parameters<typeof formatCurrency>[0], shareCurrency: string) => formatCurrency(amount, shareCurrency, locale);
-  const [mode, setMode] = useState<"people" | "categories" | null>(null);
+  const [mode, setMode] = useState<"people" | "categories" | null>(open && BigInt(amountMinor) < 0n ? "people" : null);
   const [rows, setRows] = useState([{ amount: "", categoryId: "", note: "" }, { amount: "", categoryId: "", note: "" }]);
   const [preview, setPreview] = useState<ReturnType<typeof splitInput> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,11 +41,11 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
 
   return <section aria-label="Split" className="space-y-4">
     <div className="flex flex-wrap gap-2">
-      {moneyOut && <button type="button" aria-expanded={mode === "people"} onClick={() => toggle("people")} className={chip(mode === "people")}><Users className="size-4" aria-hidden="true" />Split with people</button>}
+      {moneyOut && <button type="button" aria-expanded={mode === "people"} onClick={() => toggle("people")} className={chip(mode === "people")}><Users className="size-4" aria-hidden="true" />Split with friends</button>}
       <button type="button" aria-expanded={mode === "categories"} onClick={() => toggle("categories")} className={chip(mode === "categories")}><Layers className="size-4" aria-hidden="true" />Split by category</button>
     </div>
     {mode === "people" && <div className="rounded-xl border border-border p-4">
-      <PeopleSplit id={id} version={version} amountMinor={amountMinor} currency={currency} categories={categories} query={query} requestId={requestId} locale={locale} people={people} accounts={accounts} currentCategoryId={currentCategoryId} />
+      <PeopleSplit id={id} version={version} amountMinor={amountMinor} currency={currency} categories={categories} query={query} requestId={requestId} locale={locale} company={company} currentCategoryId={currentCategoryId} />
     </div>}
     <div hidden={mode !== "categories"} className="rounded-xl border border-border p-4">
       <SafeForm action={splitTransactionSafely} className="flex flex-col gap-3">

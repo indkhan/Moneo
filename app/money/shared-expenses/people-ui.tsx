@@ -16,9 +16,9 @@ export function personTone(key: string) {
   return TONES[hash % TONES.length] ?? TONES[0];
 }
 
-export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
+export function Avatar({ name, size = "md" }: { name: string; size?: "xs" | "sm" | "md" | "lg" }) {
   const initial = [...name.trim()][0]?.toUpperCase() ?? "?";
-  return <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${size === "sm" ? "size-6 text-[11px]" : "size-9 text-sm"} ${personTone(name.trim().toLowerCase()).avatar}`}>{initial}</span>;
+  return <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${size === "xs" ? "size-5 text-[10px]" : size === "sm" ? "size-6 text-[11px]" : size === "lg" ? "size-11 text-base" : "size-9 text-sm"} ${personTone(name.trim().toLowerCase()).avatar}`}>{initial}</span>;
 }
 
 export function MeAvatar({ size = "md" }: { size?: "sm" | "md" }) {

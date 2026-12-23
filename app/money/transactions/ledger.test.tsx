@@ -12,6 +12,7 @@ const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[],
 vi.mock("@/lib/finance/shared-expenses", () => ({
   listSharedExpensePeople: async () => shared.people,
   listExpensePersonAccounts: async () => ({}),
+  sharedWith: async () => ({}),
   listSharedExpenseShares: async () => shared.shares,
   listSharedPaybackReviews: async () => shared.reviews,
   listSharedPaybackAllocations: async () => shared.allocations,
@@ -85,7 +86,7 @@ it("drawer shows who owes what on a split purchase, with the payment linked back
     expect(text).toContain("Bank transfer from Ali €20.00");
     expect(text).toContain("€10.00 owed");
     expect(html).toContain(`transaction=${id(84)}`);
-    expect(html).toContain("/money/wealth#lent-to-people");
+    expect(html).toContain("/money/people");
   } finally {
     shared.people = []; shared.shares = []; shared.allocations = [];
   }

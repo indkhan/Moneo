@@ -10,6 +10,8 @@ import { CategoryTile } from "@/components/ui/category";
 import { CategoryPicker } from "@/components/ui/category-picker";
 import { Toast, type ToastMessage } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { nameList } from "../shared-expenses/name-list";
+import { Avatar } from "../shared-expenses/people-ui";
 import { setTransactionCategory } from "./actions";
 import { kindLabel, statusLabel } from "./labels";
 
@@ -27,8 +29,8 @@ type Named = { id: string; name: string };
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 const floating = () => document.querySelector(":popover-open, dialog:modal") !== null;
 
-export function LedgerTable({ rows, headings, dates, accountNames, categories, merchants, query, openId, closeHref, locale, requestId, columns }: {
-  rows: LedgerRow[]; headings: (LedgerHeading | null)[]; dates: Record<string, string> | null; accountNames: Record<string, string>; categories: Named[]; merchants: Named[];
+export function LedgerTable({ rows, headings, dates, accountNames, categories, merchants, company, query, openId, closeHref, locale, requestId, columns }: {
+  rows: LedgerRow[]; headings: (LedgerHeading | null)[]; dates: Record<string, string> | null; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; company: Record<string, string[]>;
   query: string; openId: string | null; closeHref: string; locale: string; requestId: string; columns: string[];
 }) {
   const router = useRouter();
@@ -112,6 +114,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
                 <span className="truncate text-[12.5px] text-muted-foreground @2xl:hidden">{[dates?.[row.posted_on], showsCategory && (category || (row.kind === "transfer" ? "Transfer" : "No category")), status].filter(Boolean).join(" · ")}</span>
                 {dates && <span className="hidden shrink-0 text-[13px] text-muted-foreground @2xl:inline">{dates[row.posted_on]}</span>}
                 {status && <span className="hidden shrink-0 text-[13px] text-muted-foreground @2xl:inline">{status}</span>}
+                {company[row.id] && <span role="img" aria-label={`Split with ${nameList(company[row.id] ?? [])}`} title={`Split with ${nameList(company[row.id] ?? [])}`} className="flex shrink-0 -space-x-1 self-center">{company[row.id]?.slice(0, 4).map(name => <span key={name} className="rounded-full bg-card ring-2 ring-card"><Avatar name={name} size="xs" /></span>)}</span>}
                 {row.review_reasons?.length ? <span className="shrink-0 text-[12.5px] font-medium text-warning">Check</span> : null}
                 {row.tags?.map(tag => <span key={tag} className="hidden shrink-0 rounded-md bg-muted px-1.5 py-px text-xs text-muted-foreground @4xl:inline">{tag}</span>)}
               </span></td>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DismissAttention } from "@/app/ai/activity/dismiss-button";
 import { PaybackReview } from "@/app/money/shared-expenses/payback-review";
+import { loadPaybackRates } from "@/app/money/shared-expenses/payback-rates";
 import { dedupePaybackReviews } from "@/app/money/shared-expenses/share-view";
 import { outlineButton } from "@/components/form-styles";
 import { PageSections } from "@/components/customize/page-sections";
@@ -40,7 +41,8 @@ async function loadPaybacks({ supabase, workspace }: Context) {
   if (!reviews.length) return null;
   const [people, shares, allocations] = await Promise.all([listSharedExpensePeople(supabase, workspace.id), listPersonLines(supabase, workspace.id),
     reviews.some(review => review.status === "needs_fix") ? Promise.all([listSharedPaybackAllocations(supabase, workspace.id), listLoanRepayments(supabase, workspace.id)]).then(links => links.flat()) : []]);
-  return { reviews, people, shares, allocations };
+  const rates = await Promise.all(reviews.map(review => loadPaybackRates(supabase, workspace.id, review, shares)));
+  return { reviews: reviews.map((review, index) => ({ review, rates: rates[index] ?? [] })), people, shares, allocations };
 }
 
 async function Inbox({ context }: { context: Context }) {
@@ -58,8 +60,8 @@ async function Inbox({ context }: { context: Context }) {
     {empty && allClear}
     {incomplete && <p role="alert" className="mb-11 text-sm text-danger">Some of this could not load. <Link href="/inbox" className="underline">Try again</Link></p>}
     <PageSections page="inbox" context={context} sections={{
-      paybacks: paybacks && paybacks !== "failed" && <Section title="Paid back?"><div className="divide-y divide-border">{paybacks.reviews.map(item => <div key={`${item.paymentId}:${item.paymentVersion}`} className="py-4">
-      <PaybackReview review={item} people={paybacks.people} shares={paybacks.shares} allocations={paybacks.allocations.filter(allocation => allocation.paymentId === item.paymentId)} locale={locale} /></div>)}</div></Section>,
+      paybacks: paybacks && paybacks !== "failed" && <Section title="Paid back?"><div className="divide-y divide-border">{paybacks.reviews.map(({ review: item, rates }) => <div key={`${item.paymentId}:${item.paymentVersion}`} className="py-5 first:pt-2">
+      <PaybackReview review={item} rates={rates} people={paybacks.people} shares={paybacks.shares} allocations={paybacks.allocations.filter(allocation => allocation.paymentId === item.paymentId)} locale={locale} /></div>)}</div></Section>,
       needs: attention !== "failed" && (attention.length > 0 || rules.length > 0) && <Section title="Needs you"><ul className="divide-y divide-border">
       {attention.map(item => <li key={item.key} className="flex min-h-14 items-center gap-2 py-2 text-sm"><p className="min-w-0 flex-1 truncate"><span className="font-medium">{item.title}</span>{item.detail && <span className="ml-2 text-muted-foreground">{item.detail}</span>}</p>
         <Link href={item.href} className={`${outlineButton} lg:min-h-8`}>{item.action}</Link>{item.dismissible && <DismissAttention kind={item.kind} id={item.id} />}</li>)}

@@ -17,10 +17,10 @@ import { Empty, quietAction, Section, listRow } from "@/components/ui/page";
 
 const more = (href: string, label: string) => <Link href={href} aria-label={label} className={quietAction}>All<ChevronRight className="size-3.5" aria-hidden="true" /></Link>;
 
-export function InboxStrip({ count, review, proposals }: { count: number; review: HomeReview | null; proposals: OpenProposal[] | null }) {
+export function InboxStrip({ count, paybacks, review, proposals }: { count: number; paybacks: number; review: HomeReview | null; proposals: OpenProposal[] | null }) {
   if (!count) return null;
   const recurring = proposals?.filter(proposal => proposal.kind === "recurring_edit").length ?? 0;
-  const parts = [review?.uncategorized && `${review.uncategorized} to categorise`, recurring && `${recurring} possible ${recurring === 1 ? "bill" : "bills"}`, review?.findings.length && `${review.findings.length} to check`].filter(Boolean);
+  const parts = [paybacks && (paybacks === 1 ? "1 payback" : `${paybacks} paybacks`), review?.uncategorized && `${review.uncategorized} to categorise`, recurring && `${recurring} possible ${recurring === 1 ? "bill" : "bills"}`, review?.findings.length && `${review.findings.length} to check`].filter(Boolean);
   return <Link href="/inbox" className="group flex min-h-12 items-center gap-3 rounded-xl bg-muted px-4 text-sm transition-colors hover:bg-accent">
     <span className="min-w-6 rounded-full bg-lime px-1.5 text-center text-xs font-semibold leading-6">{count}</span>
     <span className="font-medium">Waiting for you</span><span className="min-w-0 truncate text-muted-foreground max-sm:hidden">{parts.join(" · ")}</span>

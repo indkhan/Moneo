@@ -47,7 +47,7 @@ async function Paybacks({ context: { supabase, workspace } }: { context: Context
   const [people, shares, allocations, repayments] = await Promise.all([listSharedExpensePeople(supabase, workspace.id), listPersonLines(supabase, workspace.id), listSharedPaybackAllocations(supabase, workspace.id), listLoanRepayments(supabase, workspace.id)]);
   const links = [...allocations, ...repayments];
   return <div className="max-w-[860px] divide-y divide-border">{settled.map(review => <div key={`${review.paymentId}:${review.paymentVersion}`} className="py-4">
-    <PaybackReview review={review} people={people} shares={shares} allocations={links.filter(link => link.paymentId === review.paymentId)} locale={workspace.locale} /></div>)}</div>;
+    <PaybackReview review={review} rates={[]} people={people} shares={shares} allocations={links.filter(link => link.paymentId === review.paymentId)} locale={workspace.locale} /></div>)}</div>;
 }
 
 async function Feed({ filter, context: { supabase, workspace } }: { filter: Exclude<Filter, "paybacks">; context: Context }) {

@@ -32,7 +32,7 @@ import { loadSharedPeopleMovements } from "@/lib/finance/shared-expenses";
 import { loadSourceCoverageMetadata } from "@/lib/finance/source-coverage";
 import { loadWealthItems } from "@/lib/finance/wealth";
 import { loadFirstRun } from "@/lib/first-run";
-import { loadInboxCount } from "@/lib/inbox-count";
+import { loadInboxCount, loadOpenPaybacks } from "@/lib/inbox-count";
 import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
 import { currentBalanceEvidence } from "@/lib/shell-data";
 import { loadSyncProblems } from "@/lib/sync-problems";
@@ -89,8 +89,8 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   const names = awaitedLater(balances.then(evidence => new Map(evidence.accounts.map(account => [account.id, account.name]))));
 
   async function waiting() {
-    const [count, review, proposals] = await Promise.all([loadInboxCount(supabase, workspace.id), loadReview(supabase, workspace.id), loadWaitingCards(supabase, workspace.id)]);
-    return <InboxStrip count={count} review={review} proposals={proposals} />;
+    const [count, paybacks, review, proposals] = await Promise.all([loadInboxCount(supabase, workspace.id), loadOpenPaybacks(supabase, workspace.id), loadReview(supabase, workspace.id), loadWaitingCards(supabase, workspace.id)]);
+    return <InboxStrip count={count} paybacks={paybacks.length} review={review} proposals={proposals} />;
   }
   async function money() {
     const [drawn, known, { missingInputs }] = await Promise.all([ribbon, names, converted]);

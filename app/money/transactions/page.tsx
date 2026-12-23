@@ -16,6 +16,7 @@ import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
 import { rateBook } from "@/lib/finance/fx";
 import { loadRates } from "@/lib/finance/rates";
+import { sharedWith } from "@/lib/finance/shared-expenses";
 import { SavedViewsPanel } from "../views/panel";
 import { invalidStoredViewScope, parseStoredFilters, parseViewId, savedViewToParams } from "../views/validate";
 import { TransactionDrawer } from "./drawer";
@@ -106,7 +107,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const totalsText = (totals: Record<string, string>) => Object.entries(totals).map(([currency, minor]) => `${BigInt(minor) > 0n ? "+" : ""}${formatMoney(minor, currency, workspace.locale)}`).join(" · ");
   const by = filters.group;
   const base = workspace.display_currency, foreignDays = [...pageRows, ...(grouped?.data ?? [])].flatMap(row => row.currency_code === base ? [] : [row.posted_on]).sort();
-  const book = rateBook(foreignDays[0] ? await loadRates(supabase, workspace.id, base, { from: foreignDays[0], to: foreignDays.at(-1) ?? today }) : [], base);
+  const [rates, company] = await Promise.all([foreignDays[0] ? loadRates(supabase, workspace.id, base, { from: foreignDays[0], to: foreignDays.at(-1) ?? today }) : [], sharedWith(supabase, workspace.id, pageRows.map(row => row.id))]);
+  const book = rateBook(rates, base);
   const rows = by ? orderByGroup(pageRows, by) : pageRows;
   const byDay = !by && filters.sort.startsWith("date");
   const summaries = by && grouped?.data ? summarizeGroups(grouped.data, by, book) : new Map();
@@ -163,7 +165,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
 
   return <Page>
     {header}
-    {paybackShareId && <p className="mb-5 text-sm text-muted-foreground">Open the payment that settles it. <Link className="underline" href="/money/wealth#lent-to-people">Cancel</Link></p>}
+    {paybackShareId && <p className="mb-5 text-sm text-muted-foreground">Open the payment that settles it. <Link className="underline" href="/money/people">Cancel</Link></p>}
     {/^[0-9a-f-]{36}$/i.test(params.undone ?? "") ? <Suspense fallback={null}><RestoreManualEntry entryId={params.undone!} /></Suspense> : null}
     {viewId && !activeView ? <p role="alert" className="mb-5 text-sm">That saved view no longer exists.</p> : null}
     {/^\d+$/.test(params.applied ?? "") ? <p role="status" className="mb-5 rounded-xl bg-muted px-4 py-3 text-sm">Updated {params.applied} {params.applied === "1" ? "transaction" : "transactions"}. <a className="underline" href="#editing-history">Undo</a> · <Link className="underline" href="/ai">Back to chat</Link></p> : null}
@@ -187,7 +189,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     </ul>}
     <div className="mt-6 min-w-0">
       {partialGroups && <p className="mb-3 text-[13px] text-muted-foreground">Totals cover the latest {grouped?.data?.length.toLocaleString(workspace.locale)} of {count?.toLocaleString(workspace.locale)}.</p>}
-      {error ? <p role="alert">Could not load transactions: {error.message}</p> : rows.length ? <LedgerTable rows={rows} headings={headings} dates={byDay ? null : Object.fromEntries(rows.map(row => [row.posted_on, shortDate(row.posted_on)]))} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []}
+      {error ? <p role="alert">Could not load transactions: {error.message}</p> : rows.length ? <LedgerTable rows={rows} headings={headings} dates={byDay ? null : Object.fromEntries(rows.map(row => [row.posted_on, shortDate(row.posted_on)]))} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []} company={company}
         query={current.toString()} openId={filters.transactionId ?? null} closeHref={closeHref} locale={workspace.locale} requestId={crypto.randomUUID()} columns={ledgerOptions.list("columns")} />
         : <Empty action={<Link className="underline" href={chips.length ? "/money/transactions" : "/import"}>{chips.length ? "Clear filters" : "Import a statement"}</Link>}>{chips.length ? "Nothing matches." : "No transactions yet."}</Empty>}
       <div className="mt-6"><LedgerPagination page={page} pageCount={pageCount} href={to => withParams(viewBase, { page: to > 1 ? String(to) : null })} /></div>
@@ -195,7 +197,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     edits: <div id="editing-history" className="scroll-mt-24 empty:hidden"><Suspense fallback={null}><EditingHistory query={current.toString()} names={{ categories: categoryNames, merchants: merchantNames }} /></Suspense></div>,
     }} />
     {filters.transactionId ? <Suspense key={filters.transactionId} fallback={<aside aria-label="Loading transaction" data-inspector className={inspectorPanel} />}>
-      <TransactionDrawer id={filters.transactionId} query={current.toString()} linkSearch={params.linkSearch?.trim().slice(0, 200) ?? ""} linkPanel={params.linkPanel} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []} paybackRefreshFailed={params.paybackRefresh === "failed"} paybackShareId={paybackShareId} />
+      <TransactionDrawer id={filters.transactionId} query={current.toString()} linkSearch={params.linkSearch?.trim().slice(0, 200) ?? ""} linkPanel={params.linkPanel} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []} paybackRefreshFailed={params.paybackRefresh === "failed"} paybackShareId={paybackShareId} split={params.split === "1"} />
     </Suspense> : null}
   </Page>;
 }

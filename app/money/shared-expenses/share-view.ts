@@ -1,4 +1,6 @@
-import { isLoanLine, type ExpensePerson, type PersonLine, type SharedPaybackReview } from "@/lib/finance/shared-expense-types";
+import type { RateBook } from "@/lib/finance/fx";
+import { paybackParts, paybackValue, settledBy, type Payback, type PaybackPart } from "@/lib/finance/paybacks";
+import { isLoanLine, type ExpensePerson, type PersonLine, type SharedExpenseShare, type SharedPaybackReview } from "@/lib/finance/shared-expense-types";
 import { formatInputAmount, parseManualAmount } from "@/lib/finance/format";
 
 export const absMinor = (value: string | bigint): bigint => {
@@ -8,7 +10,8 @@ export const absMinor = (value: string | bigint): bigint => {
 
 export type ShareState = { kind: "open" | "partial" | "paid" | "youOwe"; originalMinor: bigint; openMinor: bigint; paidBackMinor: bigint };
 
-export const lineHref = (line: PersonLine) => isLoanLine(line) ? `/money/wealth#item-${line.id}` : `/money/transactions?transaction=${line.transactionId}`;
+export const personHref = (personId: string) => `/money/people?person=${personId}`;
+export const lineHref = (line: PersonLine) => isLoanLine(line) ? personHref(line.personId) : `/money/transactions?transaction=${line.transactionId}`;
 
 export function shareState(share: Pick<PersonLine, "originalMinor" | "openMinor">): ShareState {
   const originalMinor = absMinor(share.originalMinor);
@@ -26,16 +29,16 @@ export function evenShareAmounts(totalAbsMinor: bigint, peopleCount: number): { 
   return { perPersonMinor, meMinor: totalAbsMinor - perPersonMinor * BigInt(peopleCount) };
 }
 
-export type PeopleParticipant = { name: string; personId: string | null; amount?: string; iban?: string };
-export type PeopleSplitChild = { amount: string; categoryId: string | null; note: string; personId?: string; personName?: string; iban?: string };
+export type PeopleParticipant = { name: string; personId: string | null; amount?: string };
+export type PeopleSplitChild = { amount: string; categoryId: string | null; note: string; personId?: string; personName?: string };
 export type PeopleSplitShare = { name: string; personId: string | null; amountMinor: bigint };
 
 export function buildPeopleSplit(input: {
   totalAbsMinor: bigint;
   currency: string;
+  withMe: boolean;
   meCategoryId: string | null;
   extraCategories?: { amount: string; categoryId: string | null }[];
-  mode: "even" | "exact";
   participants: PeopleParticipant[];
   people: ExpensePerson[];
 }): { children: PeopleSplitChild[]; meMinor: bigint; shares: PeopleSplitShare[] } {
@@ -44,74 +47,87 @@ export function buildPeopleSplit(input: {
   const resolved = input.participants.map(participant => {
     const saved = participant.personId ? input.people.find(person => person.id === participant.personId) : undefined;
     const name = (saved?.name ?? participant.name).trim();
-    if (!participant.personId && !name) throw new Error("Name each person, or pick a saved contact");
-    if (participant.personId && !saved && !name) throw new Error("Pick a saved contact, or enter a new name");
+    if (!name) throw new Error("Name each person");
     const key = participant.personId ?? name.toLowerCase();
     if (seen.has(key)) throw new Error("Name each person once");
     seen.add(key);
-    return { name: saved?.name ?? name, personId: participant.personId, amount: participant.amount ?? "", iban: participant.iban?.trim() ?? "" };
+    const typed = participant.amount?.trim().replace(/^-/, "") ?? "";
+    if (!typed) return { name, personId: participant.personId, fixedMinor: null };
+    let fixedMinor: bigint;
+    try { fixedMinor = parseManualAmount(typed, input.currency); } catch { throw new Error(`Check the amount for ${name}`); }
+    if (fixedMinor <= 0n) throw new Error(`Enter an amount above zero for ${name}`);
+    return { name, personId: participant.personId, fixedMinor };
   });
-  let meMinor: bigint;
-  let shares: PeopleSplitShare[];
-  if (input.mode === "even") {
-    const even = evenShareAmounts(input.totalAbsMinor, resolved.length);
-    if (even.perPersonMinor === 0n) throw new Error("This amount is too small to split evenly between that many people — use exact amounts");
-    meMinor = even.meMinor;
-    shares = resolved.map(person => ({ name: person.name, personId: person.personId, amountMinor: even.perPersonMinor }));
-  } else {
-    let total = 0n;
-    shares = resolved.map(person => {
-      let amountMinor: bigint;
-      try { amountMinor = parseManualAmount(person.amount.trim().replace(/^-/, ""), input.currency); }
-      catch { throw new Error(`Enter an amount for ${person.name}`); }
-      if (amountMinor <= 0n) throw new Error(`Enter an amount above zero for ${person.name}`);
-      total += amountMinor;
-      return { name: person.name, personId: person.personId, amountMinor };
-    });
-    meMinor = input.totalAbsMinor - total;
-    if (meMinor < 0n) throw new Error("Those shares add up to more than the total — reduce one of them");
-  }
-  if (meMinor === 0n) throw new Error("Your share would be zero — reduce a share so some of the purchase stays yours");
+  const restMinor = input.totalAbsMinor - resolved.reduce((sum, person) => sum + (person.fixedMinor ?? 0n), 0n);
+  if (restMinor < 0n) throw new Error("That is more than the payment");
+  const open = resolved.filter(person => person.fixedMinor === null).length, sharing = BigInt(open + (input.withMe ? 1 : 0));
+  if (sharing === 0n && restMinor > 0n) throw new Error(`${formatInputAmount(restMinor, input.currency)} ${input.currency} left to share`);
+  const eachMinor = sharing > 0n ? restMinor / sharing : 0n;
+  if (open > 0 && eachMinor === 0n) throw new Error("Too little left to share");
+  let spareMinor = restMinor - eachMinor * sharing;
+  const meMinor = input.withMe ? eachMinor + spareMinor : 0n;
+  if (input.withMe) spareMinor = 0n;
+  const shares = resolved.map(({ name, personId, fixedMinor }) => {
+    if (fixedMinor !== null) return { name, personId, amountMinor: fixedMinor };
+    const amountMinor = eachMinor + spareMinor;
+    spareMinor = 0n;
+    return { name, personId, amountMinor };
+  });
   const signed = (minor: bigint) => formatInputAmount(-minor, input.currency);
   const extraCategories = (input.extraCategories ?? []).map(({ amount, categoryId }) => {
     const minor = parseManualAmount(amount, input.currency);
-    if (minor <= 0n) throw new Error("Enter a positive amount for each additional category");
+    if (minor <= 0n) throw new Error("Enter an amount for each category");
     return { minor, categoryId };
   });
   const primaryMinor = meMinor - extraCategories.reduce((total, row) => total + row.minor, 0n);
-  if (primaryMinor <= 0n) throw new Error("Leave part of your share for the first category");
-  if (extraCategories.length + shares.length >= 20) throw new Error("Use up to 20 allocations for this split");
+  if (primaryMinor < 0n || (extraCategories.length > 0 && primaryMinor === 0n)) throw new Error("Leave part of your share for the first category");
+  if (extraCategories.length + shares.length >= 20) throw new Error("Use up to 20 parts");
   const children: PeopleSplitChild[] = [
-    { amount: signed(primaryMinor), categoryId: input.meCategoryId, note: "" },
+    ...(primaryMinor > 0n ? [{ amount: signed(primaryMinor), categoryId: input.meCategoryId, note: "" }] : []),
     ...extraCategories.map(({ minor, categoryId }) => ({ amount: signed(minor), categoryId, note: "" })),
-    ...shares.map((share, index) => ({
-      amount: signed(share.amountMinor), categoryId: null, note: "",
-      ...(share.personId ? { personId: share.personId } : { personName: share.name }),
-      ...(resolved[index]?.iban ? { iban: resolved[index]?.iban } : {}),
-    })),
+    ...shares.map(share => ({ amount: signed(share.amountMinor), categoryId: null, note: "", ...(share.personId ? { personId: share.personId } : { personName: share.name }) })),
   ];
   return { children, meMinor, shares };
 }
 
-export function settleableMinor(line: PersonLine, payment: Pick<SharedPaybackReview, "amountMinor" | "postedOn">): bigint {
-  if (isLoanLine(line) && line.valuedOn > payment.postedOn) return 0n;
-  return BigInt(line.openMinor) * (BigInt(payment.amountMinor) < 0n ? -1n : 1n);
+export function recentCompany(shares: SharedExpenseShare[], people: ExpensePerson[]): { people: ExpensePerson[]; groups: ExpensePerson[][] } {
+  const byId = new Map(people.map(person => [person.id, person])), byPurchase = new Map<string, SharedExpenseShare[]>();
+  for (const share of shares) byPurchase.set(share.transactionId, [...byPurchase.get(share.transactionId) ?? [], share]);
+  const purchases = [...byPurchase.values()].sort((a, b) => (b[0]?.postedOn ?? "").localeCompare(a[0]?.postedOn ?? ""));
+  const groups = new Map<string, ExpensePerson[]>(), recent = new Set<ExpensePerson>();
+  for (const purchase of purchases) {
+    const company = purchase.flatMap(share => byId.get(share.personId) ?? []).sort((a, b) => a.name.localeCompare(b.name));
+    for (const person of company) recent.add(person);
+    if (company.length > 1) groups.set(company.map(person => person.id).join(), company);
+  }
+  return { people: [...recent, ...people.filter(person => !recent.has(person))], groups: [...groups.values()].slice(0, 3) };
 }
 
-export function defaultAllocations(review: SharedPaybackReview, shares: PersonLine[]): { share: PersonLine; amountMinor: bigint }[] {
-  let left = absMinor(review.remainingMinor);
+export const paymentOf = (review: Pick<SharedPaybackReview, "amountMinor" | "currencyCode" | "postedOn">): Payback =>
+  ({ amountMinor: BigInt(review.amountMinor), currencyCode: review.currencyCode, postedOn: review.postedOn });
+
+export function defaultAllocations(review: SharedPaybackReview, shares: PersonLine[], book: RateBook): PaybackPart[] {
   const byId = new Map(shares.map(share => [share.id, share]));
-  const result: { share: PersonLine; amountMinor: bigint }[] = [];
-  for (const shareId of review.suggestedShareIds) {
-    const share = byId.get(shareId);
-    if (!share || left <= 0n) continue;
-    const openMinor = settleableMinor(share, review);
-    if (openMinor <= 0n || share.currencyCode !== review.currencyCode) continue;
-    const amountMinor = openMinor < left ? openMinor : left;
-    left -= amountMinor;
-    result.push({ share, amountMinor });
+  return paybackParts(review.suggestedShareIds.flatMap(id => byId.get(id) ?? []), paymentOf(review), absMinor(review.remainingMinor), book);
+}
+
+export function chosenAllocations(review: SharedPaybackReview, chosen: PersonLine[], typed: Record<string, string>, book: RateBook): { parts: PaybackPart[]; problem: string | null } {
+  const payment = paymentOf(review), byHand = new Map<string, bigint>();
+  for (const line of chosen) {
+    const text = typed[line.id]?.trim();
+    if (!text) continue;
+    let minor: bigint;
+    try { minor = parseManualAmount(text, review.currencyCode); } catch { return { parts: [], problem: `Check the amount for ${line.description}` }; }
+    if (minor <= 0n || (line.currencyCode === review.currencyCode && minor > paybackValue(line, payment, book))) return { parts: [], problem: `Check the amount for ${line.description}` };
+    byHand.set(line.id, minor);
   }
-  return result;
+  const left = absMinor(review.remainingMinor) - [...byHand.values()].reduce((sum, minor) => sum + minor, 0n);
+  if (left < 0n) return { parts: [], problem: "That is more than the payment" };
+  const automatic = new Map(paybackParts(chosen.filter(line => !byHand.has(line.id)), payment, left, book).map(part => [part.share.id, part]));
+  return { problem: null, parts: chosen.flatMap(share => {
+    const minor = byHand.get(share.id);
+    return minor === undefined ? automatic.get(share.id) ?? [] : [{ share, amountMinor: minor, shareMinor: settledBy(share, payment, minor, book) }];
+  }) };
 }
 
 export function dedupePaybackReviews(reviews: SharedPaybackReview[]): SharedPaybackReview[] {
@@ -125,16 +141,19 @@ export function dedupePaybackReviews(reviews: SharedPaybackReview[]): SharedPayb
   return result;
 }
 
-export type PersonShareGroup = { personId: string; personName: string; currencyCode: string; shares: PersonLine[]; openMinor: bigint };
+export type PersonSummary = { personId: string; personName: string; lines: PersonLine[]; open: { currencyCode: string; minor: bigint }[]; totalMinor: bigint; missingRates: string[] };
 
-export function groupSharesByPerson(shares: PersonLine[]): PersonShareGroup[] {
-  const groups = new Map<string, PersonShareGroup>();
-  for (const share of shares) {
-    const key = `${share.personId}|${share.currencyCode}`;
-    const group = groups.get(key) ?? { personId: share.personId, personName: share.personName, currencyCode: share.currencyCode, shares: [] as PersonLine[], openMinor: 0n };
-    group.shares.push(share);
-    group.openMinor += BigInt(share.openMinor);
-    groups.set(key, group);
-  }
-  return [...groups.values()];
+export function summarizePeople(lines: PersonLine[], book: RateBook, today: string): PersonSummary[] {
+  const byPerson = new Map<string, PersonLine[]>();
+  for (const line of lines) byPerson.set(line.personId, [...byPerson.get(line.personId) ?? [], line]);
+  return [...byPerson].map(([personId, own]) => {
+    const open = new Map<string, bigint>(), missing = new Set<string>();
+    for (const line of own) open.set(line.currencyCode, (open.get(line.currencyCode) ?? 0n) + BigInt(line.openMinor));
+    return { personId, personName: own[0]?.personName ?? "", lines: own, open: [...open].filter(([, minor]) => minor !== 0n).map(([currencyCode, minor]) => ({ currencyCode, minor })),
+      totalMinor: book.total(open, today, missing), missingRates: [...missing] };
+  }).sort((a, b) => Number(absMinor(b.totalMinor) - absMinor(a.totalMinor)) || a.personName.localeCompare(b.personName));
+}
+
+export function owedTotals(people: PersonSummary[]): { toYouMinor: bigint; byYouMinor: bigint } {
+  return people.reduce((sum, { totalMinor }) => totalMinor > 0n ? { ...sum, toYouMinor: sum.toYouMinor + totalMinor } : { ...sum, byYouMinor: sum.byYouMinor - totalMinor }, { toYouMinor: 0n, byYouMinor: 0n });
 }

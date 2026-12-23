@@ -6,8 +6,10 @@ import { requireWorkspace } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { bulkInput, directedAmount, splitInput, versionedRows } from "@/lib/finance/transaction-input";
-import { createSharedExpensePerson, listSharedExpensePeople, setExpensePersonAccount } from "@/lib/finance/shared-expenses";
-import { checkedIban } from "@/lib/iban";
+import type { ExpensePerson } from "@/lib/finance/shared-expense-types";
+import { createSharedExpensePerson, listSharedExpensePeople, listSharedExpenseShares } from "@/lib/finance/shared-expenses";
+import { stableId } from "@/lib/import/row";
+import { buildPeopleSplit, recentCompany } from "../shared-expenses/share-view";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
 import { logError } from "@/lib/log";
 import { similarRows } from "./similar";
@@ -267,8 +269,30 @@ export async function clearLink(form: FormData) {
 
 const splitRow = z.object({
   amount: z.string().trim().max(30), categoryId: z.uuid().nullable(), note: z.string().trim().max(500),
-  personId: z.uuid().nullable().optional(), personName: z.string().trim().min(1).max(100).optional(), iban: z.string().trim().max(42).optional(),
+  personId: z.uuid().nullable().optional(), personName: z.string().trim().min(1).max(100).optional(),
 }).strict();
+
+type Company = { personId?: string | null; personName?: string };
+
+function savedCompany(rows: Company[], people: ExpensePerson[]) {
+  const seen = new Set<string>();
+  return rows.map(row => {
+    const saved = row.personId ? people.find(person => person.id === row.personId) : people.find(person => person.name.toLowerCase() === row.personName?.toLowerCase());
+    if (row.personId && !saved) throw new Error("That person isn't in your contacts. Pick a saved contact or enter a new name");
+    const name = saved?.name ?? row.personName ?? "";
+    if (seen.has(name.toLowerCase())) throw new Error("Name each person once");
+    seen.add(name.toLowerCase());
+    return { id: saved?.id, name };
+  });
+}
+
+async function lookForPaybacks(workspaceId: string, personIds: string[]): Promise<boolean> {
+  try { await refreshSharedPaybacksAfterOwnerChange(workspaceId, { personIds }); return true; }
+  catch (error) {
+    logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a split", error, { workspaceId });
+    return false;
+  }
+}
 
 export async function splitTransaction(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
@@ -279,45 +303,19 @@ export async function splitTransaction(form: FormData) {
   const { data: parent, error: lookupError } = await supabase.from("transactions").select("amount_minor::text, currency_code")
     .eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (lookupError || !parent) throw new Error("Transaction not found");
-  const rawRows = z.array(splitRow).min(2).max(20).parse(JSON.parse(z.string().max(30000).parse(form.get("children"))));
-  const parentMinor = BigInt(parent.amount_minor);
-  const children = splitInput(rawRows.map(({ amount, categoryId, note }) => ({ amount, categoryId, note })), parent.currency_code, parentMinor);
-  const people = rawRows.some(row => row.personId || row.personName) ? await listSharedExpensePeople(supabase, workspace.id) : [];
-  const seen = new Set<string>();
-  const contacts = rawRows.map(row => {
-    if (!row.personId && !row.personName) return null;
-    if (parentMinor >= 0n) throw new Error("People splits are for money out, like a shared purchase");
-    if (row.categoryId) throw new Error("A person's share has no category. Your share carries the category");
-    const saved = row.personId ? people.find(person => person.id === row.personId)
-      : people.find(person => person.name.toLowerCase() === row.personName?.toLowerCase());
-    if (row.personId && !saved) throw new Error("That person isn't in your contacts. Pick a saved contact or enter a new name");
-    const name = saved?.name ?? row.personName ?? "";
-    const key = name.toLowerCase();
-    if (seen.has(key)) throw new Error("Name each person once");
-    seen.add(key);
-    if (row.iban && !checkedIban(row.iban)) throw new Error(`Check the IBAN for ${name}`);
-    return { id: saved?.id, name, iban: row.iban };
-  });
-  const allocations: ((typeof children)[number] & { person_id?: string })[] = [];
-  for (const [index, child] of children.entries()) {
-    const contact = contacts[index];
-    if (!contact) { allocations.push(child); continue; }
-    const personId = contact.id ?? (await createSharedExpensePerson(supabase, contact.name)).id;
-    if (contact.iban) await setExpensePersonAccount(supabase, personId, contact.iban);
-    allocations.push({ ...child, person_id: personId });
-  }
-  const personIds = allocations.flatMap(child => child.person_id ? [child.person_id] : []);
+  const rawRows = z.array(splitRow).min(1).max(20).parse(JSON.parse(z.string().max(30000).parse(form.get("children"))));
+  const parentMinor = BigInt(parent.amount_minor), withPeople = rawRows.filter(row => row.personId || row.personName);
+  if (rawRows.length < 2 && !withPeople.length) throw new Error("Add a second part");
+  if (withPeople.length && parentMinor >= 0n) throw new Error("People splits are for money out, like a shared purchase");
+  if (withPeople.some(row => row.categoryId)) throw new Error("A person's share has no category. Your share carries the category");
+  const contacts = withPeople.length ? savedCompany(withPeople, await listSharedExpensePeople(supabase, workspace.id)) : [];
+  splitInput(rawRows.map(({ amount, categoryId, note }) => ({ amount, categoryId, note })), parent.currency_code, parentMinor);
+  const personIds = await Promise.all(contacts.map(async contact => contact.id ?? (await createSharedExpensePerson(supabase, contact.name)).id));
+  const allocations = splitInput(rawRows.map(row => ({ amount: row.amount, categoryId: row.categoryId, note: row.note, personId: personIds[withPeople.indexOf(row)] ?? null })), parent.currency_code, parentMinor);
   const { error } = await supabase.rpc("split_transaction", { p_transaction_id: id, p_expected_version: expectedVersion,
     p_children: allocations, p_request_id: requestId });
   if (error) throw new Error(error.message);
-  let refreshFailed = false;
-  if (personIds.length) {
-    try { await refreshSharedPaybacksAfterOwnerChange(workspace.id, { personIds }); }
-    catch (error) {
-      refreshFailed = true;
-      logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a split", error, { workspaceId: workspace.id });
-    }
-  }
+  const refreshFailed = personIds.length > 0 && !await lookForPaybacks(workspace.id, personIds);
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${id}${refreshFailed ? "&paybackRefresh=failed" : ""}`);
 }
@@ -330,10 +328,48 @@ export async function undoTransactionSplits(form: FormData) {
   redirect(`${returnPath(form)}&transaction=${z.uuid().parse(form.get("id"))}`);
 }
 
+export async function getCompany() {
+  const { supabase, workspace } = await requireWorkspace();
+  const [shares, people] = await Promise.all([listSharedExpenseShares(supabase, workspace.id), listSharedExpensePeople(supabase, workspace.id)]);
+  return recentCompany(shares, people);
+}
+
+const together = z.object({
+  rows: z.array(z.object({ id: z.uuid(), version: z.number().int().min(0).max(2147483647) }).strict()).min(1).max(100),
+  people: z.array(z.object({ personId: z.uuid().nullable(), personName: z.string().trim().min(1).max(100) }).strict()).min(1).max(19),
+  withMe: z.boolean(), requestId: z.uuid(),
+}).strict();
+
+export async function splitPayments(form: FormData) {
+  const { supabase, workspace } = await requireWorkspace();
+  const input = together.parse({ rows: JSON.parse(z.string().max(20000).parse(form.get("rows"))), people: JSON.parse(z.string().max(20000).parse(form.get("people"))), withMe: form.get("withMe") === "true", requestId: form.get("requestId") });
+  const { data, error } = await supabase.from("transactions").select("id, description, amount_minor::text, currency_code, category_id").eq("workspace_id", workspace.id).in("id", input.rows.map(row => row.id));
+  if (error) throw new Error(error.message);
+  const payments = new Map(data.map(row => [row.id, row]));
+  const contacts = savedCompany(input.people.map(person => person.personId ? { personId: person.personId } : person), await listSharedExpensePeople(supabase, workspace.id));
+  const participants = await Promise.all(contacts.map(async contact => ({ name: contact.name, personId: contact.id ?? (await createSharedExpensePerson(supabase, contact.name)).id })));
+  const people = participants.map(person => ({ id: person.personId, name: person.name })), refused: string[] = [];
+  for (const row of input.rows) {
+    const payment = payments.get(row.id);
+    if (!payment) throw new Error("Transaction not found");
+    try {
+      const amountMinor = BigInt(payment.amount_minor);
+      if (amountMinor >= 0n) throw new Error("only money out can be split");
+      const { children } = buildPeopleSplit({ totalAbsMinor: -amountMinor, currency: payment.currency_code, withMe: input.withMe, meCategoryId: payment.category_id, participants, people });
+      const split = await supabase.rpc("split_transaction", { p_transaction_id: row.id, p_expected_version: row.version, p_children: splitInput(children, payment.currency_code, amountMinor), p_request_id: stableId(`${input.requestId}:${row.id}`) });
+      if (split.error) throw new Error(split.error.message);
+    } catch (cause) { refused.push(`${payment.description}: ${cause instanceof Error ? cause.message : "not split"}`); }
+  }
+  if (refused.length < input.rows.length) await lookForPaybacks(workspace.id, participants.map(person => person.personId));
+  revalidatePath("/", "layout");
+  if (refused.length) throw new Error(`${input.rows.length - refused.length} of ${input.rows.length} split. ${refused.slice(0, 3).join(". ")}`);
+}
+
 export async function quickEditTransactionSafely(_state: SafeState, form: FormData) { return safely(form, quickEditTransaction); }
 export async function undoCorrectionSafely(_state: SafeState, form: FormData) { return safely(form, undoCorrection); }
 export async function verifiedLinkSafely(_state: SafeState, form: FormData) { return safely(form, verifiedLink); }
 export async function undoVerifiedLinkSafely(_state: SafeState, form: FormData) { return safely(form, undoVerifiedLink); }
+export async function splitPaymentsSafely(_state: SafeState, form: FormData) { return safely(form, splitPayments); }
 export async function undoManualTransactionSafely(_state: SafeState, form: FormData) { return safely(form, undoManualTransaction); }
 export async function restoreManualTransactionSafely(_state: SafeState, form: FormData) { return safely(form, restoreManualTransaction); }
 export async function applyCategoryToSimilarSafely(_state: SafeState, form: FormData) { return safely(form, applyCategoryToSimilar); }

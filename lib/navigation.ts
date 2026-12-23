@@ -20,6 +20,7 @@ export const NAVIGATION = [
   { id: "wealth", label: "Wealth", href: "/money/wealth", tabs: [
     { id: "net-worth", label: "Wealth", href: "/money/wealth", go: "w", keywords: "net worth investments assets debts loans" },
     { id: "accounts", label: "Accounts", href: "/money/accounts", go: "a", keywords: "banks balances connections sync scalable" },
+    { id: "people", label: "People", href: "/money/people", go: "f", keywords: "friends split shared loans owe lent borrowed paid back" },
     { id: "currency", label: "Currency", href: "/plan/currency", keywords: "exchange rates fx display" },
   ] },
   { id: "ask", label: "Ask", href: "/ai", tabs: [

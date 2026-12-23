@@ -77,13 +77,13 @@ export const people: McpArea = {
       return { people: rows.map(person => ({ ...person, iban: ibans[person.id] ?? null })), nextCursor };
     } }),
   people_create: writeTool({ description: "Add a person", input: z.object({ name: z.string().trim().min(1).max(100) }).strict(), scopes: ["planning"],
-    plan: async ({ name }, context) => ({ title: `Add ${name}`, href: "/money/shared-expenses", run: async () => ({ data: { person_id: (await createSharedExpensePerson(context.supabase, name)).id } }) }) }),
+    plan: async ({ name }, context) => ({ title: `Add ${name}`, href: "/money/people", run: async () => ({ data: { person_id: (await createSharedExpensePerson(context.supabase, name)).id } }) }) }),
   people_set_iban: writeTool({ description: "Save the IBAN a person pays from, so their paybacks are recognised. Null forgets it", input: z.object({ person: byName, iban: z.string().trim().max(60).nullable() }).strict(), scopes: ["planning"],
     plan: async (input, context) => {
       const person = await personOf(context, input.person), iban = input.iban === null ? null : normalizeIban(input.iban);
       if (input.iban !== null && !iban) throw new Error("This IBAN is not valid");
       const before = (await listExpensePersonAccounts(context.supabase, context.workspace.id))[person.id] ?? null;
-      return { title: iban ? `Save ${person.name}'s IBAN` : `Forget ${person.name}'s IBAN`, detail: iban ? `Ends in ${iban.slice(-4)}` : "", href: "/money/shared-expenses",
+      return { title: iban ? `Save ${person.name}'s IBAN` : `Forget ${person.name}'s IBAN`, detail: iban ? `Ends in ${iban.slice(-4)}` : "", href: "/money/people",
         run: async () => {
           await setExpensePersonAccount(context.supabase, person.id, iban);
           await refreshPaybacksAfterPersonChange(context.workspace.id, person.id);
