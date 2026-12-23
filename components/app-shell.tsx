@@ -28,7 +28,7 @@ const NavEditor = dynamic(() => import("@/components/customize/nav-editor").then
 type NavLink = { id: string; label: string; href: string; icon: LucideIcon };
 const plainPath = (href: string) => href.split("?")[0];
 const subscribeScroll = (onChange: () => void) => { window.addEventListener("scroll", onChange, { passive: true }); return () => window.removeEventListener("scroll", onChange); };
-const pastTitle = () => window.scrollY > 48 ? document.querySelector("main h1")?.textContent?.trim() || " " : "";
+const pastTitle = () => window.scrollY > 48 ? document.querySelector<HTMLElement>("main h1")?.innerText.trim() || " " : "";
 
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement
   && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || !!target.closest("dialog[open]"));
@@ -145,7 +145,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
     onSearch: (text: string) => router.push(`/money/transactions?q=${encodeURIComponent(text)}`) };
 
   const chat = pathname === "/ai";
-  const fullHeight = chat || /^\/ai\/artifacts\/[^/]+$/.test(pathname);
+  const fullHeight = chat || /^\/ai\/library\/[^/]+$/.test(pathname);
   const barButton = "relative flex size-11 items-center justify-center rounded-full active:bg-muted";
   const tab = "flex h-14 flex-col items-center justify-center gap-1 text-[10.5px] font-medium";
   return <div className={cn("min-h-screen", fullHeight && "h-dvh overflow-hidden")}>

@@ -58,7 +58,7 @@ export default async function Today({ searchParams }: { searchParams?: Promise<{
   const today = calendarDate(new Date(), workspace.timezone);
   return <Page>
     <header className="mb-7 flex items-center justify-between gap-4">
-      <h1 className="page-title">{weekday(today)}<span className="ml-2.5 font-normal text-muted-foreground/80"><span className="sm:hidden">{dayMonth(today)}</span><span className="max-sm:hidden">{longDate(today)}</span></span></h1>
+      <h1 className="page-title">{weekday(today)}{" "}<span className="ml-1.5 font-normal text-muted-foreground/80"><span className="sm:hidden">{dayMonth(today)}</span><span className="max-sm:hidden">{longDate(today)}</span></span></h1>
       <IntentLink href="/ai?conversation=new&call=1" aria-label="Call Moneo" title="Call Moneo" className="grid size-9 place-items-center rounded-full border border-input text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><Phone className="size-4" aria-hidden="true" /></IntentLink>
     </header>
     <Suspense fallback={<TodaySkeleton />}><TodayBody context={context} today={today} resetLayout={resetLayout} /></Suspense>
@@ -158,5 +158,5 @@ async function Pinned({ context, resetLayout }: { context: Context; resetLayout:
     cells={Object.fromEntries(keys.map(key => [key, widgetCells(key, saved.cells, defaults[key])]))} labels={Object.fromEntries([...cards].map(([key, card]) => [key, card.title]))}
     smallest={Object.fromEntries(keys.map(key => [key, CARD_SMALLEST]))}
     widgets={Object.fromEntries(items.flatMap(key => { const card = cards.get(key); return card ? [[key, <Suspense key={key} fallback={<CardSkeleton title={card.title} />}>
-      <HomeCard card={card} context={context} shared={shared} ask={`/ai/artifacts/${card.artifact_id}?tab=cards&card=${cardIdFromKey(key)}`} /></Suspense>]] : []; }))} />;
+      <HomeCard card={card} context={context} shared={shared} ask={`/ai/library/${card.artifact_id}?tab=cards&card=${cardIdFromKey(key)}`} /></Suspense>]] : []; }))} />;
 }

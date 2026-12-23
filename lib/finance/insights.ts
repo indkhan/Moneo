@@ -65,14 +65,14 @@ export function buildInsights(input: InsightInput, preferences: InsightPreferenc
     const uncertain = input.transactions.some(row => row.status === "posted" && row.review_reasons?.length && row.currency_code === group.currency
       && row.posted_on >= investigation.comparisonPeriod.from && row.posted_on <= input.today && (row.category_id === null || row.category_id === group.id || row.refund_category_id === group.id));
     if (group.currency !== preferences.currency_code || previous <= 0n || change < BigInt(preferences.minimum_change_minor) || change * 5n < previous || uncertain) continue;
-    add("spending_changes", group.id ?? "uncategorized", [from, input.today, group.currency, group.spendingMinor, group.previousSpendingMinor], `${group.name} spending increased`,
-      `${money(group.spendingMinor, group.currency)} in ${from}–${input.today}, compared with ${money(group.previousSpendingMinor, group.currency)} in ${investigation.comparisonPeriod.from}–${investigation.comparisonPeriod.to}. Equal-length booked periods; incomplete imports can affect this comparison.`, group.sourceLinks[0] ?? "/money/transactions");
+    add("spending_changes", group.id ?? "uncategorized", [from, input.today, group.currency, group.spendingMinor, group.previousSpendingMinor], `${group.name} is up`,
+      `${money(group.spendingMinor, group.currency)} in ${from}–${input.today}, ${money(group.previousSpendingMinor, group.currency)} in ${investigation.comparisonPeriod.from}–${investigation.comparisonPeriod.to}.`, group.sourceLinks[0] ?? "/money/transactions");
   }
   for (const budget of input.budgets) {
     const spent = BigInt(budget.spentMinor), allowance = BigInt(budget.allowanceMinor);
     if (budget.partial || budget.sourceCoverage && sourceCoverageNeedsReview(budget.sourceCoverage) || (allowance > 0n ? spent * 5n < allowance * 4n : allowance - spent >= 0n)) continue;
-    add("budget_pressure", budget.id, [input.today.slice(0, 7), budget.currency, budget.spentMinor, budget.allowanceMinor], `${budget.name} budget pressure`,
-      `${money(spent, budget.currency)} spent against ${money(allowance, budget.currency)} allowance in ${input.today.slice(0, 7)}, including supported rollover.`, "/plan/spending");
+    add("budget_pressure", budget.id, [input.today.slice(0, 7), budget.currency, budget.spentMinor, budget.allowanceMinor], `${budget.name} is ${spent > allowance ? "over budget" : "close to its budget"}`,
+      `${money(spent, budget.currency)} of ${money(allowance, budget.currency)} in ${input.today.slice(0, 7)}.`, "/plan/spending");
   }
   const reviewed = (input.canonicalTransactions ?? input.transactions).filter(row => row.status === "posted" && row.kind === "ordinary" && !row.person_id && !row.review_reasons?.length && BigInt(row.amount_minor) < 0n && row.posted_on <= input.today);
   for (const row of reviewed.filter(row => row.posted_on >= daysBefore(input.today, 6))) {
@@ -83,22 +83,22 @@ export function buildInsights(input: InsightInput, preferences: InsightPreferenc
     const median = peers.length % 2 ? highMiddle : (lowMiddle + highMiddle + 1n) / 2n;
     const amount = -BigInt(row.amount_minor);
     if (median <= 0n || amount < median * 3n || amount - median < BigInt(preferences.minimum_change_minor)) continue;
-    add("unusual_activity", row.id, [row.posted_on, row.amount_minor, row.currency_code, median.toString(), peers.length], "Large compared with recent account spending",
-      `${money(amount, row.currency_code)} on ${row.posted_on}, compared with a median of ${money(median, row.currency_code)} across ${peers.length} earlier reviewed expenses in this account, rounded half up to the nearest minor unit. This comparison does not establish fraud or a cause.`, `/money/transactions?transaction=${row.parent_transaction_id ?? row.id}`);
+    add("unusual_activity", row.id, [row.posted_on, row.amount_minor, row.currency_code, median.toString(), peers.length], "Unusually large payment",
+      `${money(amount, row.currency_code)} on ${row.posted_on}, usually around ${money(median, row.currency_code)}. The middle of ${peers.length} earlier payments from this account.`, `/money/transactions?transaction=${row.parent_transaction_id ?? row.id}`);
   }
-  for (const series of input.recurring.filter(series => series.evidence_invalidated)) add("recurring_changes", series.id, series.evidence ?? "invalidated", `${series.label} source evidence changed`, "Review the recurring payment evidence before relying on its inferred obligation. Intentional user assumptions are preserved.", "/money/recurring");
+  for (const series of input.recurring.filter(series => series.evidence_invalidated)) add("recurring_changes", series.id, series.evidence ?? "invalidated", `${series.label} changed`, "Check that it still repeats.", "/money/recurring");
   const lookahead = daysAfter(input.today, preferences.upcoming_days);
-  for (const obligation of input.obligations.filter(row => row.date >= input.today && row.date <= lookahead && BigInt(row.amountMinor) < 0n)) add("upcoming_obligations", obligation.id, [obligation.date, obligation.amountMinor, obligation.currency], `${obligation.name} is upcoming`, `${money(obligation.amountMinor, obligation.currency)} confirmed in the forecast for ${obligation.date}. Future amounts remain assumptions until posted.`, "/plan");
-  if (input.available && BigInt(input.available.amountMinor) < 0n) add("cash_shortfall", "forecast", [input.available.amountMinor, input.available.limitingDate, input.currency], "Forecast cash shortfall", `${money(input.available.amountMinor, input.currency)} at the conservative limiting date ${input.available.limitingDate}. Review confirmed obligations, holds and protected funds.`, "/plan");
+  for (const obligation of input.obligations.filter(row => row.date >= input.today && row.date <= lookahead && BigInt(row.amountMinor) < 0n)) add("upcoming_obligations", obligation.id, [obligation.date, obligation.amountMinor, obligation.currency], `${obligation.name} is upcoming`, `${money(obligation.amountMinor, obligation.currency)} on ${obligation.date}.`, "/plan");
+  if (input.available && BigInt(input.available.amountMinor) < 0n) add("cash_shortfall", "forecast", [input.available.amountMinor, input.available.limitingDate, input.currency], "Cash runs short", `${money(input.available.amountMinor, input.currency)} around ${input.available.limitingDate}.`, "/plan");
   for (const short of input.accountShortfalls ?? []) {
     const amount = money(short.shortfallMinor, input.currency);
     add("cash_shortfall", short.accountId, [short.shortfallMinor, short.date, input.currency, short.donor?.accountId ?? null], `${short.name} runs short`,
-      `${short.name} drops ${amount} below its protected amount around ${short.date} in the conservative forecast.${short.donor ? ` Moving ${amount} from ${short.donor.name}, which has ${money(short.donor.spareMinor, input.currency)} to spare, would cover it.` : ""}`,
+      `${short.name} drops ${amount} below what you keep aside around ${short.date}.${short.donor ? ` Moving ${amount} from ${short.donor.name}, which has ${money(short.donor.spareMinor, input.currency)} to spare, would cover it.` : ""}`,
       `/plan?account=${encodeURIComponent(short.accountId)}`, "important", short.donor ? { fromAccountId: short.donor.accountId, toAccountId: short.accountId, amountMinor: short.shortfallMinor, date: short.date } : undefined);
   }
-  for (const goal of input.goals) if (goal.savedMinor !== null && goal.savedAsOf !== null && goal.savedAsOf <= input.today && BigInt(goal.targetMinor) > 0n && BigInt(goal.savedMinor) * 10n >= BigInt(goal.targetMinor) * 9n) add("goal_progress", goal.id, [goal.savedMinor, goal.targetMinor, goal.savedAsOf], `${goal.name} recorded savings milestone`, `Recorded savings cover at least 90% of the target as of ${goal.savedAsOf}. Virtual reservations are separate and do not prove actual savings.`, "/plan/goals", "context");
-  for (const item of input.wealth.filter(item => item.asOf === input.today)) add("asset_debt", item.id, [item.amountMinor, item.currency, item.asOf], `${item.name} dated ${item.kind} context`, `${money(item.amountMinor, item.currency)} recorded on ${item.asOf}. Manual valuation evidence does not prove a trend or increase spendable cash.`, "/money/wealth", "context");
-  for (const missing of [...new Set(input.missingInputs)].sort()) add("data_quality", missing, missing, "Financial evidence needs attention", missing, "/plan");
+  for (const goal of input.goals) if (goal.savedMinor !== null && goal.savedAsOf !== null && goal.savedAsOf <= input.today && BigInt(goal.targetMinor) > 0n && BigInt(goal.savedMinor) * 10n >= BigInt(goal.targetMinor) * 9n) add("goal_progress", goal.id, [goal.savedMinor, goal.targetMinor, goal.savedAsOf], `${goal.name} is almost there`, `At least 90% saved on ${goal.savedAsOf}.`, "/plan/goals", "context");
+  for (const item of input.wealth.filter(item => item.asOf === input.today)) add("asset_debt", item.id, [item.amountMinor, item.currency, item.asOf], `${item.name} was updated`, `${money(item.amountMinor, item.currency)} on ${item.asOf}.`, "/money/wealth", "context");
+  for (const missing of [...new Set(input.missingInputs)].sort()) add("data_quality", missing, missing, "Something is missing", missing, "/plan");
   const severity = (type: Insight["type"]) => SEVERITY.indexOf(type);
   return results.sort((a, b) => (a.priority === "important" ? 0 : 1) - (b.priority === "important" ? 0 : 1) || severity(a.type) - severity(b.type) || a.key.localeCompare(b.key)).slice(0, preferences.max_items);
 }
