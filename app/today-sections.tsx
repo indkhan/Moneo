@@ -21,7 +21,7 @@ export function InboxStrip({ count, review, proposals }: { count: number; review
   const recurring = proposals?.filter(proposal => proposal.kind === "recurring_edit").length ?? 0;
   const parts = [review?.uncategorized && `${review.uncategorized} to categorise`, recurring && `${recurring} possible ${recurring === 1 ? "bill" : "bills"}`, review?.findings.length && `${review.findings.length} to check`].filter(Boolean);
   return <Link href="/inbox" className="group flex min-h-12 items-center gap-3 rounded-xl bg-muted px-4 text-sm transition-colors hover:bg-accent">
-    <span className="min-w-6 rounded-full bg-lime px-1.5 text-center text-xs font-semibold leading-6 text-[#14161a]">{count}</span>
+    <span className="min-w-6 rounded-full bg-lime px-1.5 text-center text-xs font-semibold leading-6">{count}</span>
     <span className="font-medium">Waiting for you</span><span className="min-w-0 truncate text-muted-foreground max-sm:hidden">{parts.join(" · ")}</span>
     <ArrowRight className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
   </Link>;
@@ -46,9 +46,9 @@ export async function MonthSpending({ data: pending, currency, locale }: { data:
   </Section>;
 }
 
-export function NextBills({ ribbon, locale, priceChanges }: { ribbon: Ribbon; locale: string; priceChanges: Awaited<ReturnType<typeof loadPriceChanges>> }) {
+export function NextBills({ ribbon, locale, priceChanges, count }: { ribbon: Ribbon; locale: string; count: number; priceChanges: Awaited<ReturnType<typeof loadPriceChanges>> }) {
   const { shortMonth, money } = displayFormat(locale);
-  const bills = ribbon.events.slice(0, 6);
+  const bills = ribbon.events.slice(0, count);
   return <Section title="Coming up" action={more("/money/recurring", "All bills")}>
     {bills.length ? <ul>{bills.map((bill, index) => {
       const change = priceChanges.get(`${bill.accountId}:${bill.name}`);
@@ -63,9 +63,9 @@ export function NextBills({ ribbon, locale, priceChanges }: { ribbon: Ribbon; lo
 
 type LatestRow = { id: string; posted_on: string; description: string | null; amount_minor: string; currency_code: string; status: string; kind: string; categories: { name: string } | null; merchants: { name: string } | null };
 
-export async function Latest({ db, workspaceId, locale, today }: { db: Db; workspaceId: string; locale: string; today: string }) {
+export async function Latest({ db, workspaceId, locale, today, count }: { db: Db; workspaceId: string; locale: string; today: string; count: number }) {
   const { data, error } = await db.from("transactions").select("id, posted_on, description, amount_minor::text, currency_code, status, kind, categories(name), merchants(name)")
-    .eq("workspace_id", workspaceId).order("posted_on", { ascending: false }).order("id").limit(6);
+    .eq("workspace_id", workspaceId).order("posted_on", { ascending: false }).order("id").limit(count);
   if (error) throw error;
   const rows = data as unknown as LatestRow[], { dayMonth } = displayFormat(locale);
   if (!rows.length) return null;

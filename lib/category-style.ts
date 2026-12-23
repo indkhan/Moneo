@@ -42,3 +42,5 @@ export function categoryStyle(name: string | null | undefined): { icon: Category
   for (const character of lower) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
   return { icon: "other", hue: FALLBACK_HUES[hash % FALLBACK_HUES.length] ?? 210 };
 }
+
+export const categorySlug = (name: string) => name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").replace(/[^a-z0-9-]/g, letter => `u${letter.codePointAt(0)?.toString(16)}`) || "none";

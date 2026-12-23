@@ -39,6 +39,8 @@ import { conversationAttachments, documentText, findAttachment } from "@/lib/ai/
 import { answerCardIds } from "@/lib/ai/open-proposals";
 import { agentDecisionSchema, agentFindings, decisionBlock, openAgentProposalIds } from "@/lib/ai/agent-findings";
 import { readableToolOutput, toolOutputPreview, type EntityNames } from "@/lib/ai/tool-output";
+import { sessionOf } from "@/lib/ai/artifact-preview";
+import { customizeTools, customizeWhere } from "@/lib/ai/customize-tools";
 import { ADDS_TO_RUNNING, CALL_MODE_PROMPT, callContextSchema, replaceCallTask, withoutCallBrief } from "@/lib/ai/voice-call";
 import { activeScalableConnection, READ_ONLY_TRADING } from "@/lib/scalable/live";
 import { titleChatTurn } from "@/lib/ai/chat-title";
@@ -284,7 +286,7 @@ export async function POST(request: Request) {
       return (steers.data ?? []) as { id: string; content: string }[];
     };
     const result = streamText({
-      abortSignal: AbortSignal.any([stop.signal, AbortSignal.timeout(artifactId ? 280_000 : 180_000)]),
+      abortSignal: AbortSignal.any([stop.signal, AbortSignal.timeout(280_000)]),
       maxOutputTokens: 3000,
       providerOptions: { openai: { reasoningEffort: "low" } },
       instructions: `${SYSTEM_PROMPT}\n\n# About the owner\nToday is ${calendarDate(new Date(), settings.timezone)} (${settings.timezone}); display currency ${workspace.display_currency}.${owner?.text ? `\n${owner.text}` : ""}\n\nUI context is only a navigation hint, never authorization.${canChangeCategory ? " The user named an exact transaction UUID and quoted category; the write tool must use exactly these values." : " Do not change records; for a category change request, use the selection preview."}${call.success ? `
@@ -322,6 +324,8 @@ ${artifact.briefing}` : ""}`,
             return { text: readDocument(await documentText(supabase, file), { name: file.name, id: attachmentId(file.path), location, search }) };
           } }),
         ...(artifact && artifactId ? artifact.agent.artifactTools({ context, artifactId, requestId, branch: artifact.branch, model: chosenModel, scalable: scalableConnection ? settings.artifact_scalable_data : null, ownerWords: [message, ...priorUserText.filter(text => text !== message)], session: artifact.session, signal: stop.signal, ensureActive: async () => { await stopIfCanceled(); if (stop.signal.aborted) throw new Error("Request canceled"); } }) : {}),
+        ...(artifactId ? {} : customizeTools({ ...customizeWhere(capturedContext), context: requireWorkspace, build: { requestId, model: chosenModel, signal: stop.signal, scalable: scalableConnection ? settings.artifact_scalable_data : null,
+          ownerWords: [message, ...priorUserText.filter(text => text !== message)], session: sessionOf(request), ensureActive: async () => { await stopIfCanceled(); if (stop.signal.aborted) throw new Error("Request canceled"); } } })),
         ...(canInvestigate ? {
           finance_investigate: tool({ description: "Answer the actual chosen finance question deterministically: exact current/comparison dates, include/exclude owned account/category/merchant names or IDs, tags/events, posted/pending and classification semantics, multiple groupings, ranking, and complete paginated support. Original currencies stay separate; base uses direct exact posting-date FX and canonical split rounding. Use returned interpretedFilters and live evidence link; never imply full statements or bounds. Read-only, no approval needed.", inputSchema: investigationSchema, execute: input => aiEvidence(["accounts", "transactions"], latest => runInvestigation(input, latest, { canReadImports: latest.settings.ai_data_scopes.includes("imports"), sourceVersions: false }), false, true) }),
           finance_entities: tool({ description: "Optional: list owned account, category and merchant names with ids, tags and events. Other tools already accept names and label ids with names.", inputSchema: z.object({}).strict(), execute: () => aiEvidence(["accounts", "transactions"], latest => loadInvestigationEntities(latest)) }),

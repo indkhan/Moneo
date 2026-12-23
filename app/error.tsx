@@ -15,7 +15,8 @@ export default function PageError({ error, retry }: { error: Error & { digest?: 
     <p className="text-sm text-muted-foreground">Your data is safe. This is usually temporary, so try again.</p>
     <div className="mt-2 flex flex-wrap gap-2">
       <button type="button" onClick={retry} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90">Try again</button>
-      <Link href="/" className="min-h-10 rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">Go to Overview</Link>
+      <Link href="/" className="min-h-10 rounded-lg border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">Go to Today</Link>
+      <a href="/safe" className="min-h-10 rounded-lg px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">Safe view</a>
     </div>
     {error.digest && <p className="mt-2 font-mono text-xs text-muted-foreground">Reference {error.digest}</p>}
   </main>;

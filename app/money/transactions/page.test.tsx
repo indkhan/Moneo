@@ -4,6 +4,7 @@ import TransactionsPage from "./page";
 import { requireWorkspace } from "@/lib/auth";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
+vi.mock("@/lib/customize/store", async () => ({ loadCustomization: async () => (await import("@/lib/customize/document")).STOCK_STATE }));
 vi.mock("./actions", () => ({}));
 vi.mock("../views/actions", () => ({ deleteTransactionView: vi.fn(), renameTransactionView: vi.fn(), saveTransactionView: vi.fn(), updateTransactionViewFilters: vi.fn() }));
 

@@ -31,7 +31,7 @@ export function PaceChart({ now, before, nowName, beforeName, currency, locale }
         onPointerMove={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())} className="relative block w-full cursor-crosshair touch-pan-y overflow-visible rounded-md">
         <line x1="0" x2="100" y1={y(0)} y2={y(0)} className="stroke-border" strokeWidth={1} vectorEffect="non-scaling-stroke" />
         <polyline points={line(before)} fill="none" className="stroke-subtle/60" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-        {now.length > 1 && <polyline points={line(now)} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+        {now.length > 1 && <polyline data-part="chart-line" points={line(now)} fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
       </svg>
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={{ height: HEIGHT }}>
         {active !== null && <span className="absolute inset-y-0 w-px bg-foreground/25" style={{ left: `${x(active)}%` }} />}

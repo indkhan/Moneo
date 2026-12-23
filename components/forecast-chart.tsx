@@ -44,7 +44,7 @@ export function ForecastChart({ days, movements, lowest, currency, locale, compa
         onPointerMove={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())} onPointerDown={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())} className="relative block w-full cursor-crosshair touch-pan-y overflow-visible rounded-md">
         <polygon points={[...line(days.map(item => item.high)), ...line(days.map(item => item.low)).reverse()].join(" ")} className="fill-muted" />
         {compare && <polyline points={line(compare.values).join(" ")} fill="none" className="stroke-subtle/60" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-        <polyline points={line(days.map(item => item.expected)).join(" ")} fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <polyline data-part="chart-line" points={line(days.map(item => item.expected)).join(" ")} fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={{ height: HEIGHT }}>
         {lowestAt !== undefined && <span className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-background bg-foreground" style={{ left: `${x(lowestAt)}%`, top: y(Number(days[lowestAt]!.low)) }} />}

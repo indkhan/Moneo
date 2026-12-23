@@ -6,12 +6,15 @@ import { IntentLink } from "@/components/intent-link";
 import { RecurringDetection } from "@/components/recurring-detection";
 import { MoneyRibbon } from "@/components/money-ribbon";
 import { Skeleton } from "@/components/skeleton";
-import { Columns, Page, Section } from "@/components/ui/page";
+import { Page, Section } from "@/components/ui/page";
+import { PageSections } from "@/components/customize/page-sections";
 import { aiConfigured } from "@/lib/ai/configured";
 import { loadReview, loadWaitingCards } from "@/lib/ai/inbox-cards";
 import type { QueryShared } from "@/lib/ai/artifact-data";
 import { requireWorkspace } from "@/lib/auth";
 import { awaitedLater } from "@/lib/awaited-later";
+import { optionsOf, startHref } from "@/lib/customize/layout";
+import { loadCustomization } from "@/lib/customize/store";
 import { displayFormat } from "@/lib/display-format";
 import { calendarDate } from "@/lib/finance/calendar";
 import { CARD_SMALLEST, cardIdFromKey, cardWidgetKey, homeLayout, suggestedCells, widgetCells, type Cells } from "@/lib/finance/dashboard";
@@ -41,10 +44,12 @@ import { GoalsList, InboxStrip, Latest, MonthSpending, NextBills } from "./today
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
 const billsShowNoPriceChangeWhenLookupFails = (): Awaited<ReturnType<typeof loadPriceChanges>> => new Map();
 
-export default async function Today({ searchParams }: { searchParams?: Promise<{ layout?: string }> } = {}) {
-  const resetLayout = (await searchParams)?.layout === "reset";
+export default async function Today({ searchParams }: { searchParams?: Promise<{ layout?: string; home?: string }> } = {}) {
+  const params = await searchParams, resetLayout = params?.layout === "reset";
   let context: Context;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
+  const start = params?.home || params?.layout ? null : startHref((await loadCustomization()).document);
+  if (start) redirect(start);
   const { supabase, workspace } = context;
   const { weekday, longDate } = displayFormat(workspace.locale, workspace.timezone);
   const today = calendarDate(new Date(), workspace.timezone);
@@ -68,6 +73,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   const { display_currency: currency, locale } = workspace;
   const steps = await loadFirstRun(supabase, workspace.id, aiConfigured().catch(() => true));
   if (!steps.money) return <FirstSteps steps={steps} />;
+  const { document } = await loadCustomization(), ribbonOptions = optionsOf(document, "today", "money");
 
   const balances = currentBalanceEvidence(), allWealth = loadWealthItems(supabase, workspace.id, true), people = loadSharedPeopleMovements(supabase, workspace.id);
   const activeWealth = awaitedLater(allWealth.then(items => items.filter(item => !item.removed_at)));
@@ -84,12 +90,12 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   }
   async function money() {
     const drawn = await ribbon, known = await names;
-    return <><MoneyRibbon ribbon={drawn} locale={locale} />
+    return <><MoneyRibbon key={`${ribbonOptions.text("figure")}${ribbonOptions.text("period")}`} ribbon={drawn} locale={locale} figure={ribbonOptions.text("figure") as "cash" | "worth" | "free"} period={ribbonOptions.number("period")} />
       {drawn.leftOut.length > 0 && <p className="-mt-1 text-xs text-warning"><IntentLink href="/money/accounts#needs-balance" className="underline-offset-2 hover:underline">Without {drawn.leftOut.map(id => known.get(id) ?? "an account").join(", ")}: no balance yet</IntentLink></p>}</>;
   }
   async function bills() {
     const [drawn, priceChanges] = await Promise.all([ribbon, loadPriceChanges(supabase, workspace.id).catch(billsShowNoPriceChangeWhenLookupFails)]);
-    return <NextBills ribbon={drawn} locale={locale} priceChanges={priceChanges} />;
+    return <NextBills ribbon={drawn} locale={locale} priceChanges={priceChanges} count={optionsOf(document, "today", "bills").number("rows")} />;
   }
   async function headsUp() {
     const [plan, { missingInputs }, known, wealth] = await Promise.all([projection, converted, names, activeWealth]);
@@ -110,23 +116,16 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
 
   return <>
     {steps.show && <div className="mb-9"><FirstSteps steps={steps} /></div>}
-    <Suspense fallback={<><Skeleton className="h-20 w-2/3" /><Skeleton className="mt-7 h-[245px]" /></>}>{awaitedLater(money())}</Suspense>
-    <div className="mb-10 mt-5 grid gap-2">
-      <Suspense fallback={null}><HomeOrganize db={supabase} workspace={workspace} /></Suspense>
-      <Suspense fallback={<Skeleton className="h-12 rounded-xl" />}>{awaitedLater(waiting())}</Suspense>
-    </div>
-    <div className="space-y-12">
-      <Columns>
-        <Suspense fallback={<Skeleton className="h-80" />}><MonthSpending data={loadHomeSpending(supabase, workspace.id, currency, today)} currency={currency} locale={locale} /></Suspense>
-        <Suspense fallback={<Skeleton className="h-80" />}>{awaitedLater(bills())}</Suspense>
-      </Columns>
-      <Suspense fallback={null}>{awaitedLater(headsUp())}</Suspense>
-      <Columns>
-        <Suspense fallback={<Skeleton className="h-80" />}><Latest db={supabase} workspaceId={workspace.id} locale={locale} today={today} /></Suspense>
-        <Suspense fallback={null}><GoalsList db={supabase} workspaceId={workspace.id} locale={locale} /></Suspense>
-      </Columns>
-      <Suspense fallback={null}><Pinned context={context} resetLayout={resetLayout} /></Suspense>
-    </div>
+    <PageSections page="today" context={context} sections={{
+      money: <Suspense fallback={<><Skeleton className="h-20 w-2/3" /><Skeleton className="mt-7 h-[245px]" /></>}>{awaitedLater(money())}</Suspense>,
+      waiting: <><Suspense fallback={null}><HomeOrganize db={supabase} workspace={workspace} /></Suspense><Suspense fallback={<Skeleton className="h-12 rounded-xl" />}>{awaitedLater(waiting())}</Suspense></>,
+      month: <Suspense fallback={<Skeleton className="h-80" />}><MonthSpending data={awaitedLater(loadHomeSpending(supabase, workspace.id, currency, today))} currency={currency} locale={locale} /></Suspense>,
+      bills: <Suspense fallback={<Skeleton className="h-80" />}>{awaitedLater(bills())}</Suspense>,
+      briefing: <Suspense fallback={null}>{awaitedLater(headsUp())}</Suspense>,
+      latest: <Suspense fallback={<Skeleton className="h-80" />}><Latest db={supabase} workspaceId={workspace.id} locale={locale} today={today} count={optionsOf(document, "today", "latest").number("rows")} /></Suspense>,
+      goals: <Suspense fallback={null}><GoalsList db={supabase} workspaceId={workspace.id} locale={locale} /></Suspense>,
+      pinned: <Suspense fallback={null}><Pinned context={context} resetLayout={resetLayout} /></Suspense>,
+    }} />
     <Suspense fallback={null}>{awaitedLater(notices())}</Suspense>
   </>;
 }

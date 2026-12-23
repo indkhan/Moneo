@@ -25,17 +25,17 @@ function monthMarks(from: number, to: number) {
   return marks;
 }
 
-function Money({ value, digits, className }: { value: string; digits: number; className?: string }) {
+function Money({ value, digits, part, className }: { value: string; digits: number; part?: string; className?: string }) {
   const match = digits > 0 ? value.match(new RegExp(`^(.*\\d)([.,]\\d{${digits}})(\\D*)$`)) : null;
-  return <span className={className}>{match ? <>{match[1]}<span className="text-[0.62em] font-medium tracking-normal opacity-60">{match[2]}</span>{match[3]}</> : value}</span>;
+  return <span data-part={part} className={className}>{match ? <>{match[1]}<span className="text-[0.62em] font-medium tracking-normal opacity-60">{match[2]}</span>{match[3]}</> : value}</span>;
 }
 
-export function MoneyRibbon({ ribbon, locale }: { ribbon: Ribbon; locale: string }) {
+export function MoneyRibbon({ ribbon, locale, figure = "cash", period = 92 }: { ribbon: Ribbon; locale: string; figure?: Key; period?: number }) {
   const { today, currency, events } = ribbon;
   const keys = (["cash", "worth", "free"] as const).filter(key => ribbon[key]);
-  const [picked, setPicked] = useState<Key>("cash");
+  const [picked, setPicked] = useState<Key>(figure);
   const key = keys.includes(picked) ? picked : keys[0];
-  const [range, setRange] = useState<number>(92);
+  const [range, setRange] = useState<number>(period);
   const [active, setActive] = useState<number | null>(null);
   const fade = useId();
   const { money, longDate, dayMonth, shortMonth } = useMemo(() => displayFormat(locale), [locale]);
@@ -88,7 +88,7 @@ export function MoneyRibbon({ ribbon, locale }: { ribbon: Ribbon; locale: string
           const on = item === key, value = money(on && day ? day.minor : ribbon[item]!.nowMinor, currency);
           return <button key={item} type="button" role="tab" aria-selected={on} onClick={() => { setPicked(item); setActive(null); }} className={cn("group/figure min-w-0 text-left transition-colors", on || item === "free" ? "text-foreground" : "text-muted-foreground hover:text-foreground")}>
             <span className={cn("block text-[13px] font-medium", !on && "text-muted-foreground")}>{NAMES[item]}</span>
-            <span className="mt-1.5 block"><Money value={value} digits={digits} className={cn("display-figure text-[30px] sm:text-[36px]", item === "free" && "highlighter")} /></span>
+            <span className="mt-1.5 block"><Money value={value} digits={digits} part="figure" className={cn("display-figure text-[30px] sm:text-[36px]", item === "free" && "highlighter")} /></span>
             <span className="mt-1.5 block min-h-5 max-w-72 truncate text-[13px] text-muted-foreground">{under(item)}</span>
           </button>;
         })}
@@ -106,10 +106,10 @@ export function MoneyRibbon({ ribbon, locale }: { ribbon: Ribbon; locale: string
         onKeyDown={onKeyDown} onBlur={() => setActive(null)} onPointerMove={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())} onPointerDown={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())}
         className="relative block w-full cursor-crosshair touch-pan-y overflow-visible rounded-md">
         <defs><linearGradient id={fade} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity={0.09} /><stop offset="100%" stopColor="currentColor" stopOpacity={0} /></linearGradient></defs>
-        {chart.past.length > 1 && <polygon points={`${chart.x(chart.past[0]!.date)},${HEIGHT} ${chart.line(chart.past)} ${chart.x(chart.past.at(-1)!.date)},${HEIGHT}`} fill={`url(#${fade})`} />}
+        {chart.past.length > 1 && <polygon points={`${chart.x(chart.past[0]!.date)},${HEIGHT} ${chart.line(chart.past)} ${chart.x(chart.past.at(-1)!.date)},${HEIGHT}`} fill={`url(#${fade})`} data-part="chart-area" />}
         {chart.future.length > 1 && chart.future[1]?.low !== undefined && <polygon points={`${chart.line(chart.future, item => item.high ?? item.minor)} ${chart.line([...chart.future].reverse(), item => item.low ?? item.minor)}`} className="fill-muted" />}
-        {chart.past.length > 1 && <polyline points={chart.line(chart.past)} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
-        {chart.future.length > 1 && <polyline points={chart.line(chart.future)} fill="none" stroke="currentColor" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+        {chart.past.length > 1 && <polyline data-part="chart-line" points={chart.line(chart.past)} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
+        {chart.future.length > 1 && <polyline data-part="chart-line" points={chart.line(chart.future)} fill="none" stroke="currentColor" strokeWidth={2} strokeDasharray="1 5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
       </svg>
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={{ height: HEIGHT }}>
         {chart.future.length > 1 && <span className="absolute inset-y-0 w-[3px] -translate-x-1/2 rounded-full bg-lime" style={{ left: `${chart.x(today)}%` }} />}

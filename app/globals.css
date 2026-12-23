@@ -35,6 +35,8 @@
   --color-accent-foreground: light-dark(#14161a, #ececee);
   --color-brand: light-dark(#14161a, #ececee);
   --color-lime: #c8f542;
+  --color-lime-foreground: #14161a;
+  --color-marker: light-dark(#d4f95f, #c8f542);
   --color-ai: light-dark(#14161a, #ececee);
   --color-ai-soft: light-dark(#f5f6f7, #1b1c1f);
   --color-ai-border: light-dark(#e6e8eb, #2b2d32);
@@ -75,7 +77,9 @@ body {
   /* Landscape phones: keep content out from under the notch (viewport-fit=cover). */
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
-::selection { background: var(--color-lime); color: #14161a; }
+::selection { background: var(--color-lime); color: var(--color-lime-foreground); }
+/* Text on the highlighter follows its colour, whatever the owner picks. */
+.bg-lime { color: var(--color-lime-foreground); }
 
 @utility page-title {
   font-weight: 640;
@@ -106,8 +110,8 @@ body {
 /* A stroke of highlighter behind the one figure that matters. */
 @utility highlighter {
   background:
-    linear-gradient(to top, transparent 4%, light-dark(#d4f95f, transparent) 4% 50%, transparent 50%),
-    linear-gradient(to top, light-dark(transparent, #c8f542) 0 9%, transparent 9%);
+    linear-gradient(to top, transparent 4%, light-dark(var(--color-marker), transparent) 4% 50%, transparent 50%),
+    linear-gradient(to top, light-dark(transparent, var(--color-marker)) 0 9%, transparent 9%);
   border-radius: 3px;
   padding-inline: 0.12em;
   margin-inline: -0.12em;
@@ -155,6 +159,33 @@ select:not([multiple], [size]) {
   text-overflow: ellipsis;
 }
 summary::marker { font-size: 0.7em; color: var(--color-subtle); }
+
+/* Charts read their weight from the owner's chart style. */
+[data-part="chart-line"] { stroke-width: var(--chart-line, 2); }
+[data-part="chart-area"] { opacity: var(--chart-fill, 1); }
+
+/* A customizable page: blocks in bands of one or two columns. A block with nothing to show takes no space. */
+[data-canvas] { display: flex; flex-direction: column; gap: calc(var(--spacing) * 12); }
+[data-canvas] [data-column] { display: flex; min-width: 0; flex-direction: column; gap: calc(var(--spacing) * 10); }
+[data-canvas] [data-columns] { display: grid; gap: calc(var(--spacing) * 10) calc(var(--spacing) * 14); }
+[data-canvas] [data-close] { margin-top: calc(var(--spacing) * -7); }
+[data-canvas]:not([data-editing]) [data-slot]:has(> [data-slot-body]:empty),
+[data-canvas]:not([data-editing]) [data-columns]:not(:has([data-slot-body]:not(:empty))) { display: none; }
+@media (min-width: 1024px) {
+  [data-canvas] [data-columns] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  [data-canvas] [data-columns="left"] { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+  [data-canvas] [data-columns="right"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
+}
+@media (max-width: 1023px) { [data-canvas] [data-column]:empty { display: none; } }
+
+[data-canvas][data-editing] [data-slot-body]:empty { display: grid; min-height: 3rem; align-items: center; }
+[data-canvas][data-editing] [data-slot-body]:empty::before { content: attr(data-label); font-size: 13px; color: var(--color-subtle); }
+[data-dragging] [data-tools] { visibility: hidden; }
+
+/* A change to the look or layout glides instead of jumping. */
+::view-transition-group(*) { animation-duration: 0.28s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.22s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 
 .bg-brand.text-white { color: var(--color-primary-foreground); }
 
