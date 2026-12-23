@@ -4,7 +4,7 @@ import { formatMoney } from "@/lib/finance/format";
 import { ScalableError, type ScalableMcp } from "./client";
 import { READ_ONLY_TRADING, readTransactions, toMinor, tradingAccess } from "./live";
 
-type Context = { supabase: SupabaseClient; workspace: { id: string; locale: string }; chatRequestId?: string };
+type Context = { supabase: SupabaseClient; workspace: { id: string; locale: string }; chatRequestId?: string; agent?: "chat" | "mcp" };
 type Run = <T>(work: (mcp: ScalableMcp) => Promise<T>) => Promise<T>;
 export const TRADE_KINDS = ["scalable_order", "scalable_cancel"];
 
@@ -65,7 +65,7 @@ const nameOf = async (mcp: ScalableMcp, isin: string) => {
 const minorOf = (value: string | null | undefined, currency: string) => value == null || value === "" ? null : toMinor(value, currency);
 
 async function store(context: Context, row: { kind: string; title: string; detail: string; payload: unknown; review: TradeReview }) {
-  const { data, error } = await context.supabase.from("agent_proposals").insert({ workspace_id: context.workspace.id, agent: "chat", kind: row.kind,
+  const { data, error } = await context.supabase.from("agent_proposals").insert({ workspace_id: context.workspace.id, agent: context.agent ?? "chat", kind: row.kind,
     ...(context.chatRequestId ? { chat_request_id: context.chatRequestId } : {}), conflict_key: `${row.kind}:${crypto.randomUUID()}`,
     title: row.title.slice(0, 200), detail: row.detail.slice(0, 500), payload: row.payload, evidence: { trade: row.review }, confidence: 100 }).select("id").single();
   if (error) throw new Error(error.message);
