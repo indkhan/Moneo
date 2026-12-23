@@ -29,7 +29,7 @@ const themeNow = () => document.documentElement.dataset.theme === "dark" ? "dark
 
 export function PanelFrame({ title: heading, children }: { title: string; children: ReactNode }) {
   const { openPanel } = useCustomize();
-  return <section aria-label={heading} className="pointer-events-auto flex max-h-[min(62dvh,640px)] w-full flex-col overflow-hidden border border-border bg-card shadow-[0_16px_48px_-12px_rgb(0_0_0/0.35)] max-lg:max-h-[52dvh] max-lg:rounded-2xl lg:mr-6 lg:w-86 lg:self-end lg:rounded-2xl">
+  return <section aria-label={heading} className="pointer-events-auto flex max-h-[min(62dvh,640px)] w-full flex-col overflow-hidden border border-border bg-card shadow-[0_16px_48px_-12px_rgb(0_0_0/0.35)] max-lg:max-h-[52dvh] max-lg:rounded-t-2xl max-lg:border-x-0 max-lg:border-b-0 lg:mr-6 lg:w-86 lg:self-end lg:rounded-2xl">
     <div className="flex shrink-0 items-center justify-between py-2.5 pl-4 pr-2.5"><h2 className="text-sm font-semibold">{heading}</h2><button type="button" aria-label={`Close ${heading}`} onClick={() => openPanel(null)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" aria-hidden="true" /></button></div>
     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1">{children}</div>
   </section>;
@@ -68,7 +68,7 @@ export function LookPanel() {
     if ("error" in result) say(result.error); else adopt(result.state);
   };
   return <div className="grid gap-4">
-    <div className="grid grid-cols-4 gap-2">{PRESET_IDS.map(id => <PresetTile key={id} id={id} theme={theme} on={(look.preset ?? "moneo") === id} onClick={() => change([{ op: "preset", preset: id }])} />)}</div>
+    <div className="grid grid-cols-4 gap-2">{PRESET_IDS.map(id => <PresetTile key={id} id={id} theme={theme} on={!look.canvas && !look.accent && !look.colors && !look.light && !look.dark && (look.preset ?? "moneo") === id} onClick={() => change([{ op: "preset", preset: id }])} />)}</div>
     <div className="grid gap-1.5">
       <Row label="Theme">{APPEARANCES.map(choice => <Choice key={choice} on={(look.appearance ?? choiceNow()) === choice} onClick={() => set({ appearance: choice })}>{APPEARANCE_NAMES[choice]}</Choice>)}</Row>
       <Row label="Background"><Swatch label="Background" value={palette.background} onChange={canvas => set({ canvas }, true)} onClear={look.canvas ? () => set({ canvas: null }) : undefined} /></Row>
@@ -118,12 +118,13 @@ export function AddPanel() {
   const label = page ? pageInfo(page)?.label ?? customization.own.find(own => `own:${own.id}` === page)?.title ?? "this page" : null;
   const after = pointed && pointed.page === page ? pointed.section : placed.at(-1)?.id;
   const ready = READY_CARD_IDS.filter(id => !data?.cards.some(card => card.title === READY_CARDS[id].title) && READY_CARDS[id].title.toLowerCase().includes(search.trim().toLowerCase()));
-  const add = (section: string, title: string, rows?: number) => { if (page) change([{ op: "place", page, section, place: pagePlaces(page).length > 1 && pointed?.page === page ? undefined : "wide", rows, ...after && { after } }], { say: `Added ${title}` }); };
+  const many = page && pagePlaces(page).length > 1, beside = placed.findLast(section => !section.hidden)?.place === "left" ? "right" : "left";
+  const add = (section: string, title: string, rows?: number, half?: boolean) => { if (page) change([{ op: "place", page, section, place: many && pointed?.page === page ? undefined : many && half ? beside : "wide", rows, ...after && { after } }], { say: `Added ${title}` }); };
   const make = async (id: ReadyCardId) => {
     setMaking(id);
     const made = await makeReadyCard(id).catch(() => ({ error: "The card could not be made; try again" }));
     setMaking(null);
-    if ("error" in made) say(made.error); else { add(made.section, READY_CARDS[id].title, READY_CARDS[id].rows); reload(); }
+    if ("error" in made) say(made.error); else { add(made.section, READY_CARDS[id].title, READY_CARDS[id].rows, READY_CARDS[id].half); reload(); }
   };
   const addPage = () => {
     const wanted = name.trim();

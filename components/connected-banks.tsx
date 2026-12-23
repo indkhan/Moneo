@@ -187,6 +187,7 @@ export function ConnectedArea({ initial, feeds, scalable, result, openedAt, loca
       .then(ok => { if (!ok) setRequested(current => { const next = { ...current }; delete next[connection.id]; return next; }); });
   };
 
+  if (!data.connections.length && !message && !error && !scalable) return null;
   return <div id="connected" className="scroll-mt-6 space-y-10">
     {(message || error) && <p role={error ? "alert" : "status"} className={cn("text-sm", error && "text-danger")}>{error ?? message}</p>}
     {data.connections.map(connection => {

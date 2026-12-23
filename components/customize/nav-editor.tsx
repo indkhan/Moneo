@@ -74,7 +74,7 @@ export function NavEditor() {
       </li>;
     })}</ul>
     <div className="flex flex-wrap items-center gap-1 pl-1">
-      <button type="button" onClick={() => openPanel("add")} className="flex h-7 items-center gap-1 rounded-md bg-foreground px-2 text-xs font-medium text-background max-lg:h-9 max-lg:px-2.5"><Plus className="size-3" aria-hidden="true" />New page</button>
+      <button type="button" onClick={() => openPanel("add")} className="flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground max-lg:h-9"><Plus className="size-3" aria-hidden="true" />New page</button>
       {pins.length > 0 && <button type="button" aria-expanded={pinning} onClick={() => setPinning(!pinning)} className="flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-foreground/5 hover:text-foreground max-lg:h-9"><Pin className="size-3" aria-hidden="true" />Pin a page</button>}
       {pinning && pins.map(item => <button key={item.id} type="button" onClick={() => change([{ op: "nav", show: [item.id] }])} className="flex h-6.5 items-center gap-1 rounded-md border border-dashed border-input px-1.5 text-xs text-muted-foreground hover:border-muted-foreground hover:text-foreground max-lg:h-9 max-lg:px-2.5"><Plus className="size-3" aria-hidden="true" />{item.label}</button>)}</div>
   </div>;
