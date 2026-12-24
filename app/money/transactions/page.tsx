@@ -12,6 +12,7 @@ import { optionsOf } from "@/lib/customize/layout";
 import { loadCustomization } from "@/lib/customize/store";
 import { calendarDate, dayTime, daysBefore } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
+import { checked } from "@/lib/database";
 import { rateBook } from "@/lib/finance/fx";
 import { loadRates } from "@/lib/finance/rates";
 import { sharedWith } from "@/lib/finance/shared-expenses";
@@ -105,7 +106,8 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const totalsText = (totals: Record<string, string>) => Object.entries(totals).map(([currency, minor]) => `${BigInt(minor) > 0n ? "+" : ""}${formatMoney(minor, currency, workspace.locale)}`).join(" · ");
   const by = filters.group;
   const base = workspace.display_currency, foreignDays = [...pageRows, ...(grouped?.data ?? [])].flatMap(row => row.currency_code === base ? [] : [row.posted_on]).sort();
-  const [rates, company] = await Promise.all([foreignDays[0] ? loadRates(supabase, workspace.id, base, { from: foreignDays[0], to: foreignDays.at(-1) ?? today }) : [], sharedWith(supabase, workspace.id, pageRows.map(row => row.id))]);
+  const [rates, splits, company] = await Promise.all([foreignDays[0] ? loadRates(supabase, workspace.id, base, { from: foreignDays[0], to: foreignDays.at(-1) ?? today }) : [],
+    pageRows.length ? supabase.from("transaction_split_sets").select("transaction_id").eq("workspace_id", workspace.id).is("undone_at", null).in("transaction_id", pageRows.map(row => row.id)).then(checked) : [], sharedWith(supabase, workspace.id, pageRows.map(row => row.id))]);
   const book = rateBook(rates, base);
   const rows = by ? orderByGroup(pageRows, by) : pageRows;
   const byDay = !by && filters.sort.startsWith("date");
@@ -185,7 +187,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
     </ul>}
     <div className="mt-6 min-w-0">
       {partialGroups && <p className="mb-3 text-[13px] text-muted-foreground">Totals cover the latest {grouped?.data?.length.toLocaleString(workspace.locale)} of {count?.toLocaleString(workspace.locale)}.</p>}
-      {error ? <p role="alert">Could not load transactions: {error.message}</p> : rows.length ? <LedgerTable rows={rows} headings={headings} dates={byDay ? null : Object.fromEntries(rows.map(row => [row.posted_on, shortDate(row.posted_on)]))} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []} company={company}
+      {error ? <p role="alert">Could not load transactions: {error.message}</p> : rows.length ? <LedgerTable rows={rows} headings={headings} dates={byDay ? null : Object.fromEntries(rows.map(row => [row.posted_on, shortDate(row.posted_on)]))} accountNames={accountNames} categories={categories ?? []} merchants={merchants ?? []} split={splits.map(row => row.transaction_id)} company={company}
         query={current.toString()} openId={filters.transactionId ?? null} closeHref={closeHref} locale={workspace.locale} requestId={crypto.randomUUID()} columns={ledgerOptions.list("columns")} />
         : <Empty action={<Link className="underline" href={chips.length ? "/money/transactions" : "/import"}>{chips.length ? "Clear filters" : "Import a statement"}</Link>}>{chips.length ? "Nothing matches." : "No transactions yet."}</Empty>}
       <div className="mt-6"><LedgerPagination page={page} pageCount={pageCount} href={to => withParams(viewBase, { page: to > 1 ? String(to) : null })} /></div>

@@ -3085,6 +3085,9 @@ isOneToOne: false
 "forecast_preference_record":
 { Args: { "item": Omit<Database["public"]['Tables']["forecast_preferences"]['Row'], Database["public"]['Tables']["forecast_preferences"]['ComputedFields']> }; Returns: Json
                            },
+"forget_unused_account":
+{ Args: { "p_account_id": string }; Returns: undefined
+                           },
 "hold_bank_sync":
 { Args: { "p_connection_id": string,"p_token": string }; Returns: boolean
                            },
@@ -3468,6 +3471,9 @@ isOneToOne: false
 "remove_scalable_charts":
 { Args: { "p_workspace_id": string }; Returns: undefined
                            },
+"reopen_proposal":
+{ Args: { "p_proposal_id": string }; Returns: undefined
+                           },
 "replace_scalable_value_history":
 { Args: { "p_checked_on": string,"p_connection_id": string,"p_rows": Json }; Returns: number
                            },
@@ -3772,6 +3778,9 @@ isOneToOne: false
 { Args: { "p_event_id": string,"p_expected_version": number }; Returns: undefined
                            },
 "undo_import":
+{ Args: { "p_expected_balances": number,"p_expected_transactions": number,"p_import_id": string }; Returns: Json
+                           },
+"undo_import_before_accounts":
 { Args: { "p_expected_balances": number,"p_expected_transactions": number,"p_import_id": string }; Returns: Json
                            },
 "undo_import_before_control":

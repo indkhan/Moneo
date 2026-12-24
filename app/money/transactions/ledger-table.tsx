@@ -12,7 +12,7 @@ import { Toast, type ToastMessage } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { nameList } from "../shared-expenses/name-list";
 import { Avatar } from "../shared-expenses/people-ui";
-import { setTransactionCategory } from "./actions";
+import { setTransactionCategory, undoBulkEdit } from "./actions";
 import { counts, kindLabel, kindOf, statusLabel } from "./labels";
 import { useWindowEvent } from "@/lib/use-window-event";
 
@@ -30,8 +30,8 @@ type Named = { id: string; name: string };
 const typing = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 const floating = () => document.querySelector(":popover-open, dialog:modal") !== null;
 
-export function LedgerTable({ rows, headings, dates, accountNames, categories, merchants, company, query, openId, closeHref, locale, requestId, columns }: {
-  rows: LedgerRow[]; headings: (LedgerHeading | null)[]; dates: Record<string, string> | null; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; company: Record<string, string[]>;
+export function LedgerTable({ rows, headings, dates, accountNames, categories, merchants, split, company, query, openId, closeHref, locale, requestId, columns }: {
+  rows: LedgerRow[]; headings: (LedgerHeading | null)[]; dates: Record<string, string> | null; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; split: string[]; company: Record<string, string[]>;
   query: string; openId: string | null; closeHref: string; locale: string; requestId: string; columns: string[];
 }) {
   const router = useRouter();
@@ -40,7 +40,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [, startChange] = useTransition();
   const [changed, showChange] = useOptimistic<Record<string, string>, { id: string; name: string }>({}, (current, change) => ({ ...current, [change.id]: change.name }));
-  const body = useRef<HTMLTableSectionElement>(null);
+  const body = useRef<HTMLTableSectionElement>(null), long = rows.some(row => row.amount_minor.length > 13);
   const href = (id: string) => `/money/transactions?${query}${query ? "&" : ""}transaction=${id}`;
   const categoryNames = useMemo(() => Object.fromEntries(categories.map(row => [row.id, row.name])), [categories]);
   const merchantNames = useMemo(() => Object.fromEntries(merchants.map(row => [row.id, row.name])), [merchants]);
@@ -82,13 +82,17 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
   }, [openId]);
 
   const targets = rows.filter(row => selected.includes(row.id));
+  const bulkApplied = (request: string, count: number) => {
+    setSelected([]);
+    setToast({ key: Date.now(), text: `${count} changed`, undo: () => { setToast(null); void undoBulkEdit(request).then(({ error }) => { if (error) setToast({ key: Date.now(), text: error, error: true }); }); } });
+  };
   return <div className="@container">
     <table className="-mx-2 w-[calc(100%+1rem)] table-fixed border-separate border-spacing-0 text-left text-sm">
       <thead className="sr-only"><tr><th scope="col">Select</th><th scope="col">Transaction</th><th scope="col">Category</th><th scope="col">Account</th><th scope="col">Amount</th></tr></thead>
-      <colgroup><col className="w-13" /><col /><col className={cn("w-0", showsCategory && "@2xl:w-44")} /><col className={cn("w-0", showsAccount && "@4xl:w-40")} /><col className="w-28 @2xl:w-34" /></colgroup>
+      <colgroup><col className="w-13" /><col /><col className={cn("w-0", showsCategory && "@2xl:w-44")} /><col className={cn("w-0", showsAccount && "@4xl:w-40")} /><col className={long ? "w-50" : "w-28 @2xl:w-34"} /></colgroup>
       <tbody ref={body}>
         {rows.map((row, index) => {
-          const heading = headings[index], checked = selected.includes(row.id), category = categoryOf(row), merchant = row.merchant_id ? merchantNames[row.merchant_id] : undefined;
+          const heading = headings[index], checked = selected.includes(row.id), parts = split.includes(row.id), category = parts && !company[row.id] ? "Split" : categoryOf(row), merchant = row.merchant_id ? merchantNames[row.merchant_id] : undefined;
           const uncategorized = row.kind === "transfer" ? "Transfer" : "Categorize";
           const kind = kindOf(row), status = [kind !== "ordinary" && (kind !== "transfer" || category) && kindLabel(kind), row.status !== "posted" && statusLabel(row.status)].filter(Boolean).join(" · ");
           return <Fragment key={row.id}>
@@ -115,9 +119,9 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
                 {row.review_reasons?.length ? <span className="shrink-0 text-[12.5px] font-medium text-warning">Check</span> : null}
                 {row.tags?.map(tag => <span key={tag} className="hidden shrink-0 rounded-md bg-muted px-1.5 py-px text-xs text-muted-foreground @4xl:inline">{tag}</span>)}
               </span></td>
-              <td className="overflow-hidden"><CategoryPicker value={category || null} options={categories} label={`Category for ${row.description}: ${category || "none"}`} onPick={name => recategorize(row, row.version, name, category)}
+              <td className="overflow-hidden">{parts ? <span className={cn("hidden text-[13px] text-muted-foreground", showsCategory && "@2xl:inline")}>{category || "Split"}</span> : <CategoryPicker value={category || null} options={categories} label={`Category for ${row.description}: ${category || "none"}`} onPick={name => recategorize(row, row.version, name, category)}
                 className={cn("-ml-2 hidden h-8 max-w-full items-center gap-1 rounded-lg px-2 text-[13px] hover:bg-foreground/[0.07]", showsCategory && "@2xl:inline-flex", category ? "text-muted-foreground hover:text-foreground" : "text-subtle hover:text-foreground")}>
-                <span className="truncate">{category || uncategorized}</span><ChevronDown className="size-3.5 shrink-0 opacity-0 group-hover/row:opacity-60" aria-hidden="true" /></CategoryPicker></td>
+                <span className="truncate">{category || uncategorized}</span><ChevronDown className="size-3.5 shrink-0 opacity-0 group-hover/row:opacity-60" aria-hidden="true" /></CategoryPicker>}</td>
               <td className="overflow-hidden"><span className={cn("hidden truncate text-[13px] text-muted-foreground", showsAccount && "@4xl:block")}>{accountNames[row.account_id] ?? "Unknown"}</span></td>
               <td className="rounded-r-lg pr-2 text-right font-medium"><Amount minor={row.amount_minor} currency={row.currency_code} locale={locale} className={counts(row) ? undefined : "text-muted-foreground"} /></td>
             </tr>
@@ -125,7 +129,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
         })}
       </tbody>
     </table>
-    {targets.length > 0 && <BulkBar targets={targets} categories={categories} merchants={merchants} query={query} requestId={requestId} locale={locale} allSelected={allSelected} onSelectAll={() => setSelected(rows.map(row => row.id))} onClear={() => setSelected([])} />}
+    {targets.length > 0 && <BulkBar targets={targets} categories={categories} merchants={merchants} query={query} requestId={requestId} locale={locale} allSelected={allSelected} onSelectAll={() => setSelected(rows.map(row => row.id))} onClear={() => setSelected([])} onApplied={bulkApplied} />}
     <Toast message={toast} onDone={() => setToast(null)} />
   </div>;
 }

@@ -137,7 +137,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
         {originals.map(original => <Link key={`${original.import_id}-${original.row_number}`} href={`/import/${original.import_id}/review`} className="mr-3 underline">Open row {original.row_number}</Link>)}
       </div> : null}
 
-      {selected.kind === "ordinary" && selected.status === "posted" && amount !== 0n && !selected.review_reasons?.length && <MeaningChoice key={meaningEdit} id={selected.id} meaning={selected.meaning} incoming={amount > 0n}
+      {selected.kind === "ordinary" && selected.status === "posted" && amount !== 0n && !selected.review_reasons?.length && <MeaningChoice key={meaningEdit} id={selected.id} meaning={selected.meaning} incoming={amount > 0n} shared={sharesForTransaction.length > 0}
         payee={selected.identity_id ? { id: selected.identity_id, name: merchantName ?? selected.organize_identities?.display_name ?? selected.description } : null} {...(meaningEdit ? { before: { kind: "payment", event: meaningEdit, transaction: selected.id, version: selected.version } } : {})} />}
 
       <section aria-label="Quick edit"><QuickEdit key={`${selected.id}:${selected.version}`} id={selected.id} version={selected.version} query={query} requestId={crypto.randomUUID()} category={categoryName} note={selected.note ?? ""} merchantId={selected.merchant_id ?? ""} categories={categories} merchants={merchants} categoryLocked={!!splitSet.data} /></section>

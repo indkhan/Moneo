@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { useBusy } from "@/components/use-busy";
 import Link from "next/link";
 import { IouCard } from "@/components/iou-card";
-import { outlineButton, primaryButton } from "@/components/form-styles";
+import { outlineButton, primaryButton, quietLink } from "@/components/form-styles";
 import { decisionBody, decisionCard, evidenceLink, evidenceSummary } from "@/components/ui/decision";
-import { decideAgentProposals } from "@/lib/ai/agent-actions";
+import { decideAgentProposals, reopenProposal } from "@/lib/ai/agent-actions";
 import { displayFormat } from "@/lib/display-format";
 import { confirmRecurringCard, loadRecurringCards } from "./actions";
 import { ConfirmSchedule } from "./forms";
@@ -65,6 +65,13 @@ function RecurringCard({ card, loaded, locale, deferRefresh, onDecided, onNaviga
       if (result?.error) fail(result.error);
     } catch (cause) { fail(cause instanceof Error ? cause.message : "Could not save"); }
   });
+  const reopen = () => start(async () => {
+    setError(undefined);
+    const failed = (await reopenProposal(card.id).catch(() => ({ error: "Could not undo. Try again." }))).error;
+    if (failed) return setError(failed);
+    setOutcome(undefined);
+    onDecided?.(card.id, true);
+  });
   return <section aria-label="Recurring proposal" className={decisionCard}><div className={decisionBody}>
     <div className="min-w-56 flex-1"><p className="font-medium">{card.title}</p>
       {price && card.detail && !outcome && <p className="mt-0.5 text-muted-foreground">{card.detail}</p>}
@@ -73,7 +80,7 @@ function RecurringCard({ card, loaded, locale, deferRefresh, onDecided, onNaviga
         <ul className="mt-1">{details.transactions.map(row => <li key={row.id}><Link href={`/money/transactions?transaction=${row.id}`} onClick={onNavigate} className={evidenceLink}><span className="w-24 shrink-0">{date(row.date)}</span><span className="min-w-0 flex-1 truncate">{row.description}</span><span>{money(row.amountMinor, details.currencyCode)}</span></Link></li>)}</ul></details>}
       {!outcome && hasDetails && details === null && <p className="mt-0.5 text-muted-foreground">These payments changed. <Link href="/money/recurring" onClick={onNavigate} className="underline">Open bills</Link></p>}</div>
     {error && <p role="alert" className="order-last basis-full text-danger">{error}</p>}
-    {outcome ? <p role="status" className="text-muted-foreground">{outcome === "saved" ? <>Saved. <Link href="/money/recurring" onClick={onNavigate} className="underline">Open bills</Link></> : price ? "Kept" : "Dismissed"}</p>
+    {outcome ? <p role="status" className="text-muted-foreground">{outcome === "saved" ? <>Saved. <Link href="/money/recurring" onClick={onNavigate} className="underline">Open bills</Link></> : <>{price ? "Kept" : "Dismissed"}<button type="button" disabled={pending} aria-label={`Undo: ${card.title}`} onClick={reopen} className={`${quietLink} ml-3`}>Undo</button></>}</p>
       : <div className="flex flex-wrap items-center gap-2">
         {details ? <ConfirmSchedule title={price ? `Update ${details.name}` : details.name} trigger={price ? "Update" : "Yes"} triggerClassName={primaryButton}
           submitLabel={price ? "Save" : "Confirm"} action={confirmRecurringCard} hidden={{ proposalId: card.id, ...(deferRefresh ? { deferRefresh: "1" } : {}) }} categories={loaded?.categories ?? []}

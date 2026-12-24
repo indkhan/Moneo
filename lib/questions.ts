@@ -10,7 +10,7 @@ import { displayFormat } from "@/lib/display-format";
 import { absMinor } from "@/lib/finance/minor";
 import { loadMoveCards, readOwnTransferPayload } from "@/lib/finance/own-transfers";
 import { undoImport } from "@/lib/import/undo";
-import { MEANING_LABELS, type Meaning } from "@/lib/organize/meaning-labels";
+import { MEANING_LABELS, type Meaning, type MeaningAnswer } from "@/lib/organize/meaning-labels";
 import { readMeanings } from "@/lib/organize/meanings";
 import { loadGuesses } from "@/lib/organize/pass";
 import { serviceDb } from "@/lib/service-db";
@@ -105,7 +105,7 @@ async function undoAccount(context: WorkspaceContext, { connection, uid, asks, m
   }
 }
 
-async function answerPayment({ supabase, workspace }: WorkspaceContext, id: string, value: Meaning) {
+async function answerPayment({ supabase, workspace }: WorkspaceContext, id: string, value: MeaningAnswer) {
   const { version } = checked(await supabase.from("transactions").select("version").eq("workspace_id", workspace.id).eq("id", id).single());
   const saved = checked(await supabase.rpc("set_payment_meaning", { p_transaction_id: id, p_expected_version: version, p_meaning: value }));
   const event = checked(await supabase.from("correction_events").select("id").eq("workspace_id", workspace.id).eq("transaction_id", id).eq("undone", false).eq("after->>operation", "meaning").order("created_at", { ascending: false }).limit(1).single());
@@ -127,16 +127,17 @@ async function undoMove({ supabase, workspace }: WorkspaceContext, card: string)
 
 const incoming = (db: Db, workspaceId: string, identity: string) => db.from("transactions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("identity_id", identity).eq("kind", "ordinary").eq("status", "posted").gt("amount_minor", 0);
 
-export async function answerMeaning(context: WorkspaceContext, key: string, value: Meaning) {
+export async function answerMeaning(context: WorkspaceContext, key: string, value: MeaningAnswer) {
   const { supabase, workspace } = context, [, id = "", payment = ""] = key.split(":");
   if (id === "payment") return { undo: await answerPayment(context, z.uuid().parse(payment), value), applied: 1 };
+  if (value === "spent") throw new Error("Choose one payment to count as spending");
   const answer = z.uuid().parse(checked(await supabase.rpc("answer_payee", { p_identity: z.uuid().parse(id), p_incoming: value })));
   await readMeanings(supabase, workspace.id);
   return { undo: { kind: "payee" as const, answer }, applied: (await incoming(supabase, workspace.id, id)).count ?? 1 };
 }
 
 export async function answerQuestion(context: WorkspaceContext, key: string, value: string, psu: PsuContext): Promise<{ undo: AnswerUndo; applied: number }> {
-  const { supabase, workspace } = context, [kind = "", id = "", ...rest] = key.split(":"), choice = z.enum(kind === "meaning" ? ["earned", "back", "neither"] : ["yes", "no"]).parse(value);
+  const { supabase, workspace } = context, [kind = "", id = "", ...rest] = key.split(":"), choice = z.enum(kind === "meaning" ? ["earned", "back", "neither", "spent"] : ["yes", "no"]).parse(value);
   if (kind === "account") return { undo: await answerAccount(context, z.uuid().parse(id), rest.join(":"), choice, psu), applied: 1 };
   if (kind === "move") {
     const [outcome] = await decideProposals(context, [z.uuid().parse(id)], choice === "yes" ? "accept" : "reject");
@@ -144,7 +145,7 @@ export async function answerQuestion(context: WorkspaceContext, key: string, val
     await readMeanings(supabase, workspace.id);
     return { undo: { kind: "move", card: id }, applied: 1 };
   }
-  return answerMeaning(context, key, choice as Meaning);
+  return answerMeaning(context, key, choice as MeaningAnswer);
 }
 
 export async function undoAnswer(context: WorkspaceContext, input: unknown) {

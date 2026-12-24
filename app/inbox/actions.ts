@@ -56,9 +56,15 @@ async function loadAllUncategorized(supabase: Awaited<ReturnType<typeof requireW
   }
 }
 
-export async function skipUncategorized(): Promise<string | undefined> {
+export async function skippedUncategorized(): Promise<string | null> {
+  const { supabase, workspace } = await requireWorkspace(), { data, error } = await supabase.from("workspace_settings").select("uncategorized_skipped_at").eq("workspace_id", workspace.id).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.uncategorized_skipped_at ?? null;
+}
+
+export async function skipUncategorized(at: string | null = new Date().toISOString()): Promise<string | undefined> {
   const { supabase, workspace } = await requireWorkspace();
-  const { error } = await supabase.from("workspace_settings").update({ uncategorized_skipped_at: new Date().toISOString() }).eq("workspace_id", workspace.id);
+  const { error } = await supabase.from("workspace_settings").update({ uncategorized_skipped_at: z.iso.datetime({ offset: true }).nullable().parse(at) }).eq("workspace_id", workspace.id);
   if (error) {
     logError("ai", "skipuncategorized_failed", "skipUncategorized failed", { code: error.code });
     return "Could not save. Try again.";

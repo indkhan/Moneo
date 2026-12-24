@@ -47,7 +47,7 @@ it.skipIf(process.env.RUN_IMPORT_EXCLUSION_DB_TESTS !== "1")("runs hash-verified
       const [{ id: workspace }] = await tx.unsafe(`select id from ${schema}.workspaces where owner_id=$1`, [actor]);
       fixture.workspaceId = workspace;
       await tx`select set_config('request.jwt.claim.sub',${actor},true)`;
-      await tx.unsafe(`insert into ${schema}.accounts(id,workspace_id,name,currency_code) values($1,$2,'Frozen','EUR')`, [account, workspace]);
+      await tx.unsafe(`insert into ${schema}.accounts(id,workspace_id,name,currency_code,created_at) values($1,$2,'Frozen','EUR',now()-interval '1 day')`, [account, workspace]);
       fixture.read = async (table, filters) => {
         if (!["imports", "source_transactions"].includes(table) || filters.some(([key]) => !["id", "workspace_id", "import_id"].includes(key))) throw new Error("Unexpected integration read");
         await tx.unsafe("set local role authenticated");

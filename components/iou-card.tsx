@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { useBusy } from "@/components/use-busy";
 import Link from "next/link";
-import { decideAgentProposals } from "@/lib/ai/agent-actions";
+import { decideAgentProposals, reopenProposal } from "@/lib/ai/agent-actions";
 import { loadIouProposal, type ChatProposal } from "@/lib/ai/iou-actions";
 import { displayFormat } from "@/lib/display-format";
-import { control, outlineButton, primaryButton } from "@/components/form-styles";
+import { control, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
 import { decisionBody, decisionCard, evidenceLink, evidenceSummary } from "@/components/ui/decision";
 import { TradeCard } from "@/components/trade-card";
 
@@ -18,7 +18,7 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
   const [proposal, setProposal] = useState<Proposal | null | undefined>(initial);
   const [account, setAccount] = useState<string>();
   const [error, setError] = useState<string>();
-  const [pending, start] = useBusy();
+  const [pending, start] = useBusy(), [dismissed, setDismissed] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => { if (!initial) loadIouProposal(id).then(setProposal, () => setUnavailable(true)); }, [id, initial, attempt]);
@@ -42,12 +42,21 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
     const before = proposal;
     setError(undefined);
     setProposal({ ...proposal, status: decision === "accept" ? "accepted" : "rejected" });
+    setDismissed(decision === "reject");
     onDecided?.(id);
     try {
       const [outcome] = await decideAgentProposals([id], decision, (transaction || cashWithdrawal) && chosen ? chosen : undefined);
       if (outcome.error) { setProposal(before); setError(outcome.error); onDecided?.(id, true); }
       else if (decision === "accept") loadIouProposal(id).then(loaded => loaded && setProposal(loaded), cardKeepsItsAcceptedStateWhenReloadFails);
     } catch (cause) { setProposal(before); setError(cause instanceof Error ? cause.message : "Could not save"); onDecided?.(id, true); }
+  });
+  const reopen = () => start(async () => {
+    setError(undefined);
+    const failed = (await reopenProposal(id).catch(() => ({ error: "Could not undo. Try again." }))).error;
+    if (failed) return setError(failed);
+    setDismissed(false);
+    setProposal(await loadIouProposal(id).catch(() => null) ?? { ...proposal, status: "proposed", result: null });
+    onDecided?.(id, true);
   });
   const named = (verb: string) => recurring ? undefined : `${verb}: ${proposal.title}`;
   const open = proposal.status === "proposed" || proposal.status === "failed";
@@ -80,7 +89,7 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
         </select></label>}
       <button type="button" aria-label={named(agent ? "Apply" : own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add")} disabled={pending || needsChoice} onClick={() => decide("accept")} className={primaryButton}>{agent ? "Apply" : proposal.conflict_key?.startsWith("recurring_new:") ? "Yes, recurring" : recurring ? "Confirm" : own ? "Yes, it’s mine" : shared ? "Split" : organize ? "Label rows" : balance ? "Save" : createsCash ? "Create Cash account and add" : cashWithdrawal ? "Add to cash" : "Add"}</button>
       <button type="button" aria-label={named(own ? "Not mine" : "Dismiss")} disabled={pending} onClick={() => decide("reject")} className={outlineButton}>{proposal.conflict_key?.startsWith("recurring_new:") ? "Not recurring" : proposal.conflict_key?.startsWith("recurring_price:") ? "Keep old amount" : own ? "Not mine" : "Dismiss"}</button>
-    </div> : <p role="status" className="text-muted-foreground">{proposal.status === "accepted" ? done : "Dismissed"}</p>}
+    </div> : <p role="status" className="text-muted-foreground">{proposal.status === "accepted" ? done : "Dismissed"}{(proposal.status === "accepted" ? proposal.result?.snapshotId !== undefined : dismissed) && <button type="button" disabled={pending} aria-label={named("Undo")} onClick={reopen} className={`${quietLink} ml-3`}>Undo</button>}</p>}
     </div>
   </section>;
 }

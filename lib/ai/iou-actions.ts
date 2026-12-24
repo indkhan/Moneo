@@ -7,9 +7,9 @@ import { transactionAccountOptions } from "@/lib/ai/transaction-proposals";
 import { cashAccountOptions } from "@/lib/ai/cash-proposals";
 import { TRADE_KINDS, type TradeReview } from "@/lib/scalable/orders";
 
-const proposalResult = z.object({ error: z.string().optional(), href: z.string().optional(), createdAccount: z.boolean().optional(), unknown: z.boolean().optional(), reference: z.string().nullable().optional() }).nullable().catch(null);
+const proposalResult = z.object({ error: z.string().optional(), href: z.string().optional(), createdAccount: z.boolean().optional(), unknown: z.boolean().optional(), reference: z.string().nullable().optional(), snapshotId: z.uuid().nullable().optional() }).nullable().catch(null);
 
-export type ChatProposal = { id: string; kind: string; title: string; detail: string; status: string; result: { error?: string; href?: string; createdAccount?: boolean; unknown?: boolean; reference?: string | null } | null;
+export type ChatProposal = { id: string; kind: string; title: string; detail: string; status: string; result: { error?: string; href?: string; createdAccount?: boolean; unknown?: boolean; reference?: string | null; snapshotId?: string | null } | null;
   accounts?: { id: string; name: string }[]; selected?: string | null; createsCash?: boolean; conflict_key?: string; transactions?: CardTransaction[]; trade?: TradeReview };
 
 export async function loadIouProposal(id: string): Promise<ChatProposal | null> {

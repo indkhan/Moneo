@@ -178,8 +178,8 @@ export const transactions: McpArea = {
           return {};
         } };
     } }),
-  transactions_counts_as: writeTool({ description: "Say what one payment counts as: earned, back (returned money, taken off spending) or neither (left out of both). Money out can only be neither. For every payment of a payee, answer its question with inbox_answer", scopes: ["transactions"],
-    input: z.object({ ...target, counts_as: z.enum(["earned", "back", "neither"]) }).strict(),
+  transactions_counts_as: writeTool({ description: "Say what one payment counts as: earned, back (returned money, taken off spending) or neither (left out of both). Money out is spent or neither. For every payment of a payee, answer its question with inbox_answer", scopes: ["transactions"],
+    input: z.object({ ...target, counts_as: z.enum(["earned", "back", "neither", "spent"]) }).strict(),
     plan: async (input, context) => {
       const row = await transactionOf(context, input.transaction_id);
       return { title: `${row.description}: ${MEANING_LABELS[input.counts_as]}`, detail: row.posted_on, href: transactionLink(row.id),

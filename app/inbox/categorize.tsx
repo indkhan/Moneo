@@ -13,7 +13,7 @@ import { useBusy } from "@/components/use-busy";
 import { displayFormat } from "@/lib/display-format";
 import type { UncategorizedGroup } from "@/lib/import/uncategorized-groups";
 import { cn } from "@/lib/utils";
-import { categorizeGroups, refreshAfterReview, skipUncategorized, undoCategorized, type loadUncategorizedGroups } from "./actions";
+import { categorizeGroups, refreshAfterReview, skippedUncategorized, skipUncategorized, undoCategorized, type loadUncategorizedGroups } from "./actions";
 
 const CALL_GROUPS = 30, MAX_ROWS_PER_GROUP = 1000, FIRST_SHOWN = 8;
 type Loaded = Awaited<ReturnType<typeof loadUncategorizedGroups>>;
@@ -26,6 +26,7 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
   const [done, setDone] = useState<Record<string, "saved" | "skipped">>({});
   const [fresh, setFresh] = useState<Record<string, UncategorizedGroup["rows"]>>({});
   const [batches, setBatches] = useState<Record<string, string[]>>({});
+  const [skipped, setSkipped] = useState<{ before: string | null; keys: string[] }>();
   const [remember, setRemember] = useState(false);
   const [all, setAll] = useState(false);
   const [error, setError] = useState<string>();
@@ -74,9 +75,22 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
     startTransition(refreshAfterReview);
   });
   const skipAll = () => start(async () => {
-    const failed = await skipUncategorized();
-    if (failed) { setError(failed); return; }
+    setError(undefined);
+    try {
+      const before = await skippedUncategorized(), failed = await skipUncategorized();
+      if (failed) { setError(failed); return; }
+      setSkipped({ before, keys: open.map(group => group.key) });
+    } catch { setError("Could not save. Try again."); return; }
     setDone(current => ({ ...current, ...Object.fromEntries(open.map(group => [group.key, "skipped" as const])) }));
+    startTransition(refreshAfterReview);
+  });
+
+  const unskip = ({ before, keys }: { before: string | null; keys: string[] }) => start(async () => {
+    const failed = await skipUncategorized(before).catch(() => "Could not undo. Try again.");
+    setError(failed);
+    if (failed) return;
+    setSkipped(undefined);
+    setDone(current => Object.fromEntries(Object.entries(current).filter(([key, state]) => state !== "skipped" || !keys.includes(key))));
     startTransition(refreshAfterReview);
   });
 
@@ -88,7 +102,7 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
   const suggested = open.filter(nameOf), left = open.reduce((sum, group) => sum + group.count, 0);
   const visible = all ? groups : groups.slice(0, FIRST_SHOWN);
   if (!groups.length) return null;
-  return <Section title="Categorize" action={open.length > 0 && <div className="flex items-center gap-1">
+  return <Section title="Categorize" action={skipped ? <button type="button" disabled={pending} onClick={() => unskip(skipped)} className={quietAction}>Undo skip</button> : open.length > 0 && <div className="flex items-center gap-1">
     <label className={`${quietAction} cursor-pointer`} title="Also categorize future payments like these"><input type="checkbox" checked={remember} disabled={pending} onChange={event => setRemember(event.target.checked)} className="size-3.5 accent-foreground" />Always</label>
     {open.length > 1 && <CategoryPicker value={null} options={categories} disabled={pending} label={`One category for all ${left} left`} onPick={name => apply(open, Object.fromEntries(open.map(group => [group.key, name])))} className={quietAction}>All {left} to…</CategoryPicker>}
     <button type="button" disabled={pending} onClick={skipAll} className={quietAction}>Skip all</button>

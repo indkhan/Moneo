@@ -46,7 +46,7 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
   const [pointed, point] = useState<Pointed | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [trial, setTrial] = useState<{ document: Customization; css: string } | null>(null);
-  const [steps, setSteps] = useState({ back: 0, ahead: 0 });
+  const [steps, setSteps] = useState({ back: 0, ahead: 0 }), [origin, setOrigin] = useState(initial.version);
   const trail = useRef<{ past: Customization[]; future: Customization[] }>({ past: [], future: [] });
   const [notes, setNotes] = useState<string[]>([]);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -56,6 +56,7 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
   if (initial !== seen) {
     setSeen(initial);
     if (initial.version > state.version || initial.safe !== state.safe) setState(initial);
+    if (!steps.back && !steps.ahead) setOrigin(initial.version);
   }
   useEffect(() => { if (state.version >= latest.current.version) latest.current = state; }, [state]);
   const show = useCallback((next: CustomizeState, still?: boolean) => {
@@ -95,14 +96,21 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
     flush();
     const { past, future } = trail.current, target = (back ? past : future).at(-1);
     setToast(null);
-    if (!target) return;
     const now = latest.current.document;
+    if (!target) {
+      if (back && origin > 0) save(async () => {
+        const result = await restoreApp(origin - 1);
+        if (!("error" in result)) { setOrigin(origin - 1); remember([], [...future, now]); show(result.state); }
+        return result;
+      });
+      return;
+    }
     if (back) remember(past.slice(0, -1), [...future, now]); else remember([...past, now], future.slice(0, -1));
     void engine().then(({ compileLook }) => {
       show({ ...latest.current, document: target, css: compileLook(target.look).css });
       save(() => putBackApp(target, back ? "Undid the last change" : "Redid the last change"));
     });
-  }, [flush, remember, save, show]);
+  }, [flush, origin, remember, save, show]);
   const putBack = useCallback((target: Customization) => {
     flush();
     remember([...trail.current.past, latest.current.document], []);
@@ -182,8 +190,8 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
   const active = editing && !state.safe;
   useEffect(() => { document.documentElement.toggleAttribute("data-customizing", active); return () => document.documentElement.removeAttribute("data-customizing"); }, [active]);
   const { document: shownDocument } = shown, { safe, problems, version } = state;
-  const value = useMemo<Customize>(() => ({ document: shownDocument, safe, problems, version, editing: active, pointed, notes, panel, openPanel, setEditing: edit, point, change, draft, settle, undo, redo, canUndo: steps.back > 0, canRedo: steps.ahead > 0, restore, adopt, now, hush, sync, putBack, askForNodes, say }),
-    [shownDocument, safe, problems, version, active, pointed, notes, panel, openPanel, edit, change, draft, settle, undo, redo, steps, restore, adopt, now, hush, sync, putBack, askForNodes, say]);
+  const value = useMemo<Customize>(() => ({ document: shownDocument, safe, problems, version, editing: active, pointed, notes, panel, openPanel, setEditing: edit, point, change, draft, settle, undo, redo, canUndo: steps.back > 0 || origin > 0, canRedo: steps.ahead > 0, restore, adopt, now, hush, sync, putBack, askForNodes, say }),
+    [shownDocument, safe, problems, version, active, pointed, notes, panel, openPanel, edit, change, draft, settle, undo, redo, steps, origin, restore, adopt, now, hush, sync, putBack, askForNodes, say]);
   return <Context value={value}>
     <style id="moneo-look" dangerouslySetInnerHTML={{ __html: shown.css }} />
     {children}

@@ -14,6 +14,8 @@ import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-pay
 import { logError } from "@/lib/log";
 import { similarRows } from "./similar";
 import { categoryByName } from "@/lib/category-by-name";
+import { undoAnswer } from "@/lib/organize/owner";
+import { readableError } from "@/lib/readable-error";
 
 const uuidPattern = /^[0-9a-f-]{36}$/i;
 
@@ -132,6 +134,7 @@ async function createManualTransaction(form: FormData) {
     .eq("workspace_id", workspace.id).eq("id", accountId).maybeSingle();
   if (accountError || !account) throw new Error("Account not found");
   const amount = directedAmount(z.string().parse(form.get("amount")), z.enum(["out", "in"]).parse(form.get("direction")), account.currency_code);
+  if (!amount) throw new Error("Enter an amount above zero");
   const { data, error } = await supabase.rpc("create_manual_transaction", {
     p_account_id: accountId, p_posted_on: z.iso.date().parse(form.get("postedOn")),
     p_description: z.string().trim().min(1).max(500).parse(form.get("description")), p_amount_minor: amount.toString(),
@@ -191,7 +194,7 @@ async function applyCategoryToSimilar(form: FormData) {
   redirect(`${returnPath(form)}&transaction=${id}`);
 }
 
-export async function bulkEditTransactions(form: FormData) {
+async function saveBulkEdit(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   let value = form.get("value");
   const newCategory = z.string().trim().max(100).parse(form.get("newCategory") ?? "");
@@ -203,7 +206,22 @@ export async function bulkEditTransactions(form: FormData) {
   const { error } = await supabase.rpc("bulk_edit_transactions", { p_rows: input.rows, p_patch: input.patch, p_request_id: input.requestId });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
+}
+
+export async function bulkEditTransactions(form: FormData) {
+  await saveBulkEdit(form);
   redirect(returnPath(form));
+}
+
+export async function undoBulkEdit(requestId: string): Promise<{ error?: string }> {
+  try {
+    const { supabase, workspace } = await requireWorkspace();
+    const batch = await supabase.from("transaction_batches").select("id").eq("workspace_id", workspace.id).eq("request_id", z.uuid().parse(requestId)).single();
+    if (batch.error) throw new Error(batch.error.message);
+    await undoAnswer(supabase, workspace.id, batch.data.id);
+    revalidatePath("/", "layout");
+    return {};
+  } catch (cause) { return { error: readableError(cause) }; }
 }
 
 async function undoTransactionBatch(form: FormData) {
@@ -379,4 +397,5 @@ export async function clearLinkSafely(_state: SafeState, form: FormData) { retur
 export async function splitTransactionSafely(_state: SafeState, form: FormData) { return safely(form, splitTransaction); }
 export async function undoTransactionSplitsSafely(_state: SafeState, form: FormData) { return safely(form, undoTransactionSplits); }
 export async function createManualTransactionSafely(_state: SafeState, form: FormData) { return safely(form, createManualTransaction); }
+export async function bulkEditInPlaceSafely(_state: SafeState, form: FormData) { return safely(form, saveBulkEdit); }
 export async function bulkEditTransactionsSafely(_state: SafeState, form: FormData) { return safely(form, bulkEditTransactions); }
