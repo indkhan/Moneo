@@ -6,7 +6,7 @@ test.skip(!hasTestDatabase(), gatedSkipReason());
 test.setTimeout(120_000);
 test.use({ storageState: { cookies: [], origins: [] }, locale: "de-DE" });
 
-const FAKE_BANKS = "http://127.0.0.1:3144";
+const FAKE_BANKS = `http://127.0.0.1:${Number(new URL(process.env.E2E_BASE_URL ?? "http://localhost:3100").port) + 44}`;
 const money = (minor: string | bigint) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(minor) / 100);
 const control = (settings: { bank?: string; broken?: boolean; expired?: boolean; slowMs?: number }) => fetch(`${FAKE_BANKS}/control`, { method: "POST", body: JSON.stringify(settings) });
 
@@ -156,6 +156,15 @@ test("a refused sign-in says so and adds nothing", async ({ page }) => {
   await expect(page).toHaveURL(/\/money\/accounts\?bank=error/);
   await expect(page.getByText("The bank didn’t connect", { exact: false })).toBeVisible();
   expect(await count(db`select count(*)::int n from public.accounts where workspace_id = ${workspace}`)).toBe(0);
+  expect(await count(db`select count(*)::int n from public.bank_connections where workspace_id = ${workspace}`)).toBe(0);
+});
+
+test("a bank that sends no accounts is not connected, and says what to do", async ({ page }) => {
+  const opened = await page.request.post("/api/bank/connect", { data: { aspspName: "Leerbank", country: "DE" } });
+  await page.goto((await opened.json() as { url: string }).url);
+  await page.getByRole("link", { name: "Allow" }).click();
+  await expect(page).toHaveURL(/\/money\/accounts\?bank=unlinked/);
+  await expect(page.getByRole("alert").filter({ hasText: "sent no accounts" }).getByRole("link", { name: "Open Enable Banking" })).toBeVisible();
   expect(await count(db`select count(*)::int n from public.bank_connections where workspace_id = ${workspace}`)).toBe(0);
 });
 

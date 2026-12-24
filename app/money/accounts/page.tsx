@@ -5,6 +5,7 @@ import { ConnectedArea, type ConnectionsData } from "@/components/connected-bank
 import { PageSections } from "@/components/customize/page-sections";
 import { control, fieldLabel, primaryButton } from "@/components/form-styles";
 import { SafeForm } from "@/components/safe-form";
+import { OpenEnableBanking } from "@/components/bank-credentials";
 import { ScalableCard } from "@/components/scalable-connection";
 import { Figure, Figures } from "@/components/ui/figure";
 import { InBase } from "@/components/ui/in-base";
@@ -25,6 +26,7 @@ import { AccountPanel, type Resolved } from "./account-panel";
 import { addAccountSafely, undoMoneyMetadataSafely } from "./actions";
 import { AddAccountPanel } from "./add-account-panel";
 import { balanceTrend } from "./history";
+import { LINK_ACCOUNTS } from "@/lib/sync-problems";
 import { accountTypes, typeLabel } from "./naming";
 import { OwnAccounts } from "./own-accounts";
 import { ScalableLiveToggle } from "./scalable-live-toggle";
@@ -106,6 +108,7 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
       <label className={fieldLabel}>Type<select name="type" className={control}>{accountTypes.map(type => <option key={type} value={type}>{typeLabel(type)}</option>)}</select></label>
       <label className={fieldLabel}>Currency<input name="currency" className={`${control} uppercase`} defaultValue={workspace.display_currency} pattern="[A-Za-z]{3}" maxLength={3} required /></label>
       <button className={`${primaryButton} col-span-2`}>Add</button></SafeForm></AddAccountPanel>} />
+    {params.bank === "unlinked" && <p role="alert" className="mb-10 text-sm text-danger">The bank sent no accounts. {LINK_ACCOUNTS} <OpenEnableBanking /></p>}
     {params.scalable && params.scalable !== "connected" && !scalable && <p role="alert" className="mb-10 text-sm text-danger">Scalable didn’t connect. Try again.</p>}
     <PageSections page="accounts" context={context} sections={{
     totals: totals.size > 0 && <><Figures><Figure label="In your accounts" value={formatMoney(together, base, locale)} highlight note={uncounted > 0 ? <a href="#needs-balance" className="text-warning underline-offset-2 hover:underline">{uncounted} without a balance</a> : undefined} />

@@ -23,6 +23,7 @@ it("does only what Moneo's server asks, on fixed routes and Moneo's own connecti
     expect(update.install).not.toHaveBeenCalled();
 
     expect((await post("/money/accounts?scalable=connected#scalable")).status).toBe(204);
+    expect((await post("/money/accounts?bank=unlinked#connected")).status).toBe(204);
     expect((await post("/settings?chatgpt=ChatGPT%20sign-in%20failed.#ai-access")).status).toBe(204);
     expect(onReturn).toHaveBeenCalledWith("/money/accounts?scalable=connected#scalable");
     onReturn.mockRejectedValueOnce(new Error("window closed"));

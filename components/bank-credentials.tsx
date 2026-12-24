@@ -5,12 +5,15 @@ import { useState, type ReactNode } from "react";
 import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink, textarea } from "@/components/form-styles";
 import { cn } from "@/lib/utils";
 
+const ENABLE_BANKING_URL = "https://enablebanking.com/cp/";
 const PRIVACY_URL = "https://indkhan.github.io/Moneo/privacy.html";
 const TERMS_URL = "https://indkhan.github.io/Moneo/terms.html";
 const SAVE_FAILED = "The key could not be saved.";
 export type BankCredentials = { source: "app" | "env" | null; hint: string | null };
 
 export const appIdFromKeyFile = (fileName: string) => fileName.match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i)?.[0].toLowerCase() ?? "";
+
+export const OpenEnableBanking = () => <a href={ENABLE_BANKING_URL} target="_blank" rel="noreferrer" className="whitespace-nowrap underline underline-offset-2">Open Enable Banking</a>;
 
 function Copyable({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false), Icon = copied ? Check : Copy;
@@ -50,7 +53,7 @@ export function BankCredentialsForm({ redirectUrl, onSaved, onCancel }: { redire
 
   return <form onSubmit={event => { event.preventDefault(); void save(appId, privateKey); }}>
     <ol className="space-y-7">
-      <Step number={1} title="Open a free Enable Banking account"><a href="https://enablebanking.com/cp/" target="_blank" rel="noreferrer" className={outlineButton}>Enable Banking<ArrowUpRight className="size-3.5" aria-hidden="true" /></a></Step>
+      <Step number={1} title="Open a free Enable Banking account"><a href={ENABLE_BANKING_URL} target="_blank" rel="noreferrer" className={outlineButton}>Enable Banking<ArrowUpRight className="size-3.5" aria-hidden="true" /></a></Step>
       <Step number={2} title="Add a Production application, then link your accounts to it"><ul><Copyable label="Redirect URL" value={redirectUrl} /><Copyable label="Privacy URL" value={PRIVACY_URL} /><Copyable label="Terms URL" value={TERMS_URL} /></ul></Step>
       <Step number={3} title="Drop in the key file it downloads">
         <label onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={event => { event.preventDefault(); setOver(false); void take(event.dataTransfer.files[0]); }}
