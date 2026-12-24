@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readPayments, type Meaning, type Payment, type Reading } from "./meaning";
+import { readPayments, type Payment, type Reading } from "./meaning";
+import type { Meaning } from "./meaning-labels";
 
 let next = 0;
 type Options = Partial<Omit<Payment, "amountMinor">> & { type?: NonNullable<Payment["facts"]>["payment_type"]; code?: string };

@@ -21,7 +21,7 @@ const more = (href: string, label: string) => <Link href={href} aria-label={labe
 export function InboxStrip({ count, paybacks, review, proposals }: { count: number; paybacks: number; review: HomeReview | null; proposals: OpenProposal[] | null }) {
   if (!count) return null;
   const recurring = proposals?.filter(proposal => proposal.kind === "recurring_edit").length ?? 0;
-  const parts = [paybacks && (paybacks === 1 ? "1 payback" : `${paybacks} paybacks`), review?.uncategorized && `${review.uncategorized} to categorise`, recurring && `${recurring} possible ${recurring === 1 ? "bill" : "bills"}`, review?.findings.length && `${review.findings.length} to check`].filter(Boolean);
+  const parts = [paybacks && (paybacks === 1 ? "1 payback" : `${paybacks} paybacks`), review?.uncategorized && `${review.uncategorized} to categorize`, recurring && `${recurring} possible ${recurring === 1 ? "bill" : "bills"}`, review?.findings.length && `${review.findings.length} to check`].filter(Boolean);
   return <Link href="/inbox" className="group flex min-h-12 items-center gap-3 rounded-xl bg-muted px-4 text-sm transition-colors hover:bg-accent">
     <span className="min-w-6 rounded-full bg-lime px-1.5 text-center text-xs font-semibold leading-6">{count}</span>
     <span className="font-medium">Waiting for you</span><span className="min-w-0 truncate text-muted-foreground max-sm:hidden">{parts.join(" · ")}</span>
@@ -41,7 +41,7 @@ export async function MonthSpending({ data: pending, currency, locale }: { data:
       const params = new URLSearchParams({ from: data.thisMonth.from, to: data.thisMonth.to, ...category.id ? { category: category.id } : { category: "none" } });
       return <li key={category.id ?? "none"}><Link href={`/money/transactions?${params}`} className={listRow}>
         <CategoryTile name={name} />
-        <span className="min-w-0 flex-1"><span className="flex justify-between gap-3"><span className="truncate font-medium">{name ?? "Uncategorised"}</span><Amount minor={category.spendingMinor} currency={currency} locale={locale} plain /></span>
+        <span className="min-w-0 flex-1"><span className="flex justify-between gap-3"><span className="truncate font-medium">{name ?? "Uncategorized"}</span><Amount minor={category.spendingMinor} currency={currency} locale={locale} plain /></span>
           <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span className={name ? "hue-fill block h-full rounded-full" : "block h-full rounded-full bg-subtle"} style={{ ...hue(name), width: `${largest > 0n ? Math.max(2, Number(category.spendingMinor * 100n / largest)) : 0}%` }} /></span></span>
       </Link></li>;
     })}</ul> : <Empty>Nothing spent yet.</Empty>}

@@ -1,9 +1,8 @@
 import { daysBetween } from "@/lib/finance/calendar";
 import type { RawContext } from "@/lib/bank/raw-context";
+import type { Meaning } from "./meaning-labels";
 import { looksLikePerson, normalizeName, normalizeText, type IdentityKind } from "./identity";
 
-export type Meaning = "earned" | "back" | "neither";
-export const MEANING_LABELS = { earned: "Earned", back: "Money back", neither: "Doesn’t count", unsure: "Not sure" } as const satisfies Record<Meaning | "unsure", string>;
 export type Payment = { id: string; amountMinor: bigint; currency: string; date: string; description: string; payee: string | null; payeeName: string | null; payeeKind: IdentityKind | null;
   category: string | null; categoryFrom: "owner" | "ai" | "source"; refundedMinor?: bigint; facts?: Pick<RawContext, "payment_type" | "bank_code" | "bank_sub_code" | "counterparty_name"> | null };
 export type Reading = { id: string; meaning: Meaning | "unsure"; refundOf?: string };

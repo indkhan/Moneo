@@ -2,7 +2,7 @@ import { z } from "zod";
 import { formatMoney } from "@/lib/finance/format";
 import { estimateTokens, modelFailure, runAdaptive, tokenBatches } from "./batcher";
 import { masked, type Ask } from "./organizer";
-import type { Meaning } from "./meaning";
+import type { Meaning } from "./meaning-labels";
 
 const BATCH_TOKENS = 5000, BATCH_ITEMS = 30, EXAMPLES = 4;
 const SURE = { meaning: 60, move: 80 };

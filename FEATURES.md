@@ -223,7 +223,7 @@ The owner can move, resize and hide these, by hand or by asking. Defined in `lib
 | inbox | `needs` | Needs you |
 | inbox | `proposals` | Suggestions |
 | inbox | `findings` | Findings |
-| inbox | `categorize` | To categorise |
+| inbox | `categorize` | To categorize |
 | transactions | `flow` | Money in and out |
 | transactions | `ledger` | Transactions |
 | transactions | `edits` | Recent edits |

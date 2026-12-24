@@ -4,7 +4,7 @@ import { loadFindings } from "@/lib/ai/findings";
 import { openStandaloneProposals } from "@/lib/ai/open-proposals";
 import { loadAttention } from "@/lib/attention";
 import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
-import { MEANING_LABELS } from "@/lib/organize/meaning";
+import { MEANING_LABELS } from "@/lib/organize/meaning-labels";
 import { answerMeaning, meaningQuestions } from "@/lib/questions";
 import { TRADE_KINDS } from "@/lib/scalable/orders";
 import { listTool, writeTool, type McpArea } from "../registry";

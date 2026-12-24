@@ -1,4 +1,4 @@
-import { MEANING_LABELS } from "@/lib/organize/meaning";
+import { MEANING_LABELS } from "@/lib/organize/meaning-labels";
 
 const STATUS: Record<string, string> = { posted: "Posted", pending: "Pending", voided: "Voided" };
 const KIND: Record<string, string> = { ordinary: "Regular", transfer: "Transfer", refund: "Money back", unsure: MEANING_LABELS.unsure, neither: MEANING_LABELS.neither };

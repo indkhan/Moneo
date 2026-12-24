@@ -4,7 +4,7 @@ import { splitInput } from "@/lib/finance/transaction-input";
 import { applySharedSplitProposal, resolveSharedSplitDraft } from "@/lib/ai/shared-split";
 import { listSharedExpenseShares } from "@/lib/finance/shared-expenses";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
-import { MEANING_LABELS } from "@/lib/organize/meaning";
+import { MEANING_LABELS } from "@/lib/organize/meaning-labels";
 import { undoAnswer } from "@/lib/organize/owner";
 import { logError } from "@/lib/log";
 import { listTool, writeTool, type McpArea, type McpContext, type UndoStep } from "../registry";

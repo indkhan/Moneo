@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { allPages } from "@/lib/all-pages";
 import { loadRawContext } from "@/lib/bank/raw-context";
 import type { Db } from "@/lib/database";
-import { readPayments, type Meaning, type Payment } from "./meaning";
+import { readPayments, type Payment } from "./meaning";
+import type { Meaning } from "./meaning-labels";
 
 const PAGE = 1000;
 type Row = { id: string; version: number; posted_on: string; amount_minor: string; currency_code: string; description: string; kind: string; refund_of_id: string | null; meaning: string | null; meaning_by: string | null;

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { quietLink } from "@/components/form-styles";
 import { segment, segmentedGroup } from "@/components/segmented";
 import { useBusy } from "@/components/use-busy";
-import { MEANING_LABELS, type Meaning } from "@/lib/organize/meaning";
+import { MEANING_LABELS, type Meaning } from "@/lib/organize/meaning-labels";
 import { answer, takeBack } from "@/lib/question-actions";
 import type { AnswerUndo } from "@/lib/questions";
 

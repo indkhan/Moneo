@@ -26,7 +26,7 @@ const PAGES = {
     needs: { label: "Needs you", keep: true },
     proposals: { label: "Suggestions", keep: true },
     findings: { label: "Findings", keep: true },
-    categorize: { label: "To categorise", keep: true },
+    categorize: { label: "To categorize", keep: true },
   } },
   transactions: { label: "Transactions", href: "/money/transactions", sections: {
     flow: { label: "Money in and out" },
