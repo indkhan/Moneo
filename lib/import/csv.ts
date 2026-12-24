@@ -138,6 +138,8 @@ export function proposeStatementTimezones(rows: SourceRow[], mapping: ImportMapp
       timestampTimezoneConfirmed: mapping.timestampTimezoneConfirmed ?? false } : {}) };
 }
 
+export const NO_TRANSACTIONS = "There are no transactions in this file";
+
 export function parseCsv(text: string): SourceRow[] {
   assertStorageCompatible(text);
   const result = Papa.parse<SourceRow>(text.replace(/^\uFEFF/, ""), {
@@ -151,6 +153,7 @@ export function parseCsv(text: string): SourceRow[] {
   if (headers.some(header => header.startsWith("__moneo_csv_") || header === "__parsed_extra")) throw new Error("Reserved CSV evidence header");
   const fatal = result.errors.find(error => error.type !== "FieldMismatch" || !["TooFewFields", "TooManyFields"].includes(error.code)
     || !Number.isInteger(error.row) || error.row! < 0 || error.row! >= result.data.length);
+  if (fatal?.type === "Delimiter") throw new Error(NO_TRANSACTIONS);
   if (fatal) throw new Error(`CSV parse error: ${fatal.message}`);
   const issues = new Map(result.errors.map(error => [error.row!, error.code]));
   return result.data.map((row, index) => {
@@ -224,7 +227,7 @@ function workbookRows(workbook: ExcelJS.Workbook, input?: WorkbookScope, legacy 
 
 async function loadWorkbook(file: ArrayBuffer) {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(file);
+  await workbook.xlsx.load(file).catch(() => { throw new Error("This is not an Excel file. Export it from your bank again as CSV or Excel"); });
   return workbook;
 }
 
@@ -248,7 +251,7 @@ export function validateMapping(input: unknown, rows: SourceRow[]): ImportMappin
   const mapping = mappingSchema.parse(input);
   assertStorageCompatible(rows);
   assertStorageCompatible(mapping);
-  if (!rows.length) throw new Error("File has no data rows");
+  if (!rows.length) throw new Error(NO_TRANSACTIONS);
   const headers = Object.keys(rows[0]).filter(header => !header.startsWith("__moneo_csv_"));
   const decisions = new Set<number>();
   for (const decision of mapping.rowDecisions ?? []) {
@@ -284,7 +287,12 @@ export function proposeAccountRoutes(rows: SourceRow[], input: unknown): ImportM
   const accountColumn = mapping.accountColumn ?? headers.find(header => header.trim().toLowerCase() === "account");
   const productColumn = mapping.productColumn ?? headers.find(header => header.trim().toLowerCase() === "product");
   const statusColumn = mapping.statusColumn ?? headers.find(header => /^(status|state)$/i.test(header.trim()));
-  if (mapping.accountRoutes || (!accountColumn && !productColumn)) return { ...mapping, accountColumn, productColumn, statusColumn };
+  if (mapping.accountRoutes) return { ...mapping, accountColumn, productColumn, statusColumn };
+  if (!accountColumn && !productColumn) {
+    const currencyColumn = mapping.currencyColumn, currencies = currencyColumn ? [...new Set(rows.map(row => (row[currencyColumn] ?? "").trim().toUpperCase()).filter(value => /^[A-Z]{3}$/.test(value)))] : [];
+    return { ...mapping, statusColumn, currencyCode: currencies.length && !currencies.includes(mapping.currencyCode) ? currencies[0] ?? mapping.currencyCode : mapping.currencyCode,
+      ...(currencies.length > 1 ? { accountRoutes: distinctRouteNames(currencies.map(currencyCode => ({ currencyCode, accountName: Array.from(mapping.accountName).slice(0, 96).join("") }))) } : {}) };
+  }
   const routes = new Map<string, NonNullable<ImportMapping["accountRoutes"]>[number]>();
   for (const row of rows) {
     const accountValue = accountColumn ? row[accountColumn]?.trim() : undefined;

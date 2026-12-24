@@ -32,7 +32,7 @@ type Preview = {
   dateRange: { from?: string; to?: string };
   examples: { postedOn: string; description: string; amountMinor: string; currencyCode: string; status?: string; merchant?: string; category?: string }[];
 };
-type Inspection = { workbook?: {inventory: WorkbookSheet[]}; workbookScope?: WorkbookScope; needsWorkbookSelection?: boolean; headers: string[]; sample: SourceRow[]; mapping: ImportMapping | null; preview: Preview | null;
+type Inspection = { workbook?: {inventory: WorkbookSheet[]}; workbookScope?: WorkbookScope; needsWorkbookSelection?: boolean; headers: string[]; sample: SourceRow[]; mapping: ImportMapping | null; draft?: ImportMapping; locale?: string; preview: Preview | null;
   format?: string | null; interpretation?: "known" | "proposed" | "reviewed" | "manual"; suggestedAccountName?: string; aiError?: string; previewError?: string; accounts?: FileAccount[]; choices?: { name: string; currencyCode: string }[] };
 type ImportStatus = { id: string; filename: string; status: string; run_version: number; total_rows: number; new_rows: number; matched_rows: number; review_rows: number; classification_review_rows?: number; rejected_rows: number; error: string | null; created_at: string };
 type HistoryUpdate = Partial<ImportStatus> & Pick<ImportStatus, "id" | "status" | "run_version">;
@@ -46,9 +46,9 @@ const MORE_COLUMNS: [string, keyof ImportMapping][] = [
   ["Transaction ID", "externalIdColumn"], ["Status", "statusColumn"],
 ];
 
-function formatMinor(value: string, currency: string) {
+function formatMinor(value: string, currency: string, locale?: string) {
   const amount = BigInt(value);
-  return `${amount >= 0n ? "+" : ""}${formatMoney(amount, currency)}`;
+  return `${amount >= 0n ? "+" : ""}${formatMoney(amount, currency, locale)}`;
 }
 
 
@@ -85,7 +85,7 @@ function SourceRowReview({ row, nextRow, mapping, onDecision }: { row: { rowNumb
   </article>;
 }
 
-const day = (iso?: string) => iso ? new Date(`${iso}T12:00`).toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
+const day = (iso?: string, locale?: string) => iso ? new Date(`${iso}T12:00`).toLocaleDateString(locale, { dateStyle: "medium" }) : "";
 const NEW_ACCOUNT = "";
 function AccountTarget({ label, name, currency, known, choices, onName }: { label: string; name: string; currency: string; known?: FileAccount; choices: { name: string; currencyCode: string }[]; onName: (name: string) => void }) {
   const offered = [...new Set(choices.filter(choice => choice.currencyCode === currency).map(choice => choice.name))], chosen = offered.includes(name), [fresh, setFresh] = useState(chosen ? "" : name);
@@ -127,7 +127,6 @@ export default function ImportPage() {
   const [rowsReviewed, setRowsReviewed] = useState(false);
   const [history, setHistory] = useState<ImportStatus[]>([]);
   const [historyState, setHistoryState] = useState<"loading" | "loaded" | "failed">("loading");
-  const [confirmedIds, setConfirmedIds] = useState<string[]>([]);
   const [undoId, setUndoId] = useState<string | null>(null);
   const [preview, setPreview] = useState<UndoPreview | null>(null);
   const controlRequests = useRef(new Map<string, string>());
@@ -212,17 +211,8 @@ export default function ImportPage() {
       if (!response.ok) throw new Error(result.error ?? "Inspection failed");
       setInspection(result);
       if (result.needsWorkbookSelection) { setMapping(null); setEditorOpen(false); setStale(false); return; }
-      const column = (name: string) => result.headers.find((header: string) => header.toLowerCase() === name);
-      const nextMapping: ImportMapping = result.mapping ?? {
-        accountName: result.suggestedAccountName ?? target.name.replace(/\.(csv|xlsx)$/i, ""),
-        currencyCode: "EUR",
-        dateColumn: column("completed date") ?? column("date") ?? column("started date") ?? "",
-        descriptionColumn: column("description") ?? "",
-        amountColumn: column("amount"),
-        dateFormat: "iso",
-        amountSign: "signed",
-        ...(result.workbookScope ? {workbookScope: result.workbookScope} : {}),
-      };
+      const nextMapping = result.mapping ?? result.draft;
+      if (!nextMapping) throw new Error("Inspection failed");
       setMapping(nextMapping);
       setSplitAmounts(!nextMapping.amountColumn && !!(nextMapping.debitColumn || nextMapping.creditColumn));
       setMoreColumnsOpen(MORE_COLUMNS.some(([, key]) => nextMapping[key]));
@@ -269,7 +259,6 @@ export default function ImportPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Import failed");
       if (result.importId && files.length === 1) { setEdited(false); router.push(`/money/arrivals/file/${result.importId}`); return; }
-      if (result.importId) setConfirmedIds(ids => [result.importId, ...ids.filter(id => id !== result.importId)]);
       await loadHistory();
       setEdited(false);
       setInspection(null);
@@ -392,8 +381,8 @@ export default function ImportPage() {
         <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">
           {inspection.format && <span>{inspection.format}</span>}
           {result && <>{inspection.format && <span aria-hidden="true">·</span>}<span>{result.totalRows} rows</span>
-            {result.dateRange.from && <><span aria-hidden="true">·</span><span>{day(result.dateRange.from)} – {day(result.dateRange.to)}</span></>}
-            <span aria-hidden="true">·</span><span>{result.currencyCode}</span>
+            {result.dateRange.from && <><span aria-hidden="true">·</span><span>{day(result.dateRange.from, inspection.locale)} – {day(result.dateRange.to, inspection.locale)}</span></>}
+            <span aria-hidden="true">·</span><span>{[...new Set(result.accounts?.map(account => account.currencyCode))].join(", ") || result.currencyCode}</span>
             {!!result.pendingRows && <><span aria-hidden="true">·</span><span>{result.pendingRows} pending</span></>}
 </>}
         </p>
@@ -471,7 +460,7 @@ export default function ImportPage() {
             <span className="min-w-0 flex-1"><span title={row.description} className="block truncate font-medium">{row.description}</span>
               {(row.merchant || row.category) && <span className="block truncate text-[13px] text-muted-foreground">{[row.merchant, row.category].filter(Boolean).join(" · ")}</span>}</span>
             {row.status && row.status !== "posted" && <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{row.status}</span>}
-            <span className="shrink-0 font-medium tabular-nums">{formatMinor(row.amountMinor, row.currencyCode)}</span>
+            <span className="shrink-0 font-medium tabular-nums">{formatMinor(row.amountMinor, row.currencyCode, inspection.locale)}</span>
           </li>)}
         </ol>
         {result.totalRows > Math.min(result.examples.length, 5) && <p className="mt-1 text-[13px] text-muted-foreground">and {result.totalRows - Math.min(result.examples.length, 5)} more</p>}
@@ -494,7 +483,6 @@ export default function ImportPage() {
         {visibleHistory.map((item) => {
           const processed = Math.min(item.new_rows + item.matched_rows + item.review_rows + item.rejected_rows, item.total_rows);
           const waiting = item.review_rows + (item.classification_review_rows ?? 0);
-          const recent = confirmedIds.includes(item.id);
           return <article key={item.id} id={item.id} className="group scroll-mt-20 target:[&>div]:bg-muted">
             <div className={`${listRow} relative`}>
               <Link href={waiting || item.status === "failed" ? `/import/${item.id}/review` : `/money/arrivals/file/${item.id}`} className="min-w-0 flex-1 after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-brand" title={item.filename}>
@@ -504,7 +492,7 @@ export default function ImportPage() {
               {waiting > 0 && !active(item.status) && <span className="rounded-full bg-lime px-2 py-0.5 text-xs font-medium text-[#14161a]">{waiting} to review</span>}
               <span role="status" className={item.status === "completed" ? "sr-only" : `flex items-center gap-1.5 text-[13px] capitalize ${item.status === "failed" ? "text-danger" : "text-muted-foreground"}`}>
                 {active(item.status) ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> : item.status === "failed" ? <CircleAlert className="size-3.5" aria-hidden="true" /> : item.status === "canceled" ? <CirclePause className="size-3.5" aria-hidden="true" /> : null}{item.status}</span>
-              <span className={`relative flex items-center ${recent || item.status !== "completed" ? "" : "lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"}`}>
+              <span className="relative flex items-center">
                 <Link className={iconButton} href={`/money/organization?import=${item.id}`} aria-label={`Organize ${item.filename}`} title="Organize"><Sparkles className="size-4" aria-hidden="true" /></Link>
                 {active(item.status) && <button className={iconButton} type="button" disabled={busy} aria-label="Stop import" title="Stop" onClick={() => void control(item, "cancel")}><Square className="size-3.5 fill-current" aria-hidden="true" /></button>}
                 {["failed", "canceled"].includes(item.status) && <button className={iconButton} type="button" disabled={busy} aria-label={item.status === "canceled" ? "Resume import" : "Retry"} title={item.status === "canceled" ? "Resume" : "Retry"} onClick={() => void control(item, "resume")}><Play className="size-4" aria-hidden="true" /></button>}

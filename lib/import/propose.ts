@@ -62,5 +62,15 @@ export function proposeKnownStatementMapping(rows: SourceRow[], accountName: str
   return proposed?.success ? proposeAccountRoutes(rows, proposed.data) : undefined;
 }
 
+export function draftMapping(rows: SourceRow[], accountName: string, currencyCode: string): ImportMapping {
+  const filled = Object.keys(rows[0] ?? {}).filter(header => !header.startsWith("__moneo_csv_") && rows.some(row => row[header]?.trim()));
+  const at = (role: Parameters<typeof columnFor>[0]) => columnFor(role, filled)?.header, dateColumn = at("date") ?? "", amountColumn = at("amount");
+  const dates = rows.map(row => row[dateColumn]?.trim() ?? "").filter(Boolean), currencyColumn = at("currency");
+  const draft: ImportMapping = { accountName, currencyCode, dateColumn, descriptionColumn: at("description") ?? at("merchant") ?? "", currencyColumn, amountSign: "signed",
+    dateFormat: dateFormat(dates) ?? (!dates.length || dates.some(date => ISO.test(date)) ? "iso" : currencyCode === "USD" ? "mdy" : "dmy"), ...(amountColumn ? { amountColumn } : { debitColumn: at("debit"), creditColumn: at("credit") }) };
+  const complete = mappingSchema.safeParse(draft);
+  return complete.success ? proposeAccountRoutes(rows, complete.data) : draft;
+}
+
 export const routesOf = (mapping: ImportMapping, statementIban: string | null) => (mapping.accountRoutes ?? [{ ...mapping, accountValue: "" }])
   .map(({ accountName, currencyCode, accountValue }) => ({ accountName, currencyCode, iban: checkedIban(accountValue ?? "") ?? (mapping.accountColumn ? null : statementIban) }));

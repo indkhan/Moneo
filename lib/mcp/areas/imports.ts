@@ -3,7 +3,7 @@ import { enableBankingConfigured } from "@/lib/bank/enable-banking";
 import { startBankSync } from "@/lib/bank/start-sync";
 import { jsonObject } from "@/lib/database";
 import { confirmImport, readStatement } from "@/lib/import/confirm";
-import { friendlyAccountName, inspectExcel, mappingSchema, previewImport, proposeAccountRoutes, proposeStatementTimezones, provenNumericConvention, workbookScopeSchema } from "@/lib/import/csv";
+import { friendlyAccountName, inspectExcel, mappingSchema, NO_TRANSACTIONS, previewImport, proposeAccountRoutes, proposeStatementTimezones, provenNumericConvention, workbookScopeSchema } from "@/lib/import/csv";
 import { fileAccounts } from "@/lib/import/destination";
 import { proposeKnownStatementMapping } from "@/lib/import/propose";
 import { controlImport } from "@/lib/import/control";
@@ -40,7 +40,7 @@ export const imports: McpArea = {
       const bytes = bytesOf(input), scope = input.workbook_scope ?? input.mapping?.workbookScope;
       if (/\.xlsx$/i.test(input.filename) && !scope) return { needs: "workbook_scope", workbook: (await inspectExcel(new Uint8Array(bytes).buffer)).inventory };
       const { read, workbookScope, iban } = readStatement(input.filename, bytes, scope), rows = await read(), [first] = rows;
-      if (!first) throw new Error("The file has no data rows");
+      if (!first) throw new Error(NO_TRANSACTIONS);
       const name = friendlyAccountName(input.filename), known = input.mapping ? proposeAccountRoutes(rows, input.mapping) : proposeKnownStatementMapping(rows, name, context.workspace.display_currency);
       const columns = Object.keys(first).filter(header => !header.startsWith("__moneo_csv_"));
       if (!known) return { needs: "mapping", columns, sample: rows.slice(0, 5), suggested_account_name: name };

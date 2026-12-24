@@ -19,7 +19,7 @@ export async function fileAccounts(db: Db, workspaceId: string, rows: SourceRow[
   for (const route of routesOf(mapping, iban)) {
     const group = groups.get(routeKey(route)) ?? [], payments = group.map(payment);
     const free = open.filter(account => account.currency_code === route.currencyCode && !taken.has(account.id)).map(account => account.id);
-    const accountId = (choose ? accountWithIban(register, route.iban, route.currencyCode) : null) ?? single(route.accountName, route.currencyCode)?.id ?? (choose ? await accountWithSamePayments(db, workspaceId, free, payments) : null);
+    const accountId = (choose ? accountWithIban(register, route.iban, route.currencyCode) : null) ?? (single(route.accountName, route.currencyCode) ?? (choose ? single(mapping.accountName, route.currencyCode) : undefined))?.id ?? (choose ? await accountWithSamePayments(db, workspaceId, free, payments) : null);
     const account = open.find(item => item.id === accountId), target = account && single(account.name, account.currency_code);
     if (target) { taken.add(target.id); renamed.set(routeKey(route), target.name); }
     accounts.push({ accountName: target?.name ?? route.accountName, currencyCode: route.currencyCode, rows: group.length, known: !!target,

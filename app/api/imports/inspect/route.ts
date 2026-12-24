@@ -3,9 +3,9 @@ import { modelForSettings } from "@/lib/ai/provider";
 import { requireAiScope, type WorkspaceSettings } from "@/lib/settings";
 import { requireWorkspace } from "@/lib/auth";
 import { readCsv, statementIban } from "@/lib/import/bytes";
-import { mappingSchema, inspectExcel, maskAccountNumbers, workbookScopeSchema, previewImport, proposeAccountRoutes, proposeStatementTimezones, validateAiMapping, provenNumericConvention, friendlyAccountName } from "@/lib/import/csv";
+import { mappingSchema, NO_TRANSACTIONS, inspectExcel, maskAccountNumbers, workbookScopeSchema, previewImport, proposeAccountRoutes, proposeStatementTimezones, validateAiMapping, provenNumericConvention, friendlyAccountName } from "@/lib/import/csv";
 import { fileAccounts } from "@/lib/import/destination";
-import { detectStatementFormat, proposeKnownStatementMapping } from "@/lib/import/propose";
+import { detectStatementFormat, draftMapping, proposeKnownStatementMapping } from "@/lib/import/propose";
 
 export async function POST(request: Request) {
   let workspaceCurrency: string;
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     if (!workbook && workbookScope) throw new Error("Workbook scope is only valid for XLSX files");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const rows = workbook?.rows ?? readCsv(bytes);
-    if (!rows.length) throw new Error("Selected file scope has no data rows");
+    if (!rows.length) throw new Error(NO_TRANSACTIONS);
     const headers = Object.keys(rows[0]).filter(header => !header.startsWith("__moneo_csv_"));
     const suggestedAccountName = friendlyAccountName(file.name);
     const knownMapping = proposeKnownStatementMapping(rows, suggestedAccountName, workspaceCurrency);
@@ -83,10 +83,12 @@ export async function POST(request: Request) {
       format: detectStatementFormat(rows) ?? null,
       interpretation: typeof supplied === "string" ? "reviewed" : knownMapping ? "known" : mapping ? "proposed" : "manual",
       suggestedAccountName,
+      locale: context.workspace.locale,
       ...(workbook ? { workbook: { inventory: workbook.inventory }, workbookScope } : {}),
       accounts, choices,
       sample: rows.slice(0, 5),
       mapping: mapping ?? null,
+      ...(mapping ? {} : { draft: { ...draftMapping(rows, suggestedAccountName, workspaceCurrency), ...(workbookScope ? { workbookScope } : {}) } }),
       preview: preview ?? null,
       ...(previewError ? { previewError } : {}),
       ...(aiError ? { aiError } : {}),

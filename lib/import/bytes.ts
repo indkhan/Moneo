@@ -5,6 +5,7 @@ import { parseCsv } from "./csv";
 
 function decoded(bytes: Uint8Array) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  if (bytes.includes(0)) throw new Error("This is not a CSV file. Export it from your bank again as CSV or Excel");
   try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { return new TextDecoder("windows-1252").decode(bytes); }
 }
 

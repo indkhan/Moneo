@@ -236,6 +236,7 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
         headers: ["Type", "Product", "Started Date", "Completed Date", "Description", "Amount"],
         sample: [{ Type: "Transfer", Product: "Savings", "Started Date": "2025-11-10 17:04:58", "Completed Date": "2025-11-10 17:04:58", Description: "Transfer", Amount: "100.00" }],
         mapping: null,
+        draft: { accountName: "Statement", currencyCode: "EUR", dateColumn: "Completed Date", descriptionColumn: "Description", amountColumn: "Amount", dateFormat: "iso", amountSign: "signed" },
         preview: null,
         aiError: "No object generated",
       }),

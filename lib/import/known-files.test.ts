@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { readCsv, statementIban } from "./bytes";
 import { friendlyAccountName, inspectRows, provenNumericConvention } from "./csv";
 import { fileRawRows } from "./facts";
-import { proposeKnownStatementMapping, routesOf } from "./propose";
+import { draftMapping, proposeKnownStatementMapping, routesOf } from "./propose";
 
 const OWN = "DE89370400440532013000", THEIRS = "DE75512108001245126199";
 const latin1 = (text: string) => Uint8Array.from(text, character => character === "€" ? 0x80 : character.charCodeAt(0));
@@ -70,4 +70,25 @@ it("does not guess when a file leaves the day, the sign or the columns open", ()
 it("keeps a file as it is when nothing stands above its table", () => {
   expect(readCsv(utf8("sep=;\nDatum;Text;Betrag\n01.02.2026;Shop;-1,50"))).toEqual([{ Datum: "01.02.2026", Text: "Shop", Betrag: "-1,50" }]);
   expect(readCsv(utf8("When,What,How much\n2026-02-01,Shop,-1.50"))).toEqual([{ When: "2026-02-01", What: "Shop", "How much": "-1.50" }]);
+});
+
+it("gives each currency in a file its own account, and a single one its own currency", () => {
+  const file = (...currencies: string[]) => readCsv(utf8(`Date,Description,Amount,Currency\n${currencies.map((currency, index) => `2026-12-${13 + index},Shop ${index},-${index + 1}.50,${currency}`).join("\n")}`));
+  const both = draftMapping(file("EUR", "USD", "EUR"), "Trip", "EUR");
+  expect(both.accountRoutes?.map(route => [route.accountName, route.currencyCode])).toEqual([["Trip EUR", "EUR"], ["Trip USD", "USD"]]);
+  expect(inspectRows(file("EUR", "USD", "EUR"), both).mapped.map(row => [row.accountName, row.currencyCode])).toEqual([["Trip EUR", "EUR"], ["Trip USD", "USD"], ["Trip EUR", "EUR"]]);
+  expect(draftMapping(file("USD", "USD"), "Trip", "EUR")).toMatchObject({ accountName: "Trip", currencyCode: "USD" });
+  expect(draftMapping(file("USD", "USD"), "Trip", "EUR").accountRoutes).toBeUndefined();
+});
+
+it("starts an unclear file with the columns and the date order it can tell", () => {
+  const rows = readCsv(utf8("Date,Description,Amount\n01/02/2026,Shop,1.50\n02/02/2026,Cafe,2.50"));
+  expect(draftMapping(rows, "Bank", "USD")).toMatchObject({ dateColumn: "Date", descriptionColumn: "Description", amountColumn: "Amount", dateFormat: "mdy" });
+  expect(draftMapping(rows, "Bank", "EUR").dateFormat).toBe("dmy");
+});
+
+it("says plainly what is wrong with a file it cannot read", () => {
+  expect(() => readCsv(utf8(""))).toThrow("There are no transactions in this file");
+  expect(readCsv(utf8("Date,Description,Amount\n"))).toEqual([]);
+  expect(() => readCsv(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 13]))).toThrow("This is not a CSV file");
 });
