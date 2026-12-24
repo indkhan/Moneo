@@ -37,3 +37,9 @@ it("draws the cash history from the same accounts as the forecast, so it meets t
   expect(defined(ribbon.cash).past).toEqual([{ date: "2026-09-30", minor: "55000" }, { date: "2026-10-07", minor: "160000" }]);
   expect(defined(ribbon.cash).monthChangeMinor).toBe("105000");
 });
+
+it("counts money on hold as still yours, but not as free to spend", () => {
+  const ribbon = build({ plan: { ...plan, accounts: plan.accounts.map(account => account.id === "checking" ? { ...account, pendingHoldMinor: 2500n } : account) } });
+  expect(defined(ribbon.cash).nowMinor).toBe("160000");
+  expect(defined(ribbon.free).nowMinor).toBe("76500");
+});

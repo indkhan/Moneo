@@ -2,6 +2,7 @@ import type { Db } from "@/lib/database";
 import { allPages } from "@/lib/all-pages";
 import { MonthBars } from "@/components/month-bars";
 import { rateBook } from "@/lib/finance/fx";
+import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { loadRates } from "@/lib/finance/rates";
 import { MissingRates } from "../../plan/currency/missing-rates";
 import type { ParsedTransactionParams } from "./filters";
@@ -9,7 +10,7 @@ import { monthlyFlow } from "./monthly-flow";
 import { scopeLedger } from "./scope";
 import { dayTime } from "@/lib/finance/calendar";
 
-type FlowRow = { posted_on: string; amount_minor: string; currency_code: string; kind: string };
+type FlowRow = { id: string; parent_transaction_id: string | null; posted_on: string; amount_minor: string; currency_code: string; kind: string };
 
 export async function LedgerFlow({ db, workspaceId, filters, today, currency, locale, hrefFor }: {
   db: Db; workspaceId: string; filters: ParsedTransactionParams; today: string; currency: string; locale: string; hrefFor: (range: { from: string; to: string } | null) => string;
@@ -17,8 +18,9 @@ export async function LedgerFlow({ db, workspaceId, filters, today, currency, lo
   if (filters.kind && filters.kind !== "ordinary" && filters.kind !== "refund") return null;
   const scope: ParsedTransactionParams = { ...filters, from: undefined, to: undefined };
   const window = monthlyFlow([], { today, from: filters.from, to: filters.to, book: rateBook([], currency) });
-  const rows = await allPages<FlowRow>((from, to, count) => scopeLedger(db.from("effective_transactions").select("posted_on:counts_on, amount_minor::text, currency_code, kind", count ? { count } : undefined)
-    .eq("workspace_id", workspaceId).neq("status", "voided").neq("kind", "transfer"), { ...scope, from: window.readFrom, to: window.readTo }, "counts_on").order("counts_on").order("id").range(from, to));
+  const [posted, loans] = await Promise.all([allPages<FlowRow>((from, to, count) => scopeLedger(db.from("effective_transactions").select("id, parent_transaction_id, posted_on:counts_on, amount_minor::text, currency_code, kind", count ? { count } : undefined)
+    .eq("workspace_id", workspaceId).eq("status", "posted").filter("review_reasons", "eq", "{}").neq("kind", "transfer"), { ...scope, from: window.readFrom, to: window.readTo }, "counts_on").order("counts_on").order("id").range(from, to)), loadLoanPayoutIds(db, workspaceId)]);
+  const rows = posted.filter(row => !loans.has(row.parent_transaction_id ?? row.id));
   const [first] = rows, last = rows.at(-1);
   if (!first || !last) return null;
   const foreign = rows.some(row => row.currency_code !== currency);

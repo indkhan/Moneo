@@ -1,4 +1,4 @@
-import { availableToSpend, forecastDaily, usableForecastInput, type ForecastInput } from "./calculations";
+import { availableToSpend, forecastDaily, openingBalance, usableForecastInput, type ForecastInput } from "./calculations";
 import type { RateBook } from "./fx";
 import { monthEndBefore, netWorth, type NetWorthPoint } from "./net-worth";
 
@@ -34,7 +34,8 @@ export function buildRibbon({ today, points, book, accountCurrencies, worthNowMi
     const from = accountCurrencies.get(id);
     return from && included.has(id) ? [[from, amount] as const] : [];
   }), point.date).toString() }));
-  const now = { date: today, minor: opening.toString() };
+  const held = usable.input.accounts.reduce((sum, account) => account.balanceMinor === null ? sum : sum + account.balanceMinor - openingBalance(account), 0n), cashMinor = opening + held;
+  const now = { date: today, minor: cashMinor.toString() };
   const ahead = forecast.days.filter(day => day.date > today);
   const freeMinor = available.amountMinor, lowest = [forecast.opening, ...forecast.days].find(day => day.date === available.limitingDate);
   const protectedMinor = (lowest?.conservativeMinor ?? opening) - freeMinor;
@@ -42,7 +43,7 @@ export function buildRibbon({ today, points, book, accountCurrencies, worthNowMi
     today, currency, leftOut, worth,
     events: usable.input.events.filter(event => event.source !== "estimated" && event.date >= today).sort((a, b) => a.date.localeCompare(b.date))
       .map(event => ({ date: event.date, accountId: event.accountId, name: event.name ?? "", minor: event.expectedMinor.toString() })),
-    cash: { nowMinor: opening.toString(), monthChangeMinor: changeSince(past, opening), past: [...past, now],
+    cash: { nowMinor: cashMinor.toString(), monthChangeMinor: changeSince(past, cashMinor), past: [...past, now],
       future: [{ ...now, low: now.minor, high: now.minor }, ...ahead.map(day => ({ date: day.date, minor: day.expectedMinor.toString(), low: day.conservativeMinor.toString(), high: day.optimisticMinor.toString() }))] },
     free: { nowMinor: freeMinor.toString(), monthChangeMinor: null, past: [], limitingDate: available.limitingDate,
       future: [{ date: today, minor: (opening - protectedMinor).toString() }, ...ahead.map(day => ({ date: day.date, minor: (day.conservativeMinor - protectedMinor).toString() }))] },

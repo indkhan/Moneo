@@ -328,7 +328,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/money/organization/review-form.tsx` | `UndoReviewForm` |
 | `app/money/recurring/actions.ts` | `undoOccurrence` |
 | `app/money/shared-expenses/actions.ts` | `undoLoanRepaymentSafely`, `undoPaybackAllocation`, `undoPaybackAllocationSafely` |
-| `app/money/transactions/actions.ts` | `undoCorrection`, `undoCorrectionSafely`, `undoManualTransactionSafely`, `undoTransactionBatchSafely`, `undoTransactionSplitsSafely`, `undoVerifiedLinkSafely` |
+| `app/money/transactions/actions.ts` | `undoBulkEdit`, `undoCorrection`, `undoCorrectionSafely`, `undoManualTransactionSafely`, `undoTransactionBatchSafely`, `undoTransactionSplitsSafely`, `undoVerifiedLinkSafely` |
 | `app/money/wealth/actions.ts` | `undoWealthEventSafely` |
 | `app/plan/actions.ts` | `undoGoalPlanSafely`, `undoPlanningEventSafely`, `undoReservationSafely` |
 | `app/plan/preference-actions.ts` | `undoForecastPreferencesSafely` |

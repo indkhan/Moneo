@@ -1,3 +1,4 @@
+import { displayFormat } from "@/lib/display-format";
 import type { ReadonlyDb } from "@/lib/database";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -202,7 +203,7 @@ export async function syncRecurringProposals(context: Context): Promise<boolean>
   const wanted = [
     ...priceChanges(suggestions.candidates).map(({ series, evidence, schedule, latest }) => {
       return { conflict_key: `recurring_price:${latest.id}`, title: `${schedule.name} changed to ${money(latest.amount_minor, series.currencyCode)}`.slice(0, 200),
-        detail: `Was ${money(schedule.amount_minor, series.currencyCode)} · charged ${money(latest.amount_minor, series.currencyCode)} on ${latest.posted_on}`,
+        detail: `Was ${money(schedule.amount_minor, series.currencyCode)} · charged ${money(latest.amount_minor, series.currencyCode)} on ${displayFormat(workspace.locale).date(latest.posted_on)}`,
         payload: { action: "confirm" as const, series: seriesDecision({ series, evidence }), changes: { amountMinor: latest.amount_minor } } };
     }),
     ...likely.filter(item => !added.has(item.series.runAnchorId)).slice(0, MAX_NEW).concat(sure).map(({ series, evidence, twin }) => {

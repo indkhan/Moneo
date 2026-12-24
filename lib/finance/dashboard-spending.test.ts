@@ -45,3 +45,9 @@ it("leaves income and transfers out of what was spent", () => {
   expect(summary.lastMonthToDate).toMatchObject({ incomeMinor: 300000n, spendingMinor: 0n });
   expect(summary.categories).toEqual([{ id: "food", spendingMinor: 2000n }]);
 });
+
+it("still names the categories when a month brought more back than it cost", () => {
+  const summary = summarizeSpending([row("1", "2026-03-01", "-1000"), row("2", "2026-03-02", "5000", { kind: "refund", category_id: "clothes" })], [], "EUR", "2026-03-31");
+  expect(summary.thisMonth.spendingMinor).toBe(-4000n);
+  expect(summary.categories).toEqual([{ id: "food", spendingMinor: 1000n }, { id: "clothes", spendingMinor: -5000n }]);
+});

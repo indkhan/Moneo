@@ -1,3 +1,4 @@
+import { displayFormat } from "@/lib/display-format";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calendarDate } from "@/lib/finance/calendar";
@@ -64,7 +65,7 @@ export async function proposeTransaction({ supabase, workspace, chatRequestId }:
   const amount = formatMoney(payload.amountMinor, payload.currencyCode, workspace.locale);
   const title = `${payload.direction === "spent" ? "Spent" : "Received"} ${amount} · ${payload.description}`.slice(0, 200);
   const { data, error } = await supabase.from("agent_proposals").insert({ workspace_id: workspace.id, agent: "chat", kind: "transaction_create", ...(chatRequestId ? { chat_request_id: chatRequestId } : {}), 
-    conflict_key: `transaction_create:${crypto.randomUUID()}`, title, detail: [date === today ? "Today" : date, category?.name].filter(Boolean).join(" · "), payload, confidence: 100 }).select("id").single();
+    conflict_key: `transaction_create:${crypto.randomUUID()}`, title, detail: [date === today ? "Today" : displayFormat(workspace.locale).date(date), category?.name].filter(Boolean).join(" · "), payload, confidence: 100 }).select("id").single();
   if (error) throw new Error(error.message);
   return { proposalId: data.id as string, title };
 }

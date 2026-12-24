@@ -1,3 +1,4 @@
+import { displayFormat } from "@/lib/display-format";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { liveAccounts } from "@/lib/ai/transaction-proposals";
@@ -35,7 +36,7 @@ export async function proposeBalance({ supabase, workspace, chatRequestId }: Con
   const amount = formatMoney(payload.amountMinor, payload.currencyCode, workspace.locale);
   const title = (account ? `Set ${account.name} balance to ${amount}` : `Create a Cash ${input.currency} account and set its balance to ${amount}`).slice(0, 200);
   const { data, error } = await supabase.from("agent_proposals").insert({ workspace_id: workspace.id, agent: "chat", kind: "balance_set", ...(chatRequestId ? { chat_request_id: chatRequestId } : {}), 
-    conflict_key: `balance_set:${crypto.randomUUID()}`, title, detail: asOf === today ? "Today" : asOf, payload, confidence: 100 }).select("id").single();
+    conflict_key: `balance_set:${crypto.randomUUID()}`, title, detail: asOf === today ? "Today" : displayFormat(workspace.locale).date(asOf), payload, confidence: 100 }).select("id").single();
   if (error) throw new Error(error.message);
   return { proposalId: data.id as string, title };
 }

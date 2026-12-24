@@ -30,7 +30,7 @@ export function VerifiedLinkEditor({ primary, candidates, rates, categories, ope
         preview=`${needsRate?`1 ${primary.currency_code} = ${impliedRate(a,primary.currency_code,b,other.currency_code)} ${other.currency_code}. `:""}Neither side counts as income or spending.${fees.length?` Fees stay as expenses: ${fees.map(fee=>formatMoney(fee.fee_minor,postings.find(row=>row.id===fee.transaction_id)!.currency_code)).join(" + ")}.`:""}${fees.some(fee=>fee.treatment==="additional")?" Additional fees also lower the account balance.":""}`;
       } else {
         const equivalent=comparisonMinor(BigInt(primary.amount_minor),primary.currency_code,other.currency_code,rate);
-        preview=`Refund stays ${formatMoney(primary.amount_minor,primary.currency_code)} in its own month. Counts as ${formatMoney(equivalent,other.currency_code)} against the purchase.`;
+        preview=`Takes ${formatMoney(equivalent,other.currency_code)} off the purchase, in the purchase’s month.`;
       }
       valid=true;
     }
@@ -40,6 +40,7 @@ export function VerifiedLinkEditor({ primary, candidates, rates, categories, ope
   return <SafeForm action={verifiedLinkSafely} className="flex flex-col gap-3">
     <input type="hidden" name="id" value={primary.id}/><input type="hidden" name="version" value={primary.version}/><input type="hidden" name="otherVersion" value={other?.version??""}/><input type="hidden" name="operation" value={operation}/><input type="hidden" name="requestId" value={requestId}/><input type="hidden" name="query" value={query}/><input type="hidden" name="fees" value={JSON.stringify(operation==="transfer"?fees:[])}/>
     <label className={fieldLabel}>{operation==="transfer"?"Other side":"Original purchase"}<select name="otherId" required value={otherId} onChange={event=>{setOtherId(event.target.value);changed();}} className={`${control} w-full`}><option value="">{candidates.length?"Choose a transaction":"None found"}</option>{candidates.map(row=><option key={row.id} value={row.id}>{row.posted_on} · {row.description} · {formatMoney(row.amount_minor,row.currency_code)}</option>)}</select></label>
+    {candidates.length>=100&&<p className="text-[13px] text-muted-foreground">Newest 100. Search for older ones.</p>}
     {other&&<a href={`/money/transactions?transaction=${other.id}`} target="_blank" rel="noopener noreferrer" className={`${quietLink} self-start`}>Open it in a new tab ↗</a>}
     <input type="hidden" name="fxRateId" value={rate?.id??""}/>
     {operation==="transfer" && [primary,other].map((row,index)=>row&&<details key={row.id} className="min-w-0"><summary className={`${quietLink} cursor-pointer truncate`}>Fee on {row.description}</summary>

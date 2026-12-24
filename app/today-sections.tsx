@@ -34,7 +34,7 @@ export async function MonthSpending({ data: pending, currency, locale }: { data:
   const total = data.thisMonth.spendingMinor, largest = data.categories[0]?.spendingMinor ?? 0n;
   const pace = data.lastMonthToDate.spendingMinor, difference = total - pace;
   return <Section title={month(data.thisMonth.from)} action={more("/plan/spending", "All spending")}>
-    <p className="flex flex-wrap items-baseline gap-x-2.5"><span className="display-figure text-2xl">{money(total, currency)}</span>
+    <p className="flex flex-wrap items-baseline gap-x-2.5"><span className="display-figure text-2xl">{total < 0n ? `${money(-total, currency)} back` : money(total, currency)}</span>
       {pace > 0n && difference !== 0n && <span className="text-[13px] text-muted-foreground">{money(absMinor(difference), currency)} {difference < 0n ? "less" : "more"} than this time last month</span>}</p>
     {data.categories.length ? <ul className="mt-4">{data.categories.map(category => {
       const name = category.id ? data.categoryNames.get(category.id) : null;
@@ -42,7 +42,7 @@ export async function MonthSpending({ data: pending, currency, locale }: { data:
       return <li key={category.id ?? "none"}><Link href={`/money/transactions?${params}`} className={listRow}>
         <CategoryTile name={name} />
         <span className="min-w-0 flex-1"><span className="flex justify-between gap-3"><span className="truncate font-medium">{name ?? "Uncategorized"}</span><Amount minor={category.spendingMinor} currency={currency} locale={locale} plain /></span>
-          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span className={name ? "hue-fill block h-full rounded-full" : "block h-full rounded-full bg-subtle"} style={{ ...hue(name), width: `${largest > 0n ? Math.max(2, Number(category.spendingMinor * 100n / largest)) : 0}%` }} /></span></span>
+          <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span className={name ? "hue-fill block h-full rounded-full" : "block h-full rounded-full bg-subtle"} style={{ ...hue(name), width: `${largest > 0n && category.spendingMinor > 0n ? Math.max(2, Number(category.spendingMinor * 100n / largest)) : 0}%` }} /></span></span>
       </Link></li>;
     })}</ul> : <Empty>Nothing spent yet.</Empty>}
   </Section>;

@@ -27,7 +27,7 @@ export function summarizeSpending(rows: SpendingRow[], rates: StoredRate[], curr
   const lastMonthToDate = total(day(year, month - 2, 1), min(day(year, month - 2, date), day(year, month - 1, 0)));
   const categories = [...Map.groupBy(rows.filter(row => row.posted_on >= thisMonth.from), row => row.category_id)]
     .map(([id, group]) => ({ id, spendingMinor: total(thisMonth.from, today, group).spendingMinor }))
-    .filter(group => group.spendingMinor > 0n)
+    .filter(group => group.spendingMinor !== 0n)
     .sort((a, b) => a.spendingMinor === b.spendingMinor ? 0 : a.spendingMinor < b.spendingMinor ? 1 : -1)
     .slice(0, LARGEST);
   return { thisMonth, lastMonthToDate, categories };

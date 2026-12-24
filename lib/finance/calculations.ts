@@ -82,7 +82,7 @@ type ForecastResult =
   | { status: "unavailable"; missingInputs: string[] }
   | { status: "available"; opening: ForecastOpening; days: ForecastDay[] };
 
-function openingBalance(account: ForecastAccount): bigint {
+export function openingBalance(account: ForecastAccount): bigint {
   if (account.availableMinor != null) return account.availableMinor;
   if (account.balanceMinor === null) throw new Error(`Missing balance: ${account.id}`);
   return account.balanceMinor - (account.pendingHoldMinor ?? 0n);

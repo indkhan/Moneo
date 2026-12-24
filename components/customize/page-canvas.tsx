@@ -49,7 +49,7 @@ export function PageCanvas({ page, nodes, left, titles }: { page: string; nodes:
       {editing && <Tools page={page} section={section} label={label(id)} />}
     </div>;
   };
-  return <div data-canvas data-page={page} data-editing={editing || undefined} className={editing ? "pb-40" : undefined}>
+  return <div data-canvas data-page={page} data-editing={editing || undefined} className={editing ? "pb-40 pt-9" : undefined}>
     {bandsOf(sections).map(band => {
       if (band.kind === "wide") return slot(band.section);
       const first = [...band.left, ...band.right][0];

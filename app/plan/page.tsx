@@ -93,7 +93,7 @@ async function Forecast({ context, params: given, horizon }: { context: Context;
   const chosen = balances.find(item => item.id === params.account);
 
   return <>
-    <ScenarioTabs scenarios={scenarioRows.data} selected={scenario} href={id => planHref(params, { scenario: id })} />
+    {activeAccounts.length > 0 && <ScenarioTabs scenarios={scenarioRows.data} selected={scenario} href={id => planHref(params, { scenario: id })} />}
     {given.scenario && !scenario && <p role="status" className="mb-6 text-sm text-muted-foreground">That what-if was removed.</p>}
     <PageSections page="forecast" context={context} sections={{
     outlook: liquidity.status === "available" && last && <><Figures>
@@ -106,7 +106,7 @@ async function Forecast({ context, params: given, horizon }: { context: Context;
     problems: blockers.length > 0 && <ForecastBlockers blockers={blockers} unavailable={liquidity.status === "unavailable"} />,
     changes: scenario && <ScenarioChanges scenario={scenario} accounts={activeAccounts} today={today} />,
     upcoming: <Section title="Coming up" action={<Link href="/money/recurring" className={quietAction}>Bills<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>
-          {planned.length ? <ul>{planned.slice(0, shown).map(row)}</ul> : <Empty action={<Link href="/money/recurring?add=1" className="font-medium text-foreground underline underline-offset-4">Add a bill</Link>}>Nothing planned.</Empty>}
+          {planned.length ? <ul>{planned.slice(0, shown).map(row)}</ul> : <Empty action={activeAccounts.length > 0 && <Link href="/money/recurring?add=1" className="font-medium text-foreground underline underline-offset-4">Add a bill</Link>}>Nothing planned.</Empty>}
           {planned.length > shown && <details className="group"><summary className={cn(quietAction, "-ml-2 mt-1 cursor-pointer list-none group-open:hidden")}>{planned.length - shown} more</summary><ul>{planned.slice(shown).map(row)}</ul></details>}
         </Section>,
     accounts: liquidity.status === "available" && <Section title="Free by account" id="accounts"><ul>{liquidity.accounts.map(account => <li key={account.accountId}><Link href={planHref(params, { ...noAccount, account: account.accountId })} scroll={false} aria-current={account.accountId === params.account ? "true" : undefined} className={cn(listRow, account.accountId === params.account && "bg-muted")}>

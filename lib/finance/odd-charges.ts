@@ -1,3 +1,4 @@
+import { displayFormat } from "@/lib/display-format";
 import { daysBefore } from "@/lib/finance/calendar";
 import type { Evidence, Finding } from "@/lib/finance/finding";
 import { formatMoney } from "@/lib/finance/format";
@@ -10,6 +11,7 @@ const txLink = (id: string) => `/money/transactions?transaction=${id}`;
 
 const FEE = /\b(?:fee|fees|commission|overdraft|penalty|late charge|interest charge|atm|service charge)\b/i;
 export function oddCharges(rows: LedgerRow[], today: string, locale?: string): Finding[] {
+  const day = displayFormat(locale ?? "en-GB").dayMonth;
   const findings: Finding[] = [];
   const spend = rows.filter(row => reviewed(row) && row.amountMinor < 0n);
   const wording = (row: LedgerRow) => row.description.toLowerCase().replace(/\d{4,}/g, "").replace(/\s+/g, " ").trim();
@@ -20,7 +22,7 @@ export function oddCharges(rows: LedgerRow[], today: string, locale?: string): F
       const a = sorted[index - 1], b = sorted[index];
       if (!a || !b || Date.parse(b.date) - Date.parse(a.date) > 86_400_000) continue;
       findings.push({ kind: "finding", conflictKey: `duplicate:${a.id}:${b.id}`, title: `Possible duplicate: ${a.description.slice(0, 60)}`,
-        detail: `Same ${formatMoney(absMinor(a.amountMinor), a.currency, locale)} charge on ${a.date} and ${b.date}.`,
+        detail: `Same ${formatMoney(absMinor(a.amountMinor), a.currency, locale)} charge on ${day(a.date)} and ${day(b.date)}`,
         evidence: { facts: [{ label: "Amount", value: formatMoney(absMinor(a.amountMinor), a.currency, locale) }], transactions: [a, b].map(evidenceRow), links: [a, b].map((row, n) => ({ label: `Charge ${n + 1}`, href: txLink(row.id) })) },
         payload: { severity: "high", transactionIds: [a.id, b.id] }, confidence: 70 });
     }
@@ -44,7 +46,7 @@ export function oddCharges(rows: LedgerRow[], today: string, locale?: string): F
     const typical = median(peers), amount = -row.amountMinor;
     if (typical <= 0n || amount < typical * 4n || amount - typical < 50n * 10n ** BigInt(minorDigits(row.currency))) continue;
     findings.push({ kind: "finding", conflictKey: `large:${row.id}`, title: `Unusually large: ${row.description.slice(0, 60)}`,
-      detail: `${formatMoney(amount, row.currency, locale)} on ${row.date} — ${amount / typical}× your usual ${formatMoney(typical, row.currency, locale)}.`,
+      detail: `${formatMoney(amount, row.currency, locale)} on ${day(row.date)}, ${amount / typical}× your usual ${formatMoney(typical, row.currency, locale)}`,
       evidence: { facts: [{ label: "Amount", value: formatMoney(amount, row.currency, locale) }, { label: "Median", value: formatMoney(typical, row.currency, locale) }],
         transactions: [evidenceRow(row)], links: [{ label: "Transaction", href: txLink(row.id) }] },
       payload: { severity: "low", transactionIds: [row.id] }, confidence: 55 });

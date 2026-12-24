@@ -29,7 +29,7 @@ const themeNow = () => document.documentElement.dataset.theme === "dark" ? "dark
 
 export function PanelFrame({ title: heading, children }: { title: string; children: ReactNode }) {
   const { openPanel } = useCustomize();
-  return <section aria-label={heading} className="pointer-events-auto flex max-h-[min(62dvh,640px)] w-full flex-col overflow-hidden border border-border bg-card shadow-[0_16px_48px_-12px_rgb(0_0_0/0.35)] max-lg:max-h-[52dvh] max-lg:rounded-t-2xl max-lg:border-x-0 max-lg:border-b-0 lg:mr-6 lg:w-86 lg:self-end lg:rounded-2xl">
+  return <section aria-label={heading} className="pointer-events-auto flex max-h-[min(100dvh-10rem,720px)] w-full flex-col overflow-hidden border border-border bg-card shadow-[0_16px_48px_-12px_rgb(0_0_0/0.35)] max-lg:max-h-[52dvh] max-lg:rounded-t-2xl max-lg:border-x-0 max-lg:border-b-0 lg:mr-6 lg:w-86 lg:self-end lg:rounded-2xl">
     <div className="flex shrink-0 items-center justify-between py-2.5 pl-4 pr-2.5"><h2 className="text-sm font-semibold">{heading}</h2><button type="button" aria-label={`Close ${heading}`} onClick={() => openPanel(null)} className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" aria-hidden="true" /></button></div>
     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-1">{children}</div>
   </section>;
