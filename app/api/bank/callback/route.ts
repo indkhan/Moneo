@@ -25,7 +25,9 @@ export async function GET(request: Request) {
   if (pending.error || !pending.data || Date.now() - Date.parse(pending.data.created_at) > 3_600_000) return back("invalid");
   const connectionId: string = pending.data.id;
   const fail = async (message: string) => {
-    await db.from("bank_connections").update({ status: "error", last_error: message }).eq("id", connectionId).eq("status", "pending");
+    logError("sync", "bank_not_connected", message);
+    const forgotten = await db.from("bank_connections").delete().eq("id", connectionId).eq("status", "pending");
+    if (forgotten.error) logError("sync", "bank_not_forgotten", "a bank that did not connect is still saved", forgotten.error);
     return back("error");
   };
   if (!query.data.code || query.data.error) return fail(query.data.error ? `The bank returned ${query.data.error}` : "The bank did not return a consent code");

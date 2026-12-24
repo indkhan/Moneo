@@ -17,12 +17,12 @@ const state = "6f1c1f8e-4c39-4b55-8a3e-0c7a9d1b2c3d";
 const connectionId = "0b8f6c1e-2d3a-4e5f-9a8b-7c6d5e4f3a2b";
 let pending: { id: string; aspsp_name: string; created_at: string } | null;
 const updates: Record<string, unknown>[] = [];
-const inserts: unknown[] = [];
+const inserts: unknown[] = [], deletes: unknown[][][] = [];
 
 beforeEach(() => {
   vi.stubEnv("BANK_TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
   pending = { id: connectionId, aspsp_name: "Revolut", created_at: new Date().toISOString() };
-  updates.length = 0; inserts.length = 0;
+  updates.length = 0; inserts.length = 0; deletes.length = 0;
   vi.mocked(requireWorkspace).mockResolvedValue({ workspace: { id: "ws-1" } } as never);
   const query = () => {
     const filters: unknown[][] = [];
@@ -33,6 +33,7 @@ beforeEach(() => {
       single: async () => ({ data: { id: connectionId }, error: null }),
       insert: async (rows: unknown) => { inserts.push(rows); return { error: null }; },
       update: (values: Record<string, unknown>) => { updates.push(values); return builder; },
+      delete: () => { deletes.push(filters); return builder; },
       then: (resolve: (value: unknown) => void) => resolve({ error: null }),
     };
     return builder;
@@ -53,9 +54,10 @@ it("rejects an unknown, malformed or stale state without touching the bank", asy
   expect(enableBankingClient).not.toHaveBeenCalled();
 });
 
-it("marks a cancelled consent as an error", async () => {
+it("forgets a bank whose sign-in was cancelled", async () => {
   expect((await callback(`error=access_denied&state=${state}`)).headers.get("location")).toContain("bank=error");
-  expect(updates).toEqual([{ status: "error", last_error: "The bank returned access_denied" }]);
+  expect(updates).toEqual([]);
+  expect(deletes).toEqual([[["id", connectionId], ["status", "pending"]]]);
 });
 
 it("stores the session encrypted, links accounts and starts the first sync", async () => {

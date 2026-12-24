@@ -97,6 +97,7 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
   })}</ul>]));
   const others = active.filter(account => !fedIds.has(account.id)), portfolio = (scalable?.portfolio ?? null) as ScalablePortfolio | null;
   const picked = params.account ? accounts.find(account => account.id === params.account) : undefined, connect = params.connect === "bank" || params.connect === "scalable" ? params.connect : undefined;
+  const notice = params.bank === "error" ? "The bank didn’t connect. Try again." : params.bank === "invalid" ? "That sign-in expired. Try again." : null;
   const nothing = !active.length && !connections.connections.length && !scalable;
 
   return <Page>
@@ -110,8 +111,8 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
     totals: totals.size > 0 && <><Figures><Figure label="In your accounts" value={formatMoney(together, base, locale)} highlight note={uncounted > 0 ? <a href="#needs-balance" className="text-warning underline-offset-2 hover:underline">{uncounted} without a balance</a> : undefined} />
       {totals.size > 1 && [...totals].map(([currency, amount]) => <Figure key={currency} size="small" label={currency} value={formatMoney(amount, currency, locale)} />)}</Figures>
       <MissingRates currencies={[...withoutRate]} to={base} className="mt-3" /></>,
-    connected: nothing ? <Empty action={<Link href="/money/accounts?connect=bank" className={quietAction}>Connect a bank<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>No accounts yet.</Empty>
-      : <ConnectedArea locale={locale} timeZone={timeZone} result={params.bank} openedAt={evidence.asOf} initial={connections as ConnectionsData} feeds={feeds} scalable={scalable ? <ScalableCard key="scalable" locale={locale} timeZone={timeZone} setting={<ScalableLiveToggle live={settings.artifact_scalable_data === "live"} />}>
+    connected: nothing ? <>{notice && <p role="alert" className="mb-4 text-sm text-danger">{notice}</p>}<Empty action={<Link href="/money/accounts?connect=bank" className={quietAction}>Connect a bank<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>No accounts yet.</Empty></>
+      : <ConnectedArea locale={locale} timeZone={timeZone} notice={notice} openedAt={evidence.asOf} initial={connections as ConnectionsData} feeds={feeds} scalable={scalable ? <ScalableCard key="scalable" locale={locale} timeZone={timeZone} setting={<ScalableLiveToggle live={settings.artifact_scalable_data === "live"} />}>
         <Link href="/money/wealth" className={listRow}><span className="flex-1 font-medium">Investments</span>{portfolio && <span>{money(portfolio.totalMinor, portfolio.currency)}</span>}<ChevronRight className="size-4 text-subtle" aria-hidden="true" /></Link></ScalableCard> : null} />,
     kept: others.length > 0 && <Section title={fedIds.size || scalable ? "Kept by you" : "Accounts"} id="needs-balance"><ul>{others.map(account => row(account, imported.has(account.id) || isSynced(account) ? sourceOf(account) : ""))}</ul></Section>,
     more: <div className="space-y-2">

@@ -22,10 +22,6 @@ type Connection = {
   problem: string | null; next_sync_at: string | null;
   sync: { running: boolean; imports: SyncImport[] };
 };
-const RESULTS: Record<string, string> = {
-  error: "The bank didn’t connect. Try again.",
-  invalid: "That sign-in expired. Try again.",
-};
 const day = 86_400_000;
 const REQUEST_GRACE_MS = 60_000;
 
@@ -127,12 +123,12 @@ function EnableBankingKey({ data, busy, onReplaced, onRemove }: { data: Connecti
     {data.credentials.source === "app" && <ConfirmButton label="Remove key" confirm="Remove key" note="Banks stop syncing until you add a key again." disabled={busy} onConfirm={onRemove} />}</div>;
 }
 
-export function ConnectedArea({ initial, feeds, scalable, result, openedAt, locale, timeZone }: {
-  initial: ConnectionsData; feeds: Record<string, ReactNode>; scalable: ReactNode; result?: string; openedAt: string; locale: string; timeZone: string;
+export function ConnectedArea({ initial, feeds, scalable, notice = null, openedAt, locale, timeZone }: {
+  initial: ConnectionsData; feeds: Record<string, ReactNode>; scalable: ReactNode; notice?: string | null; openedAt: string; locale: string; timeZone: string;
 }) {
   const router = useRouter(), { ago, dateTime, date } = displayFormat(locale, timeZone);
   const [data, setData] = useState<ConnectionsData>(initial);
-  const [message, setMessage] = useState<string | null>(result ? RESULTS[result] ?? null : null);
+  const [message, setMessage] = useState(notice);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [requested, setRequested] = useState<Record<string, number>>({});

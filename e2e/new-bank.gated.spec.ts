@@ -156,6 +156,7 @@ test("a refused sign-in says so and adds nothing", async ({ page }) => {
   await expect(page).toHaveURL(/\/money\/accounts\?bank=error/);
   await expect(page.getByText("The bank didn’t connect", { exact: false })).toBeVisible();
   expect(await count(db`select count(*)::int n from public.accounts where workspace_id = ${workspace}`)).toBe(0);
+  expect(await count(db`select count(*)::int n from public.bank_connections where workspace_id = ${workspace}`)).toBe(0);
 });
 
 const isoDay = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
