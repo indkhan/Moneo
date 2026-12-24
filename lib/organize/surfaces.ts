@@ -8,7 +8,7 @@ export type Source = (typeof SOURCES)[number];
 export const SOURCE_LABEL: Record<Source, string> = { ai: "AI", rule: "Your rule", memory: "Your confirmed payee", system: "Bank data" };
 export const PAGE_SIZE = 50;
 
-export type Row = { id: string; description: string; amount_minor: string; currency_code: string; posted_on: string; category_id: string | null; merchant_id: string | null;
+type Row = { id: string; description: string; amount_minor: string; currency_code: string; posted_on: string; category_id: string | null; merchant_id: string | null;
   identity_id: string | null; organized_by: string | null; ai_confidence: string | null; ai_reason: string | null; organize_op_id: string | null };
 
 export async function loadNames(db: ReadonlyDb, workspaceId: string) {
@@ -67,10 +67,10 @@ export async function loadRunGroups(db: Db, workspaceId: string, limit = 5): Pro
   return [...groups.values()].slice(0, limit);
 }
 
-export type MemoryEntry = { id: string; identityId: string; identityName: string; categoryId: string | null; merchantId: string | null; purpose: string | null; source: string; covered: number; examples: string[] };
+export type MemoryEntry = { id: string; identityId: string; identityName: string; categoryId: string | null; merchantId: string | null; purpose: string | null; incoming: string | null; source: string; covered: number; examples: string[] };
 
 export async function loadMemory(db: ReadonlyDb, workspaceId: string): Promise<MemoryEntry[]> {
-  const memory = ok(await db.from("organize_memory").select("id, identity_id, category_id, merchant_id, purpose, source, organize_identities(display_name)").eq("workspace_id", workspaceId)
+  const memory = ok(await db.from("organize_memory").select("id, identity_id, category_id, merchant_id, purpose, incoming, source, organize_identities(display_name)").eq("workspace_id", workspaceId)
     .order("updated_at", { ascending: false }).limit(500));
   if (!memory.length) return [];
   const covered = new Map<string, { count: number; examples: string[] }>();
@@ -86,7 +86,7 @@ export async function loadMemory(db: ReadonlyDb, workspaceId: string): Promise<M
     }
   }
   return memory.map(item => ({ id: item.id, identityId: item.identity_id, identityName: item.organize_identities?.display_name ?? "Unknown payee", categoryId: item.category_id, merchantId: item.merchant_id,
-    purpose: item.purpose, source: item.source, covered: covered.get(item.identity_id)?.count ?? 0, examples: covered.get(item.identity_id)?.examples ?? [] }));
+    purpose: item.purpose, incoming: item.incoming, source: item.source, covered: covered.get(item.identity_id)?.count ?? 0, examples: covered.get(item.identity_id)?.examples ?? [] }));
 }
 
 export async function loadAiCreated(db: Db, workspaceId: string) {

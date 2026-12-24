@@ -2,6 +2,7 @@ import {z} from "zod";
 import {investigationSchema} from "./investigation-schema";
 import {AI_DATA_SCOPES} from "@/lib/workspace-settings";
 import {forecastInput} from "./forecast-schema";
+import { dayTime, daysAfter } from "./calendar";
 
 const planningViewSchema = z.discriminatedUnion("view", [
   z.object({view: z.literal("forecast"), input: forecastInput.strict()}).strict(),
@@ -28,10 +29,8 @@ export const reviewRequestSchema=z.object({
 }).strict();
 export type ReviewRequest=ReturnType<typeof resolveReviewRequest>;
 
-const date=(day:Date)=>day.toISOString().slice(0,10);
-const shifted=(value:string,days:number)=>date(new Date(Date.parse(`${value}T00:00:00Z`)+days*86400000));
 function previousMonth(first:string){
-  const to=shifted(first,-1);return {from:`${to.slice(0,7)}-01`,to};
+  const to=daysAfter(first,-1);return {from:`${to.slice(0,7)}-01`,to};
 }
 
 export function resolveReviewRequest(input:unknown,today:string){
@@ -44,9 +43,9 @@ export function resolveReviewRequest(input:unknown,today:string){
 
 export function scheduledReviewRequest(cadence:"weekly"|"monthly",periodStart:string):ReviewRequest{
   z.iso.date().parse(periodStart);
-  if(cadence==="weekly"&&new Date(`${periodStart}T00:00:00Z`).getUTCDay()!==1)throw new Error("Weekly review anchor must be Monday");
+  if(cadence==="weekly"&&new Date(dayTime(periodStart)).getUTCDay()!==1)throw new Error("Weekly review anchor must be Monday");
   if(cadence==="monthly"&&!periodStart.endsWith("-01"))throw new Error("Monthly review anchor must be the first day");
-  const period=cadence==="weekly"?{from:shifted(periodStart,-7),to:shifted(periodStart,-1)}:previousMonth(periodStart);
-  const comparison=cadence==="weekly"?{from:shifted(period.from,-7),to:shifted(period.from,-1)}:previousMonth(period.from);
+  const period=cadence==="weekly"?{from:daysAfter(periodStart,-7),to:daysAfter(periodStart,-1)}:previousMonth(periodStart);
+  const comparison=cadence==="weekly"?{from:daysAfter(period.from,-7),to:daysAfter(period.from,-1)}:previousMonth(period.from);
   return resolveReviewRequest({version:1,question:`Review the completed ${cadence} period ${period.from} through ${period.to}, compared with ${comparison.from} through ${comparison.to}.`,output:"report",query:{version:1,period,comparison,groupBy:["category","merchant"]}},periodStart);
 }

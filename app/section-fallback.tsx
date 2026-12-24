@@ -1,8 +1,5 @@
-import { widgetCard } from "@/components/widget-style";
 import { WidgetFrame } from "@/components/widget-frame";
 import { Skeleton } from "@/components/skeleton";
-
-export const card = widgetCard;
 
 export function SectionFallback({ title, chart }: { title: string; chart?: number }) {
   return <WidgetFrame title={title} loading>

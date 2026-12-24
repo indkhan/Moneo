@@ -6,10 +6,11 @@ import { isSpoken } from "./voice-context";
 import { callStubs, loadCalls, type CallCard } from "./voice-call-history";
 import { chatSkeleton } from "./branch-history";
 import type { ChatNode } from "./chat-tree";
+import { containingText } from "@/lib/like-pattern";
 
 const cursorSchema = z.object({ created_at: z.iso.datetime({ offset: true }), id: z.uuid() });
 export type HistoryMessage = { id: string; role: string; content: string; created_at: string; plan?: string[]; tools?: SavedToolStep[]; model?: string; attachments?: ChatAttachment[]; spoken?: boolean; call?: CallCard; answer_of?: string | null; request?: string | null; steer?: boolean; requests?: string[] };
-export type SavedToolStep = { name: string; state: "done"; input?: unknown; output?: string };
+type SavedToolStep = { name: string; state: "done"; input?: unknown; output?: string };
 export type HistoryThread = { id: string; title: string; created_at: string; model?: string | null };
 const THREAD_PAGE = 30;
 const MESSAGE_PAGE = 30;
@@ -23,7 +24,6 @@ function before(value?: string) {
   try { return cursorSchema.parse(JSON.parse(value)); } catch { throw new Error("Invalid history cursor"); }
 }
 function cursor(row: { id: string; created_at: string }) { return JSON.stringify({ id: row.id, created_at: row.created_at }); }
-function likePattern(query: string) { return `%${query.replace(/[\\%_]/g, "\\$&").replaceAll("*", "_")}%`; }
 
 const MATCHED_CONVERSATIONS = 100;
 
@@ -37,7 +37,7 @@ export async function loadThreads(supabase: SupabaseClient, workspace: string, t
     return tq.limit(THREAD_PAGE + 1);
   };
   if (q) {
-    const pattern = likePattern(q);
+    const pattern = containingText(q);
     const [titles, hits] = await Promise.all([
       page(base => base.ilike("title", pattern)),
       supabase.from("messages").select("conversation_id").eq("workspace_id", workspace).ilike("content", pattern).order("created_at", { ascending: false }).limit(200),

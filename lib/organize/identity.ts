@@ -1,10 +1,11 @@
+import { properName } from "@/lib/proper-name";
 import type { RawContext } from "@/lib/bank/raw-context";
 import { normalizeIban } from "@/lib/iban";
 import { organizationDescriptionKey, organizationDisplayName } from "@/lib/import/organization";
 
-export type AliasType = "creditor_id" | "iban" | "card_merchant" | "counterparty_name" | "description_key";
+type AliasType = "creditor_id" | "iban" | "card_merchant" | "counterparty_name" | "description_key";
 export type IdentityKind = "merchant" | "person" | "processor" | "own_account" | "internal";
-export type Alias = { type: AliasType; value: string };
+type Alias = { type: AliasType; value: string };
 export type IdentityCandidate = { kind: IdentityKind; displayName: string; aliases: Alias[] };
 export type IdentityContext = Pick<RawContext, "payment_type" | "counterparty_name" | "counterparty_iban" | "counterparty_ids" | "own_side_ids" | "creditor_id" | "own_account">;
 
@@ -49,7 +50,7 @@ export function normalizeName(name: string) {
   return nameWords(name).join(" ");
 }
 
-export function hasCompanyForm(name: string) {
+function hasCompanyForm(name: string) {
   return nameWords(name).length < words(name).length;
 }
 
@@ -59,12 +60,12 @@ export function looksLikePerson(name: string) {
     && tokens.every(token => /^\p{L}+$/u.test(token));
 }
 
-export function processorOf(text: string) {
+function processorOf(text: string) {
   const normalized = normalizeText(text);
   return PROCESSORS.find(processor => processor.pattern.test(normalized)) ?? null;
 }
 
-export function isInternalMove(raw: IdentityContext | null | undefined) {
+function isInternalMove(raw: IdentityContext | null | undefined) {
   return !!raw && !raw.own_account && !raw.counterparty_name && !raw.counterparty_iban && !raw.creditor_id && !raw.counterparty_ids?.length
     && ["transfer", "top_up", "unknown"].includes(raw.payment_type);
 }
@@ -85,7 +86,7 @@ export function identityCandidate(description: string, raw: IdentityContext | nu
   const card = raw?.payment_type === "card";
   const ownAccount = !!raw?.own_account || (!!iban && ownIbans.has(iban));
   const kind: IdentityKind = ownAccount ? "own_account" : isInternalMove(raw) ? "internal"
-    : name && raw?.payment_type === "transfer" && !card && !raw.own_side_ids?.length && looksLikePerson(name) ? "person" : "merchant";
+    : name && (raw?.payment_type === "transfer" || (raw?.payment_type === "unknown" && !!iban)) && !card && !raw.own_side_ids?.length && looksLikePerson(name) ? "person" : "merchant";
   const normalizedName = name ? normalizeName(name) : "";
   const aliases: Alias[] = [];
   if (raw?.creditor_id) aliases.push({ type: "creditor_id", value: raw.creditor_id.toUpperCase() });
@@ -93,6 +94,6 @@ export function identityCandidate(description: string, raw: IdentityContext | nu
   if (normalizedName) aliases.push({ type: card ? "card_merchant" : "counterparty_name", value: clip(normalizedName, 1000) });
   if (descriptionKey.length >= 3 && kind !== "person") aliases.push({ type: "description_key", value: clip(descriptionKey, 1000) });
   if (!aliases.length) return null;
-  const displayName = name ? clip(name, 200) : descriptionKey.length >= 3 ? organizationDisplayName(descriptionKey) : clip(iban ?? description, 200);
+  const displayName = name ? clip(properName(name), 200) : descriptionKey.length >= 3 ? organizationDisplayName(descriptionKey) : clip(iban ?? description, 200);
   return { kind, displayName: displayName || "Unknown", aliases };
 }

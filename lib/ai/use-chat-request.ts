@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { FollowUp } from "./follow-ups";
 import type { ChatAttachment } from "./chat-attachments";
+import { CUSTOMIZE_TOOL, CUSTOMIZED_EVENT } from "@/lib/customize/event";
 
 export type ChatAnswer = { answer: string; conversationId: string; toolsUsed?: string[]; followUps?: FollowUp[]; model?: string; requestId?: string; regenerates?: string; parent?: string | null };
 export type ChatStreamEvent =
@@ -28,6 +29,7 @@ export async function readResponse(response: Response, onEvent: (event: ChatStre
       const event = JSON.parse(line) as ChatStreamEvent;
       if (event.type === "result") return { ok: event.status < 400, status: event.status, body: event.body as { error?: string } };
       onEvent(event);
+      if (event.type === "tool" && event.name === CUSTOMIZE_TOOL && event.state === "done") window.dispatchEvent(new Event(CUSTOMIZED_EVENT));
     }
     if (done) throw new Error("The answer stream ended early; reload to see whether it was saved");
   }
@@ -39,7 +41,7 @@ export function useChatRequest() {
   const [error, setError] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
 
-  async function send(payload: { conversationId: string; message: string; regenerates?: string; parent?: string; edits?: string; model?: string; context?: Record<string, unknown>; attachments?: ChatAttachment[] }, onEvent?: (event: ChatStreamEvent) => void) {
+  async function send(payload: { conversationId: string; message: string; regenerates?: string; parent?: string; edits?: string; model?: string; context?: Record<string, unknown>; attachments?: ChatAttachment[] }, onEvent?: (event: ChatStreamEvent) => void, onProblem?: (problem: string) => void) {
     if (active.current) return null;
     const run = { requestId: crypto.randomUUID(), controller: new AbortController() };
     active.current = run;
@@ -55,7 +57,7 @@ export function useChatRequest() {
       setStatus("completed");
       return { ...result.body, requestId: run.requestId, ...(payload.regenerates && { regenerates: payload.regenerates }) } as ChatAnswer & { requestId: string };
     } catch (cause) {
-      if (active.current === run) { setStatus("failed"); setError(cause instanceof Error ? cause.message : "Could not answer"); }
+      if (active.current === run) { const problem = cause instanceof Error ? cause.message : "Could not answer"; setStatus("failed"); setError(problem); onProblem?.(problem); }
       return null;
     } finally { if (active.current === run) active.current = null; }
   }

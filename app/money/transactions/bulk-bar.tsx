@@ -1,57 +1,57 @@
 "use client";
 
-import { useState } from "react";
-import { formatMoney } from "@/lib/finance/format";
-import { SafeForm } from "@/components/safe-form";
+import { Users, X } from "lucide-react";
+import { useState, useTransition } from "react";
 import { CategoryCombobox } from "@/components/category-combobox";
-import { control, ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
-import { bulkEditTransactionsSafely } from "./actions";
+import { control, outlineButton, primaryButton } from "@/components/form-styles";
+import { SafeForm } from "@/components/safe-form";
+import { Drawer } from "@/components/ui/drawer";
+import { iconButton } from "@/components/ui/inspector";
+import { formatMoney } from "@/lib/finance/format";
+import type { Company } from "../shared-expenses/people-picker";
+import { bulkEditInPlaceSafely, getCompany } from "./actions";
+import { SplitTogether } from "./split-together";
 
-type Target = { id: string; version: number; description: string; amount_minor: string; currency_code: string; category_id: string | null; merchant_id: string | null; tags: string[] | null; event_name: string | null };
+type Target = { id: string; version: number; description: string; kind: string; status: string; amount_minor: string; currency_code: string };
 type Named = { id: string; name: string };
-const MODES = { category: "Category", merchant: "Merchant", tags: "Tags", event: "Trip / event group" } as const;
+const MODES = { category: "Category", merchant: "Merchant", tags: "Tags", event: "Trip or event" } as const;
 type Mode = keyof typeof MODES;
 
-export function BulkBar({ targets, categories, merchants, query, requestId, locale, onClear }: {
-  targets: Target[]; categories: Named[]; merchants: Named[]; query: string; requestId: string; locale: string; onClear: () => void;
+export function BulkBar({ targets, categories, merchants, query, requestId, locale, allSelected, onSelectAll, onClear, onApplied }: {
+  targets: Target[]; categories: Named[]; merchants: Named[]; query: string; requestId: string; locale: string; allSelected: boolean; onSelectAll: () => void; onClear: () => void; onApplied: (requestId: string, count: number) => void;
 }) {
   const [mode, setMode] = useState<Mode>("category");
   const [text, setText] = useState("");
-  const [preview, setPreview] = useState(false);
-  const name = (list: Named[], id: string | null, empty: string) => list.find(item => item.id === id)?.name ?? empty;
+  const [company, setCompany] = useState<Company | null>(null), [, load] = useTransition();
+  const splittable = targets.filter(row => row.amount_minor.startsWith("-") && row.kind === "ordinary" && row.status === "posted");
   const typed = text.trim();
   const match = mode === "category" ? categories.find(item => item.name.toLowerCase() === typed.toLowerCase()) : undefined;
   const newCategory = mode === "category" && typed && !match ? typed : "";
   const value = mode === "category" ? match?.id ?? "" : text;
-  const next = mode === "category" ? match?.name ?? (newCategory ? `${newCategory} (new category)` : "Uncategorized")
-    : mode === "merchant" ? name(merchants, value || null, "Unknown merchant") : value || "empty";
-  const current = (row: Target) => mode === "category" ? name(categories, row.category_id, "Uncategorized") : mode === "merchant" ? name(merchants, row.merchant_id, "Unknown merchant")
-    : mode === "tags" ? row.tags?.join(", ") || "no tags" : row.event_name || "no group";
-  const change = (fn: () => void) => { fn(); setPreview(false); };
-  return <section aria-label="Bulk edit" className="sticky bottom-4 z-20 max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))] rounded-xl border border-border bg-card p-3 shadow-lg">
-    <SafeForm action={bulkEditTransactionsSafely} className="flex flex-col gap-3">
+  const totals = new Map<string, bigint>();
+  for (const row of targets) totals.set(row.currency_code, (totals.get(row.currency_code) ?? 0n) + BigInt(row.amount_minor));
+  return <section aria-label="Bulk edit" className="sticky bottom-shelf mb-4 z-20 mx-auto mt-4 w-fit max-w-full rounded-2xl border border-border bg-card flex flex-wrap items-center gap-2 p-2 pl-4 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
+    {splittable.length > 0 && <Drawer title={splittable.length === 1 ? "Split a payment" : `Split ${splittable.length} payments`} triggerClassName={`${outlineButton} order-1`} trigger={<><Users className="size-4" aria-hidden="true" />Split with friends</>} onOpen={() => load(async () => setCompany(await getCompany()))} onSaved={onClear}>
+      {company ? <SplitTogether payments={splittable} company={company} requestId={requestId} locale={locale} /> : <p role="status" className="text-sm text-muted-foreground">Loading…</p>}</Drawer>}
+    <SafeForm action={async (state, form) => {
+      const result = await bulkEditInPlaceSafely(state, form);
+      if (!result.error) onApplied(requestId, targets.length);
+      return result;
+    }} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="rows" value={JSON.stringify(targets.map(row => ({ id: row.id, version: row.version })))} />
       <input type="hidden" name="requestId" value={requestId} /><input type="hidden" name="query" value={query} />
-      <input type="hidden" name="mode" value={mode} /><input type="hidden" name="value" value={value} /><input type="hidden" name="newCategory" value={newCategory} />
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-1 text-sm font-medium">{targets.length} selected</p>
-        <select aria-label="Change" value={mode} onChange={event => change(() => { setMode(event.target.value as Mode); setText(""); })} className={control}>
-          {Object.entries(MODES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-        {mode === "category" ? <CategoryCombobox label="Category" options={categories} value={text} allowCreate placeholder="Search or create a category"
-          onChange={next => change(() => setText(next))} className="w-56 max-w-full" />
-        : mode === "merchant" ? <select aria-label="Merchant" value={text} onChange={event => change(() => setText(event.target.value))} className={control}>
-          <option value="">Unknown merchant</option>{merchants.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-        </select> : <input aria-label={mode === "tags" ? "Tags, separated by commas" : "Group name"} placeholder={mode === "tags" ? "Tags, separated by commas" : "Group name"} value={text} maxLength={mode === "event" ? 120 : 1000} onChange={event => change(() => setText(event.target.value))} className={`${control} w-56`} />}
-        <button type="button" onClick={() => setPreview(true)} className={preview ? outlineButton : primaryButton}>Preview changes</button>
-        <button type="button" onClick={onClear} className={`${ghostButton} ml-auto`}>Clear selection</button>
-      </div>
-      {preview && <div className="flex flex-col gap-2 rounded-lg bg-muted p-3 text-sm" role="region" aria-label="Bulk impact preview">
-        <p className="font-medium">{targets.length} selected transactions: set {MODES[mode].toLowerCase()} to {next}.</p>
-        <ul className="max-h-40 space-y-1 overflow-y-auto">{targets.map(row => <li key={row.id} className="flex justify-between gap-3"><span className="min-w-0">{row.description} <span className="text-muted-foreground">· currently {current(row)}</span></span><span className="shrink-0 font-mono tabular-nums">{formatMoney(row.amount_minor, row.currency_code, locale)}</span></li>)}</ul>
-        <p className="text-muted-foreground">Nothing else changes. Undo the whole batch from batch history.</p>
-        <input type="hidden" name="confirmed" value="true" /><button className={`${primaryButton} self-start`}>Apply to {targets.length} transactions</button>
-      </div>}
+      <input type="hidden" name="mode" value={mode} /><input type="hidden" name="value" value={value} /><input type="hidden" name="newCategory" value={newCategory} /><input type="hidden" name="confirmed" value="true" />
+      <p className="mr-2 whitespace-nowrap text-sm"><span className="font-medium">{targets.length} selected</span> <span className="text-muted-foreground">{[...totals].map(([currency, minor]) => formatMoney(minor, currency, locale)).join(" · ")}</span></p>
+      {!allSelected && <button type="button" onClick={onSelectAll} className="mr-1 text-[13px] text-muted-foreground hover:text-foreground">Select page</button>}
+      <select aria-label="Change" value={mode} onChange={event => { setMode(event.target.value as Mode); setText(""); }} className={control}>
+        {Object.entries(MODES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+      {mode === "category" ? <CategoryCombobox label="Category" options={categories} value={text} allowCreate placeholder="No category" onChange={setText} className="w-48 max-w-full" />
+      : mode === "merchant" ? <select aria-label="Merchant" value={text} onChange={event => setText(event.target.value)} className={`${control} w-48`}>
+        <option value="">Unknown merchant</option>{merchants.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+      </select> : <input aria-label={mode === "tags" ? "Tags, separated by commas" : "Group name"} placeholder={mode === "tags" ? "work, travel" : "Lisbon trip"} value={text} maxLength={mode === "event" ? 120 : 1000} onChange={event => setText(event.target.value)} className={`${control} w-48`} />}
+      <button className={primaryButton}>Apply to {targets.length}</button>
+      <button type="button" aria-label="Clear selection" title="Esc" onClick={onClear} className={iconButton}><X className="size-4.5" aria-hidden="true" /></button>
     </SafeForm>
   </section>;
 }

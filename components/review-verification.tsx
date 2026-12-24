@@ -6,9 +6,7 @@ export function ReviewVerification({ evidence, from }: { evidence: unknown; from
     && "method" in verification && verification.method === "structured-evidence-v1"
     && "receiptIds" in verification && Array.isArray(verification.receiptIds) && verification.receiptIds.length > 0;
   const receipts = verified ? [...new Set(verification.receiptIds as string[])] : [];
-  return <div className="mt-3 text-sm text-muted-foreground"><p role="status">{verified
-    ? "Measured claims were checked against retained calculation evidence. Interpretation is labelled separately."
-    : "Unverified historical review: these original AI statements predate evidence validation. Check the saved records before relying on them."}</p>
-    {receipts.length > 0 && <p className="mt-1">Check the evidence: {receipts.map((id, index) => <span key={id}>{index > 0 && ", "}<Link className="underline" href={`/ai/evidence/${id}${from ? `?${new URLSearchParams({ from })}` : ""}`}>record {index + 1}</Link></span>)}</p>}
+  return <div className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground"><p role="status">{verified ? "Figures checked against your records" : "Written before figures were checked"}</p>
+    {receipts.map((id, index) => <Link key={id} aria-label={`Record ${index + 1}`} className="grid min-w-6 place-items-center rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums hover:text-foreground" href={`/ai/evidence/${id}${from ? `?${new URLSearchParams({ from })}` : ""}`}>{index + 1}</Link>)}
   </div>;
 }

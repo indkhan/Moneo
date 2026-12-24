@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state || !process.env.SUPABASE_DB_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state || !process.env.DATABASE_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
 
 test("coming back to a chat still answering shows it working, then the saved answer", async ({ page }) => {
   test.setTimeout(60_000);
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const conversationId = randomUUID(), requestId = randomUUID();
   const question = `Background QA ${requestId.slice(0, 8)}`;
@@ -37,7 +37,7 @@ test("coming back to a chat still answering shows it working, then the saved ans
 
 test("a long chat and a long chat list stay usable: the app stays on screen, every search match is reachable, menus close, and a fresh chat's text box stays reachable", async ({ page }) => {
   test.setTimeout(120_000);
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const tag = randomUUID().slice(0, 8);
   const conversations = Array.from({ length: 65 }, (_, index) => ({ id: randomUUID(), workspace_id: workspaceId, title: `Layout QA ${tag} ${index}` }));
@@ -50,13 +50,13 @@ test("a long chat and a long chat list stay usable: the app stays on screen, eve
     for (const viewport of [{ width: 1440, height: 900 }, { width: 1024, height: 500 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
       await page.goto(`/ai?conversation=${longId}`);
-      const heading = page.getByRole("heading", { level: 1, name: `Layout QA ${tag} 0` });
+      const heading = page.locator("main h1:visible");
       await expect(heading).toBeVisible();
       const message = page.getByText(/^Synthetic message/).last();
       await expect(message).toBeVisible();
-      const sidebar = page.locator("aside");
+      const sidebar = page.locator("main aside");
       if (await sidebar.isVisible()) {
-        const older = sidebar.getByRole("button", { name: "Older conversations" });
+        const older = sidebar.getByRole("button", { name: "Older", exact: true });
         const links = sidebar.getByRole("navigation", { name: "Conversations" }).getByRole("link");
         while (await older.isVisible()) {
           const shown = await links.count();
@@ -86,16 +86,14 @@ test("a long chat and a long chat list stay usable: the app stays on screen, eve
       const search = sidebar.getByRole("searchbox", { name: "Search chats" });
       const results = sidebar.getByRole("navigation", { name: "Conversations" }).getByRole("link");
       await search.fill(`Layout QA ${tag}`);
-      await expect(sidebar.getByText("Showing 30 of 65")).toBeVisible();
       await expect(results).toHaveCount(30);
-      const olderMatches = sidebar.getByRole("button", { name: "Older matches" });
+      const olderMatches = sidebar.getByRole("button", { name: "More", exact: true });
       while (await olderMatches.isVisible()) {
         const shown = await results.count();
         await olderMatches.click();
         await expect.poll(() => results.count()).toBeGreaterThan(shown);
       }
       await expect(results).toHaveCount(65);
-      await expect(sidebar.getByText(/^Showing \d+ of/)).toHaveCount(0);
       await search.fill("");
       const rowMenu = sidebar.locator("details").filter({ has: page.getByLabel(`Actions for Layout QA ${tag} 0`, { exact: true }) });
       await sidebar.getByLabel(`Actions for Layout QA ${tag} 0`, { exact: true }).click();

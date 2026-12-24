@@ -30,9 +30,9 @@ export function VersionPicker({ versions, label }: { versions?: Versions; label:
 
 export function RegenerateButtons({ regenerate, models, label, className = button }: { regenerate: Resend; models: string[]; label: string; className?: string }) {
   return <>
-    <button type="button" aria-label={label} title={label} className={className} onClick={() => resend(regenerate)}><RotateCcw className="size-4" aria-hidden="true" /></button>
+    <button type="button" aria-label={label} title={label} className={className} onClick={() => resend(regenerate)}><RotateCcw className="size-3.5" aria-hidden="true" /></button>
     {models.length > 0 && <details className="relative">
-      <summary aria-label={`${label} with another model`} title={`${label} with another model`} className={`${className} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}><ChevronDown className="size-4" aria-hidden="true" /></summary>
+      <summary aria-label={`${label} with another model`} title={`${label} with another model`} className={`${className} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}><ChevronDown className="size-3.5" aria-hidden="true" /></summary>
       <div className="absolute bottom-full right-0 z-20 mb-1 w-56 rounded-xl border border-border bg-card p-1 shadow-lg sm:left-0 sm:right-auto">
         <p className="px-2.5 py-1.5 text-xs text-muted-foreground">{label} with</p>
         {models.map(option => <button key={option} type="button" className="block w-full truncate rounded-lg px-2.5 py-2 text-left text-sm text-foreground hover:bg-muted"
@@ -44,12 +44,12 @@ export function RegenerateButtons({ regenerate, models, label, className = butto
 
 export function MessageActions({ content, model, regenerate, models = [], versions }: { content: string; model?: string; regenerate: Resend | null; models?: string[]; versions?: Versions }) {
   const [copied, setCopied] = useState(false);
-  return <div className="mt-2 flex items-center gap-0.5 text-muted-foreground">
-    <span className="mr-1"><VersionPicker versions={versions} label="answer" /></span>
+  return <div className="group/actions -ml-2 mt-1.5 flex items-center text-muted-foreground">
+    <VersionPicker versions={versions} label="answer" />
     <button type="button" aria-label="Copy message" title="Copy" className={button} onClick={async () => {
       try { await navigator.clipboard.writeText(content); setCopied(true); } catch { setCopied(false); }
-    }}>{copied ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}</button>
+    }}>{copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}</button>
     {regenerate && <RegenerateButtons regenerate={regenerate} models={models} label="Regenerate" />}
-    {model && <span className="ml-1.5 min-w-0 truncate text-xs"><span className="sr-only">Model: </span>{model}</span>}
+    {model && <span className="ml-1.5 min-w-0 truncate text-xs transition-opacity lg:opacity-0 lg:group-focus-within/actions:opacity-100 lg:group-hover/actions:opacity-100"><span className="sr-only">Model: </span>{model}</span>}
   </div>;
 }

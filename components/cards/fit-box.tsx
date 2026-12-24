@@ -8,7 +8,7 @@ import type { WidgetCustom } from "@/lib/widget-custom";
 import { kitSizing, listSizing } from "@/lib/cards/kit-size";
 import { HOME_ROWS } from "@/lib/home-cells";
 import { GRID_GAP, GRID_ROW } from "@/lib/home-pack";
-import { useWidgetSlot, type WidgetFit } from "@/components/widget-frame";
+import { useWidgetSlot, type WidgetFit } from "@/components/widget-slot";
 
 type Budget = { rows: (node: object) => number | undefined; index: (node: object) => number | undefined; chartHeight?: number; open?: () => void };
 const FitBudget = createContext<Budget>({ rows: () => undefined, index: () => undefined });

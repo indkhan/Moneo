@@ -11,7 +11,7 @@ const tx = (over: Partial<BankTransaction>): BankTransaction => ({
   entry_reference: "ref-1", transaction_amount: { currency: "EUR", amount: "12.30" }, credit_debit_indicator: "DBIT",
   status: "BOOK", booking_date: "2026-10-01", creditor: { name: "REWE Markt" }, remittance_information: ["REWE SAGT DANKE", "1234"], ...over,
 });
-const account = { accountName: "Revolut ••1234", currencyCode: "EUR", calendarTimezone: "Europe/Berlin" };
+const account = { accountId: "00000000-0000-4000-8000-0000000000a1", accountName: "Revolut ••1234", currencyCode: "EUR", calendarTimezone: "Europe/Berlin" };
 const mapped = (transactions: BankTransaction[]) => {
   const statement = defined(bankStatement(transactions, account));
   return inspectRows(parseCsv(statement.csv), statement.mapping).mapped;
@@ -101,18 +101,18 @@ describe("statement bytes are frozen", () => {
       tx({ entry_reference: "c4", booking_date: "2026-10-03", transaction_amount: { currency: "EUR", amount: "7.00" }, remittance_information: ["Gläubiger-ID: DE98ZZZ09999999999", "Mandatsref: M1"] })],
   ];
   const GOLDEN = [
-    "id,date,description,amount,currency,balance,counterparty,counterparty_iban",
-    "a1,2026-10-01,Salary October,1200.00,EUR,,Employer GmbH,DE89370400440532013000",
-    "b2,2026-10-02,REWE SAGT DANKE 1234,-4.50,EUR,,REWE Markt,",
-    ",2026-10-03,Bank transaction,-0.10,EUR,,,",
-    "c4,2026-10-03,Gläubiger-ID: DE98ZZZ09999999999 Mandatsref: M1,-7.00,EUR,,REWE Markt,",
-    "t3,2026-10-03,Cafe Luna,-12.30,EUR,99.50,Cafe Luna,",
+    "id,date,description,amount,currency,balance,counterparty,counterparty_iban,moneo_id",
+    "a1,2026-10-01,Salary October,1200.00,EUR,,Employer GmbH,DE89370400440532013000,00000000-0000-4000-8000-0000000000a1",
+    "b2,2026-10-02,REWE SAGT DANKE 1234,-4.50,EUR,,REWE Markt,,00000000-0000-4000-8000-0000000000a1",
+    ",2026-10-03,Bank transaction,-0.10,EUR,,,,00000000-0000-4000-8000-0000000000a1",
+    "c4,2026-10-03,Gläubiger-ID: DE98ZZZ09999999999 Mandatsref: M1,-7.00,EUR,,REWE Markt,,00000000-0000-4000-8000-0000000000a1",
+    "t3,2026-10-03,Cafe Luna,-12.30,EUR,99.50,Cafe Luna,,00000000-0000-4000-8000-0000000000a1",
   ].join("\n");
 
   it("produces the same CSV and file hash as before", () => {
     const statement = defined(bankStatement(pages.flat(), account));
     expect(statement.csv).toBe(GOLDEN);
-    expect(createHash("sha256").update(statement.csv).digest("hex")).toBe("e0a1dcc69d4b8cd1962e2f7b15341bc548d6e109fa82311848d9a3f4c7a2165d");
+    expect(createHash("sha256").update(statement.csv).digest("hex")).toBe("91cec759ecacea8024b5f9712b0998151b0c909712d72c6c215d97407bc36fa9");
   });
 
   it("names the bank transaction behind every CSV row, in order", () => {

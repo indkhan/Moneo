@@ -5,19 +5,19 @@ import { sleep } from "workflow";
 import { start } from "workflow/api";
 import { EnableBankingError, enableBankingClient, type BankTransaction, type EnableBankingClient, type PsuContext } from "@/lib/bank/enable-banking";
 import { bankRawRows } from "@/lib/bank/normalize";
-import { bankObservation, bankStatement } from "@/lib/bank/statement";
+import { bankObservation, bankPayments, bankStatement } from "@/lib/bank/statement";
+import { askWhichAccount, knownAccount, knownPayments, loadRegister, openQuestion, ownIbans } from "@/lib/bank/accounts";
 import { serviceDb } from "@/lib/service-db";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import { claimBankSync, holdBankSync, releasedLease } from "@/lib/bank/sync-lease";
 import { ALIGNED_SPACING_MS, accountDue } from "@/lib/bank/sync-state";
 import { loadWorkspaceSettings } from "@/lib/settings";
-import { normalizeIban } from "@/lib/iban";
-import { startSyncAgentRun } from "@/lib/import/follow-up";
+import { startPassAfter } from "@/lib/organize/start-pass";
 import { importFile } from "@/workflows/import-file";
 import { log, logInfo } from "@/lib/log";
 
 type BankImport = { importId: string; rowCount: number; uid: string; lastBookedOn: string };
-type BankObservation = { accountName: string; currencyCode: string; amountMinor: string; balanceType: string; asOf: string };
+type BankObservation = { uid: string; amountMinor: string; balanceType: string; asOf: string };
 type Staged = { imports: BankImport[]; observations: BankObservation[]; fetched: number; failed: number; problem: string | null; ended: boolean; retryAt: string | null };
 
 const FIRST_SYNC_RETRIES = 3;
@@ -47,10 +47,10 @@ async function syncAttempt(connectionId: string, workspaceId: string, leaseToken
     try { await importFile(item.importId, workspaceId, item.rowCount, 1, false); } catch { finishBankSyncReadsTheStoredImportStatus(); }
     await holdLeaseStep(connectionId, leaseToken);
   }
-  await finishBankSync(connectionId, workspaceId, leaseToken, staged);
   if (staged.imports.length) {
-    try { await startAgentTeamStep(workspaceId, staged.imports.map(item => item.importId)); } catch { hourlyBacklogCheckPicksUpTheRows(); }
+    try { await sortStep(workspaceId, staged.imports.map(item => item.importId), psu || firstSyncRetry ? "import" : "sync"); } catch { hourlyBacklogCheckPicksUpTheRows(); }
   }
+  await finishBankSync(connectionId, workspaceId, leaseToken, staged);
   return staged.retryAt;
 }
 
@@ -69,17 +69,15 @@ async function scheduleFirstSyncRetry(connectionId: string, workspaceId: string,
   await start(retryFirstBankSync, [connectionId, workspaceId, attempt, at]);
 }
 
-async function startAgentTeamStep(workspaceId: string, importIds: string[]) {
+async function sortStep(workspaceId: string, importIds: string[], trigger: "import" | "sync") {
   "use step";
-  await startSyncAgentRun(serviceDb(), workspaceId, importIds);
+  await startPassAfter(serviceDb(), workspaceId, importIds, trigger);
 }
 
-function isoDay(date: Date) { return date.toISOString().slice(0, 10); }
-function daysBefore(day: string, days: number) { return isoDay(new Date(Date.parse(`${day}T00:00:00Z`) - days * 86_400_000)); }
-
 const FULL_HISTORY_FROM = "2000-01-01";
+const refetchFrom = (lastBookedOn: string) => daysBefore(lastBookedOn, 7);
 async function bookedSince(client: EnableBankingClient, uid: string, lastBookedOn: string | null, today: string, psu?: PsuContext) {
-  if (lastBookedOn) return client.bookedTransactions(uid, daysBefore(lastBookedOn, 7), psu);
+  if (lastBookedOn) return client.bookedTransactions(uid, refetchFrom(lastBookedOn), psu);
   try { return await client.bookedTransactions(uid, FULL_HISTORY_FROM, psu); } catch (error) {
     if (!(error instanceof EnableBankingError) || error.expired || error.rateLimited || error.status === 401 || error.status === 403 || error.status < 400 || error.status >= 500) throw error;
     return client.bookedTransactions(uid, daysBefore(today, 90), psu);
@@ -87,7 +85,7 @@ async function bookedSince(client: EnableBankingClient, uid: string, lastBookedO
 }
 
 const CONSENT_ENDED = "Bank consent expired; reconnect to keep syncing";
-const APP_KEY_PROBLEM = "Enable Banking rejected the App ID or private key. Check them under Import → Connected banks; syncing resumes once they work.";
+const APP_KEY_PROBLEM = "Enable Banking rejected the App ID or private key. Check them under Accounts → Connect; syncing resumes once they work.";
 const APP_KEY_WAIT_MS = 6 * 3_600_000;
 
 function transient(error: unknown) {
@@ -106,7 +104,7 @@ async function stageBankImports(connectionId: string, workspaceId: string, lease
   const db = serviceDb();
   const staged: Staged = { imports: [], observations: [], fetched: 0, failed: 0, problem: null, ended: true, retryAt: null };
   if (!(await holdBankSync(db, connectionId, leaseToken))) return staged;
-  const connection = await db.from("bank_connections").select("status, valid_until").eq("id", connectionId).eq("workspace_id", workspaceId).single();
+  const connection = await db.from("bank_connections").select("status, valid_until, aspsp_name").eq("id", connectionId).eq("workspace_id", workspaceId).single();
   if (connection.error) throw new Error(connection.error.message);
   if (connection.data.status !== "active") return staged;
   if (connection.data.valid_until !== null && Date.parse(connection.data.valid_until) <= Date.now()) {
@@ -114,17 +112,17 @@ async function stageBankImports(connectionId: string, workspaceId: string, lease
     return staged;
   }
   staged.ended = false;
-  const accounts = await db.from("bank_connection_accounts").select("provider_account_uid, currency_code, account_name, last_booked_on, last_attempted_at, next_allowed_at").eq("connection_id", connectionId);
+  const accounts = await db.from("bank_connection_accounts").select("provider_account_uid, currency_code, account_name, account_id, asks_account_id, last_booked_on, last_attempted_at, next_allowed_at").eq("connection_id", connectionId);
   if (accounts.error) throw new Error(accounts.error.message);
+  let register = await loadRegister(db, workspaceId);
   const now = Date.now();
-  const due = accounts.data.filter(account => firstSyncRetry
+  const due = accounts.data.filter(account => !openQuestion(register, account)).filter(account => firstSyncRetry
     ? !account.last_booked_on && accountDue({ ...account, last_attempted_at: null }, false, now)
     : accountDue(account, !!psu, now, aligned ? ALIGNED_SPACING_MS : undefined));
   if (!due.length) return staged;
   const settings = await loadWorkspaceSettings(db, workspaceId);
   const client = await enableBankingClient();
-  const ownIbans = await ownAccountIbans(db, workspaceId);
-  const instant = new Date(), today = calendarDate(instant, settings.timezone);
+  const instant = new Date(), today = calendarDate(instant, settings.timezone), asked = new Set<string>();
   for (const account of due) {
     const attemptedAt = new Date().toISOString();
     const saveAccount = async (values: Record<string, unknown>) => {
@@ -134,10 +132,32 @@ async function stageBankImports(connectionId: string, workspaceId: string, lease
     };
     staged.fetched++;
     try {
-      const observation = bankObservation(await client.balances(account.provider_account_uid, psu), account.currency_code, instant, settings.timezone);
-      if (observation) staged.observations.push({ accountName: account.account_name, currencyCode: account.currency_code, ...observation });
-      const transactions = await bookedSince(client, account.provider_account_uid, account.last_booked_on, today, psu);
-      const item = await stageImport(db, workspaceId, account, transactions, settings.timezone, today, ownIbans);
+      const uid = account.provider_account_uid;
+      const settle = async (accountId: string | null) => {
+        const settled = await db.rpc("settle_bank_account", { p_connection_id: connectionId, p_provider_account_uid: uid, ...(accountId ? { p_account_id: accountId } : {}) });
+        if (settled.error) throw new Error(settled.error.message);
+        register = await loadRegister(db, workspaceId);
+        return settled.data;
+      };
+      const earlier = account.account_id ? null : knownAccount(register, { connection_id: connectionId, provider_account_uid: uid });
+      const booked = account.last_booked_on ?? earlier?.lastBookedOn ?? null;
+      let accountId = account.account_id ?? (earlier ? await settle(earlier.accountId) : null);
+      if (earlier?.lastBookedOn) await saveAccount({ last_booked_on: earlier.lastBookedOn });
+      const observation = bankObservation(await client.balances(uid, psu), account.currency_code, instant, settings.timezone);
+      const transactions = await bookedSince(client, uid, booked, today, psu);
+      if (!accountId) {
+        const question = await askWhichAccount(db, workspaceId, register, { name: connection.data.aspsp_name, uid, currency: account.currency_code, balanceMinor: observation ? BigInt(observation.amountMinor) : null, asked },
+          bankPayments(transactions).map(entry => entry.payment));
+        if (question) {
+          asked.add(question.accountId);
+          await saveAccount({ asks_account_id: question.accountId, asks_matches: question.matches, next_allowed_at: null, last_error: null });
+          continue;
+        }
+        accountId = await settle(null);
+      }
+      if (observation) staged.observations.push({ uid, ...observation });
+      const accountName = register.accounts.find(item => item.id === accountId)?.name ?? account.account_name;
+      const item = await stageImport(db, workspaceId, { uid, accountId, accountName, currencyCode: account.currency_code }, transactions, settings.timezone, today, ownIbans(register), booked);
       if (item) staged.imports.push(item);
       await saveAccount({ next_allowed_at: null, last_error: null });
     } catch (error) {
@@ -154,10 +174,10 @@ async function stageBankImports(connectionId: string, workspaceId: string, lease
         }
       }
       staged.failed++;
-      const limited = error instanceof EnableBankingError && error.rateLimited;
-      const nextAllowed = now + ((error instanceof EnableBankingError ? error.retryAfter : undefined) ?? (limited ? 3600 : 900)) * 1000;
+      const limited = error instanceof EnableBankingError && error.rateLimited, asksToWait = error instanceof EnableBankingError ? error.retryAfter : undefined;
+      const nextAllowed = now + (asksToWait ?? (limited ? 3600 : 0)) * 1000;
       const reason = limited ? "The bank rate limit was reached; Moneo retries by itself." : String(error instanceof Error ? error.message : error);
-      await saveAccount({ next_allowed_at: new Date(nextAllowed).toISOString(), last_error: reason.slice(0, 1000) });
+      await saveAccount({ next_allowed_at: nextAllowed > now ? new Date(nextAllowed).toISOString() : null, last_error: reason.slice(0, 1000) });
       if (!account.last_booked_on && transient(error))
         staged.retryAt = new Date(Math.max(nextAllowed, now + FIRST_SYNC_RETRY_MS, staged.retryAt ? Date.parse(staged.retryAt) : 0)).toISOString();
     }
@@ -165,18 +185,10 @@ async function stageBankImports(connectionId: string, workspaceId: string, lease
   return staged;
 }
 
-async function ownAccountIbans(db: ReturnType<typeof serviceDb>, workspaceId: string) {
-  const [connected, declared] = await Promise.all([
-    db.from("bank_connection_accounts").select("iban").eq("workspace_id", workspaceId),
-    db.from("own_account_identifiers").select("iban").eq("workspace_id", workspaceId)]);
-  if (connected.error) throw new Error(connected.error.message);
-  if (declared.error) throw new Error(declared.error.message);
-  return new Set([...connected.data, ...declared.data].map(row => normalizeIban(row.iban ?? "")).filter((iban): iban is string => iban !== null));
-}
-
-async function stageImport(db: ReturnType<typeof serviceDb>, workspaceId: string, account: { provider_account_uid: string; account_name: string; currency_code: string },
-  transactions: BankTransaction[], timezone: string, today: string, ownIbans: ReadonlySet<string>): Promise<BankImport | null> {
-  const statement = bankStatement(transactions, { accountName: account.account_name, currencyCode: account.currency_code, calendarTimezone: timezone });
+async function stageImport(db: ReturnType<typeof serviceDb>, workspaceId: string, account: { uid: string; accountId: string; accountName: string; currencyCode: string },
+  transactions: BankTransaction[], timezone: string, today: string, own: ReadonlySet<string>, booked: string | null): Promise<BankImport | null> {
+  const first = bankPayments(transactions).map(entry => entry.payment.date).sort()[0];
+  const statement = first ? bankStatement(transactions, { ...account, calendarTimezone: timezone }, await knownPayments(db, workspaceId, account.accountId, first), { to: today, ...(booked ? { from: refetchFrom(booked) } : {}) }) : null;
   if (!statement) return null;
   if (statement.rowCount > 10_000) throw new Error("Bank returned more than 10,000 transactions for one account");
   const bytes = Buffer.from(statement.csv, "utf8");
@@ -184,8 +196,8 @@ async function stageImport(db: ReturnType<typeof serviceDb>, workspaceId: string
   const storagePath = `${workspaceId}/${hash}.csv`;
   const upload = await db.storage.from("imports").upload(storagePath, bytes, { contentType: "text/csv", upsert: false });
   if (upload.error && !/already exists|duplicate/i.test(upload.error.message)) throw new Error(upload.error.message);
-  const inserted = await db.from("imports").insert({ workspace_id: workspaceId, filename: `${account.account_name} bank sync ${today}.csv`, storage_path: storagePath,
-    file_hash: hash, status: "queued", mapping: statement.mapping, total_rows: statement.rowCount }).select("id").single();
+  const inserted = await db.from("imports").insert({ workspace_id: workspaceId, filename: `${account.accountName} bank sync ${today}.csv`, storage_path: storagePath,
+    file_hash: hash, origin: "bank", status: "queued", mapping: statement.mapping, route_accounts: { [`[${JSON.stringify(account.accountName)}, ${JSON.stringify(account.currencyCode)}]`]: account.accountId }, total_rows: statement.rowCount }).select("id").single();
   let importId = inserted.data?.id as string | undefined;
   if (inserted.error) {
     if (inserted.error.code !== "23505") throw new Error(inserted.error.message);
@@ -194,13 +206,13 @@ async function stageImport(db: ReturnType<typeof serviceDb>, workspaceId: string
     importId = existing.data.status === "queued" ? existing.data.id : undefined;
   }
   if (importId) {
-    const rawRows = bankRawRows(workspaceId, importId, statement.sources, ownIbans);
+    const rawRows = bankRawRows(workspaceId, importId, statement.sources, own);
     for (let offset = 0; offset < rawRows.length; offset += 500) {
       const saved = await db.from("bank_transaction_raw").upsert(rawRows.slice(offset, offset + 500), { onConflict: "import_id,row_number", ignoreDuplicates: true });
       if (saved.error) throw new Error(saved.error.message);
     }
   }
-  return importId ? { importId, rowCount: statement.rowCount, uid: account.provider_account_uid, lastBookedOn: statement.lastBookedOn } : null;
+  return importId ? { importId, rowCount: statement.rowCount, uid: account.uid, lastBookedOn: statement.lastBookedOn } : null;
 }
 
 async function finishBankSync(connectionId: string, workspaceId: string, leaseToken: string, staged: Staged) {
@@ -211,7 +223,7 @@ async function finishBankSync(connectionId: string, workspaceId: string, leaseTo
   const db = serviceDb();
   if (!(await holdBankSync(db, connectionId, leaseToken))) return;
   for (const item of staged.observations) {
-    const saved = await db.rpc("record_bank_balance", { p_connection_id: connectionId, p_account_name: item.accountName, p_currency_code: item.currencyCode, p_amount_minor: item.amountMinor, p_as_of: item.asOf, p_balance_type: item.balanceType });
+    const saved = await db.rpc("record_bank_balance", { p_connection_id: connectionId, p_provider_account_uid: item.uid, p_amount_minor: item.amountMinor, p_as_of: item.asOf, p_balance_type: item.balanceType });
     if (saved.error) throw new Error(saved.error.message);
   }
   let landed = true;

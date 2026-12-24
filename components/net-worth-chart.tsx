@@ -25,11 +25,11 @@ export function NetWorthChart({ points, label, markers = [], byDate = false, fil
   const move = (step: number) => setActive(current => Math.max(0, Math.min(points.length - 1, (current ?? points.length) + step)));
   return <div className={fill ? "relative flex h-full flex-col" : "relative"} onPointerLeave={() => setActive(null)}>
     <svg role="img" aria-label={`${label}.${points.some(point => point.uncertain) ? " Some days can't be proven and are marked." : ""} Use the arrow keys to read each point.`} tabIndex={0} onBlur={() => setActive(null)}
-      onKeyDown={event => { const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0; if (step) { event.preventDefault(); move(step); } }} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" className={`${fill ? "min-h-12 flex-1" : "h-[140px]"} w-full cursor-crosshair touch-pan-y overflow-visible rounded text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+      onKeyDown={event => { const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0; if (step) { event.preventDefault(); move(step); } }} viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" className={`${fill ? "min-h-12 flex-1" : "h-[140px]"} w-full cursor-crosshair touch-pan-y overflow-visible rounded text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
       onPointerMove={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())} onPointerDown={event => pick(event.clientX, event.currentTarget.getBoundingClientRect())}>
-      <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity={0.3} /><stop offset="100%" stopColor="currentColor" stopOpacity={0} /></linearGradient></defs>
+      <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity={0.09} /><stop offset="100%" stopColor="currentColor" stopOpacity={0} /></linearGradient></defs>
       <polygon points={`0,${HEIGHT} ${line} ${WIDTH},${HEIGHT}`} fill={`url(#${gradient})`} />
-      <polyline points={line} pathLength={1} className="glow draw-in" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <polyline points={line} pathLength={1} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       {points.map((point, index) => point.uncertain ? <line key={point.date} data-uncertain="true" x1={x(index)} x2={x(index)} y1={0} y2={HEIGHT} stroke="var(--color-warning)" strokeOpacity={0.45} strokeDasharray="2 3" vectorEffect="non-scaling-stroke" /> : null)}
       {active !== null && <line x1={x(active)} x2={x(active)} y1={0} y2={HEIGHT} stroke="var(--color-muted-foreground)" strokeOpacity={0.5} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
     </svg>
@@ -37,11 +37,11 @@ export function NetWorthChart({ points, label, markers = [], byDate = false, fil
       className={`pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card ${marker.side === "BUY" ? "bg-success" : "bg-danger"}`}
       style={{ left: `${(x(marker.index) / WIDTH) * 100}%`, top: `${(y(points[marker.index].y) / HEIGHT) * 100}%` }} />)}
     {shown && <>
-      <span aria-hidden="true" className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-brand shadow"
+      <span aria-hidden="true" className="pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card bg-foreground"
         style={{ left: `${(x(active!) / WIDTH) * 100}%`, top: `${(y(shown.y) / HEIGHT) * 100}%` }} />
       <ChartTooltip values={[{ text: shown.amount }]} label={shown.label} note={shown.uncertain && <p className="mt-1 w-36 text-[11px] text-warning">Not proven: {shown.uncertain}</p>}
         style={{ left: `clamp(0px, calc(${(x(active!) / WIDTH) * 100}% - 4.5rem), calc(100% - 9rem))`, top: `max(0px, calc(${(y(shown.y) / HEIGHT) * 100}% - 4.75rem))` }} />
     </>}
-    {points.length > 1 && <p className="mt-1 flex justify-between gap-4 font-mono text-[11px] text-muted-foreground"><span>{points[0].amount}</span><span>{points.at(-1)!.amount}</span></p>}
+    {points.length > 1 && <p className="mt-1 flex justify-between gap-4 text-[11.5px] text-subtle"><span>{points[0]?.label}</span><span>{points.at(-1)?.label}</span></p>}
   </div>;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { ChartNoAxesColumn, LayoutDashboard, Paintbrush, PencilLine, ScanSearch, Telescope } from "lucide-react";
 import { selectConversation } from "@/lib/ai/selected-conversation";
 import { useChatRequest, type ChatAnswer, type ChatStreamEvent } from "@/lib/ai/use-chat-request";
 import { useChatQueue } from "@/lib/ai/use-chat-queue";
@@ -13,9 +13,17 @@ import { ChatQueue } from "@/components/chat-queue";
 import { DRAFT_EVENT } from "@/components/chat-messages";
 import { RESEND_EVENT, type Resend } from "@/components/message-actions";
 import { ModelPicker } from "@/components/model-picker";
+import { useAppEvent } from "@/lib/use-window-event";
 
 const draftIsNotKeptWhenStorageIsBlocked = () => undefined;
-const suggestions = ["What changed in my spending last month?", "Where did most of my money go this month?", "Find my largest transactions", "Create a spending chart"];
+const suggestions = [
+  { icon: ScanSearch, prompt: "What changed in my spending last month?" },
+  { icon: Telescope, prompt: "Can I afford a €600 trip next month?" },
+  { icon: PencilLine, prompt: "Put my last payment in Groceries" },
+  { icon: ChartNoAxesColumn, prompt: "Chart my spending by category this year" },
+  { icon: Paintbrush, prompt: "Make Moneo warmer, with a serif font" },
+  { icon: LayoutDashboard, prompt: "Put upcoming bills at the top of Today" },
+];
 
 export type ChatFormEvents = {
   onStart?: (conversationId: string, question: string, attachments: ChatAttachment[], spoken: boolean, after?: string | null) => void;
@@ -34,7 +42,7 @@ function ModelSelect({ conversationId, agent, saved, persisted, value, onChange 
   return <ModelPicker agent={agent} value={value} onChange={next => void choose(next)} problem={problem} title={saved ? "Model for this chat" : "Model for this chat; the default comes from Settings"} />;
 }
 
-export function ChatForm({ conversationId, selectionKey, empty = false, scope, placeholder = "Ask anything about your money", autoSend, parent, model, persisted = false, agent = "chat", onStart, onEvent, onDone }: { conversationId: string; selectionKey: string; isNewConversation?: boolean; empty?: boolean; scope?: React.ReactNode; placeholder?: string; autoSend?: string; parent?: string | null; model?: string | null; persisted?: boolean; agent?: "chat" | "artifacts" } & ChatFormEvents) {
+export function ChatForm({ conversationId, selectionKey, empty = false, tools, placeholder = "Ask anything", autoSend, parent, model, persisted = false, agent = "chat", onStart, onEvent, onDone }: { conversationId: string; selectionKey: string; isNewConversation?: boolean; empty?: boolean; tools?: React.ReactNode; placeholder?: string; autoSend?: string; parent?: string | null; model?: string | null; persisted?: boolean; agent?: "chat" | "artifacts" } & ChatFormEvents) {
   const [message, setMessage] = useState("");
   const [chosen, setChosen] = useState(model ?? "");
   const draftKey = `moneo-chat-draft:${conversationId}`;
@@ -51,11 +59,7 @@ export function ChatForm({ conversationId, selectionKey, empty = false, scope, p
   const chat = useChatRequest();
   const files = useChatAttachments();
   const { send, cancel, busy, error, status } = chat;
-  useEffect(() => {
-    const draft = (event: Event) => { const detail = (event as CustomEvent<{ prompt?: string; compact: boolean }>).detail; if (!detail.compact && detail.prompt) { setMessage(detail.prompt); document.getElementById("question")?.focus(); } };
-    window.addEventListener(DRAFT_EVENT, draft);
-    return () => window.removeEventListener(DRAFT_EVENT, draft);
-  }, []);
+  useAppEvent<{ prompt?: string; compact: boolean }>(DRAFT_EVENT, detail => { if (!detail.compact && detail.prompt) { setMessage(detail.prompt); document.getElementById("question")?.focus(); } });
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -100,24 +104,18 @@ export function ChatForm({ conversationId, selectionKey, empty = false, scope, p
     autoSent.current = autoSend;
     void sendMessage(autoSend);
   });
-  useEffect(() => {
-    const resend = (event: Event) => { const detail = (event as CustomEvent<Resend>).detail; void sendMessage(detail.message, true, detail.attachments, detail.spoken, detail); };
-    window.addEventListener(RESEND_EVENT, resend);
-    return () => window.removeEventListener(RESEND_EVENT, resend);
-  });
+  useAppEvent<Resend>(RESEND_EVENT, detail => { void sendMessage(detail.message, true, detail.attachments, detail.spoken, detail); });
 
-  const composer = <><ChatQueue items={queue} canSteer={canSteer} onSteer={item => void steer(item)} onRemove={remove} /><ChatComposer id="question" label="Ask about your finances" value={message} onChange={setMessage} onSubmit={submit} onStop={() => void cancel()} busy={busy} placeholder={placeholder} busyText="Working on a reply. Anything you send now is queued." attachments={files} voice={{ onSend: sendSpoken }}
-    tools={<ModelSelect conversationId={conversationId} agent={agent} saved={!!model} persisted={persisted} value={chosen} onChange={setChosen} />} /></>;
+  const composer = <><ChatQueue items={queue} canSteer={canSteer} onSteer={item => void steer(item)} onRemove={remove} /><ChatComposer id="question" label="Ask about your finances" value={message} onChange={setMessage} onSubmit={submit} onStop={() => void cancel()} busy={busy} placeholder={placeholder} busyText="" attachments={files} voice={{ onSend: sendSpoken }}
+    tools={<>{tools}<ModelSelect conversationId={conversationId} agent={agent} saved={!!model} persisted={persisted} value={chosen} onChange={setChosen} /></>} /></>;
   const notices = <>{error && <p role="alert" className="mt-2 px-3 text-sm text-danger">{error}</p>}
-    {status === "canceled" && <p role="status" className="mt-2 px-3 text-sm text-muted-foreground">Canceled. Previously completed edits remain in transaction history.</p>}</>;
+    {status === "canceled" && <p role="status" className="mt-2 px-3 text-sm text-muted-foreground">Stopped</p>}</>;
 
-  if (empty) return <div className="flex flex-1 flex-col justify-center py-10 max-lg:pt-6 max-lg:pb-0">
-    <h2 className="text-center font-display text-3xl font-semibold tracking-tight max-lg:mt-auto max-lg:text-2xl sm:text-4xl">How can I help with your money today?</h2>
-    <div className="sticky bottom-0 z-10 mt-8 bg-background lg:top-0 max-lg:order-last max-lg:mt-6 max-lg:pt-2 max-lg:pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{composer}{notices}</div>
-    <div className="mt-4 flex flex-wrap justify-center gap-2 max-lg:mt-6">{suggestions.map(prompt => <button key={prompt} type="button" onClick={() => { setMessage(prompt); document.getElementById("question")?.focus(); }} className="rounded-full border border-border px-3.5 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted">{prompt}</button>)}</div>
-    <p className="mx-auto mt-6 max-w-xl text-center text-xs text-muted-foreground">Ask here for a quick answer. Run a deep review for a saved, evidence-checked report. Call to talk it through. Each one uses AI, tracked under <Link href="/settings" className="underline">Settings</Link>.</p>
-    <div className="max-lg:mb-auto">{scope}</div>
+  if (empty) return <div className="flex flex-1 flex-col justify-center pb-[12vh] max-lg:pb-0 max-lg:pt-6">
+    <h2 className="text-balance px-1 text-3xl font-semibold tracking-[-0.035em] max-lg:mt-auto max-lg:text-2xl">Ask about your money</h2>
+    <div className="sticky bottom-0 z-10 mt-5 bg-background max-lg:order-last max-lg:mt-6 max-lg:pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-lg:pt-2">{composer}{notices}</div>
+    <ul className="mt-4 grid gap-x-3 max-lg:mb-auto sm:grid-cols-2">{suggestions.map(({ icon: Icon, prompt }) => <li key={prompt}><button type="button" onClick={() => { setMessage(prompt); document.getElementById("question")?.focus(); }} className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:min-h-9"><Icon className="size-4 shrink-0" aria-hidden="true" />{prompt}</button></li>)}</ul>
   </div>;
 
-  return <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-background from-70% to-transparent pt-6 pb-4 max-lg:pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{composer}{notices}{scope}</div>;
+  return <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-background from-70% to-transparent pb-5 pt-6 max-lg:pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{composer}{notices}</div>;
 }

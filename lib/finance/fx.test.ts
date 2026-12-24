@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertFx, minorDigits } from "./fx";
+import { convertFx, impliedRate, minorDigits, OFFICIAL_RATE_SOURCE, rateBook } from "./fx";
 
 describe("minorDigits", () => {
   it("returns correct minor digits for known currencies", () => {
@@ -115,4 +115,46 @@ describe("exact FX conversion", () => {
     if (result.status !== "unavailable") throw new Error("expected unavailable");
     expect(result.missingInputs[0]).toBe("currency:XXX");
   });
+});
+
+describe("rate book", () => {
+  const rate = (from_currency: string, to_currency: string, rate_text: string, rate_date: string, source = OFFICIAL_RATE_SOURCE) => ({ id: `${from_currency}${to_currency}${rate_date}`, from_currency, to_currency, rate_text, rate_date, source });
+
+  it("uses the rate in force on the day: weekends take Friday's, never a later one", () => {
+    const book = rateBook([rate("USD", "EUR", "0.5", "2026-12-18"), rate("USD", "EUR", "0.9", "2026-12-21")], "EUR");
+    expect(book.convert(100_00n, "USD", "2026-12-20")).toBe(50_00n);
+    expect(book.convert(100_00n, "USD", "2026-12-21")).toBe(90_00n);
+    expect(book.quote("USD", "2026-12-20")).toMatchObject({ date: "2026-12-18", ids: ["USDEUR2026-12-18"] });
+  });
+
+  it("falls back to the first known rate for days before it, and says which day that is", () => {
+    const book = rateBook([rate("PKR", "EUR", "0.003", "2026-12-20", "manual"), rate("PKR", "EUR", "0.004", "2026-12-22", "manual")], "EUR");
+    expect(book.convert(1000_00n, "PKR", "2026-01-05")).toBe(3_00n);
+    expect(book.quote("PKR", "2026-01-05")?.date).toBe("2026-12-20");
+  });
+
+  it("reads pairs backwards and through the euro", () => {
+    const rates = [rate("EUR", "USD", "1.25", "2026-12-21"), rate("EUR", "INR", "100", "2026-12-18")];
+    expect(rateBook(rates, "EUR").convert(125_00n, "USD", "2026-12-21")).toBe(100_00n);
+    expect(rateBook(rates, "INR").convert(1_25n, "USD", "2026-12-21")).toBe(100_00n);
+    expect(rateBook(rates, "INR").quote("USD", "2026-12-21")?.date).toBe("2026-12-18");
+    expect(rateBook(rates, "USD").convert(100_00n, "INR", "2026-12-21")).toBe(1_25n);
+  });
+
+  it("lets the owner's own rate win on its day only", () => {
+    const book = rateBook([rate("EUR", "USD", "2", "2026-12-21"), rate("USD", "EUR", "0.8", "2026-12-21", "card statement"), rate("EUR", "USD", "4", "2026-12-22")], "EUR");
+    expect(book.convert(100_00n, "USD", "2026-12-21")).toBe(80_00n);
+    expect(book.convert(100_00n, "USD", "2026-12-22")).toBe(25_00n);
+  });
+
+  it("adds up several currencies and names what it could not convert instead of counting it as zero", () => {
+    const missing = new Set<string>();
+    expect(rateBook([rate("EUR", "USD", "2", "2026-12-21")], "EUR").total([["EUR", 1_00n], ["USD", 4_00n], ["PKR", 5_00n], ["GBP", 0n]], "2026-12-21", missing)).toBe(3_00n);
+    expect([...missing]).toEqual(["PKR"]);
+  });
+});
+
+it("reads the rate out of the two sides of a transfer, also between currencies with different decimals", () => {
+  expect(impliedRate(10000n, "EUR", 11800n, "USD")).toBe("1.1800");
+  expect(impliedRate(1600000n, "JPY", 1000000n, "EUR")).toBe("0.0063");
 });

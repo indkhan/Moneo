@@ -6,7 +6,7 @@ const fixture = vi.hoisted(() => ({ updates: [] as Record<string, unknown>[], ef
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
 vi.mock("@/workflows/financial-review", () => ({ financialReview: vi.fn() }));
 vi.mock("@/lib/ai/provider", () => ({ getModel: vi.fn(() => { throw new Error("not configured"); }) }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   rpc: async (name: string, args: Record<string, unknown>) => { if (name === "read_import_stage") return { data: null, error: null }; fixture.effects.push(name); if (name === "finish_import_run") fixture.updates.push({ status: "failed", error: args.p_error }); return { data: "failed", error: null }; },
   storage: { from: () => ({ download: async () => ({ data: new Blob(["Date,Description,Amount\n2026-09-01,Coffee,-2.00"]), error: null }) }) },
   from: (table: string) => {
@@ -27,8 +27,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
 beforeEach(() => { fixture.updates = []; fixture.effects = []; fixture.frozenMissing = false; });
 
 it("refuses ambiguous account names before any ledger effect", async () => {
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key");
+  vi.stubEnv("DATABASE_URL", "test-key");
   try {
     await importFile("import", "workspace", 1);
     expect(fixture.updates).toContainEqual(expect.objectContaining({ status: "failed", error: expect.stringContaining("ambiguous") }));
@@ -38,8 +37,7 @@ it("refuses ambiguous account names before any ledger effect", async () => {
 
 it("never recreates an unavailable frozen UUID or falls back to an account name", async () => {
   fixture.frozenMissing = true; fixture.updates = []; fixture.effects = [];
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key");
+  vi.stubEnv("DATABASE_URL", "test-key");
   try {
     await importFile("import", "workspace", 1);
     expect(fixture.updates).toContainEqual(expect.objectContaining({ status: "failed", error: expect.stringContaining("Frozen import account unavailable") }));

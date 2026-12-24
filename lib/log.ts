@@ -1,11 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { serviceDb } from "@/lib/service-db";
-import { serviceRoleConfig } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import type { TablesInsert } from "@/lib/database.types";
 import { LOG_AUDIO_BUCKET, type LogArea, type LogLevel } from "@/lib/logs/options";
 
-export type LogAudio = { bytes: Uint8Array | ArrayBuffer; contentType: string };
+type LogAudio = { bytes: Uint8Array | ArrayBuffer; contentType: string };
 export type LogEvent = {
   level: LogLevel; area: LogArea; event: string; message: string; details?: unknown; workspaceId?: string;
   conversationId?: string; usageId?: string; agentRunId?: string; jobId?: string; audio?: LogAudio;
@@ -40,9 +40,12 @@ function boundedDetails(details: unknown) {
 }
 
 let ownerWorkspace: Promise<string | null> | undefined;
+async function findOwnerWorkspace(): Promise<string | null> {
+  try { return (await serviceDb().from("workspaces").select("id").order("created_at").limit(1).maybeSingle()).data?.id ?? null; }
+  catch (cause) { reportLogWriteFailure(cause); return null; }
+}
 function ownerWorkspaceId(): Promise<string | null> {
-  ownerWorkspace ??= Promise.resolve(serviceDb().from("workspaces").select("id").order("created_at").limit(1).maybeSingle())
-    .then(({ data }) => data?.id ?? null, () => null).then(id => { if (!id) ownerWorkspace = undefined; return id; });
+  ownerWorkspace ??= findOwnerWorkspace().then(id => { if (!id) ownerWorkspace = undefined; return id; });
   return ownerWorkspace;
 }
 
@@ -70,7 +73,7 @@ const PRINT: Record<LogLevel, ((...args: unknown[]) => void) | null> = { error: 
 
 export function log(entry: LogEvent, store: LogStore = storeInDatabase): void {
   PRINT[entry.level]?.(`[${entry.area}] ${entry.event}: ${entry.message}`, ...(entry.details === undefined ? [] : [logDetails(entry.details)]));
-  if (!serviceRoleConfig()) return;
+  if (!hasDatabase()) return;
   void Promise.resolve(entry.workspaceId ?? ownerWorkspaceId()).then(workspaceId => {
     if (!workspaceId) return;
     return store({

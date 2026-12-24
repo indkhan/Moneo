@@ -1,6 +1,6 @@
 import { createEvidenceReceipt, evidenceFingerprint, type EvidenceReceipt, type EvidenceReceiptInput } from "./evidence-receipts";
 import type { AiDataScope } from "@/lib/workspace-settings";
-import { calendarDate } from "./calendar";
+import { calendarDate, dayTime, daysAfter, daysBefore } from "./calendar";
 import { sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";
 import { z } from "zod";
 export const TOOL_CALCULATION_VERSION = "finance-tools-v1-exact-evidence";
@@ -41,10 +41,10 @@ export function toolResultReceipt(name: string, input: unknown, result: unknown,
     const named = object(row.period);
     const forecastStart = datedValue(row.evaluatedOn ?? row.startDate);
     const forecastEnd = forecastStart && typeof row.horizonDays === "number" && Number.isSafeInteger(row.horizonDays) && row.horizonDays >= 1 && row.horizonDays <= 3660
-      ? new Date(Date.parse(`${forecastStart}T00:00:00Z`) + (row.horizonDays - 1) * 86400000).toISOString().slice(0, 10) : null;
+      ? daysAfter(forecastStart, row.horizonDays - 1) : null;
     const month = typeof row.month === "string" && /^\d{4}-\d{2}$/.test(row.month) ? row.month : null;
-    const monthEnd = month ? new Date(Date.parse(`${month}-01T00:00:00Z`) + 32 * 86400000).toISOString().slice(0, 7) : null;
-    const lastMonthDate = monthEnd ? new Date(Date.parse(`${monthEnd}-01T00:00:00Z`) - 86400000).toISOString().slice(0, 10) : null;
+    const monthEnd = month ? new Date(dayTime(`${month}-01`) + 32 * 86400000).toISOString().slice(0, 7) : null;
+    const lastMonthDate = monthEnd ? daysBefore(`${monthEnd}-01`, 1) : null;
     const period = forecastStart && forecastEnd ? { from: forecastStart, to: forecastEnd } : typeof row.from === "string" && typeof row.to === "string" ? { from: row.from, to: row.to }
       : typeof named.from === "string" && typeof named.to === "string" ? { from: named.from, to: named.to }
         : month && lastMonthDate ? { from: `${month}-01`, to: today >= `${month}-01` && today < lastMonthDate ? today : lastMonthDate }

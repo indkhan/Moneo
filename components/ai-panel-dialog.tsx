@@ -19,6 +19,7 @@ import { useChatPath } from "@/lib/ai/use-chat-path";
 import type { ChatNode } from "@/lib/ai/chat-tree";
 import { selectConversation } from "@/lib/ai/selected-conversation";
 import type { AskSeed } from "./ask-about";
+import { useAppEvent } from "@/lib/use-window-event";
 
 export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose: () => void; seed?: (AskSeed & { nonce: number }) | null }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -101,11 +102,7 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
   const { send, cancel, busy, error, status } = chat;
   usePolling(signal => fetch(`/api/conversations/${conversationId}`, { cache: "no-store", signal }).then(response => response.json())
     .then(result => { if (!result.running) void load(); }), 3000, open && running && !busy && !!conversationId);
-  useEffect(() => {
-    const draft = (event: Event) => { const detail = (event as CustomEvent<{ prompt?: string; compact: boolean }>).detail; if (detail.compact && detail.prompt) { setQuestion(detail.prompt); document.getElementById("panel-question")?.focus(); } };
-    window.addEventListener(DRAFT_EVENT, draft);
-    return () => window.removeEventListener(DRAFT_EVENT, draft);
-  }, []);
+  useAppEvent<{ prompt?: string; compact: boolean }>(DRAFT_EVENT, detail => { if (detail.compact && detail.prompt) { setQuestion(detail.prompt); document.getElementById("panel-question")?.focus(); } });
 
   function ask(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -151,10 +148,16 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
     return true;
   }
   const { queue, enqueue, remove, steer, withSteers, canSteer } = useChatQueue(chat, conversationId ?? "", startQueued);
+  const [sentSeed, setSentSeed] = useState<number | null>(null);
+  useTimeout(() => {
+    if (!seed) return;
+    setSentSeed(seed.nonce);
+    if (busy) { enqueue(seed.question); setQuestion(""); } else void sendMessage(seed.question);
+  }, open && seed?.send && seed.nonce !== sentSeed && selectionKey && !loading && !historyError ? 60 : null, seed?.nonce);
 
-  return <dialog ref={dialog} id="moneo-ai-panel" aria-label="AI assistant" onCancel={event => { event.preventDefault(); onClose(); }} className="fixed inset-y-0 right-0 left-auto z-40 m-0 h-dvh max-h-none w-full max-w-md border-l border-border bg-background p-0 text-foreground shadow-xl">
+  return <dialog ref={dialog} id="moneo-ai-panel" aria-label="AI assistant" onCancel={event => { event.preventDefault(); onClose(); }} className="fixed inset-y-0 right-0 left-auto z-40 m-0 h-dvh max-h-none w-full max-w-md bg-background p-0 text-foreground lg:bottom-2 lg:right-2 lg:top-(--sheet-top) lg:h-[calc(100dvh-0.5rem-var(--sheet-top))] lg:w-110 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border">
     <div className="flex h-full flex-col">
-      <header className="flex flex-row-reverse items-center gap-1 border-b border-border px-3 py-2.5 max-lg:pt-[calc(0.625rem+env(safe-area-inset-top))]">
+      <header className="flex flex-row-reverse items-center gap-1 border-b border-border px-3 py-2.5 max-lg:pt-[calc(0.625rem+var(--top-inset))]">
         <button type="button" onClick={onClose} aria-label="Close AI assistant" className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground"><X className="size-4" aria-hidden="true" /></button>
         <button type="button" disabled={busy || !selectionKey} onClick={() => { selectConversation(selectionKey, "new"); setQuestion(""); if (pathname === "/ai") { router.push("/ai?conversation=new"); router.refresh(); } }} className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"><SquarePen className="size-4" aria-hidden="true" />New chat</button>
         <h2 className="mr-auto pl-2 text-base font-semibold">Ask Moneo</h2>
@@ -172,7 +175,7 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
         <ChatQueue items={queue} canSteer={canSteer} onSteer={item => void steer(item)} onRemove={remove} />
         <ChatComposer compact id="panel-question" label="Question" value={question} onChange={setQuestion} onSubmit={ask} onStop={() => void cancel()} busy={busy} disabled={loading || !!historyError} placeholder="Ask about this page…" busyText="Request running · waiting for response" attachments={files} voice={{ onSend: sendSpoken }} />
         {error && <p role="alert" className="mt-2 px-2 text-sm text-danger">{error}</p>}
-        {status === "canceled" && <p role="status" className="mt-2 px-2 text-sm text-muted-foreground">Canceled. Completed edits remain in transaction history.</p>}
+        {status === "canceled" && <p role="status" className="mt-2 px-2 text-sm text-muted-foreground">Stopped</p>}
         <Link href={historyError ? "/ai" : `/ai?conversation=${conversationId ?? "new"}`} onClick={onClose} className="mt-2 block text-center text-xs text-muted-foreground hover:text-foreground">Continue in AI workspace ↗</Link>
       </div>
     </div>

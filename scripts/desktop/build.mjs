@@ -42,28 +42,25 @@ function buildNext() {
 
 function checkNoInlinedAddresses(dir) {
   const hits = [];
-  let runtimeReads = 0;
   const walk = current => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) walk(full);
       else if (/\.(js|mjs|cjs|json|html|rsc|txt|body|meta)$/.test(entry.name) && statSync(full).size < 20_000_000) {
         const text = readFileSync(full, "utf8");
-        if (/(["'`])https?:\/\/(127\.0\.0\.1|localhost):543\d\d\/?\1/.test(text)) hits.push(path.relative(root, full));
-        if (text.includes("process.env.NEXT_PUBLIC_SUPABASE_URL")) runtimeReads++;
+        if (/(["'`])https?:\/\/(127\.0\.0\.1|localhost):54\d\d\d\/?\1/.test(text)) hits.push(path.relative(root, full));
       }
     }
   };
   walk(dir);
-  if (hits.length) fail(`local Supabase addresses were built into:\n  ${hits.slice(0, 20).join("\n  ")}`);
-  return runtimeReads;
+  if (hits.length) fail(`local database addresses were built into:\n  ${hits.slice(0, 20).join("\n  ")}`);
 }
 
 function assemble() {
   const built = path.join(root, distDir);
   const standalone = path.join(built, "standalone");
   if (!existsSync(path.join(standalone, "server.js"))) fail(`${distDir}/standalone/server.js is missing; is output: "standalone" on?`);
-  if (!checkNoInlinedAddresses(standalone)) fail("no server file reads NEXT_PUBLIC_SUPABASE_URL at runtime; was it inlined?");
+  checkNoInlinedAddresses(standalone);
   checkNoInlinedAddresses(path.join(built, "static"));
   const app = path.join(out, "app");
   rmSync(app, { recursive: true, force: true });
@@ -76,8 +73,6 @@ function assemble() {
     `node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude${process.platform === "win32" ? ".exe" : ""}`]) {
     if (!existsSync(path.join(app, file))) fail(`${file} is missing from the standalone server`);
   }
-  const speechRuntime = `node_modules/onnxruntime-node/bin/napi-v6/${process.platform}/${process.arch}/onnxruntime_binding.node`;
-  if (existsSync(path.join(root, speechRuntime)) && !existsSync(path.join(app, speechRuntime))) fail(`${speechRuntime} is missing from the standalone server; local speech to text needs it`);
   const migrations = path.join(out, "migrations");
   rmSync(migrations, { recursive: true, force: true });
   cpSync(path.join(root, "supabase", "migrations"), migrations, { recursive: true });
@@ -116,6 +111,4 @@ if (!mainOnly) {
 rmSync(path.join(desktop, "dist"), { recursive: true, force: true });
 await buildMain();
 if (!mainOnly && existsSync(out)) replaceSymlinks(out);
-for (const part of ["backend", "storage-api"]) {
-  if (!existsSync(path.join(out, part))) console.warn(`desktop build: desktop/.build/${part} is missing; run scripts/desktop/fetch-backend.mjs before packaging.`);
-}
+if (!existsSync(path.join(out, "backend"))) console.warn("desktop build: desktop/.build/backend is missing; run scripts/desktop/fetch-backend.mjs before packaging.");

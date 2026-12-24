@@ -1,19 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { MoreHorizontal, X } from "lucide-react";
 import type { Cells } from "@/lib/home-cells";
 import { cellPixels, GRID_GAP, pixelCells } from "@/lib/home-pack";
-import type { WidgetCustom } from "@/lib/widget-custom";
 import { widgetCard } from "./widget-style";
 import { WidgetCustomize, type CustomizeOptions } from "./widget-customize";
-
-export type WidgetFit = { smallest?: number; tallest?: number; hint?: string };
-export type WidgetSlot = { label: string; cells: Cells; smallest: Cells; defaults: Cells; hide?: () => void; resetSize?: () => void; report: (fit: WidgetFit) => void;
-  custom?: WidgetCustom; customize?: (next: WidgetCustom | undefined, text: string) => void; knowParts?: (ids: string[]) => void };
-export const WidgetSlotContext = createContext<WidgetSlot | null>(null);
-export const useWidgetSlot = () => useContext(WidgetSlotContext);
+import { useWidgetSlot, type WidgetSlot } from "./widget-slot";
 
 type WidgetFrameProps = {
   title: ReactNode; name?: string; label?: string; id?: string; icon?: ReactNode; meta?: ReactNode; actions?: ReactNode;
@@ -24,7 +18,7 @@ export function WidgetFrame({ title, name, label, id, icon, meta, actions, open,
   const heading = useId();
   const slot = useWidgetSlot();
   const named = name ?? (typeof title === "string" ? title : label) ?? slot?.label ?? "Widget";
-  return <section id={id} aria-label={label} aria-labelledby={label ? undefined : heading} aria-busy={busy || loading || undefined}
+  return <section id={id} aria-label={label} aria-labelledby={label ? undefined : heading} aria-busy={busy || loading || undefined} data-part="card"
     className={`${widgetCard} ${slot ? "flex h-full flex-col overflow-hidden max-sm:p-4" : ""} ${busy ? "[&>:not(header)]:opacity-60 [&>:not(header)]:transition-opacity" : ""} ${className ?? ""}`}>
     <header className="flex min-h-7 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1">
       <h2 id={heading} className="flex min-w-0 items-center gap-2 text-sm font-medium">{icon}<span className="min-w-0 truncate">{title}</span></h2>

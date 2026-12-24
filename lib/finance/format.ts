@@ -1,4 +1,5 @@
 import { minorDigits } from "./fx";
+import { absMinor } from "./minor";
 
 export function parseManualAmount(value: string, currency: string): bigint {
   const digits = minorDigits(currency);
@@ -97,15 +98,9 @@ export function describeMissingInputs(keys: string[], names: Map<string, string>
   return [...new Set(keys.map(describe))];
 }
 
-export function describeOutdated(items: { name: string; asOf: string }[], date: (value: string) => string = value => value): string {
-  const dates = [...new Set(items.map(item => item.asOf))].sort().reverse();
-  const groups = dates.map(asOf => `${items.filter(item => item.asOf === asOf).map(item => item.name).join(", ")} (${date(asOf)})`);
-  return `${items.length} ${items.length === 1 ? "valuation is not from today and uses its" : "valuations are not from today and use their"} last known value: ${groups.join("; ")}`;
-}
-
 export function formatInputAmount(amountMinor: bigint | string | number, currencyCode: string): string {
   const value = exactMinor(amountMinor);
-  const abs = value < 0n ? -value : value;
+  const abs = absMinor(value);
   const digits = minorDigits(currencyCode);
   const divisor = 10n ** BigInt(digits);
   const whole = abs / divisor;
@@ -114,6 +109,11 @@ export function formatInputAmount(amountMinor: bigint | string | number, currenc
   }
   const fraction = (abs % divisor).toString().padStart(digits, "0");
   return `${value < 0n ? "-" : ""}${whole}.${fraction}`;
+}
+
+export function formatWholeMoney(amountMinor: bigint | string | number, currencyCode: string, locale?: string): string {
+  const digits = minorDigits(currencyCode), text = formatMoney(amountMinor, currencyCode, locale);
+  return digits === 0 ? text : text.replace(new RegExp(`[.,]\\d{${digits}}(?=\\D*$)`), "");
 }
 
 export function formatCompactMoney(amountMinor: bigint | string | number, currencyCode: string, locale?: string): string {

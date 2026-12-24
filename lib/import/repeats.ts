@@ -21,9 +21,9 @@ export function waitingRepeats(rows: StagedRow[], ledger: LedgerRow[]) {
 
 type SourceRow = { id: string; import_id: string; status: string; external_id: string | null; normalized_row: { accountId?: string; row?: { postedOn: string; amountMinor: string; description: string; currencyCode: string; status: string } } | null };
 
-export const isBankWindow = (imported: { filename: string; mapping: Json }) => {
+export const isBankWindow = (imported: { origin: string; mapping: Json }) => {
   const mapping = jsonObject.safeParse(imported.mapping).data;
-  return mapping?.completeWindow === true || (/ bank sync \d{4}-\d{2}-\d{2}\.csv$/.test(imported.filename) && mapping?.externalIdColumn === "id");
+  return mapping?.completeWindow === true || (imported.origin === "bank" && mapping?.externalIdColumn === "id");
 };
 
 export async function findWaitingRepeats(db: Db, workspaceId: string) {
@@ -31,7 +31,7 @@ export async function findWaitingRepeats(db: Db, workspaceId: string) {
   if (waiting.error) throw new Error(waiting.error.message);
   const importIds = [...new Set((waiting.data ?? []).map(row => row.import_id as string))];
   if (!importIds.length) return [];
-  const imports = await db.from("imports").select("id, filename, mapping, status").eq("workspace_id", workspaceId).in("id", importIds);
+  const imports = await db.from("imports").select("id, origin, mapping, status").eq("workspace_id", workspaceId).in("id", importIds);
   if (imports.error) throw new Error(imports.error.message);
   const windows = (imports.data ?? []).filter(row => row.status === "completed" && isBankWindow(row)).map(row => row.id as string);
   if (!windows.length) return [];

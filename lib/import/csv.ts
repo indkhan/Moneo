@@ -3,6 +3,9 @@ import ExcelJS from "exceljs";
 import { z } from "zod";
 import { minorDigits } from "@/lib/finance/fx";
 import { calendarDate, reviewedLocalTimestamp } from "@/lib/finance/calendar";
+import { absMinor } from "@/lib/finance/minor";
+import { maskAccountNumber } from "@/lib/iban";
+import { properName } from "@/lib/proper-name";
 
 const timezoneSchema = z.string().max(100).refine(value => {
   try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }
@@ -43,6 +46,11 @@ export const mappingSchema = z.object({
   currencyColumn: z.string().min(1).optional(),
   balanceColumn: z.string().min(1).optional(),
   merchantColumn: z.string().min(1).optional(),
+  payerColumn: z.string().min(1).optional(),
+  counterpartyIbanColumn: z.string().min(1).optional(),
+  creditorIdColumn: z.string().min(1).optional(),
+  mandateColumn: z.string().min(1).optional(),
+  paymentTextColumn: z.string().min(1).optional(),
   categoryColumn: z.string().min(1).optional(),
   externalIdColumn: z.string().min(1).optional(),
   completeWindow: z.literal(true).optional(),
@@ -62,6 +70,7 @@ export const mappingSchema = z.object({
   }).strict()).max(1000).optional(),
   dateFormat: z.enum(["iso", "dmy", "mdy"]),
   amountSign: z.enum(["signed", "outflow-positive"]),
+  debitsNegative: z.literal(true).optional(),
   numericConvention: z.enum(["decimal-dot", "decimal-comma"]).optional(),
   parserVersion: z.literal("numeric-convention-v2").optional(),
   rowContractVersion: z.literal("normalized-row-v1").optional(),
@@ -78,55 +87,23 @@ export const mappingSchema = z.object({
 
 export type ImportMapping = z.infer<typeof mappingSchema>;
 
-type AccountRoute = NonNullable<ImportMapping["accountRoutes"]>[number];
-
-export function maskAccountNumber(value: string): string {
-  const compact = value.replace(/\s/g, "");
-  return /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/i.test(compact) || /^\d{6,}$/.test(compact) ? `••${compact.slice(-4)}` : value;
-}
+export type AccountRoute = NonNullable<ImportMapping["accountRoutes"]>[number];
 
 export function maskAccountNumbers(text: string): string {
-  return text.replace(/(?<![A-Z0-9])[A-Z]{2}\d{2}[A-Z0-9]{10,30}|(?<!\d)\d{9,}(?!\d)/gi, maskAccountNumber);
+  return text.replace(/(?<![A-Z0-9])[A-Z]{2}\d{2}(?: \d{4}){3,}(?: \d{1,4})?(?!\d)|(?<![A-Z0-9])[A-Z]{2}\d{2}[A-Z0-9]{10,30}|(?<!\d)\d{9,}(?!\d)/gi, maskAccountNumber);
 }
+
+const FILE_WORDS = /^(?:account|statement|statements|export|transactions?|umsatz|ums(?:ae|ä)tze|umsatzliste|umsatzanzeige|kontoums(?:ae|ä)tze|kontoauszug|auszug|csv|camt|v\d|\d+)$/i;
 
 export function friendlyAccountName(filename: string): string {
-  const name = maskAccountNumbers(filename.replace(/\.(csv|xlsx)$/i, ""))
-    .replace(/(?<!\d)\d{4}[-_.]?\d{2}(?:[-_.]?\d{2})?(?!\d)/g, " ")
-    .replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim();
-  return Array.from(name).slice(0, 100).join("") || "Imported account";
+  const name = maskAccountNumbers(filename.replace(/\.(csv|xlsx)$/i, "")).split(/[\s_\-.()]+/).filter(word => word && !FILE_WORDS.test(word)).join(" ");
+  return !name ? "Account" : name.startsWith("••") ? `Account ${name}` : Array.from(name).slice(0, 100).join("");
 }
 
-const knownStatements: { format: string; headers: string[]; mapping: Omit<ImportMapping, "accountName" | "currencyCode">; routeName: (route: Omit<AccountRoute, "accountName">) => string }[] = [
-  { format: "Revolut", headers: ["Type", "Product", "Started Date", "Completed Date", "Description", "Amount", "Fee", "Currency", "State", "Balance"],
-    mapping: { amountColumn: "Amount", currencyColumn: "Currency", amountSign: "signed", dateColumn: "Completed Date", descriptionColumn: "Description", dateFormat: "iso",
-      productColumn: "Product", statusColumn: "State", balanceColumn: "Balance", typeColumn: "Type", feeColumn: "Fee" },
-    routeName: route => ["Revolut", route.productValue].filter(Boolean).join(" ") },
-  { format: "IBAN bank export", headers: ["Booking date", "Value date", "Transaction type", "Booking text", "Amount", "Currency", "Account IBAN", "Category", "Sender", "Recipient", "Transfer purpose"],
-    mapping: { amountColumn: "Amount", currencyColumn: "Currency", amountSign: "signed", dateColumn: "Booking date", descriptionColumn: "Booking text", dateFormat: "dmy",
-      categoryColumn: "Category", typeColumn: "Transaction type", accountColumn: "Account IBAN" },
-    routeName: route => route.accountValue ? `Account ${maskAccountNumber(route.accountValue)}` : "Bank account" },
-];
-
-function knownStatement(rows: SourceRow[]) {
-  const headers = Object.keys(rows[0] ?? {});
-  return knownStatements.find(known => known.headers.every(column => headers.includes(column)));
-}
-
-export function detectStatementFormat(rows: SourceRow[]): string | undefined {
-  return knownStatement(rows)?.format;
-}
-
-function distinctRouteNames(routes: AccountRoute[]): AccountRoute[] {
+export function distinctRouteNames(routes: AccountRoute[]): AccountRoute[] {
   const counts = new Map<string, number>();
   for (const route of routes) counts.set(route.accountName, (counts.get(route.accountName) ?? 0) + 1);
   return routes.map(route => counts.get(route.accountName)! > 1 ? { ...route, accountName: `${route.accountName} ${route.currencyCode}` } : route);
-}
-
-export function proposeKnownStatementMapping(rows: SourceRow[], accountName: string, currencyCode: string): ImportMapping | undefined {
-  const known = knownStatement(rows);
-  if (!known) return undefined;
-  const proposed = proposeAccountRoutes(rows, { ...known.mapping, accountName: known.routeName({ currencyCode }) || accountName, currencyCode });
-  return proposed.accountRoutes ? { ...proposed, accountRoutes: distinctRouteNames(proposed.accountRoutes.map(route => ({ ...route, accountName: known.routeName(route) }))) } : proposed;
 }
 
 export function provenNumericConvention(rows: SourceRow[], mapping: ImportMapping): ImportMapping["numericConvention"] {
@@ -161,18 +138,22 @@ export function proposeStatementTimezones(rows: SourceRow[], mapping: ImportMapp
       timestampTimezoneConfirmed: mapping.timestampTimezoneConfirmed ?? false } : {}) };
 }
 
+export const NO_TRANSACTIONS = "There are no transactions in this file";
+
 export function parseCsv(text: string): SourceRow[] {
   assertStorageCompatible(text);
   const result = Papa.parse<SourceRow>(text.replace(/^\uFEFF/, ""), {
     header: true,
     skipEmptyLines: "greedy",
   });
-  if (Object.keys(result.meta.renamedHeaders ?? {}).length || new Set(result.meta.fields).size !== result.meta.fields?.length)
+  const repeated = Object.entries(result.meta.renamedHeaders ?? {});
+  if (new Set(result.meta.fields).size !== result.meta.fields?.length || repeated.some(([copy, original]) => result.data.some(row => row[copy] !== row[original])))
     throw new Error("Duplicate CSV headers");
-  const headers = result.meta.fields ?? [];
+  const headers = (result.meta.fields ?? []).filter(header => !repeated.some(([copy]) => copy === header));
   if (headers.some(header => header.startsWith("__moneo_csv_") || header === "__parsed_extra")) throw new Error("Reserved CSV evidence header");
   const fatal = result.errors.find(error => error.type !== "FieldMismatch" || !["TooFewFields", "TooManyFields"].includes(error.code)
     || !Number.isInteger(error.row) || error.row! < 0 || error.row! >= result.data.length);
+  if (fatal?.type === "Delimiter") throw new Error(NO_TRANSACTIONS);
   if (fatal) throw new Error(`CSV parse error: ${fatal.message}`);
   const issues = new Map(result.errors.map(error => [error.row!, error.code]));
   return result.data.map((row, index) => {
@@ -246,7 +227,7 @@ function workbookRows(workbook: ExcelJS.Workbook, input?: WorkbookScope, legacy 
 
 async function loadWorkbook(file: ArrayBuffer) {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(file);
+  await workbook.xlsx.load(file).catch(() => { throw new Error("This is not an Excel file. Export it from your bank again as CSV or Excel"); });
   return workbook;
 }
 
@@ -270,7 +251,7 @@ export function validateMapping(input: unknown, rows: SourceRow[]): ImportMappin
   const mapping = mappingSchema.parse(input);
   assertStorageCompatible(rows);
   assertStorageCompatible(mapping);
-  if (!rows.length) throw new Error("File has no data rows");
+  if (!rows.length) throw new Error(NO_TRANSACTIONS);
   const headers = Object.keys(rows[0]).filter(header => !header.startsWith("__moneo_csv_"));
   const decisions = new Set<number>();
   for (const decision of mapping.rowDecisions ?? []) {
@@ -282,7 +263,8 @@ export function validateMapping(input: unknown, rows: SourceRow[]): ImportMappin
   for (const column of [mapping.dateColumn, mapping.descriptionColumn, mapping.amountColumn,
     mapping.debitColumn, mapping.creditColumn, mapping.currencyColumn, mapping.balanceColumn,
     mapping.merchantColumn, mapping.categoryColumn, mapping.externalIdColumn, mapping.statusColumn,
-    mapping.accountColumn, mapping.productColumn, mapping.typeColumn, mapping.feeColumn]) {
+    mapping.accountColumn, mapping.productColumn, mapping.typeColumn, mapping.feeColumn,
+    mapping.payerColumn, mapping.counterpartyIbanColumn, mapping.creditorIdColumn, mapping.mandateColumn, mapping.paymentTextColumn]) {
     if (column && !headers.includes(column)) throw new Error(`Unknown column: ${column}`);
   }
   for (const [name, column] of [["product", mapping.productColumn], ["account", mapping.accountColumn]]) {
@@ -305,7 +287,12 @@ export function proposeAccountRoutes(rows: SourceRow[], input: unknown): ImportM
   const accountColumn = mapping.accountColumn ?? headers.find(header => header.trim().toLowerCase() === "account");
   const productColumn = mapping.productColumn ?? headers.find(header => header.trim().toLowerCase() === "product");
   const statusColumn = mapping.statusColumn ?? headers.find(header => /^(status|state)$/i.test(header.trim()));
-  if (mapping.accountRoutes || (!accountColumn && !productColumn)) return { ...mapping, accountColumn, productColumn, statusColumn };
+  if (mapping.accountRoutes) return { ...mapping, accountColumn, productColumn, statusColumn };
+  if (!accountColumn && !productColumn) {
+    const currencyColumn = mapping.currencyColumn, currencies = currencyColumn ? [...new Set(rows.map(row => (row[currencyColumn] ?? "").trim().toUpperCase()).filter(value => /^[A-Z]{3}$/.test(value)))] : [];
+    return { ...mapping, statusColumn, currencyCode: currencies.length && !currencies.includes(mapping.currencyCode) ? currencies[0] ?? mapping.currencyCode : mapping.currencyCode,
+      ...(currencies.length > 1 ? { accountRoutes: distinctRouteNames(currencies.map(currencyCode => ({ currencyCode, accountName: Array.from(mapping.accountName).slice(0, 96).join("") }))) } : {}) };
+  }
   const routes = new Map<string, NonNullable<ImportMapping["accountRoutes"]>[number]>();
   for (const row of rows) {
     const accountValue = accountColumn ? row[accountColumn]?.trim() : undefined;
@@ -314,7 +301,7 @@ export function proposeAccountRoutes(rows: SourceRow[], input: unknown): ImportM
     if (!/^[A-Z]{3}$/.test(currencyCode ?? "")) continue;
     const key = JSON.stringify([accountValue, productValue, currencyCode]);
     routes.set(key, { accountValue, productValue, currencyCode,
-      accountName: Array.from([mapping.accountName, accountValue && maskAccountNumber(accountValue), productValue].filter(Boolean).join(" · ")).slice(0, 96).join("") });
+      accountName: Array.from([mapping.accountName.replace(/ ••\S+$/, ""), accountValue && maskAccountNumber(accountValue), productValue].filter(Boolean).join(" ")).slice(0, 96).join("") });
   }
   return mappingSchema.parse({ ...mapping, accountColumn, productColumn, statusColumn, accountRoutes: distinctRouteNames([...routes.values()]) });
 }
@@ -353,11 +340,11 @@ function parseDate(input: string, format: ImportMapping["dateFormat"]): string {
   const value = input.trim();
   const match = format === "iso"
     ? /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d{2}:[0-5]\d)?)?$/.exec(value)
-    : /^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/.exec(value);
+    : /^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})$/.exec(value);
   if (!match) throw new Error(`Invalid date: ${input}`);
   const [year, month, day] = format === "iso"
     ? [Number(match[1]), Number(match[2]), Number(match[3])]
-    : [Number(match[3]), Number(match[format === "dmy" ? 2 : 1]), Number(match[format === "dmy" ? 1 : 2])];
+    : [Number(match[3]) + (match[3].length === 2 ? 2000 : 0), Number(match[format === "dmy" ? 2 : 1]), Number(match[format === "dmy" ? 1 : 2])];
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
     throw new Error(`Invalid date: ${input}`);
@@ -402,12 +389,12 @@ export function parseTransactionStatus(input: string | undefined): "posted" | "p
   if (input === undefined) return "posted";
   const value = input.trim().toLowerCase();
   if (!value) return "posted";
-  if (value === "pending") return "pending";
-  if (value === "posted" || value === "completed") return "posted";
+  if (["pending", "vorgemerkt", "umsatz vorgemerkt"].includes(value)) return "pending";
+  if (["posted", "completed", "booked", "gebucht", "umsatz gebucht"].includes(value)) return "posted";
   throw new Error(`Invalid status: ${input}`);
 }
 
-export const MERCHANT_CANONICALS: Record<string, string> = {
+const MERCHANT_CANONICALS: Record<string, string> = {
   amazon: "Amazon",
   amzn: "Amazon",
   spotify: "Spotify",
@@ -423,8 +410,8 @@ function canonicalizeFragment(lower: string): string | null {
   return null;
 }
 
-export function normalizeMerchantDisplay(value: string): string {
-  return Array.from(value.trim().replace(/\s+/g, " ")).slice(0, 100).join("");
+function normalizeMerchantDisplay(value: string): string {
+  return properName(Array.from(value.trim().replace(/\s+/g, " ")).slice(0, 100).join(""));
 }
 
 export function resolveMerchantName(explicit: string | undefined, description: string): string | null {
@@ -481,7 +468,7 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
     }
     try {
       const header = (name: string) => Object.keys(sourceRow).find(key => key.trim().toLowerCase() === name);
-      const typeColumn = mapping.typeColumn ?? header("type");
+      const typeColumn = mapping.paymentTextColumn ?? mapping.typeColumn ?? header("type");
       const feeColumn = mapping.feeColumn ?? header("fee");
       const decision = decisions.get(index + 2);
       const evidence = mapping.workbookScope && rows[index].__moneo_csv_xlsx_source ? JSON.parse(rows[index].__moneo_csv_xlsx_source) as {cells: Record<string,{value: unknown}>} : undefined;
@@ -510,7 +497,8 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
             throw new Error(`Unsafe XLSX numeric precision in ${column}: review an exact source string or explicitly correct/exclude the observation`);
         }
       }
-      const description = sourceRow[mapping.descriptionColumn]?.trim();
+      const cell = (column: string | undefined) => (column ? sourceRow[column]?.trim() : undefined) || undefined;
+      const description = cell(mapping.descriptionColumn) ?? cell(mapping.merchantColumn) ?? cell(mapping.payerColumn) ?? cell(mapping.paymentTextColumn);
       if (!description) throw new Error("Missing description");
       if (Array.from(description).length > 500) throw new Error("Description exceeds 500 characters");
       if (new TextEncoder().encode(JSON.stringify({ originalRow: rows[index],
@@ -534,7 +522,8 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
         const debit = sourceRow[mapping.debitColumn!] ?? "";
         const credit = sourceRow[mapping.creditColumn!] ?? "";
         if (Boolean(debit.trim()) === Boolean(credit.trim())) throw new Error("Expected exactly one debit or credit value");
-        amountMinor = credit.trim() ? money(mapping.creditColumn!) : -money(mapping.debitColumn!);
+        const out = mapping.debitsNegative ? 1n : -1n;
+        amountMinor = credit.trim() ? money(mapping.creditColumn!) : out * money(mapping.debitColumn!);
         if ((credit.trim() && amountMinor < 0n) || (debit.trim() && amountMinor > 0n))
           throw new Error("Debit and credit values must be positive");
         if (amountMinor === 0n) throw new Error("Zero debit or credit");
@@ -544,12 +533,14 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
       const type = sourceType?.toLowerCase();
       const reviewReasons: string[] = [];
       let kind: MappedRow["kind"] = "ordinary";
-      if (type === "transfer" || type === "transfer (realtime)") reviewReasons.push("source_transfer");
-      else if (type === "exchange") reviewReasons.push("source_exchange");
-      else if (type === "card refund") {
+      if (type === "card refund") {
         if (amountMinor > 0n) kind = "refund";
         else reviewReasons.push("refund_sign");
-      } else if (type && type !== "card payment" && !(type === "debit" && amountMinor < 0n)) reviewReasons.push("source_type");
+      } else if (!mapping.paymentTextColumn) {
+        if (type === "transfer" || type === "transfer (realtime)") reviewReasons.push("source_transfer");
+        else if (type === "exchange") reviewReasons.push("source_exchange");
+        else if (type && type !== "card payment" && !(type === "debit" && amountMinor < 0n)) reviewReasons.push("source_type");
+      }
       let feeMinor: bigint | undefined;
       if (feeColumn && sourceRow[feeColumn]?.trim()) {
         try { feeMinor = money(feeColumn); }
@@ -559,6 +550,7 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
         }
       }
       if (feeMinor !== undefined && feeMinor !== 0n) reviewReasons.push("fee_semantics");
+      const counterparty = (amountMinor > 0n ? cell(mapping.payerColumn) : undefined) ?? cell(mapping.merchantColumn);
       const sourceDate = sourceRow[mapping.dateColumn] ?? "";
       const postedDate = parseDate(sourceDate, mapping.dateFormat);
       const postedAt = mapping.dateFormat === "iso" ? parseTimestamp(sourceDate, mapping.timestampTimezone) : undefined;
@@ -576,7 +568,7 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
         ...(sourceType ? { sourceType } : {}),
         ...(feeMinor !== undefined ? { feeMinor } : {}),
         sourceRow: rows[index],
-        ...(mapping.merchantColumn && sourceRow[mapping.merchantColumn]?.trim() ? { merchant: sourceRow[mapping.merchantColumn].trim() } : {}),
+        ...(counterparty ? { merchant: counterparty } : {}),
         ...(mapping.categoryColumn && sourceRow[mapping.categoryColumn]?.trim() ? { category: sourceRow[mapping.categoryColumn].trim() } : {}),
         ...(mapping.externalIdColumn && sourceRow[mapping.externalIdColumn]?.trim() ? { externalId: sourceRow[mapping.externalIdColumn].trim() } : {}),
         ...(mapping.balanceColumn && sourceRow[mapping.balanceColumn]?.trim() ? { balanceMinor: money(mapping.balanceColumn) } : {}),
@@ -604,7 +596,7 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
       if (!row.feeEvidence || row.status !== "posted" || previous.status !== "posted" || row.balanceMinor === undefined || previous.balanceMinor === undefined ||
           row.postedAt === previous.postedAt || row.postedAt === next?.postedAt) continue;
       const deltaMinor = row.balanceMinor - previous.balanceMinor;
-      const fee = row.feeMinor! < 0n ? -row.feeMinor! : row.feeMinor!;
+      const fee = absMinor(row.feeMinor!);
       row.feeEvidence = { treatment: deltaMinor === row.amountMinor ? "included" : deltaMinor === row.amountMinor - fee ? "additional" : "unknown", deltaMinor, previousRowNumber: previous.rowNumber };
     }
   }

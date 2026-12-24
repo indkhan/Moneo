@@ -2,8 +2,8 @@ import postgres from "postgres";
 import { readFileSync } from "node:fs";
 
 process.loadEnvFile(".env.qa");
-if (!process.env.SUPABASE_DB_URL) throw new Error("SUPABASE_DB_URL is required");
-const db = postgres(process.env.SUPABASE_DB_URL, { max: 1 });
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+const db = postgres(process.env.DATABASE_URL, { max: 1 });
 try {
   await db.begin(async tx => {
     if (process.argv.includes("--candidate")) await tx.unsafe(readFileSync("supabase/migrations/202610010021_planning_history.sql", "utf8"));

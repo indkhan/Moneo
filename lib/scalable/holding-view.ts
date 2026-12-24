@@ -8,7 +8,7 @@ import { toMinor } from "./live";
 import { valueHistoryView, type ValueEntry, type ValueHistoryView } from "./value-history";
 
 type Format = { money: (minor: bigint | string, currency: string) => string; date: (value: string) => string; dateTime: (value: string) => string };
-export type HoldingTrade = PositionChart["trades"][number];
+type HoldingTrade = PositionChart["trades"][number];
 export type HoldingEvents = Parameters<typeof valuationHistory>[0];
 export type HoldingView = {
   name: string; isin: string | null;
@@ -94,21 +94,21 @@ function holdingFacts(item: WealthItem, chart: PositionChart, portfolioTotalMino
   const yearPrices = chart.periods.find(period => period.timeframe === "one_year" && period.currency === currency)?.points.map(point => BigInt(toMinor(point.price, currency))) ?? [];
   const firstBuy = trades.find(trade => trade.side === "BUY");
   const bought = trades.filter(trade => trade.side === "BUY").length;
-  const facts: HoldingView["facts"] = [{ label: "Value", value: money(value) }];
-  if (item.unit_price_text) facts.push({ label: "Price per share", value: money(BigInt(toMinor(item.unit_price_text, currency))) });
+  const facts: HoldingView["facts"] = [];
+  if (item.unit_price_text) facts.push({ label: "Price", value: money(BigInt(toMinor(item.unit_price_text, currency))) });
   if (item.quantity_text) facts.push({ label: "Shares", value: item.quantity_text });
-  if (cost !== null && shares > 0n) facts.push({ label: "Average buy price", value: money((cost * SCALE * 2n + shares) / (shares * 2n)) });
+  if (cost !== null && shares > 0n) facts.push({ label: "Average price paid", value: money((cost * SCALE * 2n + shares) / (shares * 2n)) });
   if (cost !== null) {
     const gain = value - cost;
-    facts.push({ label: "Amount invested", value: money(cost) });
-    facts.push({ label: "Unrealised gain or loss", direction: directionOf(gain), value: [`${gain > 0n ? "+" : ""}${money(gain)}`, percentText(gain, cost)].filter(Boolean).join(" · ") });
+    facts.push({ label: "Paid", value: money(cost) });
+    facts.push({ label: "Gain", direction: directionOf(gain), value: [`${gain > 0n ? "+" : ""}${money(gain)}`, percentText(gain, cost)].filter(Boolean).join(" · ") });
   }
   const weight = portfolioTotalMinor === null ? null : percentText(value, portfolioTotalMinor);
-  if (weight) facts.push({ label: "Share of Scalable portfolio", value: weight.replace("+", "") });
-  if (yearPrices.length) facts.push({ label: "1-year price range", value: `${money(yearPrices.reduce((a, b) => b < a ? b : a))} – ${money(yearPrices.reduce((a, b) => b > a ? b : a))}` });
-  if (firstBuy) facts.push({ label: "First stored buy", value: format.date(firstBuy.at) });
-  if (trades.length) facts.push({ label: "Stored trades", value: `${bought} buy · ${trades.length - bought} sell` });
-  facts.push({ label: "Valued on", value: format.date(item.as_of) });
+  if (weight) facts.push({ label: "Of your portfolio", value: weight.replace("+", "") });
+  if (yearPrices.length) facts.push({ label: "Price this year", value: `${money(yearPrices.reduce((a, b) => b < a ? b : a))} – ${money(yearPrices.reduce((a, b) => b > a ? b : a))}` });
+  if (firstBuy) facts.push({ label: "First buy", value: format.date(firstBuy.at) });
+  if (trades.length) facts.push({ label: "Trades", value: `${bought} buy · ${trades.length - bought} sell` });
+  facts.push({ label: "Valued", value: format.date(item.as_of) });
   return facts;
 }
 

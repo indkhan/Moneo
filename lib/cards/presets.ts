@@ -33,7 +33,9 @@ export const PRESET_GUIDE = PRESET_NAMES.map(name => `- ${name}: ${PRESETS[name]
 
 const HELPERS = `
 const get = (from: any, path?: string) => path ? path.split(".").reduce((value, key) => value == null ? undefined : value[key], from) : undefined;
-const show = (value: any) => value == null ? "–" : typeof value === "object" ? (value.formatted ?? value.valueFormatted ?? JSON.stringify(value)) : String(value);
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const day = (text: string) => { const parts = /^\\d{4}-(\\d\\d)-(\\d\\d)$/.exec(text); return parts ? Number(parts[2]) + " " + months[Number(parts[1]) - 1] : text; };
+const show = (value: any) => value == null ? "–" : typeof value === "object" ? (value.formatted ?? value.valueFormatted ?? JSON.stringify(value)) : day(String(value));
 const clip = (value: string, most: number) => value.length > most ? value.slice(0, most - 1) + "…" : value;
 const num = (value: any) => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
 const toneOf = (tone?: string) => tone === "positive" || tone === "negative" ? tone : undefined;
@@ -98,7 +100,7 @@ export function presetRows(config: Record<string, unknown>, data: Record<string,
   if (typeof config.rows !== "string") return null;
   const rows = at(data, config.rows);
   if (!Array.isArray(rows)) return null;
-  return `${config.rows} has ${rows.length} ${rows.length === 1 ? "row" : "rows"}${typeof config.limit === "number" ? `; the full view shows up to ${config.limit}` : ""}. Home shows the rows that fit at its size.`;
+  return `${config.rows} has ${rows.length} ${rows.length === 1 ? "row" : "rows"}${typeof config.limit === "number" ? `; the full view shows up to ${config.limit}` : ""}. Today shows the rows that fit at its size.`;
 }
 
 const BINDINGS: Record<PresetName, { display: string[]; numeric: string[]; top: string[] }> = {

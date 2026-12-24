@@ -8,7 +8,7 @@ import { AiToolActivity, type ToolStep } from "./ai-tool-activity";
 import type { HistoryMessage } from "@/lib/ai/conversation-history";
 import type { FollowUp } from "@/lib/ai/follow-ups";
 import Link from "next/link";
-import { ChevronRight, FileText, ListChecks, LoaderCircle, Mic, Pencil, Sparkle } from "lucide-react";
+import { ChevronRight, FileText, ListChecks, LoaderCircle, Mic, Pencil } from "lucide-react";
 import type { ChatAttachment } from "@/lib/ai/chat-attachments";
 import { VoiceCallCard } from "./voice-call-card";
 import { MessageActions, VersionPicker, editOf, regenerateOf, resend, type Resend, type Versions } from "./message-actions";
@@ -22,8 +22,8 @@ function FollowUps({ items, compact }: { items: FollowUp[]; compact: boolean }) 
     : <button key={item.label} type="button" className={chip} onClick={() => window.dispatchEvent(new CustomEvent(DRAFT_EVENT, { detail: { prompt: item.prompt, compact } }))}>{item.label}</button>)}</div>;
 }
 function Plan({ steps, done, collapsed = false }: { steps: string[]; done: boolean; collapsed?: boolean }) {
-  return <details open={!collapsed || undefined} className="group my-2 rounded-xl border border-border p-3 text-sm">
-    <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">{done ? <ListChecks className="size-3.5" aria-hidden="true" /> : <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}Investigation plan<ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" /></summary>
+  return <details open={!collapsed || undefined} className="group my-2 text-sm">
+    <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">{done ? <ListChecks className="size-3.5" aria-hidden="true" /> : <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}Plan<ChevronRight className="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" /></summary>
     <ol className="mt-1 list-decimal space-y-0.5 pl-5">{steps.map(step => <li key={step}>{step}</li>)}</ol>
   </details>;
 }
@@ -66,7 +66,7 @@ function QuestionEditor({ initial, onSave, onCancel }: { initial: string; onSave
   return <form className="ml-auto w-full max-w-[85%] space-y-2" onSubmit={event => { event.preventDefault(); if (text.trim()) onSave(text.trim()); }}>
     <label className="sr-only" htmlFor="edit-question">Edit your message</label>
     <textarea id="edit-question" autoFocus value={text} maxLength={4000} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === "Escape") onCancel(); }}
-      className="block max-h-60 min-h-20 w-full resize-none rounded-2xl border border-border bg-input px-4 py-3 text-[15px] [field-sizing:content] focus:outline-none" />
+      className="block max-h-60 min-h-20 w-full resize-none rounded-2xl border border-border bg-input px-4 py-3 text-[15px] [field-sizing:content] focus:border-foreground focus:outline-none" />
     <span className="flex justify-end gap-2">
       <button type="button" onClick={onCancel} className="min-h-10 rounded-lg px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">Cancel</button>
       <button disabled={!text.trim()} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-40">Send</button>
@@ -79,11 +79,11 @@ function Spoken({ show }: { show?: boolean }) {
 }
 
 export function ChatMessages({ messages, path = [], onPick, editable = false, models, pending, compact = false, toolResult }: { messages: ChatItem[]; path?: PathStep[]; onPick?: (key: string, id: string) => void; editable?: boolean; models?: string[]; pending?: PendingExchange | null; compact?: boolean; toolResult?: (step: ToolStep, key: number, regenerate: Resend | null) => React.ReactNode }) {
-  const bubble = `ml-auto w-fit max-w-[85%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px_18px_4px_18px] bg-input ${compact ? "px-3.5 py-2 text-sm" : "px-[18px] py-3.5 text-[15px]"}`;
+  const bubble = `ml-auto w-fit max-w-[85%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px_18px_4px_18px] bg-muted ${compact ? "px-3.5 py-2 text-sm" : "px-4 py-2.5 text-[15px]"}`;
   const files = useMemo(() => [...messages.flatMap(item => item.attachments ?? []), ...(pending?.attachments ?? [])], [messages, pending?.attachments]);
   const [editing, setEditing] = useState<string | null>(null);
   const results = (tools: (string | ToolStep)[], regenerate: Resend | null = null) => toolResult && tools.map((step, index) => typeof step === "string" ? null : toolResult(step, index, regenerate));
-  const assistant = (body: React.ReactNode) => <div className="min-w-0"><p className="mb-2 flex items-center gap-2 text-xs text-ai"><Sparkle className="size-3.5 fill-current" aria-hidden="true" />Moneo</p>{body}</div>;
+  const assistant = (body: React.ReactNode) => <div className="min-w-0"><p className="sr-only">Moneo</p>{body}</div>;
   const time = (at: string) => <time className="sr-only" dateTime={at} suppressHydrationWarning>{new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>;
   const answer = (item: ChatItem, actions: { regenerate?: Resend | null; versions?: Versions; last?: boolean } = {}) => assistant(<>{item.plan && <Plan steps={item.plan} done collapsed />}<AiToolActivity tools={item.tools ?? []} />{results(item.tools ?? [], actions.regenerate ?? null)}<AiMessage content={item.content} files={files} />
     <MessageActions content={item.content} model={item.model} regenerate={actions.regenerate ?? null} models={models} versions={actions.versions} />{actions.last && !pending && <FollowUps items={item.followUps ?? []} compact={compact} />}</>);
@@ -105,13 +105,13 @@ export function ChatMessages({ messages, path = [], onPick, editable = false, mo
       const steers = messages.filter(item => item.steer && item.request === step.answer);
       const questionVersions = step.questions.length > 1 ? { index: step.questions.indexOf(step.question), count: step.questions.length, onChange: (next: number) => onPick?.(questionPick(step), step.questions[next]) } : undefined;
       const answerVersions = { index: step.answers.indexOf(step.answer), count: step.answers.length, onChange: (next: number) => onPick?.(answerPick(step), step.answers[next]) };
-      return [{ key: step.answer, at: question?.created_at ?? reply?.created_at ?? "", body: <div className={compact ? "space-y-6" : "space-y-8"}>
+      return [{ key: step.answer, at: question?.created_at ?? reply?.created_at ?? "", body: <div className="space-y-5">
         {question && (editing === step.question ? <QuestionEditor initial={question.content} onCancel={() => setEditing(null)} onSave={text => { setEditing(null); resend(editOf(step, question, text)); }} />
-          : <div className="group">{time(question.created_at)}{userBubble(question)}
-            {(questionVersions || canChange) && <div className="mt-1 flex items-center justify-end text-muted-foreground">
-              <VersionPicker label="question" versions={questionVersions} />
-              {canChange && <button type="button" aria-label="Edit message" title="Edit" onClick={() => setEditing(step.question)} className="flex size-11 items-center justify-center rounded-lg hover:bg-muted hover:text-foreground lg:size-8 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"><Pencil className="size-4" aria-hidden="true" /></button>}
-            </div>}
+          : <div className="group">{time(question.created_at)}<MessageFiles files={question.attachments} />
+            <div className="flex items-center justify-end gap-1 text-muted-foreground">
+              {canChange && <button type="button" aria-label="Edit message" title="Edit" onClick={() => setEditing(step.question)} className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-muted hover:text-foreground lg:size-8 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"><Pencil className="size-3.5" aria-hidden="true" /></button>}
+              <p className={`${bubble} ml-0! text-foreground`}><Spoken show={question.spoken} />{question.content}</p></div>
+            {questionVersions && <div className="mt-1 flex justify-end text-muted-foreground"><VersionPicker label="question" versions={questionVersions} /></div>}
           </div>)}
         {steers.map(steer => <p key={steer.id} className={bubble}>{steer.content}</p>)}
         {reply && answer(reply, { regenerate: canChange && question ? regenerateOf(step, question) : null, last: position === shown.length - 1, versions: answerVersions })}
@@ -123,8 +123,8 @@ export function ChatMessages({ messages, path = [], onPick, editable = false, mo
     {pending && <article className={compact ? "space-y-6" : "space-y-8"}>
       {pending.question && <div><MessageFiles files={pending.attachments} /><p className={bubble}><Spoken show={pending.spoken} />{pending.question}</p></div>}
       {pending.steers?.map((steer, index) => <p key={index} className={bubble}>{steer}</p>)}
-      {assistant(<>{pending.plan && <Plan steps={pending.plan} done={Boolean(pending.answer)} />}<AiToolActivity tools={pending.tools} />{results(pending.tools)}{pending.answer ? <><AiMessage content={pending.answer} streaming={pending.streaming} files={files} />{!pending.streaming && <p role="status" className="mt-2 text-xs text-muted-foreground">Saving to history…</p>}</>
-        : <p role="status" className="flex items-center gap-2 py-1 text-sm text-muted-foreground"><span className="flex gap-1" aria-hidden="true">{[0, 150, 300].map(delay => <span key={delay} className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-bounce" style={{ animationDelay: `${delay}ms` }} />)}</span>{!pending.tools.length ? "Thinking…" : pending.tools.some(tool => tool.state === "running") ? "Working with your data…" : "Writing the answer…"}</p>}</>)}
+      {assistant(<>{pending.plan && <Plan steps={pending.plan} done={Boolean(pending.answer)} />}<AiToolActivity tools={pending.tools} />{results(pending.tools)}{pending.answer ? <AiMessage content={pending.answer} streaming={pending.streaming} files={files} />
+        : <p role="status" className="flex items-center gap-2 py-1 text-sm text-muted-foreground"><span className="flex gap-1" aria-hidden="true">{[0, 150, 300].map(delay => <span key={delay} className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-bounce" style={{ animationDelay: `${delay}ms` }} />)}</span>{!pending.tools.length ? "Thinking…" : pending.tools.some(tool => tool.state === "running") ? "Looking…" : "Writing…"}</p>}</>)}
     </article>}
   </div>;
 }

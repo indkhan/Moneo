@@ -1,71 +1,70 @@
 "use client";
 
-import { useState } from "react";
-import { Button } from "@/components/button";
+import { ArrowUpRight, Check, Copy, KeyRound } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink, textarea } from "@/components/form-styles";
+import { cn } from "@/lib/utils";
 
 const PRIVACY_URL = "https://indkhan.github.io/Moneo/privacy.html";
 const TERMS_URL = "https://indkhan.github.io/Moneo/terms.html";
+const SAVE_FAILED = "The key could not be saved.";
 export type BankCredentials = { source: "app" | "env" | null; hint: string | null };
 
-const field = "min-h-10 w-full min-w-0 rounded-lg border border-border bg-card px-3 py-2 text-sm font-normal";
+export const appIdFromKeyFile = (fileName: string) => fileName.match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i)?.[0].toLowerCase() ?? "";
 
 function Copyable({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  return <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-    <span className="text-muted-foreground">{label}</span>
-    <code className="min-w-0 break-all rounded bg-muted px-1.5 py-0.5 text-xs">{value}</code>
-    <button type="button" className="text-xs text-brand underline-offset-4 hover:underline"
-      onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true), () => undefined)}>{copied ? "Copied" : "Copy"}</button>
-  </div>;
+  const [copied, setCopied] = useState(false), Icon = copied ? Check : Copy;
+  return <li><button type="button" title={value} aria-label={`Copy ${label}`} className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left hover:bg-muted lg:min-h-9"
+    onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true), () => setCopied(false))}>
+    <span className="w-24 shrink-0 text-[13px] text-muted-foreground">{label}</span><span className="min-w-0 flex-1 truncate text-[13px]">{value.replace("https://", "")}</span>
+    <Icon className={cn("size-3.5 shrink-0", copied ? "text-success" : "text-subtle group-hover:text-foreground")} aria-hidden="true" /></button></li>;
+}
+
+function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+  return <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3"><span className="grid size-6 place-items-center rounded-full bg-muted text-xs font-medium" aria-hidden="true">{number}</span>
+    <div className="space-y-3"><p className="pt-0.5 text-sm font-medium">{title}</p>{children}</div></li>;
 }
 
 export function BankCredentialsForm({ redirectUrl, onSaved, onCancel }: { redirectUrl: string; onSaved: () => void; onCancel?: () => void }) {
-  const [appId, setAppId] = useState("");
-  const [privateKey, setPrivateKey] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [appId, setAppId] = useState(""), [privateKey, setPrivateKey] = useState("");
+  const [byHand, setByHand] = useState(false), [over, setOver] = useState(false), [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+
+  async function save(id: string, key: string) {
     setBusy(true); setError(null);
     try {
-      const response = await fetch("/api/bank/credentials", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ appId, privateKey }) });
+      const response = await fetch("/api/bank/credentials", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ appId: id, privateKey: key }) });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error ?? "The App ID and key could not be saved");
+      if (!response.ok) throw new Error(body.error ?? SAVE_FAILED);
       setPrivateKey("");
       onSaved();
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "The App ID and key could not be saved"); }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : SAVE_FAILED); setByHand(true); }
     finally { setBusy(false); }
   }
-  return <form onSubmit={event => void save(event)} className="space-y-3 rounded-lg border border-border p-4">
-    <div className="space-y-1.5 text-sm">
-      <p className="font-medium">Set up Enable Banking</p>
-      <p className="text-muted-foreground">Moneo reaches your bank through Enable Banking, which is free for personal use. You set it up once, in about 10 minutes.</p>
-    </div>
-    <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-      <li>Sign up at the <a href="https://enablebanking.com/cp/" target="_blank" rel="noreferrer" className="text-brand underline-offset-4 hover:underline">Enable Banking control panel</a>.</li>
-      <li className="space-y-1.5">Add an application in the <b className="font-medium text-foreground">Production</b> environment. Give it any name and copy in these addresses:
-        <div className="space-y-1.5">
-          <Copyable label="Redirect URL" value={redirectUrl} />
-          <Copyable label="Privacy policy URL" value={PRIVACY_URL} />
-          <Copyable label="Terms of service URL" value={TERMS_URL} />
-        </div></li>
-      <li>Let the control panel make the key. Keep the file ending in <code className="rounded bg-muted px-1">.pem</code> that it downloads.</li>
-      <li>On the new application, link your own bank accounts (activate by linking accounts). Only linked accounts can sync.</li>
-      <li>Paste the application&apos;s App ID below and upload the <code className="rounded bg-muted px-1">.pem</code> file.</li>
+  async function take(file: File | undefined) {
+    if (!file) return;
+    const key = await file.text(), id = appIdFromKeyFile(file.name) || appId.trim();
+    setPrivateKey(key); setAppId(id);
+    if (id) await save(id, key); else setByHand(true);
+  }
+
+  return <form onSubmit={event => { event.preventDefault(); void save(appId, privateKey); }}>
+    <ol className="space-y-7">
+      <Step number={1} title="Open a free Enable Banking account"><a href="https://enablebanking.com/cp/" target="_blank" rel="noreferrer" className={outlineButton}>Enable Banking<ArrowUpRight className="size-3.5" aria-hidden="true" /></a></Step>
+      <Step number={2} title="Add a Production application, then link your accounts to it"><ul><Copyable label="Redirect URL" value={redirectUrl} /><Copyable label="Privacy URL" value={PRIVACY_URL} /><Copyable label="Terms URL" value={TERMS_URL} /></ul></Step>
+      <Step number={3} title="Drop in the key file it downloads">
+        <label onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={event => { event.preventDefault(); setOver(false); void take(event.dataTransfer.files[0]); }}
+          className={cn("relative flex min-h-24 cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-dashed border-input text-sm font-medium hover:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand", over && "border-foreground bg-muted")}>
+          <KeyRound className="size-4.5 text-muted-foreground" aria-hidden="true" />{busy ? "Checking…" : <span>Choose the <span className="font-code text-[13px]">.pem</span> file</span>}
+          <input type="file" aria-label="Key file" accept=".pem,application/x-pem-file,text/plain" disabled={busy} className="absolute inset-0 cursor-pointer opacity-0" onChange={event => void take(event.target.files?.[0])} /></label>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        {byHand ? <div className="grid grid-cols-1 gap-4">
+          <label className={fieldLabel}>App ID<input value={appId} onChange={event => setAppId(event.target.value)} required autoComplete="off" spellCheck={false} className={control} /></label>
+          <label className={fieldLabel}>Private key<textarea value={privateKey} onChange={event => setPrivateKey(event.target.value)} required rows={4} autoComplete="off" spellCheck={false} placeholder="-----BEGIN PRIVATE KEY-----" className={`${textarea} font-code text-xs`} /></label>
+          <button className={`${primaryButton} justify-self-start`} disabled={busy || !appId.trim() || !privateKey.trim()}>{busy ? "Checking…" : "Save"}</button>
+        </div> : <button type="button" className={quietLink} onClick={() => setByHand(true)}>Paste it instead</button>}
+      </Step>
     </ol>
-    <label className="grid gap-1.5 text-sm font-medium">App ID
-      <input value={appId} onChange={event => setAppId(event.target.value)} required autoComplete="off" spellCheck={false} placeholder="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" className={field} /></label>
-    <label className="grid gap-1.5 text-sm font-medium">Private key
-      <textarea value={privateKey} onChange={event => setPrivateKey(event.target.value)} required rows={4} autoComplete="off" spellCheck={false}
-        placeholder="-----BEGIN PRIVATE KEY-----" className={`${field} font-mono text-xs`} /></label>
-    <label className="grid gap-1.5 text-sm font-medium">Or upload the .pem file
-      <input type="file" accept=".pem,application/x-pem-file,text/plain" className="w-full min-w-0 text-sm font-normal file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-border file:bg-card file:px-3 file:text-sm"
-        onChange={event => { const file = event.target.files?.[0]; if (file) void file.text().then(setPrivateKey); }} /></label>
-    <p className="text-xs text-muted-foreground">The key is checked with Enable Banking, then stored encrypted on this computer. It is never shown again.</p>
-    {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    <div className="flex flex-wrap gap-2">
-      <Button type="submit" className="min-h-10" disabled={busy || !appId.trim() || !privateKey.trim()}>{busy ? "Checking…" : "Save and check"}</Button>
-      {onCancel && <Button type="button" variant="ghost" className="min-h-10" disabled={busy} onClick={onCancel}>Cancel</Button>}
-    </div>
+    {onCancel && <button type="button" className={`${ghostButton} mt-6 -ml-3`} disabled={busy} onClick={onCancel}>Cancel</button>}
   </form>;
 }

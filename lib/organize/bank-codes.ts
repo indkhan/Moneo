@@ -18,7 +18,7 @@ export type BankCategory = { name: string; reason: string };
 export function bankCategory(raw: Pick<RawContext, "mcc" | "payment_type"> | null | undefined, amountMinor: bigint): BankCategory | null {
   const code = raw?.mcc && /^\d{4}$/.test(raw.mcc.trim()) ? Number(raw.mcc.trim()) : null;
   const match = code === null ? undefined : MCC.find(([from, to]) => code >= from && code <= to);
-  if (match) return { name: match[2], reason: `Bank: merchant category code ${raw!.mcc!.trim()}` };
-  if (raw?.payment_type === "fee_interest" && amountMinor < 0n) return { name: "Fees", reason: "Bank: fee or interest charge" };
+  if (match) return { name: match[2], reason: "Your bank says so" };
+  if (raw?.payment_type === "fee_interest" && amountMinor < 0n) return { name: "Fees", reason: "Your bank says so" };
   return null;
 }

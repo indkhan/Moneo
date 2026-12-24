@@ -6,11 +6,12 @@ import type { FinanceContext } from "./finance-context";
 import { loadBalanceEvidence, resolveBalances } from "./balances";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "./source-coverage";
 import { expenditurePosting, reportExpenditure } from "./expenditure";
-import { loadExpenditureRates } from "./expenditure-rates";
+import { loadRates } from "./rates";
 import {forecastInput} from "./forecast-schema";
 import { loadWealthItems, wealthOverview } from "./wealth";
 import { calendarDate } from "./calendar";
 import { listSharedExpensePeople, loadSharedPeopleMovements, sharedPeopleTotals } from "./shared-expenses";
+import { containingText } from "@/lib/like-pattern";
 export {forecastInput} from "./forecast-schema";
 
 const periodInput = z.object({ from: z.iso.date(), to: z.iso.date(), currencyCode: z.string().regex(/^[A-Z]{3}$/), view: z.enum(["original", "base"]).optional(), accountIds: z.array(z.uuid()).max(100).optional() });
@@ -43,13 +44,13 @@ export async function cashflow(input: unknown, context: FinanceContext, canReadI
   function loadRows() {
     return allPages<{ id: string; parent_transaction_id: string; account_id: string; posted_on: string; version: number; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons: string[]; person_id: string | null }>((start, end, count) => {
       const query = supabase.from("effective_transactions")
-        .select("id, parent_transaction_id, account_id, posted_on, version, amount_minor::text, currency_code, status, kind, review_reasons, person_id", count ? { count } : undefined)
-        .eq("workspace_id", workspace.id).gte("posted_on", from).lte("posted_on", to);
+        .select("id, parent_transaction_id, account_id, posted_on:counts_on, version, amount_minor::text, currency_code, status, kind, review_reasons, person_id", count ? { count } : undefined)
+        .eq("workspace_id", workspace.id).gte("counts_on", from).lte("counts_on", to);
       return (accountIds ? query.in("account_id", accountIds) : query).order("id").range(start, end);
     });
   }
   const [rows, sourceMetadata, rates] = await Promise.all([loadRows(), loadSourceCoverageMetadata(supabase, workspace.id, canReadImports),
-    view === "base" ? loadExpenditureRates(supabase, workspace.id, { from, to, currencyCode }) : []]);
+    view === "base" ? loadRates(supabase, workspace.id, currencyCode, { from, to }) : []]);
   const sourceCoverage = buildSourceCoverage({ from, to, ...(view ? {} : { currencyCode }), ...(accountIds ? { accountIds } : {}) }, rows, sourceMetadata?.imports, sourceMetadata?.sources);
   if (view) {
     const reporting = reportExpenditure(rows.map(expenditurePosting), rates, { from, to, currencyCode, view, accountIds });
@@ -89,7 +90,7 @@ export async function searchTransactions(input: unknown, context: FinanceContext
     return request.order("posted_on", { ascending: false });
   };
   const [exact, similar] = await Promise.all([
-    (query ? filtered().ilike("description", `%${query.replace(/[%_]/g, "\\$&")}%`) : filtered()).limit(limit),
+    (query ? filtered().ilike("description", containingText(query)) : filtered()).limit(limit),
     query ? supabase.rpc("similar_transaction_ids", { p_workspace_id: workspace.id, p_query: query, ...(from && { p_from: from }), ...(to && { p_to: to }),
       ...(minAmountMinor && { p_min_minor: minAmountMinor }), ...(maxAmountMinor && { p_max_minor: maxAmountMinor }), p_limit: limit }) : null,
   ]);
@@ -120,7 +121,7 @@ export async function searchTransactions(input: unknown, context: FinanceContext
     const confirmedSpending = !unresolved && (personal.length
       ? personal.some(component => component.status === "posted" && component.kind === "ordinary" && BigInt(component.amount_minor) < 0n)
       : row.status === "posted" && row.kind === "ordinary" && BigInt(row.amount_minor) < 0n);
-    const financialKind = unresolved ? null : components.length && components.every(component => component.kind === "transfer") ? "transfer" : row.kind;
+    const financialKind = unresolved ? null : components.length && components.every(component => component.kind === "transfer") ? "transfer" : components.find(component => component.id === row.id)?.kind ?? row.kind;
     return { ...row, review_reasons: row.review_reasons ?? [], classificationStatus: unresolved ? "unresolved" : "resolved",
       financialKind, confirmedSpending,
       amountBasis: "canonical_parent", effectiveRows: components,

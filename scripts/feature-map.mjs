@@ -53,7 +53,7 @@ const routes = appFiles.filter(file => /\/route\.ts$/.test(file)).map(file => {
 
 const navigation = [];
 const palette = [];
-for (const file of ["components/app-shell.tsx", "components/command-palette.tsx"]) {
+for (const file of ["lib/navigation.ts", "components/app-shell.tsx", "components/command-palette.tsx"]) {
   walk(parse(file), node => {
     if (!ts.isObjectLiteralExpression(node)) return;
     const labelNode = property(node, "label");
@@ -71,29 +71,43 @@ for (const page of pages) {
   page.nav = navItems.filter(item => item.href.split("?")[0] === bare && !page.path.includes("["));
 }
 
-const widgetsFile = "lib/finance/dashboard.ts";
-const widgets = [];
-walk(parse(widgetsFile), node => {
-  if (ts.isVariableDeclaration(node) && nameOf(node.name) === "BUILTIN_WIDGETS" && node.initializer && ts.isObjectLiteralExpression(node.initializer))
-    node.initializer.properties.forEach(item => { if (ts.isPropertyAssignment(item)) widgets.push({ key: nameOf(item.name), label: textOf(item.initializer).split(",")[0] }); });
+const sectionsFile = "lib/customize/registry.ts";
+const pageSections = [];
+walk(parse(sectionsFile), node => {
+  if (!ts.isVariableDeclaration(node) || nameOf(node.name) !== "PAGES" || !node.initializer) return;
+  const pagesNode = ts.isSatisfiesExpression(node.initializer) || ts.isAsExpression(node.initializer) ? node.initializer.expression : node.initializer;
+  const literal = ts.isAsExpression(pagesNode) ? pagesNode.expression : pagesNode;
+  for (const page of literal.properties) {
+    const sections = property(page.initializer, "sections");
+    for (const section of sections.properties) pageSections.push({ page: nameOf(page.name), href: textOf(property(page.initializer, "href")), key: nameOf(section.name), label: textOf(property(section.initializer, "label")) });
+  }
 });
-widgets.sort((a, b) => cmp(a.key, b.key));
 
 const toolSources = [
   { file: "app/api/chat/route.ts", surface: "chat" },
-  ...sourceFiles("lib/ai", isSource).filter(file => file !== "app/api/chat/route.ts").map(file => ({ file, surface: file === "lib/ai/artifact-agent.ts" ? "artifact builder" : "chat" })),
+  ...sourceFiles("lib/ai", isSource).filter(file => file !== "app/api/chat/route.ts").map(file => ({ file, surface: file === "lib/ai/artifact-agent.ts" ? "page builder" : "chat" })),
   { file: "lib/organize/organizer.ts", surface: "organizer (internal)" },
 ];
 const tools = [];
 for (const { file, surface } of toolSources) {
   walk(parse(file), node => {
-    if (!ts.isPropertyAssignment(node) || !ts.isCallExpression(node.initializer) || !ts.isIdentifier(node.initializer.expression) || node.initializer.expression.text !== "tool") return;
+    if (!ts.isPropertyAssignment(node) || !ts.isCallExpression(node.initializer) || !ts.isIdentifier(node.initializer.expression) || !["tool", "readTool"].includes(node.initializer.expression.text)) return;
     const name = nameOf(node.name), argument = node.initializer.arguments[0];
     if (name && argument && ts.isObjectLiteralExpression(argument)) tools.push({ name, surface, file, about: firstSentence(textOf(property(argument, "description"))) });
   });
 }
 tools.sort((a, b) => cmp(a.surface, b.surface) || cmp(a.name, b.name));
 for (const [name, count] of Object.entries(Object.groupBy(tools.filter(tool => tool.surface === "chat"), tool => tool.name)).map(([name, list]) => [name, list.length])) if (count > 1) problems.push(`Chat tool "${name}" is registered ${count} times.`);
+
+const agentToolKinds = { listTool: "read", writeTool: "write", cardTool: "suggest only" };
+const agentTools = [];
+for (const file of sourceFiles("lib/mcp/areas", isSource)) walk(parse(file), node => {
+  if (!ts.isPropertyAssignment(node) || !ts.isCallExpression(node.initializer) || !ts.isIdentifier(node.initializer.expression)) return;
+  const kind = agentToolKinds[node.initializer.expression.text], name = nameOf(node.name), argument = node.initializer.arguments[0];
+  if (kind && name && argument && ts.isObjectLiteralExpression(argument)) agentTools.push({ name, kind, file, about: firstSentence(textOf(property(argument, "description"))) });
+});
+agentTools.sort((a, b) => cmp(a.name, b.name));
+for (const [name, list] of Object.entries(Object.groupBy(agentTools, tool => tool.name))) if (list.length > 1) problems.push(`Agent tool "${name}" is registered ${list.length} times in lib/mcp/areas.`);
 
 const cronFiles = routes.filter(route => route.path.startsWith("/api/cron/"));
 let cronJobs = [];
@@ -138,18 +152,19 @@ const featureRows = pages.map(page => {
     code(page.path),
     page.nav.map(item => item.go ? `${item.label} (G ${item.go.toUpperCase()})` : item.label).join(", ") || (page.unlisted ? "not in navigation" : ""),
     [...new Set(tools.filter(tool => tool.surface === "chat" && matches(tool.name.split("_")[0])).map(tool => tool.name))].map(code).join(", "),
-    widgets.filter(widget => matches(widget.key)).map(widget => code(widget.key)).join(", "),
+    pageSections.filter(section => section.href === page.path).map(section => code(section.key)).join(", "),
     code(page.file),
   ];
 });
 
 const sections = [
   "# Feature map",
-  "Generated by `npm run feature-map` from the App Router tree, the chat tool registrations, the navigation and palette in `components/app-shell.tsx`, `BUILTIN_WIDGETS`, `CRON_JOBS` and `workflows/`. Do not edit by hand; `npm run lint` fails when it is stale. Chat tools and widgets are matched to a page when their name starts with the page's last path segment.",
-  "## Pages\n" + table(["Route", "Navigation (shortcut)", "Chat tools", "Home widget", "File"], featureRows),
+  "Generated by `npm run feature-map` from the App Router tree, the chat tool registrations, the navigation in `lib/navigation.ts`, the palette in `components/app-shell.tsx`, the page sections in `lib/customize/registry.ts`, `CRON_JOBS` and `workflows/`. Do not edit by hand; `npm run lint` fails when it is stale. Chat tools are matched to a page when their name starts with the page's last path segment.",
+  "## Pages\n" + table(["Route", "Navigation (shortcut)", "Chat tools", "Sections", "File"], featureRows),
   "## Chat tools\nThe voice call hands every request to the same chat (`/api/chat`), so these are also the voice tools.\n\n" + table(["Tool", "Surface", "Does", "File"], tools.map(tool => [code(tool.name), tool.surface, tool.about, code(tool.file)])),
+  "## Agent tools (MCP)\nServed at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-tools.ts` under its snake_case name.\n\n" + table(["Tool", "Kind", "Does", "File"], agentTools.map(tool => [code(tool.name), tool.kind, tool.about, code(tool.file)])),
   "## Voice\nCall code: " + sourceFiles("lib/ai", isSource).filter(file => /\/(use-)?voice-/.test(file)).map(code).join(", ") + ".\n\n" + table(["Route", "Methods", "File"], routes.filter(route => route.path.startsWith("/api/voice")).map(route => [code(route.path), route.methods.join(", "), code(route.file)])),
-  "## Home widgets\nDefined in " + code(widgetsFile) + "; AI-built cards also appear on the home grid as `card:<id>` (`/api/cards/[id]`).\n\n" + table(["Key", "Label"], widgets.map(widget => [code(widget.key), widget.label])),
+  "## Page sections\nThe owner can move, resize and hide these, by hand or by asking. Defined in " + code(sectionsFile) + "; AI-built cards can sit on any of these pages as `card:<id>` (`/api/cards/[id]`).\n\n" + table(["Page", "Key", "Label"], pageSections.map(section => [section.page, code(section.key), section.label])),
   "## Command palette\nEvery page with a navigation label in Pages is also a palette command in group Pages.\n\n" + table(["Group", "Command", "Hint"], paletteItems.map(item => [item.group, item.label, item.hint ?? ""])),
   "## Background work\n" + table(["Cron route (hourly scheduler)", "File"], cronFiles.map(route => [code(route.path), code(route.file)])) + "\n\n" + table(["Workflow", "File", "Started by"], workflows.map(item => [code(item.name), code(item.file), item.startedBy.map(code).join(", ")])),
   "## Undo and reverse paths\n" + table(["File", "Undo functions"], undo.map(item => [code(item.file), item.names.map(code).join(", ")])) + (undoRoutes.length ? "\n\n" + table(["Route", "Methods"], undoRoutes.map(route => [code(route.path), route.methods.join(", ")])) : ""),

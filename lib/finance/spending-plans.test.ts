@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { monthPrefix, nextMonthStart, spendingForCategory, type SpendingPlanTransaction } from "./spending-plans";
+import { rateBook } from "./fx";
+import { budgetProgress, inPlanCurrency, monthPrefix, nextMonthStart, spendingForCategory, type SpendingPlanTransaction } from "./spending-plans";
 
 const MONTH = "2026-09";
 const CATEGORY = "groceries";
@@ -25,8 +26,8 @@ describe("monthly category spending", () => {
   it("does not treat unresolved source transfers as category spending", () => {
     expect(spendingForCategory([row({ amountMinor: -4000n }), row({ amountMinor: -10000n, reviewReasons: ["source_transfer"] })], CATEGORY, EUR, MONTH)).toBe(4000n);
   });
-  it("attributes linked refunds to the purchase category while retaining their posting currency", () => {
-    const transactions = [row({ amountMinor: -4000n }), row({ amountMinor: 1000n, kind: "refund", currencyCode: "USD", categoryId: null, refundOfCategoryId: CATEGORY, refundOfCurrencyCode: EUR })];
+  it("takes money back off its category in the currency it came in", () => {
+    const transactions = [row({ amountMinor: -4000n }), row({ amountMinor: 1000n, kind: "refund", currencyCode: "USD" })];
     expect(spendingForCategory(transactions, CATEGORY, EUR, MONTH)).toBe(4000n);
     expect(spendingForCategory(transactions, CATEGORY, "USD", MONTH)).toBe(-1000n);
   });
@@ -44,14 +45,21 @@ describe("monthly category spending", () => {
       row({ amountMinor: -99999n, kind: "transfer" }),
       row({ amountMinor: -99999n, postedOn: "2026-08-31" }),
       row({ amountMinor: -99999n, currencyCode: "USD" }),
-      row({ amountMinor: 1000n, kind: "refund", categoryId: null, refundOfCategoryId: CATEGORY, refundOfCurrencyCode: EUR }),
-      row({ amountMinor: 5000n, kind: "refund", categoryId: null, refundOfCategoryId: "other", refundOfCurrencyCode: EUR }),
+      row({ amountMinor: 1000n, kind: "refund" }),
+      row({ amountMinor: 5000n, kind: "refund", categoryId: "other" }),
     ];
     expect(spendingForCategory(transactions, CATEGORY, EUR, MONTH)).toBe(3000n);
   });
 
   it("keeps large minor-unit totals exact without floats", () => {
-    const transactions = [row({ amountMinor: -9007199254740993n }), row({ amountMinor: 7n, kind: "refund", categoryId: null, refundOfCategoryId: CATEGORY, refundOfCurrencyCode: EUR })];
+    const transactions = [row({ amountMinor: -9007199254740993n }), row({ amountMinor: 7n, kind: "refund" })];
     expect(spendingForCategory(transactions, CATEGORY, EUR, MONTH)).toBe(9007199254740986n);
   });
+});
+
+it("counts a purchase abroad against a limit at its day's rate, and won't call a limit safe while one has no rate", () => {
+  const book = rateBook([{ id: "r", from_currency: "USD", to_currency: EUR, rate_text: "0.9", rate_date: `${MONTH}-01`, source: "synthetic" }], EUR);
+  const abroad = row({ amountMinor: -1000n, currencyCode: "USD" }), unknown = row({ amountMinor: -500n, currencyCode: "CHF" });
+  expect(budgetProgress(inPlanCurrency([row({ amountMinor: -4000n }), abroad], book), CATEGORY, EUR, MONTH, 10000n)).toMatchObject({ spentMinor: 4900n, remainingMinor: 5100n });
+  expect(budgetProgress(inPlanCurrency([abroad, unknown], book), CATEGORY, EUR, MONTH, 10000n)).toMatchObject({ spentMinor: 900n, remainingMinor: null, partial: true });
 });

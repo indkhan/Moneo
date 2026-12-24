@@ -6,12 +6,10 @@ import type { AiAgent } from "@/lib/settings";
 import type { TablesInsert } from "@/lib/database.types";
 import { logError } from "@/lib/log";
 
-export const USAGE_SOURCES = ["chatgpt", "claude", "openai", "openrouter", "local", "unknown"] as const;
-export type UsageSource = (typeof USAGE_SOURCES)[number];
-export const USAGE_EXTRA_TASKS = ["insights", "voice_summary", "voice_realtime", "voice_transcription", "speech_to_text", "text_to_speech"] as const;
-export type UsageTask = AiAgent | (typeof USAGE_EXTRA_TASKS)[number];
+export type UsageSource = "chatgpt" | "claude" | "openai" | "openrouter" | "local" | "unknown";
+export type UsageTask = AiAgent | "insights" | "voice_summary" | "voice_realtime" | "voice_transcription" | "speech_to_text" | "text_to_speech";
 export type UsageScope = { workspaceId: string; task: UsageTask; conversationId?: string; jobId?: string; agentRunId?: string };
-export type UsageTokens = { input: number | undefined; output: number | undefined; reasoning: number | undefined; cachedInput: number | undefined };
+type UsageTokens = { input: number | undefined; output: number | undefined; reasoning: number | undefined; cachedInput: number | undefined };
 export type UsageOutcome = { status: "succeeded" } | { status: "failed" | "canceled"; error: unknown };
 export type UsageCall = { id?: string; modelId: string; source: UsageSource; durationMs: number | null; tokens: UsageTokens | null; audioSeconds: number | null; outcome: UsageOutcome };
 export type AiUsageRow = TablesInsert<"ai_usage">;
@@ -20,7 +18,7 @@ export type UsageWriter = (row: AiUsageRow) => PromiseLike<{ error: unknown }>;
 const count = (value: number | undefined) => value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : null;
 const seconds = (value: number | null) => value !== null && Number.isFinite(value) && value >= 0 ? Math.round(value * 1000) / 1000 : null;
 
-export function errorKind(error: unknown): string {
+function errorKind(error: unknown): string {
   if (error && typeof error === "object") {
     const { name, statusCode } = error as { name?: unknown; statusCode?: unknown };
     if (typeof statusCode === "number") return `http_${statusCode}`;
@@ -62,11 +60,11 @@ const tokensOf = (usage: ModelUsage): UsageTokens => ({
 });
 
 type PromptMessage = { role: string; content: unknown };
-export type AiReply = { text: string; reasoning: string; toolCalls: { toolName: string; input: unknown }[]; finishReason: string | null };
+type AiReply = { text: string; reasoning: string; toolCalls: { toolName: string; input: unknown }[]; finishReason: string | null };
 export type AiTrace = (entry: { usageId: string; scope: UsageScope; modelId: string; outcome: UsageOutcome; prompt: readonly PromptMessage[]; reply: AiReply; durationMs: number }) => void;
 
 const RECENT_MESSAGES = 8;
-export function promptForLog(prompt: readonly PromptMessage[]) {
+function promptForLog(prompt: readonly PromptMessage[]) {
   const system = prompt.filter(message => message.role === "system");
   const rest = prompt.filter(message => message.role !== "system");
   return {
@@ -76,7 +74,7 @@ export function promptForLog(prompt: readonly PromptMessage[]) {
   };
 }
 
-export const logAiCall: AiTrace = ({ usageId, scope, modelId, outcome, prompt, reply, durationMs }) => log({
+const logAiCall: AiTrace = ({ usageId, scope, modelId, outcome, prompt, reply, durationMs }) => log({
   level: outcome.status === "failed" ? "error" : "info", area: scope.task.startsWith("voice") ? "voice" : "ai", event: `ai.${scope.task}`,
   message: `${scope.task} with ${modelId} ${outcome.status}${reply.toolCalls.length ? `, ${reply.toolCalls.length} tool call${reply.toolCalls.length === 1 ? "" : "s"}` : ""}`,
   details: { model: modelId, durationMs: Math.round(durationMs), finishReason: reply.finishReason, prompt: promptForLog(prompt), reasoning: reply.reasoning || undefined, text: reply.text || undefined,

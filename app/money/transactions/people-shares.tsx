@@ -21,7 +21,7 @@ export function PeopleShares({ shares, allocations, amountMinor, currency, local
   return <section aria-label="Shared with people" className="space-y-3 rounded-xl border border-border p-4">
     <div className="flex items-center justify-between gap-3">
       <h3 className="font-medium">With people</h3>
-      <Link href="/money/wealth#lent-to-people" className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">In Wealth</Link>
+      <Link href="/money/people" className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">People</Link>
     </div>
     {mine !== null && <ShareBar label="Who paid what" parts={[{ key: "me", minor: mine, className: ME_BAR }, ...shares.map(share => ({ key: share.id, minor: shareState(share).originalMinor, className: personTone(share.personName.trim().toLowerCase()).bar }))]} />}
     <ul className="space-y-3">

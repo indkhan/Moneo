@@ -52,7 +52,7 @@ export async function toggleSpendingPlan(form: FormData) {
   await editPlan(form, { enabled });
 }
 
-export async function setRollover(form: FormData) {
+async function setRollover(form: FormData) {
   const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).parse(form.get("rolloverFrom"));
   await editPlan(form, { rollover: form.get("rollover") === "on", rollover_from: `${month}-01` });
 }

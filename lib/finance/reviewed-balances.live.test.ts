@@ -7,7 +7,7 @@ import { defined } from "@/lib/testing";
 
 it.skipIf(process.env.RUN_RESERVATION_DB_TESTS !== "1")("matches reviewed SQL and TS cash through fees, later postings, correction and soft undo", async () => {
   process.loadEnvFile(".env.qa");
-  const connection = new URL(defined(process.env.SUPABASE_DB_URL));
+  const connection = new URL(defined(process.env.DATABASE_URL));
   const db = postgres(connection.toString(), { max: 1, onnotice: () => {} });
   const rollback = new Error("Successful rollback");
   const actor = randomUUID();

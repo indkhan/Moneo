@@ -8,6 +8,8 @@ import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
 import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { calendarDate } from "@/lib/finance/calendar";
+import { absMinor } from "@/lib/finance/minor";
+import { categoryByName } from "@/lib/category-by-name";
 
 const date = z.iso.date();
 const assumptionId = z.uuid();
@@ -15,7 +17,7 @@ const assumptionCadence = z.enum(scheduleCadences);
 const currencyCode = z.string().regex(/^[A-Z]{3}$/, "Choose a currency from the list");
 
 function signedAmount(form: FormData, typed: bigint) {
-  const size = typed < 0n ? -typed : typed;
+  const size = absMinor(typed);
   return form.get("direction") === "in" ? size : form.get("direction") === "out" ? -size : typed;
 }
 
@@ -41,17 +43,30 @@ export async function updateGoalPlan(form: FormData) {
       recorded_saved_minor: saved?.toString() ?? null, saved_as_of: savedAsOf },
   });
   if (error) throw new Error(error.message);
-  revalidatePath("/", "layout"); redirect("/plan");
+  revalidatePath("/", "layout"); redirect("/plan/goals");
 }
 
-export async function undoGoalPlan(form: FormData) {
+async function undoGoalPlan(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_goal_plan", { p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: z.coerce.number().int().min(0).max(2147483646).parse(form.get("version")) });
   if (error) throw new Error(error.message);
-  revalidatePath("/", "layout"); redirect("/plan");
+  revalidatePath("/", "layout"); redirect("/plan/goals");
 }
 
-async function editAssumption(form: FormData, patch: Record<string, unknown>, destination = "/plan") {
+const BILLS = "/money/recurring";
+
+function endDate(form: FormData, startsOn: string) {
+  const end = form.get("endsOn") ? date.parse(form.get("endsOn")) : null;
+  if (end && end < startsOn) throw new Error("End date cannot be before start date");
+  return end;
+}
+
+async function categoryId(supabase: Awaited<ReturnType<typeof requireWorkspace>>["supabase"], workspaceId: string, form: FormData) {
+  const name = z.string().trim().max(100).parse(form.get("category") ?? "");
+  return name ? (await categoryByName(supabase, workspaceId, name)).id : null;
+}
+
+async function editAssumption(form: FormData, patch: Record<string, unknown>) {
   const { supabase } = await requireWorkspace();
   const id = assumptionId.parse(form.get("assumptionId"));
   const version = z.coerce.number().int().min(1).max(2147483647).parse(form.get("version"));
@@ -61,7 +76,7 @@ async function editAssumption(form: FormData, patch: Record<string, unknown>, de
   });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
-  redirect(destination);
+  redirect(BILLS);
 }
 
 export async function createGoal(form: FormData) {
@@ -76,17 +91,17 @@ export async function createGoal(form: FormData) {
     idempotency_key: String(form.get("requestId") ?? "") });
   if (error && error.code !== "23505") throw error;
   revalidatePath("/", "layout");
-  redirect("/plan");
+  redirect("/plan/goals");
 }
 
 export async function setAllocation(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const goalId = z.uuid().parse(form.get("goalId"));
   const accountId = z.uuid().parse(form.get("accountId"));
-  const { data: goal } = await supabase.from("goals").select("currency_code")
-    .eq("workspace_id", workspace.id).eq("id", goalId).maybeSingle();
-  if (!goal) throw new Error("Goal not found");
-  const amount = parseManualAmount(String(form.get("amount") ?? ""), goal.currency_code);
+  const { data: account } = await supabase.from("accounts").select("currency_code")
+    .eq("workspace_id", workspace.id).eq("id", accountId).maybeSingle();
+  if (!account) throw new Error("Account not found");
+  const amount = parseManualAmount(String(form.get("amount") ?? ""), account.currency_code);
   if (amount < 0n) throw new Error("Allocation cannot be negative");
   const { error } = await supabase.rpc("reserve_goal_funds", {
     p_goal_id: goalId, p_account_id: accountId, p_amount_minor: amount.toString(),
@@ -95,20 +110,20 @@ export async function setAllocation(form: FormData) {
   });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
-  redirect("/plan");
+  redirect("/plan/goals");
 }
 
-export async function undoReservation(form: FormData) {
+async function undoReservation(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_goal_reservation", {
     p_event_id: z.uuid().parse(form.get("eventId")),
     p_expected_version: z.coerce.number().int().min(1).max(2147483646).parse(form.get("version")),
   });
   if (error) throw new Error(error.message);
-  revalidatePath("/", "layout"); redirect("/plan");
+  revalidatePath("/", "layout"); redirect("/plan/goals");
 }
 
-export async function addAssumption(form: FormData) {
+async function addAssumption(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const accountId = z.uuid().parse(form.get("accountId"));
   const name = z.string().trim().min(1).max(120).parse(form.get("name"));
@@ -121,11 +136,11 @@ export async function addAssumption(form: FormData) {
   const { error } = await supabase.from("financial_assumptions").insert({
     workspace_id: workspace.id, account_id: accountId, name, kind: amount >= 0n ? "income" : "expense",
     amount_minor: amount.toString(), currency_code: account.currency_code, cadence,
-    starts_on: start, source: "user", confirmed: true, enabled: true,
+    starts_on: start, ends_on: endDate(form, start), category_id: await categoryId(supabase, workspace.id, form), source: "user", confirmed: true, enabled: true,
   });
   if (error) throw error;
   revalidatePath("/", "layout");
-  redirect("/plan");
+  redirect(BILLS);
 }
 
 export async function updateAssumption(form: FormData) {
@@ -134,16 +149,14 @@ export async function updateAssumption(form: FormData) {
   const name = z.string().trim().min(1).max(120).parse(form.get("name"));
   const cadence = assumptionCadence.parse(form.get("cadence"));
   const startsOn = date.parse(form.get("startsOn"));
-  const rawEndsOn = String(form.get("endsOn") ?? "").trim();
-  const endsOn = rawEndsOn ? date.parse(rawEndsOn) : null;
-  if (endsOn && endsOn < startsOn) throw new Error("End date cannot be before start date");
   const { data: existing, error: lookupError } = await supabase.from("financial_assumptions")
-    .select("id, currency_code").eq("workspace_id", workspace.id).eq("id", id).single();
+    .select("id, currency_code, starts_on").eq("workspace_id", workspace.id).eq("id", id).single();
   if (lookupError || !existing) throw new Error("Assumption not found");
+  const sameStart = form.get("shownStartsOn") === startsOn, endsOn = endDate(form, sameStart ? existing.starts_on : startsOn);
   const amount = signedAmount(form, parseManualAmount(String(form.get("amount") ?? ""), existing.currency_code));
   await editAssumption(form, {
     name, amount_minor: amount.toString(), kind: amount >= 0n ? "income" : "expense",
-    cadence, starts_on: startsOn, ends_on: endsOn,
+    cadence, ends_on: endsOn, ...(sameStart ? {} : { starts_on: startsOn }), ...(form.has("category") ? { category_id: await categoryId(supabase, workspace.id, form) } : {}),
   });
 }
 
@@ -153,21 +166,21 @@ export async function toggleAssumption(form: FormData) {
 }
 
 export async function deleteAssumption(form: FormData) {
-  await editAssumption(form, { removed: true }, "/plan?removed=assumption#history-heading");
+  await editAssumption(form, { removed: true });
 }
 
-export async function undoPlanningEvent(form: FormData) {
+async function undoPlanningEvent(form: FormData) {
   const { supabase } = await requireWorkspace();
   const eventId = z.uuid().parse(form.get("eventId"));
   const version = z.coerce.number().int().min(1).max(2147483647).parse(form.get("version"));
-  const destination = z.enum(["/plan", "/plan/spending"]).parse(form.get("destination") ?? "/plan");
+  const destination = z.enum([BILLS, "/plan/spending"]).parse(form.get("destination") ?? BILLS);
   const { error } = await supabase.rpc("undo_planning_event", { p_event_id: eventId, p_expected_version: version });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(destination);
 }
 
-export async function createScenario(form: FormData) {
+async function createScenario(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const name = z.string().trim().min(1).max(120).parse(form.get("name"));
   const { data, error } = await supabase.from("scenarios").insert({ workspace_id: workspace.id, name })
@@ -177,7 +190,7 @@ export async function createScenario(form: FormData) {
   redirect(`/plan?scenario=${data.id}`);
 }
 
-export async function addScenarioEvent(form: FormData) {
+async function addScenarioEvent(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const scenarioId = z.uuid().parse(form.get("scenarioId"));
   const accountId = z.uuid().parse(form.get("accountId"));

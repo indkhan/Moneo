@@ -6,8 +6,7 @@ import postgres from "postgres";
 
 process.loadEnvFile(".env.qa");
 assert(process.env.CRON_SECRET, "Configure CRON_SECRET in the local app and test environment");
-const project = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0];
-const connection = new URL(process.env.SUPABASE_DB_URL);
+const connection = new URL(process.env.DATABASE_URL);
 const db = postgres(connection.toString(), { max: 1 });
 const user = randomUUID(), recoveryPath = `.qa/summary-${user}.json`;
 mkdirSync(".qa", { recursive: true });
@@ -23,7 +22,7 @@ try {
     [{ id: workspace }] = await tx`select id from public.workspaces where owner_id=${user}`;
     await tx`insert into public.workspace_settings(workspace_id,timezone,summary_cadence,summary_time,ai_data_scopes) values(${workspace},'Europe/Berlin','weekly','00:00',array['accounts','transactions'])`;
   });
-  writeFileSync(recoveryPath, JSON.stringify({ project, user, workspace }));
+  writeFileSync(recoveryPath, JSON.stringify({ user, workspace }));
   await cron();
   let rows = await db`select j.id,j.status from public.summary_runs r join public.background_jobs j on j.id=r.job_id where r.workspace_id=${workspace} and cadence='weekly'`;
   assert.equal(rows.length, 1, "Enabled summary must create one durable period receipt");

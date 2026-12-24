@@ -30,7 +30,7 @@ export async function loadRawContext(db: Db, workspaceId: string, transactionIds
   }
   const context = new Map<string, RawContext>();
   for (const [transactionId, sources] of wanted) {
-    const hit = sources.map(source => found.get(`${source.import_id}:${source.row_number}`)).find(Boolean);
+    const hits = sources.flatMap(source => found.get(`${source.import_id}:${source.row_number}`) ?? []), hit = hits.find(row => row.bank_id) ?? hits[0];
     if (hit) context.set(transactionId, hit);
   }
   return context;

@@ -1,3 +1,4 @@
+import { displayFormat } from "@/lib/display-format";
 import type { ReadonlyDb } from "@/lib/database";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -5,10 +6,14 @@ import { recurringCadences } from "@/lib/finance/cadences";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { expandSchedule } from "@/lib/finance/model";
+import { loadMoveQuestionPayments } from "@/lib/finance/own-transfers";
+import { stillRunning } from "@/lib/finance/recurring";
+import { logWarn } from "@/lib/log";
 import { wealthAmount } from "@/lib/finance/wealth";
 import { liveAccounts } from "@/lib/ai/transaction-proposals";
 import { createSchedule, decideSeries, editSchedule, removeSchedule, scheduleFields, seriesSchema, type ScheduleFields, type SeriesDecision } from "@/lib/recurring/schedules";
 import { loadSuggestions, olderRuns, priceChanges, rankSuggestions, seriesDecision } from "@/lib/recurring/suggestions";
+import { absMinor } from "@/lib/finance/minor";
 
 const supersededRunsAreAlreadyHiddenFromPending = () => undefined;
 
@@ -28,17 +33,17 @@ export const recurringInputSchema = z.object({
   account: z.string().trim().min(1).max(120).optional().describe("Account name for add; omit when the currency has one account"),
 }).strict();
 
-export const recurringEditSchema = z.discriminatedUnion("action", [
+const recurringEditSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("add"), accountId: z.uuid(), fields: scheduleFields }).strict(),
   z.object({ action: z.literal("change"), assumptionId: z.uuid(), changes: scheduleFields.partial() }).strict(),
   z.object({ action: z.literal("remove"), assumptionId: z.uuid() }).strict(),
   z.object({ action: z.literal("confirm"), series: seriesSchema, changes: scheduleFields.partial() }).strict(),
 ]);
 
-type Schedule = { id: string; name: string; amount_minor: string; currency_code: string; cadence: string; starts_on: string; schedule_anchor_on: string | null; account_id: string | null; category: { name: string } | null };
+type Schedule = { id: string; version: number; name: string; amount_minor: string; currency_code: string; cadence: string; starts_on: string; schedule_anchor_on: string | null; account_id: string | null; category: { name: string } | null };
 
 async function activeSchedules({ supabase, workspace }: ReadonlyContext) {
-  const { data, error } = await supabase.from("financial_assumptions").select("id, name, amount_minor::text, currency_code, cadence, starts_on, schedule_anchor_on, account_id, category:categories(name)")
+  const { data, error } = await supabase.from("financial_assumptions").select("id, version, name, amount_minor::text, currency_code, cadence, starts_on, schedule_anchor_on, account_id, category:categories(name)")
     .eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).is("removed_at", null).in("cadence", recurringCadences).order("name").limit(500).overrideTypes<Schedule[], { merge: false }>();
   if (error) throw new Error(error.message);
   return data ?? [];
@@ -58,8 +63,8 @@ export async function listRecurring(context: ReadonlyContext) {
   const money = (minor: string | bigint, currency: string) => formatMoney(minor, currency, context.workspace.locale);
   const [schedules, suggestions] = await Promise.all([activeSchedules(context), loadSuggestions(context.supabase, context.workspace)]);
   return {
-    schedules: schedules.map(item => ({ id: item.id, name: item.name, amount: money(item.amount_minor, item.currency_code), amount_minor: item.amount_minor, currency_code: item.currency_code, direction: item.amount_minor.startsWith("-") ? "out" : "in",
-      cadence: item.cadence, next: expandSchedule({ ...item, account_id: item.account_id ?? "unassigned", ends_on: null }, today, 400)[0]?.date ?? null, category: item.category?.name ?? null })),
+    schedules: schedules.map(item => ({ id: item.id, version: item.version, name: item.name, amount: money(item.amount_minor, item.currency_code), amount_minor: item.amount_minor, currency_code: item.currency_code, direction: item.amount_minor.startsWith("-") ? "out" : "in",
+      cadence: item.cadence, next: expandSchedule({ ...item, account_id: item.account_id ?? "unassigned", ends_on: null }, today, 400)[0]?.date ?? null, category: item.category?.name ?? null })).toSorted((a, b) => (a.next ?? "9999").localeCompare(b.next ?? "9999")),
     suggestions: suggestions.pending.filter(item => item.related.length <= 1).map(({ series }) => ({ id: series.runAnchorId, label: series.label, cadence: series.cadence,
       amount: series.amountMinMinor === series.amountMaxMinor ? money(series.amountMinMinor, series.currencyCode) : `${money(series.amountMinMinor, series.currencyCode)} to ${money(series.amountMaxMinor, series.currencyCode)}`,
       amount_min_minor: series.amountMinMinor.toString(), amount_max_minor: series.amountMaxMinor.toString(), currency_code: series.currencyCode,
@@ -158,7 +163,7 @@ export async function dismissRecurringProposal(context: Context, proposalId: str
 }
 
 export type RecurringCardDetails = {
-  name: string; amount: string; direction: "out" | "in"; cadence: string; startsOn: string; category: string; currencyCode: string;
+  name: string; amount: string; direction: "out" | "in"; cadence: string; startsOn: string; category: string; currencyCode: string; planned: string | null;
   transactions: { id: string; date: string; description: string; amountMinor: string }[];
 };
 
@@ -171,13 +176,13 @@ export async function recurringCardDetails(context: Context, proposals: { id: st
     const { series: stored, changes } = parsed.data;
     const found = candidates.find(item => item.series.accountId === stored.accountId && item.series.runAnchorId === stored.runAnchorId && item.series.cadence === stored.cadence);
     if (!found) return [id, null];
-    const { series, evidence, assumption } = found;
+    const { series, evidence, assumption, twin } = found;
     const latest = evidence.at(-1);
     const amount = BigInt(changes.amountMinor ?? latest?.amount_minor ?? series.amountMaxMinor);
     const next = latest ? expandSchedule({ account_id: series.accountId, amount_minor: amount.toString(), currency_code: series.currencyCode, cadence: series.cadence,
       starts_on: latest.posted_on, ends_on: null, schedule_anchor_on: series.anchorDate }, today, 400)[0]?.date : undefined;
-    const details: RecurringCardDetails = { name: assumption?.name ?? series.label, amount: formatInputAmount(amount < 0n ? -amount : amount, series.currencyCode),
-      direction: amount < 0n ? "out" : "in", cadence: series.cadence, startsOn: next ?? today, category: assumption?.category?.name ?? "", currencyCode: series.currencyCode,
+    const details: RecurringCardDetails = { name: assumption?.name ?? series.label, amount: formatInputAmount(absMinor(amount), series.currencyCode),
+      direction: amount < 0n ? "out" : "in", cadence: series.cadence, startsOn: next ?? today, category: assumption?.category?.name ?? "", currencyCode: series.currencyCode, planned: twin?.name ?? null,
       transactions: evidence.slice(-12).reverse().map(row => ({ id: row.id, date: row.posted_on, description: row.description, amountMinor: row.amount_minor })) };
     return [id, details];
   }));
@@ -188,20 +193,23 @@ const MAX_NEW = 10;
 
 export async function syncRecurringProposals(context: Context): Promise<boolean> {
   const { supabase, workspace } = context;
-  const suggestions = await loadSuggestions(supabase, workspace);
+  const [suggestions, maybeOwn] = await Promise.all([loadSuggestions(supabase, workspace), loadMoveQuestionPayments(supabase, workspace.id)]);
   if (suggestions.queryError || suggestions.storedError || suggestions.detectError) return false;
   const money = (minor: string | bigint, currency: string) => formatMoney(minor, currency, workspace.locale);
-  const { likely } = rankSuggestions(suggestions.pending.filter(item => item.related.length <= 1));
+  const today = calendarDate(new Date(), workspace.timezone);
+  const { likely, sure: steady } = rankSuggestions(suggestions.pending.filter(item => item.related.length <= 1 && !item.evidence.some(row => maybeOwn.has(row.id)) && stillRunning(item.series, item.evidence.at(-1)?.posted_on ?? "", today)));
+  const sure = steady.filter(item => !item.twin);
+  const added = new Set(sure.map(item => item.series.runAnchorId));
   const wanted = [
     ...priceChanges(suggestions.candidates).map(({ series, evidence, schedule, latest }) => {
       return { conflict_key: `recurring_price:${latest.id}`, title: `${schedule.name} changed to ${money(latest.amount_minor, series.currencyCode)}`.slice(0, 200),
-        detail: `Was ${money(schedule.amount_minor, series.currencyCode)} · charged ${money(latest.amount_minor, series.currencyCode)} on ${latest.posted_on}`,
+        detail: `Was ${money(schedule.amount_minor, series.currencyCode)} · charged ${money(latest.amount_minor, series.currencyCode)} on ${displayFormat(workspace.locale).date(latest.posted_on)}`,
         payload: { action: "confirm" as const, series: seriesDecision({ series, evidence }), changes: { amountMinor: latest.amount_minor } } };
     }),
-    ...likely.slice(0, MAX_NEW).map(({ series, evidence }) => {
+    ...likely.filter(item => !added.has(item.series.runAnchorId)).slice(0, MAX_NEW).concat(sure).map(({ series, evidence, twin }) => {
       const latest = evidence.at(-1)?.amount_minor ?? series.amountMaxMinor.toString();
       return { conflict_key: `recurring_new:${series.runAnchorId}:${series.cadence}`, title: `${series.label} · ${money(latest, series.currencyCode)} ${series.cadence}`.slice(0, 200),
-        detail: `${series.occurrences} matching ${latest.startsWith("-") ? "payments" : "incoming payments"}`,
+        detail: `${series.occurrences} matching ${latest.startsWith("-") ? "payments" : "incoming payments"}${twin ? ` · same amount and day as “${twin.name}”` : ""}`,
         payload: { action: "confirm" as const, series: seriesDecision({ series, evidence }), changes: {} } };
     }),
   ];
@@ -214,8 +222,20 @@ export async function syncRecurringProposals(context: Context): Promise<boolean>
   if (seen.error) return false;
   const raised = new Set((seen.data ?? []).map(row => row.conflict_key));
   const fresh = wanted.filter(item => !raised.has(item.conflict_key));
-  const raisedNew = fresh.length ? !(await supabase.from("agent_proposals").insert(fresh.map(item => ({ workspace_id: workspace.id, agent: "chat", kind: "recurring_edit", confidence: 100, ...item, payload: recurringEditSchema.parse(item.payload) })))).error : false;
-  return closed || raisedNew;
+  const inserted = fresh.length ? await supabase.from("agent_proposals").insert(fresh.map(item => ({ workspace_id: workspace.id, agent: "chat", kind: "recurring_edit", confidence: 100, ...item, payload: recurringEditSchema.parse(item.payload) }))).select("id, conflict_key") : { data: [], error: null };
+  if (inserted.error) return closed;
+  const cards = new Map(inserted.data.map(row => [row.conflict_key, row.id]));
+  for (const { series, evidence } of sure) {
+    const card = cards.get(`recurring_new:${series.runAnchorId}:${series.cadence}`);
+    if (!card) continue;
+    try {
+      await decideSeries(context, seriesDecision({ series, evidence }), "confirmed");
+      await supabase.from("agent_proposals").update({ status: "accepted", decided_at: new Date().toISOString(), result: { auto: true, href: "/money/recurring", undo: "Not a bill, on the Recurring page" } }).eq("workspace_id", workspace.id).eq("id", card);
+    } catch (error) {
+      logWarn("server", "regular_payment_left_as_a_question", "A regular payment was left as a question", error instanceof Error ? error.message : undefined);
+    }
+  }
+  return closed || inserted.data.length > 0;
 }
 
 export async function openRecurringProposals(supabase: SupabaseClient, workspaceId: string, prefixes = AUTO) {

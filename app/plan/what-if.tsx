@@ -1,56 +1,62 @@
-import { SafeForm } from "@/components/safe-form";
+import { Plus } from "lucide-react";
 import Link from "next/link";
-import { formatMoney } from "@/lib/finance/format";
-import type { evaluatePlanForWorkspace } from "@/lib/finance/model";
+import { chip, control, fieldLabel, ghostButton, primaryButton, textarea } from "@/components/form-styles";
+import { SafeForm } from "@/components/safe-form";
+import { CategoryTile } from "@/components/ui/category";
+import { DirectionToggle } from "@/components/ui/direction";
+import { Drawer } from "@/components/ui/drawer";
+import { Empty, listRow, quietAction, Section } from "@/components/ui/page";
+import { requireWorkspace } from "@/lib/auth";
+import { displayFormat } from "@/lib/display-format";
+import { scheduleCadences } from "@/lib/finance/cadences";
+import { formatInputAmount } from "@/lib/finance/format";
 import { addScenarioEventSafely, createScenarioSafely } from "./actions";
-import { ScenarioEditor } from "./scenarios";
-import { button, cadenceLabels, card, eyebrow, field, formLabel } from "./ui";
+import { removeScenarioRecordSafely, updateScenarioEventSafely, updateScenarioSafely } from "./scenario-actions";
+import { cadenceLabels } from "@/lib/finance/cadences";
 
-type Projection = Pick<Awaited<ReturnType<typeof evaluatePlanForWorkspace>>, "forecast" | "available">;
-type Scenario = { id: string; name: string; description: string | null; version: number };
+export type Scenario = { id: string; name: string; description: string | null; version: number };
+type Account = { id: string; name: string; currency_code: string };
 
-function figures(plan: Projection) {
-  const last = plan.forecast.status === "available" ? plan.forecast.days.at(-1) : undefined;
-  return {
-    headroom: plan.available.status === "available" ? plan.available.amountMinor : null,
-    tightest: plan.available.status === "available" ? plan.available.limitingDate : null,
-    expected: last?.expectedMinor ?? null,
-    conservative: last?.conservativeMinor ?? null,
-  };
+function Identity({ id, version }: { id: string; version: number }) {
+  return <><input type="hidden" name="recordId" value={id} /><input type="hidden" name="version" value={version} /><input type="hidden" name="requestId" value={crypto.randomUUID()} /></>;
+}
+const Cadence = ({ value }: { value: string }) => <label className={fieldLabel}>How often<select name="cadence" defaultValue={value} className={control}>{scheduleCadences.map(item => <option key={item} value={item}>{cadenceLabels[item]}</option>)}</select></label>;
+
+export function ScenarioTabs({ scenarios, selected, href }: { scenarios: Scenario[]; selected?: Scenario; href: (id?: string) => string }) {
+  return <nav aria-label="What if" id="what-if" className="mb-8 flex flex-wrap items-center gap-1.5">
+    {scenarios.length > 0 && <Link href={href()} scroll={false} aria-current={selected ? undefined : "page"} className={chip(!selected)}>As planned</Link>}
+    {scenarios.map(item => <Link key={item.id} href={href(item.id)} scroll={false} aria-current={item.id === selected?.id ? "page" : undefined} className={chip(item.id === selected?.id)}>{item.name}</Link>)}
+    <Drawer trigger={<><Plus className="size-3.5" aria-hidden="true" />What if…</>} triggerClassName={`${chip(false)} border-dashed text-muted-foreground`} title="What if…">
+      <SafeForm action={createScenarioSafely} className="grid gap-4"><label className={fieldLabel}>Name<input name="name" required autoFocus maxLength={120} placeholder="New laptop" className={control} /></label><button className={primaryButton}>Create</button></SafeForm></Drawer>
+  </nav>;
 }
 
-function Comparison({ real, scenario, name, currency, locale, horizon }: { real: Projection; scenario: Projection; name: string; currency: string; locale?: string; horizon: number }) {
-  const a = figures(real), b = figures(scenario);
-  const money = (value: bigint | null) => value === null ? "Unavailable" : formatMoney(value, currency, locale);
-  const delta = (x: bigint | null, y: bigint | null) => x === null || y === null ? "—" : `${y - x > 0n ? "+" : ""}${formatMoney(y - x, currency, locale)}`;
-  const rows: [string, string, string, string][] = [
-    ["Lowest headroom", money(a.headroom), money(b.headroom), delta(a.headroom, b.headroom)],
-    ["Tightest day", a.tightest ?? "Unavailable", b.tightest ?? "Unavailable", ""],
-    ["Expected at horizon", money(a.expected), money(b.expected), delta(a.expected, b.expected)],
-    ["Conservative at horizon", money(a.conservative), money(b.conservative), delta(a.conservative, b.conservative)],
-  ];
-  return <div className="space-y-2">
-    <div className="overflow-x-auto"><table className="w-full text-sm"><caption className="sr-only">Real plan compared with {name}</caption>
-      <thead className="max-sm:sr-only"><tr className="border-b border-border text-left text-xs text-muted-foreground"><th scope="col" className="py-2 font-medium" /><th scope="col" className="py-2 font-medium">Real plan</th><th scope="col" className="py-2 font-medium">{name}</th><th scope="col" className="py-2 font-medium">Difference</th></tr></thead>
-      <tbody>{rows.map(([label, x, y, d]) => <tr key={label} className="border-b border-border last:border-0 max-sm:grid max-sm:gap-1 max-sm:py-2"><th scope="row" className="py-2 text-left font-medium max-sm:py-0">{label}</th>{([["Real plan", x], [name, y], ["Difference", d]] as const).filter(([, value]) => value).map(([column, value]) => <td key={column} data-label={column} className="py-2 font-mono max-sm:flex max-sm:justify-between max-sm:gap-4 max-sm:py-0 max-sm:before:font-sans max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]">{value}</td>)}</tr>)}</tbody>
-    </table></div>
-    <p className="text-sm">{a.headroom !== null && b.headroom !== null ? `Compared with the real plan: ${formatMoney(b.headroom - a.headroom, currency, locale)} change in spare cash over ${horizon} days.` : "Comparison unavailable until both forecasts have complete inputs."} Your real accounts are unchanged.</p>
-  </div>;
-}
-
-export function WhatIfSection({ scenarios, selected, href, real, scenario, accounts, currency, locale, today, horizon }: {
-  scenarios: Scenario[]; selected?: Scenario; href: (id?: string) => string; real: Projection; scenario: Projection;
-  accounts: { id: string; name: string; currency_code: string }[]; currency: string; locale?: string; today: string; horizon: number;
-}) {
-  const tab = (active: boolean) => `inline-flex h-11 items-center rounded-[10px] border px-3.5 lg:h-[38px] text-[13px] font-medium ${active ? "border-foreground bg-foreground text-background" : "border-input text-muted-foreground hover:text-foreground"}`;
-  return <section id="what-if" className={`${card} scroll-mt-24`} aria-labelledby="what-if-heading">
-    <div><p className={eyebrow}>What if</p><h2 id="what-if-heading" className="mt-1 text-sm font-medium">What-if scenarios</h2><p className="mt-1 text-sm text-muted-foreground">Try a change side by side with your real plan. Nothing here touches real accounts.</p></div>
-    <nav aria-label="Scenarios" className="flex flex-wrap gap-2"><Link href={href()} aria-current={selected ? undefined : "page"} className={tab(!selected)}>Real plan</Link>{scenarios.map(item => <Link key={item.id} href={href(item.id)} aria-current={item.id === selected?.id ? "page" : undefined} className={tab(item.id === selected?.id)}>{item.name}</Link>)}</nav>
-    {selected ? <>
-      <Comparison real={real} scenario={scenario} name={selected.name} currency={currency} locale={locale} horizon={horizon} />
-      <ScenarioEditor scenario={selected} />
-      <SafeForm action={addScenarioEventSafely} className="flex flex-wrap items-end gap-3 rounded-[14px] border border-dashed border-input p-4"><input type="hidden" name="scenarioId" value={selected.id} /><label className={formLabel}>Hypothetical event name<input name="name" required placeholder="Laptop, raise…" className={field} /></label><label className={formLabel}>Money in or out<select name="direction" defaultValue="out" className={field}><option value="out">Expense</option><option value="in">Income</option></select></label><label className={formLabel}>Hypothetical change amount<input name="amount" required inputMode="decimal" placeholder="1200.00" className={field} /></label><label className={formLabel}>Account<select name="accountId" className={field}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currency_code})</option>)}</select></label><label className={formLabel}>Cadence<select name="cadence" className={field}>{(["once", "monthly", "quarterly", "weekly", "biweekly", "yearly"] as const).map(value => <option key={value} value={value}>{cadenceLabels[value]}</option>)}</select></label><label className={formLabel}>Start date<input type="date" name="startsOn" defaultValue={today} required className={field} /></label><button className={button}>Add hypothetical change</button></SafeForm>
-    </> : scenarios.length ? <p className="text-sm text-muted-foreground">Choose a scenario to compare it with the real plan.</p> : null}
-    <SafeForm action={createScenarioSafely} className="flex flex-wrap gap-3"><input name="name" required maxLength={120} aria-label="New scenario name" placeholder="What if…" className={field} /><button className={button}>Create scenario</button></SafeForm>
-  </section>;
+export async function ScenarioChanges({ scenario, accounts, today }: { scenario: Scenario; accounts: Account[]; today: string }) {
+  const { supabase, workspace } = await requireWorkspace();
+  const { data: events, error } = await supabase.from("scenario_overrides").select("id, name, amount_delta_minor::text, currency_code, cadence, starts_on, ends_on, version").eq("workspace_id", workspace.id).eq("scenario_id", scenario.id).is("removed_at", null).order("starts_on").order("id");
+  if (error) throw error;
+  const { money, date } = displayFormat(workspace.locale);
+  const add = <Drawer trigger={<><Plus className="size-3.5" aria-hidden="true" />Change</>} triggerLabel="Add a change" triggerClassName={quietAction} title={scenario.name}>
+    <SafeForm action={addScenarioEventSafely} className="grid grid-cols-2 gap-x-3 gap-y-4"><input type="hidden" name="scenarioId" value={scenario.id} /><DirectionToggle className="col-span-2" />
+      <label className={`${fieldLabel} col-span-2`}>Name<input name="name" required autoFocus maxLength={120} placeholder="Laptop" className={control} /></label>
+      <label className={fieldLabel}>Amount<input name="amount" required inputMode="decimal" placeholder="0.00" className={control} /></label><Cadence value="once" />
+      <label className={fieldLabel}>Account<select name="accountId" className={control}>{accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currency_code})</option>)}</select></label>
+      <label className={fieldLabel}>From<input type="date" name="startsOn" required defaultValue={today} className={control} /></label>
+      <button className={`${primaryButton} col-span-2 mt-2`}>Add</button></SafeForm></Drawer>;
+  return <Section title={scenario.name} action={<span className="flex">{accounts.length > 0 && add}
+    <Drawer key={scenario.version} trigger="Edit" triggerLabel={`Edit ${scenario.name}`} triggerClassName={quietAction} title={scenario.name}>
+      <SafeForm action={updateScenarioSafely} className="grid gap-4"><Identity id={scenario.id} version={scenario.version} /><label className={fieldLabel}>Name<input name="name" required maxLength={120} defaultValue={scenario.name} className={control} /></label>
+        <label className={fieldLabel}>Note<textarea name="description" maxLength={1000} rows={3} defaultValue={scenario.description ?? ""} className={textarea} /></label><button className={primaryButton}>Save</button></SafeForm>
+      <SafeForm action={removeScenarioRecordSafely} className="mt-6"><Identity id={scenario.id} version={scenario.version} /><input type="hidden" name="entityType" value="scenario" /><button className={`${ghostButton} -ml-3 text-danger`}>Remove</button></SafeForm></Drawer></span>}>
+    {scenario.description && <p className="mb-2 max-w-prose text-sm text-muted-foreground">{scenario.description}</p>}
+    {events.length ? <ul>{events.map(event => <li key={`${event.id}:${event.version}`}><Drawer title={event.name} triggerLabel={`Edit ${event.name}`} triggerClassName={`${listRow} w-[calc(100%+1.25rem)] text-left`}
+      trigger={<><CategoryTile name={event.name} /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{event.name}</span><span className="block text-xs text-muted-foreground">{cadenceLabels[event.cadence as keyof typeof cadenceLabels] ?? event.cadence} · {date(event.starts_on)}{event.ends_on ? ` to ${date(event.ends_on)}` : ""}</span></span><span>{money(event.amount_delta_minor, event.currency_code)}</span></>}>
+      <SafeForm action={updateScenarioEventSafely} className="grid grid-cols-2 gap-x-3 gap-y-4"><Identity id={event.id} version={event.version} /><DirectionToggle className="col-span-2" defaultValue={BigInt(event.amount_delta_minor) > 0n ? "in" : "out"} />
+        <label className={`${fieldLabel} col-span-2`}>Name<input name="name" required maxLength={120} defaultValue={event.name} className={control} /></label>
+        <label className={fieldLabel}>Amount ({event.currency_code})<input name="amount" required inputMode="decimal" defaultValue={formatInputAmount(event.amount_delta_minor.replace("-", ""), event.currency_code)} className={control} /></label><Cadence value={event.cadence} />
+        <label className={fieldLabel}>From<input type="date" name="startsOn" required defaultValue={event.starts_on} className={control} /></label><label className={fieldLabel}>Until<input type="date" name="endsOn" defaultValue={event.ends_on ?? ""} className={control} /></label>
+        <button className={`${primaryButton} col-span-2 mt-2`}>Save</button></SafeForm>
+      <SafeForm action={removeScenarioRecordSafely} className="mt-4"><Identity id={event.id} version={event.version} /><input type="hidden" name="entityType" value="override" /><button className={`${ghostButton} -ml-3 text-danger`}>Remove</button></SafeForm></Drawer></li>)}</ul>
+      : <Empty action={accounts.length > 0 && add}>Nothing changed yet.</Empty>}
+  </Section>;
 }

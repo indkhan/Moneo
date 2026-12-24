@@ -6,7 +6,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { calendarDate } from "@/lib/finance/calendar";
+import { refreshExchangeRates, saveOwnRate } from "@/lib/exchange-rates";
 import { minorDigits } from "@/lib/finance/fx";
+import { logWarn } from "@/lib/log";
 
 function parseCurrency(raw: unknown): string {
   const normalized = String(raw ?? "").trim().toUpperCase();
@@ -24,11 +26,37 @@ function parseRateText(raw: unknown): string {
   return text;
 }
 
-export async function setDisplayCurrency(form: FormData) {
-  const { supabase, workspace } = await requireWorkspace();
+async function refreshIfDaily({ supabase, workspace, settings }: Pick<Awaited<ReturnType<typeof requireWorkspace>>, "supabase" | "workspace" | "settings">) {
+  if (settings.exchange_rates !== "daily") return { added: 0 };
+  try {
+    return await refreshExchangeRates(supabase, workspace.id);
+  } catch (error) {
+    logWarn("server", "exchange_rates_unavailable", "Exchange rates could not be read", error instanceof Error ? error.message : error);
+    return { added: 0 };
+  }
+}
+
+export async function getMissingRates() {
+  const { added } = await refreshIfDaily(await requireWorkspace());
+  if (added) revalidatePath("/", "layout");
+  return { added };
+}
+
+async function setDailyRates(form: FormData) {
+  const { supabase, workspace, settings } = await requireWorkspace();
+  const exchange_rates = z.enum(["daily", "manual"]).parse(form.get("exchange_rates"));
+  const { error } = await supabase.rpc("save_workspace_preferences", { p_workspace_id: workspace.id, p_display_currency: workspace.display_currency, p_preferences: { ...settings, exchange_rates } });
+  if (error) throw new Error("The setting could not be saved. Try again.");
+  await refreshIfDaily({ supabase, workspace, settings: { ...settings, exchange_rates } });
+  revalidatePath("/", "layout");
+}
+
+async function setDisplayCurrency(form: FormData) {
+  const { supabase, workspace, settings } = await requireWorkspace();
   const currency = parseCurrency(form.get("currency"));
   const { error } = await supabase.from("workspaces").update({ display_currency: currency }).eq("id", workspace.id);
   if (error) throw error;
+  await refreshIfDaily({ supabase, workspace, settings });
   revalidatePath("/", "layout");
   redirect("/plan/currency?saved=display");
 }
@@ -41,21 +69,12 @@ export async function addFxRate(form: FormData) {
   const rateText = parseRateText(form.get("rate"));
   const rateDate = z.iso.date().parse(form.get("rateDate"));
   if (rateDate > calendarDate(new Date(), workspace.timezone)) throw new Error("Rate date cannot be in the future");
-  const sourceRaw = String(form.get("source") ?? "manual").trim() || "manual";
-  const source = z.string().trim().min(1).max(120).parse(sourceRaw);
-  const { error } = await supabase.from("fx_rates").insert({
-    workspace_id: workspace.id,
-    from_currency: from,
-    to_currency: to,
-    rate_text: rateText,
-    rate_date: rateDate,
-    source,
-  });
-  if (error && error.code === "23505") throw new Error(`A ${from} to ${to} rate for ${rateDate} is already saved. Choose another date, or use the saved one.`);
-  if (error) throw error;
+  const saved = await saveOwnRate(supabase, workspace.id, { from_currency: from, to_currency: to, rate_text: rateText, rate_date: rateDate, source: "Added by you" });
+  if (!saved) throw new Error(`You already saved a ${from} to ${to} rate for ${rateDate}.`);
   revalidatePath("/", "layout");
   redirect("/plan/currency?saved=rate");
 }
 
+export async function setDailyRatesSafely(_state: SafeState, form: FormData) { return safely(form, setDailyRates); }
 export async function addFxRateSafely(_state: SafeState, form: FormData) { return safely(form, addFxRate); }
 export async function setDisplayCurrencySafely(_state: SafeState, form: FormData) { return safely(form, setDisplayCurrency); }

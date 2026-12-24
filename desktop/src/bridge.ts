@@ -4,12 +4,11 @@ import type { AddressInfo } from "node:net";
 import type { UpdateStatus } from "./updates";
 import { renderRequest, type RenderRequest, type Rendered } from "./render-request";
 
-const RETURN_PATH = /^\/(money\/accounts\?(bank=(connected|error|invalid)#connected|scalable=(connected|error|invalid)#scalable)|settings\?chatgpt=[A-Za-z0-9%._~-]{1,600}#ai-access)$/;
+const RETURN_PATH = /^\/(money\/accounts\?(bank=(error|invalid)#connected|scalable=(connected|error|invalid)#scalable)|money\/arrivals\/bank\/[0-9a-f-]{36}|settings\?chatgpt=[A-Za-z0-9%._~-]{1,600}#ai-access)$/;
 
 export type BridgeHandlers = {
   onReturn(path: string): Promise<void>;
   update: { status(): UpdateStatus; check(): Promise<UpdateStatus>; install(): Promise<UpdateStatus> };
-  chooseFolder(): Promise<string | null>;
   render(request: RenderRequest): Promise<Rendered>;
 };
 
@@ -39,7 +38,6 @@ export async function startBridge(handlers: BridgeHandlers) {
       if (route === "GET /update") return json(200, handlers.update.status());
       if (route === "POST /update/check") return json(200, await handlers.update.check());
       if (route === "POST /update/install") return json(200, await handlers.update.install());
-      if (route === "POST /choose-folder") return json(200, { path: await handlers.chooseFolder() });
       if (route === "POST /render") {
         const request = renderRequest(await readJson(req));
         return request ? json(200, await handlers.render(request)) : json(400);

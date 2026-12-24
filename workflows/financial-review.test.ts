@@ -21,7 +21,7 @@ vi.mock("@/lib/finance/balances", async importOriginal => ({ ...await importOrig
 vi.mock("@/lib/ai/provider", () => ({ modelForSettings: vi.fn(async () => ({})) }));
 vi.mock("@/lib/finance/capture-evidence", () => ({ captureToolEvidence: vi.fn(async () => []) }));
 vi.mock("ai", async original => ({ ...await original<typeof import("ai")>(), generateText: vi.fn(async () => ({ text: "Evidence review" })) }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc: async (name: string, value: Record<string, unknown>) => { fixture.writes.push({ table: name, value }); if (["checkpoint_financial_investigation", "reserve_financial_investigation_synthesis"].includes(name)) fixture.progress = structuredClone(value.p_progress as ReviewProgress); return { data: ["register_financial_review_run", "checkpoint_financial_investigation", "reserve_financial_investigation_synthesis"].includes(name) ? true : fixture.finishStatus, error: null }; }, from: (table: string) => {
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({ rpc: async (name: string, value: Record<string, unknown>) => { fixture.writes.push({ table: name, value }); if (["checkpoint_financial_investigation", "reserve_financial_investigation_synthesis"].includes(name)) fixture.progress = structuredClone(value.p_progress as ReviewProgress); return { data: ["register_financial_review_run", "checkpoint_financial_investigation", "reserve_financial_investigation_synthesis"].includes(name) ? true : fixture.finishStatus, error: null }; }, from: (table: string) => {
   const query = { select: () => query, eq: () => query, in: () => query, abortSignal: () => query, gte: () => query, lte: () => query, order: () => query,
     single: async () => ({ data: { status: "running", cancel_requested: false, workflow_run_id: "run", review_request: fixture.request, review_progress: fixture.progress, cadence: "weekly", period_start: "2026-10-05" }, error: null }),
     maybeSingle: async () => ({ data: table === "background_jobs" ? {id: "job"} : fixture.scheduled ? { cadence: "weekly", period_start: "2026-10-05" } : null, error: null }),
@@ -31,7 +31,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc: async (nam
     then: (resolve: (value: { data: null; error: null }) => unknown) => Promise.resolve({ data: null, error: null }).then(resolve) };
   return query;
 } }) }));
-beforeEach(() => { fixture.scheduled = true; fixture.disabledAt = 1; fixture.importsLoaded = false; fixture.disabledImportsAt = Infinity; fixture.loads = 0; fixture.finishStatus = "completed"; fixture.writes = []; vi.clearAllMocks(); vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid"); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test"); });
+beforeEach(() => { fixture.scheduled = true; fixture.disabledAt = 1; fixture.importsLoaded = false; fixture.disabledImportsAt = Infinity; fixture.loads = 0; fixture.finishStatus = "completed"; fixture.writes = []; vi.clearAllMocks(); vi.stubEnv("DATABASE_URL", "test"); });
 afterEach(() => vi.unstubAllEnvs());
 beforeEach(() => {fixture.request = null; fixture.progress = null; fixture.receipt = null;});
 

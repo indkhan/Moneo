@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import postgres from "postgres";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { FuseState, FuseV1Options, getCurrentFuseWire } from "@electron/fuses";
@@ -37,38 +36,16 @@ const backups = () => existsSync(path.join(app.home, "backups")) ? readdirSync(p
 const newBackup = (before, reason) => until(`a ${reason} backup`, async () => backups().find(name => !before.includes(name) && name.includes(reason) && !name.endsWith(".partial")), 60_000);
 const health = port => fetch(`http://127.0.0.1:${port}/api/health`, { headers: { authorization: "Bearer smoke" } }).then(response => response.ok, () => false);
 
-const guardrailDb = user => {
-  const config = JSON.parse(readFileSync(path.join(app.home, "config.json"), "utf8"));
-  return postgres({ host: "127.0.0.1", port: config.ports.db, database: "postgres", username: user,
-    password: config.secrets.POSTGRES_PASSWORD, max: 1 });
-};
-async function checkWriteGuard(label) {
-  const db = guardrailDb("authenticator");
-  try {
-    await db`CREATE TEMP TABLE desktop_guardrail (id integer)`;
-    await db`INSERT INTO desktop_guardrail VALUES (1)`;
-    const blocked = async query => {
-      try { await query; return false; } catch (error) { if (error.code !== "21000") throw error; return true; }
-    };
-    const updateBlocked = await blocked(db`UPDATE desktop_guardrail SET id = 2`);
-    const deleteBlocked = await blocked(db`DELETE FROM desktop_guardrail`);
-    await db`UPDATE desktop_guardrail SET id = 2 WHERE id = 1`;
-    const rows = await db`DELETE FROM desktop_guardrail WHERE id = 2 RETURNING id`;
-    check(label, updateBlocked && deleteBlocked && rows.length === 1);
-  } finally { await db.end(); }
-}
-
 try {
   await app.launch();
-  const setup = await app.setupPage();
-  check("setup window appears", true, await setup.locator("#title").innerText());
+  await app.startPage();
+  check("the app window opens at once, before the server is ready", !/Next server is ready/.test(app.log()));
   let page = await app.appPage();
   await page.waitForLoadState("load");
   const port = Number(new URL(page.url()).port);
   check("app window loads Home", new URL(page.url()).pathname === "/" && !/could not sign you in/i.test(await page.locator("body").innerText()), page.url());
-  check("setup window closes after start", !(await app.urls()).some(url => url.endsWith("/setup/index.html")));
+  check("starting shows one window", (await app.targets()).filter(target => target.type === "page").length === 1);
 
-  await checkWriteGuard("fresh backend blocks unfiltered writes and allows filtered writes");
   const external = "https://example.com/moneo-desktop-smoke";
   await page.evaluate(url => { window.location.assign(url); }, external);
   await until("the external link in the log", async () => app.external().includes(external), 10_000);
@@ -115,15 +92,11 @@ try {
   const beforeRestore = backups();
   await app.second([`--debug-action=restore=${folder}`]);
   await until("the restore", async () => app.log().includes(`Restored from ${folder}`), 180_000);
+  await until("Home after the restore", async () => /Starting services \(restored\)[\s\S]*Home loaded/.test(app.log()), 120_000);
   page = await app.appPage();
-  await until("the server after the restore", async () => health(port), 120_000);
   const restored = await transactionsText(page);
   check("restore brings back data from before the backup and drops later data", restored.includes("Before backup coffee") && !restored.includes("After backup tea"));
   check("restore keeps a backup of the replaced data", backups().some(name => !beforeRestore.includes(name) && name.includes("before-restore")));
-
-  const admin = guardrailDb("supabase_admin");
-  try { await admin.unsafe("ALTER ROLE authenticator RESET session_preload_libraries"); }
-  finally { await admin.end(); }
 
   app.snapshot();
   await app.quit();
@@ -134,7 +107,6 @@ try {
   page = await app.appPage(120_000);
   check("relaunching in the same home keeps the data", (await transactionsText(page)).includes("Before backup coffee"));
   check("the app keeps its port", Number(new URL(page.url()).port) === port);
-  await checkWriteGuard("existing backend restores the unfiltered-write guard on startup");
 
   app.snapshot();
   await app.quit();

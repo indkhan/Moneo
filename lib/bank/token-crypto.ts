@@ -14,5 +14,7 @@ export function decryptToken(sealed: string, connectionId: string): string {
   if (bytes.length < 29) throw new Error("Bank token is truncated");
   const decipher = createDecipheriv("aes-256-gcm", bankTokenKey(), bytes.subarray(0, 12)).setAAD(Buffer.from(connectionId));
   decipher.setAuthTag(bytes.subarray(12, 28));
-  return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString("utf8");
+  const opened = decipher.update(bytes.subarray(28));
+  try { return Buffer.concat([opened, decipher.final()]).toString("utf8"); }
+  catch (cause) { throw new Error("The saved sign-in no longer opens. Connect again.", { cause }); }
 }

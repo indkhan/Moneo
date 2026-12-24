@@ -3,24 +3,10 @@ import { parseManualAmount } from "@/lib/finance/format";
 
 export { parseManualAmount };
 
-const magnitude = (value: string, currency: string) => { const minor = parseManualAmount(value, currency); return minor < 0n ? -minor : minor; };
-
 export function directedAmount(value: string, direction: string, currency: string): bigint {
   const minor = parseManualAmount(value, currency);
   if (minor < 0n) throw new Error("Enter the amount without a minus sign, and choose Money out or Money in");
   return direction === "out" ? -minor : minor;
-}
-
-export function amountBounds(direction: string, from: string, to: string, currency: string) {
-  if (direction !== "outflow" && direction !== "income") return { minAmount: from ? parseManualAmount(from, currency) : undefined, maxAmount: to ? parseManualAmount(to, currency) : undefined };
-  const low = from ? magnitude(from, currency) : undefined, high = to ? magnitude(to, currency) : undefined;
-  return direction === "income" ? { minAmount: low, maxAmount: high } : { minAmount: high === undefined ? undefined : -high, maxAmount: low === undefined ? undefined : -low };
-}
-
-export function shownBounds(direction: string | undefined, minAmount?: string, maxAmount?: string) {
-  if (direction !== "outflow") return { from: minAmount, to: maxAmount };
-  const positive = (minor?: string) => minor === undefined ? undefined : minor.replace(/^-/, "");
-  return { from: positive(maxAmount), to: positive(minAmount) };
 }
 
 export const versionedRows = z.array(z.object({ id: z.uuid(), version: z.number().int().min(0).max(2147483647) }).strict()).min(1).max(50)
@@ -36,7 +22,7 @@ export function bulkInput(value: unknown) {
 }
 
 export function splitInput(value: unknown, currency: string, parentMinor: bigint) {
-  const rows = z.array(z.object({ amount: z.string(), categoryId: z.uuid().nullable(), personId: z.uuid().nullable().optional(), note: z.string().trim().max(500) }).strict()).min(2).max(20).parse(value);
+  const rows = z.array(z.object({ amount: z.string(), categoryId: z.uuid().nullable(), personId: z.uuid().nullable().optional(), note: z.string().trim().max(500) }).strict()).min(1).max(20).parse(value);
   const result = rows.map(row => ({ amount_minor: parseManualAmount(row.amount, currency).toString(), category_id: row.categoryId, note: row.note, ...(row.personId ? { person_id: row.personId } : {}) }));
   const amounts = result.map(row => BigInt(row.amount_minor));
   if (amounts.some(amount => amount === 0n || (amount > 0n) !== (parentMinor > 0n)) || amounts.reduce((sum, amount) => sum + amount, 0n) !== parentMinor)

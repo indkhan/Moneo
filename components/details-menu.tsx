@@ -1,26 +1,20 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { ChevronDown } from "lucide-react";
+import { useWindowEvent } from "@/lib/use-window-event";
 
 export function useDismissDetails(ref: RefObject<HTMLDetailsElement | null>) {
-  useEffect(() => {
-    const close = (event: Event) => {
-      const details = ref.current;
-      if (!details?.open) return;
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape" || event.defaultPrevented || details.querySelector("details[open]")) return;
-        event.preventDefault();
-        details.open = false;
-        if (details.contains(document.activeElement)) details.querySelector("summary")?.focus();
-        return;
-      }
-      if (!details.contains(event.target as Node)) details.open = false;
-    };
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", close);
-    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", close); };
-  }, [ref]);
+  useWindowEvent("pointerdown", event => {
+    if (ref.current?.open && !ref.current.contains(event.target as Node)) ref.current.open = false;
+  });
+  useWindowEvent("keydown", event => {
+    const details = ref.current;
+    if (!details?.open || event.key !== "Escape" || event.defaultPrevented || details.querySelector("details[open]")) return;
+    event.preventDefault();
+    details.open = false;
+    if (details.contains(document.activeElement)) details.querySelector("summary")?.focus();
+  });
 }
 
 export function DetailsMenu({ label, summary, className = "relative", summaryClassName, panelClassName, children }: { label?: string; summary: ReactNode; className?: string; summaryClassName: string; panelClassName: string; children: ReactNode }) {

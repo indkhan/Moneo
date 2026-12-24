@@ -3,7 +3,7 @@ import { z } from "zod";
 import { STANDALONE_KINDS } from "./open-proposals";
 import { callTaskSchema, callTurnSchema, type CallTurn } from "./voice-call-record";
 
-export type CallExchange = { id: string; role: string; content: string; created_at: string };
+type CallExchange = { id: string; role: string; content: string; created_at: string };
 export type CallCard = {
   id: string; durationSeconds: number; summary: string | null; summaryStatus: "pending" | "done" | "failed";
   transcript: CallTurn[];

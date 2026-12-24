@@ -39,9 +39,8 @@ You are helping a person, often not a developer, run Moneo on their own computer
 | Symptom | Fix |
 | --- | --- |
 | `docker` not found, or "cannot connect to the Docker daemon" | Install or start Docker Desktop, then rerun `npm run setup`. |
-| "port is already allocated" for 54321 or 54322 | Add `API_PORT=55421` and `DB_PORT=55422` (any free ports) to `.env` and rerun `npm run setup`. |
+| "port is already allocated" for 54322 | Add `DB_PORT=55422` (any free port) to `.env` and rerun `npm run setup`. |
 | Port 3000 or 3443 in use | Another program (often an older Moneo) runs there. Find it by port, ask before stopping it, then start Moneo again. |
-| ".env points at a hosted Supabase" | That `.env` belongs to another setup. Rename it (don't delete it) and rerun `npm run setup`. |
 | "Could not create the local HTTPS certificate" | Only bank connections need it. Rerun `npm run setup` and accept the certificate prompt. |
 | Chat says "No AI is set up yet" | Step 5. |
 | Bank says the return address was rejected | Add `https://localhost:3443/api/bank/callback` as a redirect URL in the Enable Banking application. |

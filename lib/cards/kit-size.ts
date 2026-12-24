@@ -2,10 +2,10 @@ import { canFold, type FoldRow, type ListSizing, type PartSizing } from "./fit";
 import type { CardNode } from "./sandbox";
 import type { CardPart } from "./parts";
 
-export const LIST_ROW = 32, LIST_SUB_ROW = 42, LIST_BAR = 6, EMPTY_NOTE = 20;
+const LIST_ROW = 32, LIST_SUB_ROW = 42, LIST_BAR = 6, EMPTY_NOTE = 20;
 const STAT_LABEL = 17, STAT_FIGURE = 52, STAT_NOTE = 22;
 const PROGRESS_LABEL = 26, PROGRESS_BAR = 8;
-export const CHART_AXIS = 25;
+const CHART_AXIS = 25;
 const CHART_HEIGHT = { line: 140, area: 140, bar: 140, sparkline: 40 } as const;
 const GROW_CHART_MIN = 64;
 

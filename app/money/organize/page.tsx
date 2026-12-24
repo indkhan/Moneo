@@ -1,14 +1,18 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { SOURCES, type Source, loadAiCreated, loadDecisions, loadMemory, loadNames, loadRecentAnswers, loadRunGroups } from "@/lib/organize/surfaces";
 import { RecentlyAnswered } from "./answered";
-import { Decided } from "./decided";
+import { outlineButton } from "@/components/form-styles";
+import { Drawer } from "@/components/ui/drawer";
+import { Page, PageHeader } from "@/components/ui/page";
+import { segment, segmentedGroup } from "@/components/segmented";
+import { Decided, Runs } from "./decided";
 import { Memory } from "./memory";
-import { Chips, Notice } from "./parts";
 
-export const metadata = { title: "AI organizer" };
+export const metadata = { title: "AI labels" };
 
 const TABS = ["decided", "memory"] as const;
 const count = (value: string | string[] | undefined) => { const parsed = z.coerce.number().int().min(0).max(100000).safeParse(Array.isArray(value) ? value[0] : value); return parsed.success && value !== undefined ? parsed.data : null; };
@@ -25,32 +29,30 @@ export default async function OrganizePage({ searchParams }: { searchParams: Pro
   const names = await loadNames(supabase, workspace.id);
   const flash = { undone: count(params.undone), skipped: count(params.skipped), confirmed: count(params.confirmed),
     answer: count(params.undoneAnswer), saved: count(params.saved), removed: count(params.removed) };
-  const message = flash.undone !== null ? `Undid ${plural(flash.undone, "label", "labels")}${flash.skipped ? `; ${plural(flash.skipped, "row", "rows")} changed since and were left as they are` : ""}.`
+  const message = flash.undone !== null ? `Undid ${plural(flash.undone, "label", "labels")}${flash.skipped ? `, kept ${flash.skipped} you changed since` : ""}.`
     : flash.confirmed !== null ? `Kept ${plural(flash.confirmed, "label", "labels")} as yours.`
-    : flash.answer !== null ? "Took back the labels from that answer."
-    : flash.saved !== null ? "Saved." : flash.removed !== null ? "Removed. Rows already labelled keep their labels." : null;
-  return <main className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-6 text-foreground sm:px-8 lg:py-8">
-    <header>
-      <p className="eyebrow">Money</p>
-      <h1 className="mt-1 page-title">AI organizer</h1>
-      <p className="mt-2 max-w-2xl text-sm text-muted-foreground">The organizer labels your transactions itself and never asks you. Everything it did is listed here, and you can undo it.</p>
-    </header>
-    <Chips label="Organizer views" items={[{ href: "/money/organize?tab=decided", text: "AI decided", active: tab === "decided" }, { href: "/money/organize?tab=memory", text: "Memory", active: tab === "memory" }]} />
-    {message && <Notice>{message}</Notice>}
+    : flash.answer !== null ? "Undone."
+    : flash.saved !== null ? "Saved." : flash.removed !== null ? "Forgotten." : null;
+  const groups = tab === "decided" ? await loadRunGroups(supabase, workspace.id) : [];
+  return <Page>
+    <PageHeader path="/money/organize" actions={<>
+      {groups.length > 0 && <Drawer trigger="Undo a run" triggerClassName={outlineButton} title="Undo a run"><Runs groups={groups} locale={workspace.locale} timezone={workspace.timezone} /></Drawer>}
+      <nav aria-label="Organizer views" className={segmentedGroup}>{[["decided", "Labels"], ["memory", "Payees"]].map(([value, label]) => <Link key={value} href={`/money/organize?tab=${value}`} aria-current={tab === value ? "page" : undefined} className={`${segment(tab === value)} min-h-8`}>{label}</Link>)}</nav></>} />
+    {message && <p role="status" className="mb-5 rounded-lg bg-muted px-3 py-2 text-sm">{message}</p>}
     {tab === "decided" && <DecidedTab db={supabase} workspace={workspace} names={names} source={source} page={page} />}
     {tab === "memory" && <MemoryTab db={supabase} workspace={workspace} names={names} />}
-  </main>;
+  </Page>;
 }
 
 type Tab = { db: SupabaseClient; workspace: { id: string; locale: string; timezone: string }; names: Awaited<ReturnType<typeof loadNames>> };
 
 async function DecidedTab({ db, workspace, names, source, page }: Tab & { source?: Source; page: number }) {
-  const [decided, groups] = await Promise.all([loadDecisions(db, workspace.id, { source, page }), loadRunGroups(db, workspace.id)]);
-  return <Decided decisions={decided.decisions} total={decided.total} groups={groups} source={source} page={page} categories={names.categories} merchants={names.merchants} locale={workspace.locale} timezone={workspace.timezone} />;
+  const decided = await loadDecisions(db, workspace.id, { source, page });
+  return <Decided decisions={decided.decisions} total={decided.total} source={source} page={page} categories={names.categories} merchants={names.merchants} locale={workspace.locale} timezone={workspace.timezone} />;
 }
 
 async function MemoryTab({ db, workspace, names }: Tab) {
   const [entries, created, answered] = await Promise.all([loadMemory(db, workspace.id), loadAiCreated(db, workspace.id), loadRecentAnswers(db, workspace.id)]);
-  return <div className="space-y-6"><RecentlyAnswered answered={answered} />
+  return <div className="grid grid-cols-1 gap-10"><RecentlyAnswered answered={answered} />
     <Memory entries={entries} categories={names.categoryList} merchants={names.merchantList} aiCategories={created.categories} aiMerchants={created.merchants} /></div>;
 }

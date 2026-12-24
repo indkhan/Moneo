@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
 import { compileCard } from "../lib/cards/sandbox";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state || !process.env.SUPABASE_DB_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state || !process.env.DATABASE_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
 
 const CARD = `export default function Card({ params }) {
   const total = BigInt(params.monthly) * BigInt(params.yearly ? 12 : 1);
@@ -23,7 +23,7 @@ const PARAMS = [{ kind: "number", name: "monthly", label: "Each month", min: 0, 
 test("a card's slider and switch recalculate it in the browser, without asking the server", async ({ page }) => {
   test.setTimeout(90_000);
   const title = `Slider QA ${randomUUID().slice(0, 8)}`;
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const [{ id }] = await db`insert into public.artifacts (workspace_id, title) values (${workspaceId}, ${title}) returning id`;
   try {
@@ -40,7 +40,7 @@ test("a card's slider and switch recalculate it in the browser, without asking t
     const total = card.getByRole("paragraph").first();
     const slider = card.getByRole("slider", { name: /^Each month/ });
     try {
-      await page.goto(`/ai/artifacts/${id}?tab=cards`, { waitUntil: "commit" });
+      await page.goto(`/ai/library/${id}?tab=cards`, { waitUntil: "commit" });
       await expect(slider).toBeDisabled({ timeout: 30_000 });
     } finally { releaseScripts(); }
     await expect(total).toHaveText(/200\.00/);

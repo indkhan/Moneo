@@ -92,6 +92,8 @@ export const sharedPaybackAllocations = pgTable("shared_payback_allocations", {
   payerPersonId: uuid("payer_person_id").references(() => expensePeople.id, { onDelete: "set null" }),
   amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
   currencyCode: text("currency_code").notNull(),
+  shareMinor: bigint("share_minor", { mode: "bigint" }),
+  shareCurrency: text("share_currency"),
   requestId: uuid("request_id").notNull(),
   actorId: uuid("actor_id").notNull().references(() => authUsers.id),
   correctionEventId: uuid("correction_event_id").references((): AnyPgColumn => correctionEvents.id, { onDelete: "set null" }),
@@ -107,6 +109,8 @@ export const sharedPaybackAllocations = pgTable("shared_payback_allocations", {
   index("shared_payback_allocations_person").on(table.personId).where(sql`${table.undoneAt} is null`),
   check("shared_payback_allocations_amount_minor_check", sql`${table.amountMinor} <> 0`),
   check("shared_payback_allocations_currency_code_check", sql`${table.currencyCode} ~ '^[A-Z]{3}$'`),
+  check("shared_payback_allocations_share_currency_check", sql`(${table.shareMinor} is null and ${table.shareCurrency} is null)
+    or (${table.shareMinor} is not null and ${table.shareMinor} <> 0 and sign(${table.shareMinor}) = sign(${table.amountMinor}) and ${table.shareCurrency} is not null and ${table.shareCurrency} <> ${table.currencyCode})`),
 ]);
 
 export const transactionSplits = pgTable("transaction_splits", {
@@ -195,6 +199,7 @@ export const imports = pgTable("imports", {
   filename: text("filename").notNull(),
   storagePath: text("storage_path").notNull(),
   fileHash: text("file_hash").notNull(),
+  origin: text("origin").notNull().default("file"),
   status: text("status").notNull().default("pending"),
   runVersion: integer("run_version").notNull().default(1),
   routeAccounts: jsonb("route_accounts").notNull().default({}),
@@ -215,6 +220,7 @@ export const imports = pgTable("imports", {
   check("imports_classification_review_rows_check", sql`${table.classificationReviewRows} >= 0`),
   check("imports_run_version_check", sql`${table.runVersion} > 0`),
   check("imports_route_accounts_check", sql`jsonb_typeof(${table.routeAccounts}) = 'object'`),
+  check("imports_origin_check", sql`${table.origin} in ('file','bank')`),
 ]);
 
 export const bankConnections = pgTable("bank_connections", {
@@ -255,8 +261,13 @@ export const bankConnectionAccounts = pgTable("bank_connection_accounts", {
   lastAttemptedAt: timestamp("last_attempted_at", { withTimezone: true }),
   nextAllowedAt: timestamp("next_allowed_at", { withTimezone: true }),
   lastError: text("last_error"),
+  accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
+  asksAccountId: uuid("asks_account_id").references(() => accounts.id, { onDelete: "set null" }),
+  asksMatches: integer("asks_matches"),
 }, (table) => [
   index("bank_connection_accounts_workspace").on(table.workspaceId),
+  index("bank_connection_accounts_account").on(table.accountId).where(sql`${table.accountId} is not null`),
+  check("bank_connection_accounts_asks_matches_check", sql`${table.asksMatches} > 0`),
   primaryKey({ columns: [table.connectionId, table.providerAccountUid] }),
   check("bank_connection_accounts_provider_account_uid_check", sql`char_length(${table.providerAccountUid}) between 1 and 200`),
   check("bank_connection_accounts_iban_check", sql`char_length(${table.iban}) <= 34`),
@@ -558,7 +569,13 @@ export const transactions = pgTable("transactions", {
   aiReason: text("ai_reason"),
   organizeOpId: uuid("organize_op_id"),
   identityId: uuid("identity_id").references((): AnyPgColumn => organizeIdentities.id, { onDelete: "set null" }),
+  meaning: text("meaning"),
+  meaningBy: text("meaning_by"),
 }, (table) => [
+  index("transactions_unsure").on(table.workspaceId).where(sql`${table.meaning} = 'unsure'`),
+  check("transactions_meaning_check", sql`${table.meaning} in ('earned','back','neither','unsure')`),
+  check("transactions_meaning_by_check", sql`${table.meaningBy} in ('system','ai','owner')`),
+  check("transactions_meaning_by", sql`(${table.meaning} is null) = (${table.meaningBy} is null)`),
   index("transactions_workspace_id").on(table.workspaceId, table.id),
   index("transactions_workspace_posted").on(table.workspaceId, table.postedOn.desc(), table.id.desc()),
   index("transactions_import_description_idx").using("hash", table.description),
@@ -684,6 +701,7 @@ export const organizeIdentities = pgTable("organize_identities", {
   merchantId: uuid("merchant_id").references(() => merchants.id, { onDelete: "set null" }),
   personId: uuid("person_id").references(() => expensePeople.id, { onDelete: "set null" }),
   createdBy: text("created_by").notNull().default("system"),
+  beforeOwn: jsonb("before_own"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, table => [
@@ -744,12 +762,29 @@ export const organizeMemory = pgTable("organize_memory", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   suppressed: jsonb("suppressed").notNull().default(sql`'[]'::jsonb`),
+  incoming: text("incoming"),
 }, table => [
   unique("organize_memory_workspace_id_identity_id_key").on(table.workspaceId, table.identityId),
+  check("organize_memory_incoming_check", sql`${table.incoming} in ('earned','back','neither')`),
   check("organize_memory_purpose_check", sql`char_length(btrim(${table.purpose})) between 1 and 200`),
   check("organize_memory_source_check", sql`${table.source} in ('owner','ai')`),
   check("organize_memory_suppressed_check", sql`jsonb_typeof(${table.suppressed}) = 'array' and jsonb_array_length(${table.suppressed}) <= 200`),
   check("organize_memory_check", sql`${table.source} <> 'owner' or ${table.confirmedAt} is not null`),
+]);
+
+export const payeeAnswers = pgTable("payee_answers", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  identityId: uuid("identity_id").notNull().references(() => organizeIdentities.id, { onDelete: "cascade" }),
+  incoming: text("incoming").notNull(),
+  before: text("before"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  undoneAt: timestamp("undone_at", { withTimezone: true }),
+}, table => [
+  index("payee_answers_workspace").on(table.workspaceId, table.createdAt.desc()),
+  index("payee_answers_identity").on(table.identityId),
+  check("payee_answers_incoming_check", sql`${table.incoming} in ('earned','back','neither')`),
+  check("payee_answers_before_check", sql`${table.before} in ('earned','back','neither')`),
 ]);
 
 export const goals = pgTable("goals", {
@@ -1171,7 +1206,6 @@ export const fxRates = pgTable("fx_rates", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   unique("fx_rates_workspace_pair_date_unique").on(table.workspaceId, table.fromCurrency, table.toCurrency, table.rateDate),
-  index("fx_rates_workspace_pair_date_idx").on(table.workspaceId, table.fromCurrency, table.toCurrency, table.rateDate.desc()),
   check("fx_rates_from_currency_check", sql`${table.fromCurrency} ~ '^[A-Z]{3}$'`),
   check("fx_rates_to_currency_check", sql`${table.toCurrency} ~ '^[A-Z]{3}$'`),
   check("fx_rates_rate_text_check", sql`char_length(${table.rateText}) <= 40 and ${table.rateText} ~ '^[0-9]+(\\.[0-9]+)?$'`),
@@ -1228,6 +1262,7 @@ export const transactionLinks = pgTable("transaction_links", {
   beforeRows: jsonb("before_rows").notNull(), afterRows: jsonb("after_rows").notNull(), fxEvidence: jsonb("fx_evidence"), originalEquivalentMinor: bigint("original_equivalent_minor", { mode: "bigint" }),
   actorId: uuid("actor_id").notNull().references(() => authUsers.id), createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   undoneAt: timestamp("undone_at", { withTimezone: true }), undoneBy: uuid("undone_by").references(() => authUsers.id),
+  automatic: boolean("automatic").notNull().default(false),
 }, table => [unique("transaction_links_workspace_id_request_id_key").on(table.workspaceId,table.requestId),
   uniqueIndex("transaction_links_active_primary").on(table.primaryTransactionId).where(sql`${table.undoneAt} is null`),check("transaction_links_operation_check",sql`${table.operation} in ('transfer','refund')`)]);
 
@@ -1414,10 +1449,10 @@ export const workspaceSettings = pgTable("workspace_settings", {
   summaryCadence: text("summary_cadence").notNull().default("none"),
   summaryTime: text("summary_time").notNull().default("09:00"),
   artifactScalableData: text("artifact_scalable_data").notNull().default("snapshot"),
-  speechEngine: text("speech_engine").notNull().default("openai"),
-  speechLocalModel: text("speech_local_model"),
-  speechOpenrouterModel: text("speech_openrouter_model"),
   logRetention: text("log_retention").notNull().default("14"),
+  exchangeRates: text("exchange_rates").notNull().default("daily"),
+  payeeName: text("payee_name"),
+  payeeIban: text("payee_iban"),
   uncategorizedSkippedAt: timestamp("uncategorized_skipped_at", { withTimezone: true }),
   aiSetupSkippedAt: timestamp("ai_setup_skipped_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -1432,10 +1467,10 @@ export const workspaceSettings = pgTable("workspace_settings", {
   check("workspace_settings_summary_cadence_check", sql`${table.summaryCadence} in ('none','weekly','monthly')`),
   check("workspace_settings_summary_time_check", sql`${table.summaryTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
   check("workspace_settings_artifact_scalable_data_check", sql`${table.artifactScalableData} in ('snapshot','live')`),
-  check("workspace_settings_speech_engine_check", sql`${table.speechEngine} in ('openai','local','openrouter')`),
-  check("workspace_settings_speech_local_model_check", sql`length(${table.speechLocalModel}) between 1 and 1000`),
-  check("workspace_settings_speech_openrouter_model_check", sql`length(${table.speechOpenrouterModel}) between 1 and 200`),
   check("workspace_settings_log_retention_check", sql`${table.logRetention} in ('7','14','30','90','forever')`),
+  check("workspace_settings_exchange_rates_check", sql`${table.exchangeRates} in ('daily','manual')`),
+  check("workspace_settings_payee_name_check", sql`char_length(${table.payeeName}) between 1 and 70`),
+  check("workspace_settings_payee_iban_check", sql`${table.payeeIban} ~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{8,30}$'`),
 ]);
 
 export const voiceCalls = pgTable("voice_calls", {
@@ -1493,13 +1528,10 @@ export const financialEvidenceReceipts = pgTable("financial_evidence_receipts", 
 export const agentRuns = pgTable("agent_runs", {
   id: uuid("id").defaultRandom().primaryKey(),
   workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id),
-  importId: uuid("import_id").references(() => imports.id, { onDelete: "set null" }),
   trigger: text("trigger").notNull().default("manual"),
   status: text("status").notNull().default("queued"),
-  cancelRequested: boolean("cancel_requested").notNull().default(false),
   workflowRunId: text("workflow_run_id"),
-  plan: jsonb("plan").notNull().default(sql`'[]'::jsonb`),
-  briefing: text("briefing"),
+  guesses: jsonb("guesses").notNull().default(sql`'{}'::jsonb`),
   modelCalls: integer("model_calls").notNull().default(0),
   modelBudget: integer("model_budget").notNull().default(6),
   modelStatus: text("model_status").notNull().default("unknown"),
@@ -1511,36 +1543,15 @@ export const agentRuns = pgTable("agent_runs", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   finishedAt: timestamp("finished_at", { withTimezone: true }),
 }, table => [
-  uniqueIndex("agent_runs_import_unique").on(table.importId).where(sql`${table.importId} is not null`),
   uniqueIndex("agent_runs_one_active").on(table.workspaceId).where(sql`${table.status} in ('queued','running')`),
   index("agent_runs_workspace_created").on(table.workspaceId, table.createdAt),
   check("agent_runs_trigger_check", sql`${table.trigger} in ('import','manual','sync','backlog')`),
   check("agent_runs_status_check", sql`${table.status} in ('queued','running','completed','failed','canceled')`),
   check("agent_runs_model_status_check", sql`${table.modelStatus} in ('unknown','available','unavailable','budget_exhausted','disabled')`),
   check("agent_runs_budget_check", sql`${table.modelBudget} between 0 and 200 and ${table.modelCalls} between 0 and ${table.modelBudget}`),
-  check("agent_runs_plan_check", sql`jsonb_typeof(${table.plan})='array'`),
+  check("agent_runs_guesses_check", sql`jsonb_typeof(${table.guesses})='object'`),
   check("agent_runs_rerun_trigger_check", sql`${table.rerunTrigger} in ('import','sync')`),
   check("agent_runs_data_fingerprint_check", sql`char_length(${table.dataFingerprint}) <= 200`),
-]);
-
-export const agentTasks = pgTable("agent_tasks", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  runId: uuid("run_id").references(() => agentRuns.id, { onDelete: "cascade" }),
-  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id),
-  agent: text("agent").notNull(),
-  position: integer("position").notNull().default(0),
-  status: text("status").notNull().default("pending"),
-  step: text("step"),
-  events: jsonb("events").notNull().default(sql`'[]'::jsonb`),
-  summary: text("summary"),
-  startedAt: timestamp("started_at", { withTimezone: true }),
-  finishedAt: timestamp("finished_at", { withTimezone: true }),
-}, table => [
-  index("agent_tasks_workspace").on(table.workspaceId),
-  unique("agent_tasks_run_agent_key").on(table.runId, table.agent),
-  check("agent_tasks_agent_check", sql`${table.agent} in ('lead','categorizer','recurring','anomaly','forecaster','budget','writer')`),
-  check("agent_tasks_status_check", sql`${table.status} in ('pending','running','done','failed','skipped','canceled')`),
-  check("agent_tasks_events_check", sql`jsonb_typeof(${table.events})='array' and jsonb_array_length(${table.events})<=60`),
 ]);
 
 export const agentProposals = pgTable("agent_proposals", {
@@ -1566,8 +1577,110 @@ export const agentProposals = pgTable("agent_proposals", {
   index("agent_proposals_workspace_status").on(table.workspaceId, table.status),
   index("agent_proposals_chat_request").on(table.chatRequestId).where(sql`${table.chatRequestId} is not null`),
   uniqueIndex("agent_proposals_standalone_conflict_key").on(table.workspaceId, table.conflictKey).where(sql`${table.runId} is null`),
-  check("agent_proposals_kind_check", sql`${table.kind} in ('categorize','recurring','budget','finding','iou_create','iou_settle','transaction_create','balance_set','recurring_edit','scalable_order','scalable_cancel','own_transfer','cash_withdrawal','organize_answer','shared_split')`),
+  check("agent_proposals_kind_check", sql`${table.kind} in ('categorize','recurring','budget','finding','iou_create','iou_settle','transaction_create','balance_set','recurring_edit','scalable_order','scalable_cancel','own_transfer','cash_withdrawal','organize_answer','shared_split','mcp_action')`),
   check("agent_proposals_status_check", sql`${table.status} in ('proposed','applying','accepted','rejected','failed')`),
   check("agent_proposals_confidence_check", sql`${table.confidence} between 0 and 100`),
   check("agent_proposals_title_check", sql`char_length(${table.title}) between 1 and 200`),
+]);
+
+export const customizations = pgTable("customizations", {
+  workspaceId: uuid("workspace_id").primaryKey().references(() => workspaceSettings.workspaceId, { onDelete: "cascade" }),
+  document: jsonb("document").notNull(),
+  version: integer("version").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  check("customizations_document_check", sql`jsonb_typeof(${table.document}) = 'object' and octet_length(${table.document}::text) <= 100000`),
+  check("customizations_version_check", sql`${table.version} > 0`),
+]);
+
+export const customizationVersions = pgTable("customization_versions", {
+  workspaceId: uuid("workspace_id").notNull().references(() => customizations.workspaceId, { onDelete: "cascade" }),
+  version: integer("version").notNull(),
+  document: jsonb("document").notNull(),
+  summary: text("summary").notNull(),
+  source: text("source").notNull(),
+  name: text("name"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  primaryKey({ columns: [table.workspaceId, table.version] }),
+  check("customization_versions_document_check", sql`jsonb_typeof(${table.document}) = 'object' and octet_length(${table.document}::text) <= 100000`),
+  check("customization_versions_version_check", sql`${table.version} > 0`),
+  check("customization_versions_summary_check", sql`char_length(${table.summary}) between 1 and 300`),
+  check("customization_versions_source_check", sql`${table.source} in ('owner', 'ai')`),
+  check("customization_versions_name_check", sql`char_length(${table.name}) between 1 and 60`),
+]);
+
+export const mcpClients = pgTable("mcp_clients", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  redirectUris: text("redirect_uris").array().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const mcpConnections = pgTable("mcp_connections", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  kind: text("kind").notNull(),
+  access: text("access").notNull(),
+  clientId: text("client_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+}, table => [
+  unique("mcp_connections_id_workspace_id_key").on(table.id, table.workspaceId),
+  index("mcp_connections_workspace").on(table.workspaceId, table.createdAt.desc()),
+  check("mcp_connections_kind_check", sql`${table.kind} in ('token','oauth')`),
+  check("mcp_connections_access_check", sql`${table.access} in ('read','suggest','write')`),
+]);
+
+export const mcpTokens = pgTable("mcp_tokens", {
+  hash: text("hash").primaryKey(),
+  connectionId: uuid("connection_id").notNull().references(() => mcpConnections.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  resource: text("resource"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  index("mcp_tokens_connection").on(table.connectionId),
+  check("mcp_tokens_hash_check", sql`${table.hash} ~ '^[0-9a-f]{64}$'`),
+  check("mcp_tokens_kind_check", sql`${table.kind} in ('personal','access','refresh')`),
+]);
+
+export const mcpCodes = pgTable("mcp_codes", {
+  hash: text("hash").primaryKey(),
+  connectionId: uuid("connection_id").notNull().references(() => mcpConnections.id, { onDelete: "cascade" }),
+  clientId: text("client_id").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  resource: text("resource").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+}, table => [
+  index("mcp_codes_connection").on(table.connectionId),
+  check("mcp_codes_hash_check", sql`${table.hash} ~ '^[0-9a-f]{64}$'`),
+]);
+
+export const mcpActivity = pgTable("mcp_activity", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workspaceId: uuid("workspace_id").notNull().references(() => workspaces.id, { onDelete: "cascade" }),
+  connectionId: uuid("connection_id").notNull(),
+  requestKey: text("request_key").notNull(),
+  inputHash: text("input_hash").notNull(),
+  tool: text("tool").notNull(),
+  status: text("status").notNull(),
+  summary: text("summary").notNull(),
+  href: text("href"),
+  outcome: jsonb("outcome"),
+  undo: jsonb("undo"),
+  proposalId: uuid("proposal_id").references(() => agentProposals.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, table => [
+  foreignKey({ name: "mcp_activity_connection_id_workspace_id_fkey", columns: [table.connectionId, table.workspaceId], foreignColumns: [mcpConnections.id, mcpConnections.workspaceId] }).onDelete("cascade"),
+  unique("mcp_activity_connection_id_request_key_key").on(table.connectionId, table.requestKey),
+  index("mcp_activity_workspace").on(table.workspaceId, table.createdAt.desc()),
+  index("mcp_activity_proposal").on(table.proposalId).where(sql`${table.proposalId} is not null`),
+  check("mcp_activity_status_check", sql`${table.status} in ('running','done','failed','suggested','undone')`),
 ]);

@@ -1,6 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
-import type { ReadonlyWorkspace, requireWorkspace } from "@/lib/auth";
+import type { ReadonlyWorkspace, WorkspaceContext } from "@/lib/auth";
 import { investmentsPortfolio, investmentsSecurity, investmentsTransactions, investmentsWatchlist, securityInput, transactionsInput } from "@/lib/scalable/live";
 import { orderInputSchema, proposeScalableCancel, proposeScalableOrder } from "@/lib/scalable/orders";
 import { withScalable } from "@/lib/scalable/server";
@@ -8,7 +8,7 @@ import type { ScalableMcp } from "@/lib/scalable/client";
 import { scalableRead, scalableReadTools } from "@/lib/scalable/read-tools";
 import { investigationCode } from "./investigation-code";
 
-type Context = Awaited<ReturnType<typeof requireWorkspace>>;
+type Context = WorkspaceContext;
 
 export const TRADE_INTENT = /\b(buy|sell|kauf\w*|verkauf\w*|orders?|purchase|invest|trade|cancel\w*|storn\w*)\b/i;
 

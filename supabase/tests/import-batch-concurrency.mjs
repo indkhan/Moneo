@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, unlinkSync } from "node:fs";
 import postgres from "postgres";
 
 process.loadEnvFile(".env.qa");
-const connection = new URL(process.env.SUPABASE_DB_URL), project = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0];
+const connection = new URL(process.env.DATABASE_URL);
 const options = { max: 1, onnotice: () => {}, connection: { application_name: "mne015-batch-race", lock_timeout: "10s", statement_timeout: "120s" } };
 const db = postgres(connection.toString(), options), holder = postgres(connection.toString(), options), waiter = postgres(connection.toString(), options), overlap = postgres(connection.toString(), options);
 const schema = `mne015_concurrency_qa_${randomUUID().replaceAll("-", "")}`, actor = randomUUID();
@@ -29,12 +29,12 @@ async function stage(imported, account, source) {
 const ingest = (client, imported, action = "new", version = 1) => client.unsafe(`select ${schema}.ingest_import_batch($1::uuid,$2::uuid,$3::integer,0,$4::jsonb)`, [imported, workspace, version, [{ rowNumber: 2, action }]]);
 try {
   const history = await db`select version from supabase_migrations.schema_migrations order by version`;
-  writeFileSync(journal, JSON.stringify({ actor, schema, project }));
+  writeFileSync(journal, JSON.stringify({ actor, schema }));
   try {
   await db.unsafe(`create schema ${schema}; grant usage on schema ${schema} to service_role`); await db.unsafe(sql);
   await db`insert into auth.users(id,email,raw_user_meta_data) values(${actor},${`qa-batch-race-${actor}@example.invalid`},'{"qa_test":"mne015-batch-race"}')`;
   [{ id: workspace }] = await db`select id from public.workspaces where owner_id=${actor}`;
-  writeFileSync(journal, JSON.stringify({ actor, workspace, schema, project }));
+  writeFileSync(journal, JSON.stringify({ actor, workspace, schema }));
   const account = randomUUID(), source = randomUUID(), first = randomUUID(), second = randomUUID();
   await stage(first, account, source); await stage(second, account, source);
   const [{ pid: holderPid }] = await holder`select pg_backend_pid() pid`, [{ pid: waiterPid }] = await waiter`select pg_backend_pid() pid`, [{ pid: overlapPid }] = await overlap`select pg_backend_pid() pid`;

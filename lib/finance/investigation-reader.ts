@@ -3,6 +3,7 @@ import { z } from "zod";
 import { allPages } from "@/lib/all-pages";
 import { perClient } from "@/lib/per-client";
 import { investigate, investigationIdentity, investigationSpan, investigationSchema, resolveInvestigation, type InvestigationEntities, type InvestigationRow, type InvestigationSpec } from "./investigation";
+import { loadRates } from "./rates";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "./source-coverage";
 
 type Context = { supabase: ReadonlyDb; workspace: { id: string } };
@@ -25,23 +26,21 @@ export async function loadInvestigationEntities(context: Context): Promise<Inves
 type LedgerRow = {
   id: string; parent_transaction_id: string; account_id: string; category_id: string | null; merchant_id: string | null;
   posted_on: string; amount_minor: string; currency_code: string; status: InvestigationRow["status"]; kind: InvestigationRow["kind"];
-  tags: string[]; event_name: string | null; review_reasons: string[]; version: number; description: string; refund_of_id: string | null; person_id: string | null;
+  tags: string[]; event_name: string | null; review_reasons: string[]; version: number; description: string; person_id: string | null;
 };
 const sourcesFor = perClient((supabase: ReadonlyDb, workspaceId: string) =>
   allRows<Source>(count => supabase.from("source_transactions").select("id, import_id, status, review_reasons, normalized_row, fee_evidence, imports(run_version, status, undone_at), transaction_sources(transaction_id)", counted(count)).eq("workspace_id", workspaceId).order("id")));
-const ratesFor = perClient((supabase: ReadonlyDb, workspaceId: string) =>
-  allRows<{ id: string; from_currency: string; to_currency: string; rate_text: string; rate_date: string; source: string }>(count => supabase.from("fx_rates").select("id, from_currency, to_currency, rate_text, rate_date, source", counted(count)).eq("workspace_id", workspaceId).order("id")));
 type Source = { id: string; import_id: string; status: string; review_reasons: string[]; normalized_row: unknown; fee_evidence: unknown;
   imports: { run_version: number; status: string; undone_at: string | null } | null; transaction_sources: { transaction_id: string }[] | { transaction_id: string } | null };
 
-async function loadRows(context: Context, spec: InvestigationSpec, includeAll = false, canReadImports = true, withSources = canReadImports) {
+async function loadRows(context: Context, spec: InvestigationSpec, includeAll = false, canReadImports = true, withSources = canReadImports, parentId?: string) {
   const { supabase, workspace } = context;
   const { from, to } = investigationSpan(spec);
   const ledger = (count?: "exact") => {
     const query = supabase.from("effective_transactions")
-      .select("id, parent_transaction_id, account_id, category_id, merchant_id, posted_on, amount_minor::text, currency_code, status, kind, tags, event_name, review_reasons, version, description, refund_of_id, person_id", counted(count))
+      .select("id, parent_transaction_id, account_id, category_id, merchant_id, posted_on:counts_on, amount_minor::text, currency_code, status, kind, tags, event_name, review_reasons, version, description, person_id", counted(count))
       .eq("workspace_id", workspace.id);
-    return (includeAll ? query : query.gte("posted_on", from).lte("posted_on", to)).order("id");
+    return (includeAll ? query : parentId ? query.eq("parent_transaction_id", parentId) : query.gte("counts_on", from).lte("counts_on", to)).order("id");
   };
   const [effective, sources] = await Promise.all([
     allRows<LedgerRow>(ledger),
@@ -54,20 +53,10 @@ async function loadRows(context: Context, spec: InvestigationSpec, includeAll = 
       identity: investigationIdentity({ normalized: source.normalized_row, fees: source.fee_evidence, reviewReasons: source.review_reasons }) });
     byParent.set(link.transaction_id, values);
   }
-  const rows: InvestigationRow[] = effective.map(r => ({ id: r.id, parentId: r.parent_transaction_id, accountId: r.account_id,
+  return effective.map(r => ({ id: r.id, parentId: r.parent_transaction_id, accountId: r.account_id,
     categoryId: r.category_id, merchantId: r.merchant_id, date: r.posted_on, amountMinor: r.amount_minor, currency: r.currency_code,
     status: r.status, kind: r.kind, tags: r.tags ?? [], event: r.event_name, reviewReasons: r.review_reasons ?? [], version: r.version,
-    description: r.description, refundOfId: r.refund_of_id, personId: r.person_id ?? null, sourceVersions: byParent.get(r.parent_transaction_id) ?? [] }));
-  const refundIds = [...new Set(rows.flatMap(r => r.kind === "refund" && !r.categoryId && r.refundOfId ? [r.refundOfId] : []))];
-  for (let offset = 0; offset < refundIds.length; offset += 100) {
-    const original = await supabase.from("transactions").select("id, category_id, version").eq("workspace_id", workspace.id).in("id", refundIds.slice(offset, offset + 100));
-    if (original.error) throw original.error;
-    for (const row of rows) if (row.kind === "refund" && !row.categoryId && row.refundOfId) {
-      const parent = original.data?.find(r => r.id === row.refundOfId);
-      if (parent) { row.categoryId = parent.category_id; row.sourceVersions = { sources: row.sourceVersions, refundOriginal: parent }; }
-    }
-  }
-  return rows;
+    description: r.description, personId: r.person_id ?? null, sourceVersions: byParent.get(r.parent_transaction_id) ?? [] }) satisfies InvestigationRow);
 }
 
 export async function loadInvestigationDataset(input: unknown, context: Context, options: { canReadImports?: boolean; includeAll?: boolean; entities?: Promise<InvestigationEntities>; sourceVersions?: boolean } = {}) {
@@ -76,15 +65,14 @@ export async function loadInvestigationDataset(input: unknown, context: Context,
   const spec = resolveInvestigation(input, entities);
   const canReadImports = options.canReadImports ?? true;
   const [rows, metadata, rates] = await Promise.all([loadRows(ctx, spec, options.includeAll ?? false, canReadImports, canReadImports && (options.sourceVersions ?? true)), loadSourceCoverageMetadata(ctx.supabase, ctx.workspace.id, canReadImports),
-    spec.currencyPolicy.mode === "base" ? ratesFor(ctx.supabase, ctx.workspace.id) : []]);
+    spec.currencyPolicy.mode === "base" ? loadRates(ctx.supabase, ctx.workspace.id, spec.currencyPolicy.currency, investigationSpan(spec)) : []]);
   const accountIds = spec.accounts?.include?.flatMap(ref => "id" in ref ? [ref.id] : []);
   const scope = { ...(accountIds?.length ? { accountIds } : {}), ...(spec.currencyPolicy.mode === "original" && spec.currencyPolicy.currencies?.length === 1 ? { currencyCode: spec.currencyPolicy.currencies[0] } : {}) };
   const effective = rows.map(r => ({ account_id: r.accountId, posted_on: r.date, currency_code: r.currency, status: r.status, kind: r.kind, review_reasons: r.reviewReasons }));
   const sourceCoverage = { current: buildSourceCoverage({ ...spec.period, ...scope }, effective, metadata?.imports, metadata?.sources),
     comparison: spec.comparison ? buildSourceCoverage({ ...spec.comparison, ...scope }, effective, metadata?.imports, metadata?.sources) : null,
     attribution: "Period/account source coverage spans all categories; query filters and eligibility are reported separately." };
-  return { spec, rows, context: { workspaceId: ctx.workspace.id, capturedAt: new Date().toISOString(), sourceCoverage, entities,
-    rates: rates.map(r => ({ id: r.id, fromCurrency: r.from_currency, toCurrency: r.to_currency, rateText: r.rate_text, rateDate: r.rate_date, source: r.source })) },
+  return { spec, rows, context: { workspaceId: ctx.workspace.id, capturedAt: new Date().toISOString(), sourceCoverage, entities, rates },
     sourceRevision: investigationIdentity({ rows, metadata, rates, entities }) };
 }
 export async function runInvestigation(input: unknown, context: Context, options: { canReadImports?: boolean; entities?: Promise<InvestigationEntities>; sourceVersions?: boolean } = {}) {
@@ -131,7 +119,7 @@ export async function investigationDetail(input: unknown, context: Context, opti
     if (result.error) throw result.error;
     if (!result.data) throw new Error("Unknown owned transaction");
     const spec = investigationSchema.parse({ version: 1, period: { from: result.data.posted_on, to: result.data.posted_on } });
-    const all = (await loadRows(ctx, spec, false, options.canReadImports ?? true)).filter(r => r.parentId === args.id);
+    const all = await loadRows(ctx, spec, false, options.canReadImports ?? true, options.canReadImports ?? true, args.id);
     return { kind: args.kind, transaction: result.data, link: `/money/transactions?transaction=${args.id}`,
       effectiveRows: all.slice(args.offset, args.offset + args.size), total: all.length, nextOffset: args.offset + args.size < all.length ? args.offset + args.size : null };
   }

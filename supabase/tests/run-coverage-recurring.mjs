@@ -20,8 +20,8 @@ const git = spawnSync("git", ["rev-parse", "HEAD"], {cwd: root, encoding: "utf8"
 assert.equal(git.status, 0);
 const head = git.stdout.trim();
 if (existsSync(".env.qa")) process.loadEnvFile(".env.qa");
-assert(process.env.SUPABASE_DB_URL && process.env.NEXT_PUBLIC_SUPABASE_URL, "Configured synthetic SQL prerequisites required");
-const connection = new URL(process.env.SUPABASE_DB_URL);
+assert(process.env.DATABASE_URL, "Configured synthetic SQL prerequisites required");
+const connection = new URL(process.env.DATABASE_URL);
 const schema = `mne014_${randomUUID().replaceAll("-", "")}`;
 const run = {task: "MNE014", schema, worktree: root, head, marker: randomUUID(), mode: baseline ? "baseline" : upgrade ? "upgrade" : serialize ? "serialization" : "fresh"};
 mkdirSync(".qa", {recursive: true});

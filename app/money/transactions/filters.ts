@@ -1,3 +1,5 @@
+import { isCalendarDate } from "@/lib/finance/calendar";
+
 
 export const TRANSACTION_SORTS = ["date-desc", "date-asc", "amount-desc", "amount-asc"] as const;
 
@@ -15,13 +17,18 @@ export const SORT_ORDER: Record<TransactionSort, { column: "posted_on" | "amount
 const TRANSACTION_GROUPS = ["category", "merchant", "month"] as const;
 export type TransactionGroup = (typeof TRANSACTION_GROUPS)[number];
 
+const TRANSACTION_KINDS = ["ordinary", "transfer", "refund", "unsure", "neither"] as const;
+export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
+
+export const isTransactionKind = (value: unknown): value is TransactionKind => (TRANSACTION_KINDS as readonly unknown[]).includes(value);
+
 export type ParsedTransactionParams = {
   q?: string;
   from?: string;
   to?: string;
   accountId?: string;
   status?: "posted" | "pending";
-  kind?: "ordinary" | "transfer" | "refund";
+  kind?: TransactionKind;
   direction?: "income" | "outflow";
   categoryId?: string;
   uncategorized?: boolean;
@@ -38,7 +45,6 @@ export type ParsedTransactionParams = {
 };
 
 const UUID_PATTERN = /^[0-9a-f-]{36}$/i;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MINOR_PATTERN = /^-?\d+$/;
 
 const BIGINT_MIN = -(2n ** 63n);
@@ -47,10 +53,6 @@ const BIGINT_MAX = 2n ** 63n - 1n;
 function first(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
   return value;
-}
-
-function validDate(value: string): boolean {
-  return DATE_PATTERN.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 }
 
 export function parseMinorUnits(raw: string | undefined): string | undefined {
@@ -113,11 +115,11 @@ export function parseTransactionParams(
 
   return {
     ...(q ? { q } : {}),
-    ...(from && validDate(from) ? { from } : {}),
-    ...(to && validDate(to) ? { to } : {}),
+    ...(from && isCalendarDate(from) ? { from } : {}),
+    ...(to && isCalendarDate(to) ? { to } : {}),
     ...(accountId && UUID_PATTERN.test(accountId) ? { accountId } : {}),
     ...(status === "posted" || status === "pending" ? { status } : {}),
-    ...(kind === "ordinary" || kind === "transfer" || kind === "refund" ? { kind } : {}),
+    ...(isTransactionKind(kind) ? { kind } : {}),
     ...(direction === "income" || direction === "outflow" ? { direction } : {}),
     ...(category === "none"
       ? { uncategorized: true }

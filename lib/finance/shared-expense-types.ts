@@ -38,6 +38,8 @@ export type SharedPaybackAllocation = {
   shareId: string;
   amountMinor: string;
   currencyCode: string;
+  settledMinor: string;
+  settledCurrency: string;
   description: string;
   postedOn: string;
 };
@@ -52,7 +54,7 @@ export type SharedPaybackDecision = {
 } & (
   | {
       kind: "confirm";
-      shares: { shareId: string; transactionVersion: number; amountMinor: string }[];
+      shares: { shareId: string; transactionVersion: number; amountMinor: string; shareMinor?: string }[];
       loans?: { itemId: string; amountMinor: string }[];
       payerPersonId?: string;
       rememberSenderAs?: string;

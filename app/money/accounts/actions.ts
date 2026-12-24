@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { reviewedCoverage } from "@/app/balance-input";
 import { accountTypes } from "./naming";
@@ -57,7 +57,7 @@ export async function archiveWithAnswer(_state: { error?: string }, form: FormDa
     if (!account || account.archived_at) throw new Error("Account not found");
     if (account.balance.amount_minor === null) throw new Error("Settle this account's balance before archiving it");
     const synced = await syncedAccounts(supabase, workspace.id);
-    const plan = closingPlan(account, BigInt(account.balance.amount_minor), answer, evidence.accounts, target => synced(target.name, target.currency_code));
+    const plan = closingPlan(account, BigInt(account.balance.amount_minor), answer, evidence.accounts, target => synced(target.id));
     const today = calendarDate(new Date(evidence.asOf), workspace.timezone);
     let targetId = plan.target?.id ?? null;
     if (plan.createCash) {
@@ -68,7 +68,7 @@ export async function archiveWithAnswer(_state: { error?: string }, form: FormDa
         const created = await supabase.from("accounts").insert({ id: targetId, workspace_id: workspace.id, name: "Cash", type: "cash", currency_code: account.currency_code });
         if (created.error) throw new Error(created.error.message);
       }
-      const dayBefore = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+      const dayBefore = daysBefore(today, 1);
       const opening = await supabase.rpc("record_manual_balance", { p_account_id: targetId, p_amount_minor: "0", p_date: dayBefore, p_reviewed: false, p_covered_transactions: null, p_expected_snapshot_id: null, p_expected_version: 0, p_request_id: stableId(`${requestId}:opening`) });
       if (opening.error) throw new Error(opening.error.message);
     }
@@ -100,7 +100,7 @@ export async function archiveWithAnswer(_state: { error?: string }, form: FormDa
   redirect(`/money/accounts?saved=account:${accountId}#account-${accountId}`);
 }
 
-export async function undoMoneyMetadata(form: FormData) {
+async function undoMoneyMetadata(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_money_metadata", {
     p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: version.parse(form.get("version")),
@@ -136,7 +136,7 @@ export async function updateBalance(_state: { error?: string }, form: FormData):
   redirect(`/money/accounts?saved=balance:${String(form.get("accountId"))}#account-${String(form.get("accountId"))}`);
 }
 
-export async function undoBalance(form: FormData) {
+async function undoBalance(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_manual_balance", {
     p_snapshot_id: z.uuid().parse(form.get("snapshotId")),
@@ -149,7 +149,7 @@ export async function undoBalance(form: FormData) {
   redirect("/money/accounts");
 }
 
-export async function addAccount(form: FormData) {
+async function addAccount(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const currency = z.string().regex(/^[A-Z]{3}$/).parse(String(form.get("currency") ?? "").trim().toUpperCase());
   minorDigits(currency);
@@ -165,7 +165,7 @@ function transfersRedirect(result: { linked: number; marked: number; skipped: nu
   redirect(`/money/accounts?${new URLSearchParams({ transfers: `${result.linked}-${result.marked}-${result.skipped}` })}#own-accounts`);
 }
 
-export async function addOwnAccount(form: FormData) {
+async function addOwnAccount(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const iban = normalizeIban(String(form.get("iban") ?? ""));
   if (!iban) throw new Error("Enter a valid IBAN");
@@ -176,7 +176,7 @@ export async function addOwnAccount(form: FormData) {
   transfersRedirect(await linkOwnTransfers(supabase, workspace.id, transferContext(workspace)));
 }
 
-export async function removeOwnAccount(form: FormData) {
+async function removeOwnAccount(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("own_account_identifiers").delete().eq("workspace_id", workspace.id).eq("id", z.uuid().parse(form.get("id")));
   if (error) throw new Error(error.message);
@@ -184,7 +184,7 @@ export async function removeOwnAccount(form: FormData) {
   redirect("/money/accounts#own-accounts");
 }
 
-export async function findTransfersBetweenOwnAccounts() {
+async function findTransfersBetweenOwnAccounts() {
   const { supabase, workspace } = await requireWorkspace();
   transfersRedirect(await linkOwnTransfers(supabase, workspace.id, transferContext(workspace)));
 }
@@ -196,7 +196,7 @@ export async function undoBalanceSafely(_state: SafeState, form: FormData) { ret
 export async function removeOwnAccountSafely(_state: SafeState, form: FormData) { return safely(form, removeOwnAccount); }
 export async function findTransfersSafely(_state: SafeState, form: FormData) { return safely(form, findTransfersBetweenOwnAccounts); }
 
-export async function setScalableArtifactData(form: FormData) {
+async function setScalableArtifactData(form: FormData) {
   const { supabase, workspace, settings } = await requireWorkspace();
   const preferences = { ...settings, artifact_scalable_data: z.enum(["snapshot", "live"]).parse(form.get("artifact_scalable_data")) };
   const { error } = await supabase.rpc("save_workspace_preferences", { p_workspace_id: workspace.id, p_display_currency: workspace.display_currency, p_preferences: preferences });

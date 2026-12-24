@@ -4,11 +4,11 @@ import path from "node:path";
 import { appUrl as defaultAppUrl, dataDir } from "@/lib/env";
 import { logWarn } from "@/lib/log";
 
-export const BANK_RETURN_PORT = 3443;
+const BANK_RETURN_PORT = 3443;
 export const BANK_REDIRECT_URL = `https://localhost:${BANK_RETURN_PORT}/api/bank/callback`;
 const CALLBACK = "/api/bank/callback";
 
-export function certificatePaths(dir = dataDir()) {
+function certificatePaths(dir = dataDir()) {
   return { key: path.join(dir, "localhost-key.pem"), cert: path.join(dir, "localhost.pem") };
 }
 

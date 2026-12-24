@@ -7,17 +7,18 @@ import { netWorthInput, readNetWorth } from "@/lib/finance/net-worth-source";
 import { evaluateInvestigationScenario, investigationDetail, investigationDetailSchema, investigationScenarioSchema, loadInvestigationEntities, runInvestigation } from "@/lib/finance/investigation-reader";
 import type { InvestigationEntities } from "@/lib/finance/investigation";
 import { listRecurring } from "@/lib/ai/recurring-proposals";
-import { agentFindings } from "@/lib/ai/agent-findings";
+import { loadFindings } from "@/lib/ai/findings";
 import { readableToolOutput, type EntityNames } from "@/lib/ai/tool-output";
 import { securityInput } from "@/lib/scalable/live";
 import { scalableActivity, scalablePortfolio, scalableSecurity, scalableWatchlist } from "@/lib/scalable/artifact";
+import { dayTime, daysAfter } from "@/lib/finance/calendar";
 
 type Context = ReadonlyWorkspace;
 const empty = z.object({}).strict();
 export type QueryShared = { entities?: Promise<InvestigationEntities>; results?: Map<string, Promise<unknown>> };
 const imports = (context: Context) => context.settings.ai_data_scopes.includes("imports");
 
-export const ARTIFACT_SOURCES = {
+const ARTIFACT_SOURCES = {
   investigate: { description: "Spending/income totals, groupings and rankings over exact dates, accounts, categories and merchants.", input: investigationSchema, scopes: ["accounts", "transactions"],
     run: (input: unknown, context: Context, shared: QueryShared) => runInvestigation(input, context, { canReadImports: imports(context), sourceVersions: false, entities: shared.entities ??= loadInvestigationEntities(context) }) },
   cashflow: { description: "Posted income and spending for a period in one currency.", input: financeToolSchemas.periodInput, scopes: ["transactions"],
@@ -33,7 +34,7 @@ export const ARTIFACT_SOURCES = {
     run: (input: unknown, context: Context) => evaluateInvestigationScenario(input, context, { canReadImports: imports(context) }) },
   entities: { description: "Account, category and merchant names with ids, plus tags and events.", input: empty, scopes: ["accounts", "transactions"],
     run: (_: unknown, context: Context, shared: QueryShared) => shared.entities ??= loadInvestigationEntities(context) },
-  net_worth: { description: "Net worth from the same calculation as Home and Wealth: today or a past `date`, its parts, this month's change split into money in and out, investments and newly added, what was left out, and with `days` a daily trend. Use this for any net worth figure instead of adding accounts and wealth.", input: netWorthInput, scopes: ["accounts", "planning"],
+  net_worth: { description: "Net worth from the same calculation as Today and Wealth: today or a past `date`, its parts, this month's change split into money in and out, investments and newly added, what was left out, and with `days` a daily trend. Use this for any net worth figure instead of adding accounts and wealth.", input: netWorthInput, scopes: ["accounts", "planning"],
     run: (input: unknown, context: Context) => readNetWorth(context, input) },
   balances: { description: "Current dated account balances.", input: empty, scopes: ["accounts"], run: (_: unknown, context: Context) => getBalances(context, imports(context)) },
   accounts: { description: "The user's accounts.", input: empty, scopes: ["accounts"], run: (_: unknown, context: Context) => listAccounts(context) },
@@ -43,8 +44,8 @@ export const ARTIFACT_SOURCES = {
   wealth: { description: "Money lent to and owed to people, other assets, holdings and debts, with totals per currency.", input: empty, scopes: ["planning"], run: (_: unknown, context: Context) => listWealth(context) },
   forecast: { description: "Day-by-day account headroom and dated funding shortfalls over a horizon.", input: forecastInput, scopes: ["accounts", "transactions", "planning"],
     run: (input: unknown, context: Context) => evaluateForecast(input, context) },
-  agent_findings: { description: "What the agent team found in its recent runs: open proposals and each run's briefing.", input: z.object({ includeDecided: z.boolean().optional() }).strict(), scopes: ["transactions"],
-    run: (input: unknown, context: Context) => agentFindings(context.supabase, context.workspace.id, input as { includeDecided?: boolean }) },
+  agent_findings: { description: "What Moneo noticed by itself: possible duplicates, fees, unusual charges, a coming shortfall and suggested limits.", input: z.object({ includeDecided: z.boolean().optional() }).strict(), scopes: ["transactions"],
+    run: (input: unknown, context: Context) => loadFindings(context.supabase, context.workspace.id, input as { includeDecided?: boolean }) },
   scalable_portfolio: { description: "Scalable Capital portfolio: total, securities, crypto and cash, Scalable's gain per period (returns), and each position (name, shares, price, value, cost, gain). dataFrom says last_sync (with syncedAt) or live.", input: empty, scopes: ["accounts"],
     run: (_: unknown, context: Context) => scalablePortfolio(context) },
   scalable_activity: { description: "Recent Scalable buys, sells, deposits, withdrawals and dividends, newest first (the latest 8 at the last sync, or 20 live).", input: empty, scopes: ["accounts"],
@@ -74,15 +75,14 @@ export const artifactQueriesSchema = queriesSchema(SOURCE_KEYS);
 export const offeredQueriesSchema = (scalable: ScalableArtifactAccess) => queriesSchema(offeredSources(scalable));
 export type ArtifactQuery = z.infer<typeof artifactQueriesSchema>[number];
 
-const shift = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 function monthStart(date: string, offset = 0) {
-  const at = new Date(`${date.slice(0, 7)}-01T00:00:00Z`);
+  const at = new Date(dayTime(`${date.slice(0, 7)}-01`));
   at.setUTCMonth(at.getUTCMonth() + offset);
   return at.toISOString().slice(0, 10);
 }
-const monthEnd = (date: string, offset = 0) => shift(monthStart(date, offset + 1), -1);
+const monthEnd = (date: string, offset = 0) => daysAfter(monthStart(date, offset + 1), -1);
 const yearStart = (date: string, offset = 0) => `${Number(date.slice(0, 4)) + offset}-01-01`;
-const weekStart = (date: string) => shift(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
+const weekStart = (date: string) => daysAfter(date, -((new Date(dayTime(date)).getUTCDay() + 6) % 7));
 
 export type ResolvedParams = { values: Record<string, string>; ranges: Record<string, { from: string; to: string }> };
 
@@ -98,9 +98,9 @@ export function resolveToken(value: string, today: string, params: ResolvedParam
   if (!token) return value;
   const n = Number(token[2] ?? 0);
   switch (token[1]) {
-    case "today": return shift(today, n);
-    case "days_ago": return shift(today, -n);
-    case "week_start": return shift(weekStart(today), n * 7);
+    case "today": return daysAfter(today, n);
+    case "days_ago": return daysAfter(today, -n);
+    case "week_start": return daysAfter(weekStart(today), n * 7);
     case "month_start": return monthStart(today, n);
     case "month_end": return monthEnd(today, n);
     case "year_start": return yearStart(today, n);
@@ -124,7 +124,7 @@ export function checkQueries(queries: ArtifactQuery[], today: string, params?: R
   });
 }
 
-export async function runArtifactSource(source: ArtifactSource, input: unknown, context: Context, shared: QueryShared = {}) {
+async function runArtifactSource(source: ArtifactSource, input: unknown, context: Context, shared: QueryShared = {}) {
   const definition = ARTIFACT_SOURCES[source];
   requireAiScope(context.settings, ...definition.scopes);
   const parsed = definition.input.parse(input);
@@ -132,7 +132,7 @@ export async function runArtifactSource(source: ArtifactSource, input: unknown, 
   const results = shared.results ??= new Map();
   let result = results.get(key);
   if (!result) {
-    result = Promise.all([definition.run(parsed, context, shared), entityNames(context, shared)]).then(([output, names]) => readableToolOutput(output, names));
+    result = Promise.all([definition.run(parsed, context, shared), entityNames(context, shared)]).then(([output, names]) => readableToolOutput(output, names, context.workspace.locale));
     results.set(key, result);
   }
   return result;

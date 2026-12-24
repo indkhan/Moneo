@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { dayRange } from "@/lib/finance/net-worth";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import { decimalRatio, holdingValue } from "@/lib/finance/wealth";
 import type { ScalableMcp } from "./client";
 import { toMinor } from "./live";
 import { decimalText } from "./portfolio";
+import { absMinor } from "@/lib/finance/minor";
 
 const CURRENCY = "EUR";
 const PAGE_SIZE = 100, MAX_PAGES = 1000;
@@ -22,7 +23,7 @@ export type HistoryInput = {
   cashBalance: number | string; timeZone: string;
   before: string;
 };
-export type HistoryDay = { date: string; securitiesMinor: bigint; cryptoMinor: bigint; cashMinor: bigint; totalMinor: bigint };
+type HistoryDay = { date: string; securitiesMinor: bigint; cryptoMinor: bigint; cashMinor: bigint; totalMinor: bigint };
 export type HistoryResult = { ok: true; days: HistoryDay[] } | { ok: false; reason: string };
 
 const decimal = z.union([z.number().finite(), z.string().regex(/^-?\d+(\.\d+)?$/)]);
@@ -109,12 +110,11 @@ const CENTS = 100n, CENT_SCALE = ONE / CENTS;
 const scaled = (value: number | string) => { const ratio = decimalRatio(text(value)); return ratio.numerator * ONE / ratio.denominator; };
 const decimalOf = (value: bigint) => `${value / ONE}.${(value % ONE).toString().padStart(18, "0")}`;
 const value = (quantity: bigint, price: bigint) => holdingValue(decimalOf(quantity), decimalOf(price), CURRENCY);
-const absolute = (minor: bigint) => minor < 0n ? -minor : minor;
 type Trade = Extract<HistoryRow, { kind: "security" | "crypto" }>;
 const tradePrices = (rows: Trade[]) => rows.flatMap(row => {
   if (row.price) return [{ at: row.at, price: scaled(row.price) }];
   const minor = BigInt(toMinor(row.amountText, CURRENCY)), quantity = scaled(row.quantity!);
-  return minor !== 0n && quantity > 0n ? [{ at: row.at, price: absolute(minor) * CENT_SCALE * ONE / quantity }] : [];
+  return minor !== 0n && quantity > 0n ? [{ at: row.at, price: absMinor(minor) * CENT_SCALE * ONE / quantity }] : [];
 });
 
 type Prices = { points: { day: string; at: number; price: bigint }[]; next: number; current: bigint | null };
@@ -156,7 +156,7 @@ function replay(input: HistoryInput): HistoryResult {
     byDay.set(day, [...(byDay.get(day) ?? []), row]);
   }
   const eventDays = [...byDay.keys()].sort(), first = eventDays[0], lastEvent = eventDays.at(-1)!;
-  const dayBefore = new Date(Date.parse(`${input.before}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+  const dayBefore = daysBefore(input.before, 1);
 
   const days: HistoryDay[] = [];
   let cashMinor = 0n;
@@ -183,10 +183,10 @@ function replay(input: HistoryInput): HistoryResult {
 
   for (const isin of new Set([...shares.keys(), ...input.holdings.map(holding => holding.isin)])) {
     const held = input.holdings.find(holding => holding.isin === isin)?.filled ?? 0, replayed = shares.get(isin) ?? 0n;
-    if (absolute(replayed - scaled(held)) > TOLERANCE) return fail(`Shares of ${isin} replay to ${decimalOf(replayed)}, but Scalable holds ${text(held)}`);
+    if (absMinor(replayed - scaled(held)) > TOLERANCE) return fail(`Shares of ${isin} replay to ${decimalOf(replayed)}, but Scalable holds ${text(held)}`);
   }
   const balance = BigInt(toMinor(input.cashBalance, CURRENCY));
-  if (absolute(cashMinor - balance) > CASH_TOLERANCE) return fail(`Cash replays to ${cashMinor} cents, but Scalable holds ${balance}`);
+  if (absMinor(cashMinor - balance) > CASH_TOLERANCE) return fail(`Cash replays to ${cashMinor} cents, but Scalable holds ${balance}`);
   return { ok: true, days: days.filter(day => day.date < input.before) };
 }
 

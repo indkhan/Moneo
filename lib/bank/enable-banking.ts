@@ -12,7 +12,6 @@ const aspspSchema = z.object({
   maximum_consent_validity: z.number().int().positive().optional().nullable(),
   psu_types: z.array(z.string()).optional(),
 });
-export type Aspsp = z.infer<typeof aspspSchema>;
 
 const accountSchema = z.object({
   uid: z.string().min(1).max(200),
@@ -39,7 +38,7 @@ export type BankBalance = z.infer<typeof balanceSchema>;
 
 const partySchema = z.object({ name: z.string().max(500).optional().nullable() }).passthrough().optional().nullable();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable();
-export const bankTransactionSchema = z.object({
+const bankTransactionSchema = z.object({
   entry_reference: z.string().max(500).optional().nullable(),
   transaction_id: z.string().max(500).optional().nullable(),
   transaction_amount: amountSchema,
@@ -91,7 +90,7 @@ export type PsuContext = { ip: string; userAgent: string };
 
 export async function enableBankingClient(fetcher: typeof fetch = fetch) {
   const saved = await credentials();
-  if (!saved) throw new Error("Enable Banking is not set up. Add the App ID and private key under Import → Connected banks.");
+  if (!saved) throw new Error("Enable Banking is not set up. Add the App ID and private key under Accounts → Connect.");
   return clientFor(saved, fetcher);
 }
 

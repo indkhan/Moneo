@@ -15,7 +15,9 @@ begin
   if evidence->>'status'<>'current' or evidence->>'amount_minor'<>'10000' or evidence->>'pending_hold_minor'<>'2000' then raise exception 'Current cash or pending holds incorrectly resolved'; end if;
   execute 'set local role authenticated';
   begin perform public.reserve_goal_funds(goal,account,'8001',0,gen_random_uuid()); raise exception 'Pending hold overreserved' using errcode='ZX001'; exception when sqlstate '22003' then null; end;
-  begin perform public.reserve_goal_funds(other_goal,account,'100',0,gen_random_uuid()); raise exception 'Cross-currency reservation accepted' using errcode='ZX001'; exception when sqlstate '22023' then null; end;
+  perform public.reserve_goal_funds(other_goal,account,'100',0,gen_random_uuid());
+  if not exists(select 1 from public.goal_allocations where goal_id=other_goal and account_id=account and amount_minor=100) then raise exception 'Reservation for a goal in another currency lost its account amount'; end if;
+  perform public.reserve_goal_funds(other_goal,account,'0',1,gen_random_uuid());
   begin perform public.reserve_goal_funds(goal,investment,'100',0,gen_random_uuid()); raise exception 'Investment treated as cash' using errcode='ZX001'; exception when sqlstate '22023' then null; end;
   result:=public.reserve_goal_funds(goal,account,'8000',0,request);
   if public.reserve_goal_funds(goal,account,'8000',0,request)<>result then raise exception 'Reservation retry duplicated event'; end if;

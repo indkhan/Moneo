@@ -2,11 +2,14 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
+import { sortWithNewAi } from "@/lib/organize/start-pass";
 import { chatgptStatus, setAiSource, signOut, startSignIn, type AiSource } from "@/lib/ai/chatgpt";
 import { availableClaudeAccount, cancelClaudeSignIn, claudeAccount, claudeSignInState, ClaudeError, forgetClaudeAccount, setClaudeConnected, startClaudeSignIn, submitClaudeCode } from "@/lib/ai/claude";
 import { appPort } from "@/lib/env";
 import { connectOnComputer, fromRemoteDevice } from "@/lib/remote-device";
-import type { serviceKeyStatus } from "@/lib/service-keys";
+import { control, ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
+import { Group, Row } from "./rows";
+import type { ServiceKeyStatus, serviceKeyStatus } from "@/lib/service-keys";
 import { AiKeyForm } from "./ai-key-form";
 
 async function signInWithChatGPT() {
@@ -25,9 +28,9 @@ async function signOutOfChatGPT() {
 
 async function chooseSource(form: FormData) {
   "use server";
-  await requireWorkspace();
+  const { workspace } = await requireWorkspace();
   const source = form.get("source");
-  if (source === "chatgpt" || source === "claude" || source === "api_key") await setAiSource(source satisfies AiSource);
+  if (source === "chatgpt" || source === "claude" || source === "api_key") { await setAiSource(source satisfies AiSource); await sortWithNewAi(workspace.id); }
   revalidatePath("/settings");
 }
 
@@ -66,6 +69,7 @@ async function claudeSignedInMessage() {
   cancelClaudeSignIn();
   await setClaudeConnected(true);
   await setAiSource("claude");
+  await sortWithNewAi((await requireWorkspace()).workspace.id);
   return "connected";
 }
 
@@ -85,7 +89,11 @@ async function stopUsingClaude() {
   revalidatePath("/settings");
 }
 
-const button = "min-h-10 rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted";
+function KeyRow({ name, label, detail, status, badge, action, children }: { name: string; label: string; detail: string; status: ServiceKeyStatus; badge: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
+  return <details className="group py-2.5" id={name}><summary className="flex min-h-10 cursor-pointer list-none flex-wrap items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+    <span><span className="flex items-center gap-2 text-sm">{label}{badge}</span><span className="block text-[13px] text-muted-foreground">{status.source ? `Ends in ${status.hint}${status.source === "env" ? ", from .env" : ""}` : detail}</span></span>
+    <span className="flex items-center gap-2">{action}<span className={outlineButton}>{status.source ? "Change" : "Add"}</span></span></summary>{children}</details>;
+}
 
 export function AiAccess({ status, keys, claude, message, claudeMessage }: {
   status: Awaited<ReturnType<typeof chatgptStatus>>;
@@ -98,62 +106,25 @@ export function AiAccess({ status, keys, claude, message, claudeMessage }: {
   const hasKey = Boolean(keys.openai_api_key.source), hasOpenRouter = Boolean(keys.openrouter_api_key.source);
   const active: AiSource | null = status.source === "claude" ? (claude.signedIn ? "claude" : null)
     : status.signedIn && (status.source === "chatgpt" || !hasKey) ? "chatgpt" : hasKey ? "api_key" : null;
-  const option = (source: AiSource) => `rounded-lg border p-4 ${active === source ? "border-foreground" : "border-border"}`;
-  return <section id="ai-access" className="scroll-mt-20 rounded-xl border border-border bg-card p-6">
-    <h2 className="text-sm font-medium">AI access</h2>
-    <p className="mt-1 text-sm text-muted-foreground">Use your ChatGPT plan, your Claude plan, an OpenAI API key or an OpenRouter API key for chat, insights and the agents. {active || hasOpenRouter ? "" : "None is set up yet, so AI features are off."}</p>
-    {message && <p role="status" className="mt-3 text-sm">{message === "connected" ? "Signed in with ChatGPT." : message}</p>}
-    {claudeMessage && <p role="status" className="mt-3 text-sm">{claudeMessage === "connected" ? "Signed in with Claude. Moneo now uses your Claude plan." : claudeMessage}</p>}
-    {status.source === "claude" && !claude.signedIn && <p role="note" className="mt-3 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning">Claude is chosen, but Claude Code isn&apos;t signed in with a Claude plan, so AI is off. Sign in with Claude again or choose another option.</p>}
-    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-      <div className={option("chatgpt")}>
-        <p className="text-sm font-medium">ChatGPT plan {active === "chatgpt" && <span className="text-muted-foreground">· in use</span>}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{status.signedIn ? `Signed in${status.email ? ` as ${status.email}` : ""}. Requests count toward your plan's limits.` : "Sign in with a Go, Plus or Pro plan. Voice calls and dictation still need an API key."}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {status.signedIn
-            ? <>{active !== "chatgpt" && <form action={chooseSource}><input type="hidden" name="source" value="chatgpt" /><button className={button}>Use ChatGPT plan</button></form>}
-              <form action={signOutOfChatGPT}><button className={button}>Sign out</button></form></>
-            : <form action={signInWithChatGPT}><button className={button}>Sign in with ChatGPT</button></form>}
-        </div>
-      </div>
-      <div className={option("claude")}>
-        <p className="text-sm font-medium">Claude plan {active === "claude" && <span className="text-muted-foreground">· in use</span>}</p>
-        <p className="mt-1 text-sm text-muted-foreground">{claude.signedIn
-          ? `Signed in${claude.email ? ` as ${claude.email}` : ""}${claude.plan ? ` (${claude.plan[0].toUpperCase()}${claude.plan.slice(1)})` : ""} through Claude Code on this computer. Requests count toward your plan's limits, never an API key.`
-          : claude.installed ? "Sign in with a Pro, Max, Team or Enterprise plan through Claude Code, the same login as the Claude Code app. Voice calls and dictation still need an OpenAI API key." : claude.problem}</p>
-        {signingIn.running ? <div className="mt-3 space-y-2">
-          <p className="text-sm">A Claude sign-in page opened in the browser on this computer. Finish there; if the page shows a code, paste it here.</p>
-          <form action={finishClaudeSignIn} className="flex flex-wrap gap-2">
-            <input name="code" required autoComplete="off" spellCheck={false} aria-label="Code from the Claude sign-in page" placeholder="Paste the code" className="min-h-10 min-w-0 flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm" />
-            <button className={button}>Continue</button>
-          </form>
-          <div className="flex flex-wrap gap-2">
-            <form action={checkClaude}><button className={button}>I&apos;ve signed in</button></form>
-            <form action={cancelClaude}><button className={button}>Cancel</button></form>
-            {signingIn.url && <a href={signingIn.url} target="_blank" rel="noreferrer" className={`${button} inline-flex items-center`}>Open sign-in page</a>}
-          </div>
-        </div> : <div className="mt-3 flex flex-wrap gap-2">
-          {claude.signedIn
-            ? <>
-              {active !== "claude" && <form action={chooseSource}><input type="hidden" name="source" value="claude" /><button className={button}>Use Claude plan</button></form>}
-              <form action={stopUsingClaude}><button className={button}>Disconnect Claude</button></form>
-            </>
-            : claude.installed && <form action={signInWithClaude}><button className={button}>Sign in with Claude</button></form>}
-        </div>}
-        {signingIn.error && !signingIn.running && <p role="alert" className="mt-2 text-sm text-danger">{signingIn.error}</p>}
-      </div>
-      <div className={option("api_key")}>
-        <p className="text-sm font-medium">OpenAI API key {active === "api_key" && <span className="text-muted-foreground">· in use</span>}</p>
-        <p className="mt-1 text-sm text-muted-foreground">Usage is billed to the key. Also needed for voice calls and dictation. Create one at <a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer" className="underline hover:text-foreground">platform.openai.com</a>.</p>
-        <AiKeyForm name="openai_api_key" label="OpenAI API key" placeholder="sk-…" status={keys.openai_api_key} />
-        {hasKey && (status.signedIn || claude.signedIn) && active !== "api_key" && <form action={chooseSource} className="mt-3"><input type="hidden" name="source" value="api_key" /><button className={button}>Use API key</button></form>}
-      </div>
-      <div className="rounded-lg border border-border p-4">
-        <p className="text-sm font-medium">OpenRouter API key <span className="font-normal text-muted-foreground">· optional</span></p>
-        <p className="mt-1 text-sm text-muted-foreground">Model IDs with a <code className="rounded bg-muted px-1">/</code> (for example <code className="rounded bg-muted px-1">vendor/model</code>) run on OpenRouter. Create a key at <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="underline hover:text-foreground">openrouter.ai</a>.</p>
-        <AiKeyForm name="openrouter_api_key" label="OpenRouter API key" placeholder="sk-or-…" status={keys.openrouter_api_key} />
-      </div>
-    </div>
-    {hasOpenRouter && !hasKey && <p role="note" className="mt-3 rounded-lg border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning">That&apos;s fine, but voice calls and dictation need an OpenAI API key.{!status.signedIn && " Until you add one, OpenAI model IDs run through OpenRouter as openai/<model>."}</p>}
-  </section>;
+  const inUse = <span className="rounded-full bg-lime px-2 py-px text-xs font-medium text-[#14161a]">In use</span>;
+  const use = (source: AiSource, label: string) => active !== source && <form action={chooseSource}><input type="hidden" name="source" value={source} /><button aria-label={label} className={primaryButton}>Use</button></form>;
+  const signedInAs = (email?: string | null, extra?: string | null) => [email ?? "Signed in", extra].filter(Boolean).join(" · ");
+  return <Group id="ai-access" title="AI">
+    {(message || claudeMessage) && <p role="status" className="py-3 text-sm">{message === "connected" || claudeMessage === "connected" ? "Signed in" : message ?? claudeMessage}</p>}
+    {status.source === "claude" && !claude.signedIn && <p role="note" className="py-3 text-sm text-warning">Claude is signed out, so AI is off. Sign in again or pick another.</p>}
+    <Row label={<span className="flex items-center gap-2">ChatGPT plan{active === "chatgpt" && inUse}</span>} detail={status.signedIn ? signedInAs(status.email) : "Go, Plus or Pro"}
+      control={status.signedIn ? <><form action={signOutOfChatGPT}><button aria-label="Sign out of ChatGPT" className={ghostButton}>Sign out</button></form>{use("chatgpt", "Use ChatGPT plan")}</> : <form action={signInWithChatGPT}><button aria-label="Sign in with ChatGPT" className={outlineButton}>Sign in</button></form>} />
+    <Row label={<span className="flex items-center gap-2">Claude plan{active === "claude" && inUse}</span>} detail={claude.signedIn ? signedInAs(claude.email, claude.plan) : claude.installed ? "Pro, Max, Team or Enterprise" : claude.problem}
+      control={signingIn.running ? <form action={cancelClaude}><button className={ghostButton}>Cancel</button></form> : claude.signedIn ? <><form action={stopUsingClaude}><button aria-label="Disconnect Claude" className={ghostButton}>Disconnect</button></form>{use("claude", "Use Claude plan")}</>
+        : claude.installed && <form action={signInWithClaude}><button aria-label="Sign in with Claude" className={outlineButton}>Sign in</button></form>}>
+      {signingIn.running && <div className="my-2 flex flex-wrap items-center gap-2">
+        <form action={finishClaudeSignIn} className="flex min-w-60 flex-1 gap-2"><input name="code" required autoComplete="off" spellCheck={false} aria-label="Code from the Claude sign-in page" placeholder="Paste the code from the browser" className={`${control} flex-1`} /><button className={outlineButton}>Continue</button></form>
+        <form action={checkClaude}><button className={primaryButton}>I&apos;ve signed in</button></form>
+        {signingIn.url && <a href={signingIn.url} target="_blank" rel="noreferrer" className={ghostButton}>Open again</a>}</div>}
+      {signingIn.error && !signingIn.running && <p role="alert" className="mt-1 text-sm text-danger">{signingIn.error}</p>}
+    </Row>
+    <KeyRow name="openai-key" label="OpenAI key" detail="Also runs voice" status={keys.openai_api_key} badge={active === "api_key" && inUse} action={hasKey && (status.signedIn || claude.signedIn) && use("api_key", "Use API key")}><AiKeyForm name="openai_api_key" label="OpenAI API key" placeholder="sk-…" status={keys.openai_api_key} link="https://platform.openai.com/api-keys" /></KeyRow>
+    <KeyRow name="openrouter-key" label="OpenRouter key" detail="Any other model" status={keys.openrouter_api_key} badge={null}><AiKeyForm name="openrouter_api_key" label="OpenRouter API key" placeholder="sk-or-…" status={keys.openrouter_api_key} link="https://openrouter.ai/keys" /></KeyRow>
+    {hasOpenRouter && !hasKey && <p role="note" className="py-3 text-[13px] text-muted-foreground">Voice needs an OpenAI key.</p>}
+  </Group>;
 }

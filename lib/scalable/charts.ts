@@ -5,9 +5,9 @@ import type { ScalableMcp } from "./client";
 import type { HistoryRow } from "./history";
 import { decimalText } from "./portfolio";
 
-export const CHART_PERIODS = [["one_day", "1D"], ["seven_days", "1W"], ["one_month", "1M"], ["one_year", "1Y"], ["max", "Max"]] as const;
-export type ChartTimeframe = (typeof CHART_PERIODS)[number][0];
-export type ChartPoint = { at: string; price: string };
+const CHART_PERIODS = [["one_day", "1D"], ["seven_days", "1W"], ["one_month", "1M"], ["one_year", "1Y"], ["max", "Max"]] as const;
+type ChartTimeframe = (typeof CHART_PERIODS)[number][0];
+type ChartPoint = { at: string; price: string };
 export type ChartRow = { isin: string; timeframe: ChartTimeframe; currency_code: string; points: ChartPoint[]; fetched_at: string };
 export type TradeRow = { provider_id: string; isin: string; side: "BUY" | "SELL"; occurred_at: string; quantity_text: string };
 export type PositionChart = { periods: { timeframe: ChartTimeframe; label: string; currency: string; points: ChartPoint[]; fetchedAt: string }[]; trades: { id?: string; at: string; side: "BUY" | "SELL"; quantity: string; price?: string | null }[] };

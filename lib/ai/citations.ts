@@ -4,7 +4,7 @@ export type DocumentLocation =
   | { kind: "page" | "slide" | "para"; from: number; to: number }
   | { kind: "cells"; sheet?: string; fromRow: number; toRow: number; fromColumn: number; toColumn: number };
 
-export const columnNumber = (letters: string) => [...letters.toUpperCase()].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0);
+const columnNumber = (letters: string) => [...letters.toUpperCase()].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0);
 export function columnLetters(column: number) {
   let letters = "";
   for (let rest = column; rest > 0; rest = Math.floor((rest - 1) / 26)) letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters;
@@ -46,7 +46,7 @@ export function locationLabel(location: DocumentLocation) {
   return location.kind === "page" ? `p.${span}` : location.kind === "slide" ? `slide ${span}` : `¶${span}`;
 }
 
-export const citationSchema = z.object({
+const citationSchema = z.object({
   id: z.string().regex(/^[0-9a-f]{8}$/),
   location: z.string().max(140).optional(),
   quote: z.string().trim().min(1).max(300).optional(),

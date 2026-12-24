@@ -2,17 +2,18 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { connectionReturn } from "@/lib/desktop-bridge";
-import { enableBankingClient } from "@/lib/bank/enable-banking";
-import { bankAccountNames, psuFrom } from "@/lib/bank/server";
+import { EnableBankingError, enableBankingClient } from "@/lib/bank/enable-banking";
+import { bankAccountNames, enableBankingErrorMessage, psuFrom } from "@/lib/bank/server";
 import { serviceDb } from "@/lib/service-db";
 import { startBankSync } from "@/lib/bank/start-sync";
 import { encryptToken } from "@/lib/bank/token-crypto";
 import { compactIban } from "@/lib/iban";
+import { logError } from "@/lib/log";
 
 const querySchema = z.object({ state: z.string().uuid(), code: z.string().min(1).max(2000).optional(), error: z.string().max(200).optional() });
 
 export async function GET(request: Request) {
-  const back = (result: string) => connectionReturn(request.url, `/money/accounts?bank=${result}#connected`);
+  const back = (result: "invalid" | "error") => connectionReturn(request.url, `/money/accounts?bank=${result}#connected`);
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try { context = await requireWorkspace(); } catch { return NextResponse.redirect(new URL("/setup", request.url), 303); }
   const query = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
@@ -24,7 +25,9 @@ export async function GET(request: Request) {
   if (pending.error || !pending.data || Date.now() - Date.parse(pending.data.created_at) > 3_600_000) return back("invalid");
   const connectionId: string = pending.data.id;
   const fail = async (message: string) => {
-    await db.from("bank_connections").update({ status: "error", last_error: message }).eq("id", connectionId).eq("status", "pending");
+    logError("sync", "bank_not_connected", message);
+    const forgotten = await db.from("bank_connections").delete().eq("id", connectionId).eq("status", "pending");
+    if (forgotten.error) logError("sync", "bank_not_forgotten", "a bank that did not connect is still saved", forgotten.error);
     return back("error");
   };
   if (!query.data.code || query.data.error) return fail(query.data.error ? `The bank returned ${query.data.error}` : "The bank did not return a consent code");
@@ -43,8 +46,9 @@ export async function GET(request: Request) {
     await db.from("bank_connections").update({ status: "revoked", session_id_encrypted: null }).eq("workspace_id", workspaceId)
       .eq("aspsp_name", pending.data.aspsp_name).in("status", ["active", "expired", "error"]).neq("id", connectionId);
     await startBankSync(connectionId, workspaceId, psu);
-    return back("connected");
-  } catch {
-    return fail("The bank session could not be created");
+    return connectionReturn(request.url, `/money/arrivals/bank/${connectionId}`);
+  } catch (error) {
+    logError("sync", "bank_session_failed", "bank session failed", error instanceof EnableBankingError ? error.message : error instanceof Error ? error.name : "unknown error");
+    return fail(enableBankingErrorMessage(error, "The bank session could not be created"));
   }
 }

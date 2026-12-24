@@ -3,14 +3,14 @@
 import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { cardIdFromKey, cellsSchema, dashboardLayoutSchema, defaultHomeItems, homeCustomSchema, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
+import { cardIdFromKey, cellsSchema, dashboardLayoutSchema, homeCustomSchema, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/dashboard";
 import type { HomeCustom } from "@/lib/widget-custom";
 import { safely, type SafeState } from "@/lib/safe-action";
 
 type Workspace = Awaited<ReturnType<typeof requireWorkspace>>;
 type Saved = { version: number } | { error: string };
 const versionSchema = z.number().int().min(0).max(2147483646);
-const CHANGED = "Home changed in another tab";
+const CHANGED = "Today changed in another tab";
 
 type Written = { items: string[]; cells: Record<string, Cells>; custom: HomeCustom };
 
@@ -64,29 +64,29 @@ async function cardArtifact({ supabase, workspace }: Workspace, cardId: string) 
 
 const homeError = (error: { code: string; message: string }, fallback: string) => new Error(["PT409", "P0002"].includes(error.code) ? error.message : fallback);
 
-export async function publishCard(id: string, version: number, shown: number | null) {
+async function publishCard(id: string, version: number, shown: number | null) {
   const cardId = z.uuid().parse(id);
   const target = z.number().int().min(1).parse(version);
   const previous = z.number().int().min(1).nullable().parse(shown);
   const context = await requireWorkspace();
   const { supabase, workspace } = context;
   const artifactId = await cardArtifact(context, cardId);
-  const created = await supabase.from("dashboard_layouts").upsert({ workspace_id: workspace.id, items: defaultHomeItems() }, { onConflict: "workspace_id", ignoreDuplicates: true });
+  const created = await supabase.from("dashboard_layouts").upsert({ workspace_id: workspace.id, items: [] }, { onConflict: "workspace_id", ignoreDuplicates: true });
   if (created.error) throw new Error("Card could not be published; try again");
   const { error } = await supabase.rpc("publish_home_card", { p_card_id: cardId, p_target_version: target, ...previous !== null && { p_expected_published: previous } });
   if (error) throw homeError(error, "Card could not be published; try again");
   revalidatePath("/");
-  revalidatePath(`/ai/artifacts/${artifactId}`);
+  revalidatePath(`/ai/library/${artifactId}`);
 }
 
-export async function unpublishCard(id: string) {
+async function unpublishCard(id: string) {
   const cardId = z.uuid().parse(id);
   const context = await requireWorkspace();
   const artifactId = await cardArtifact(context, cardId);
   const { error } = await context.supabase.rpc("unpublish_home_card", { p_card_id: cardId });
-  if (error) throw homeError(error, "Card could not be removed from Home; try again");
+  if (error) throw homeError(error, "Card could not be removed from Today; try again");
   revalidatePath("/");
-  revalidatePath(`/ai/artifacts/${artifactId}`);
+  revalidatePath(`/ai/library/${artifactId}`);
 }
 
 export async function publishCardSafely(_state: SafeState, form: FormData) {

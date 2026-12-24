@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
-test.skip(!hasSupabaseEnv() || !e2eStorageStatePath(), gatedSkipReason());
+test.skip(!hasTestDatabase() || !e2eStorageStatePath(), gatedSkipReason());
 
 async function openHome(page: Page) {
   await page.clock.install();

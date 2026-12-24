@@ -1,4 +1,5 @@
 import { datePart } from "./calendar";
+import type { RateBook } from "./fx";
 import { sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";
 
 export type SpendingPlanTransaction = {
@@ -9,8 +10,6 @@ export type SpendingPlanTransaction = {
   reviewReasons?: string[];
   categoryId: string | null;
   postedOn: string;
-  refundOfCategoryId?: string | null;
-  refundOfCurrencyCode?: string | null;
 };
 
 export function monthPrefix(today: Date, timeZone: string): string {
@@ -21,6 +20,19 @@ export function monthPrefix(today: Date, timeZone: string): string {
 export function nextMonthStart(month: string): string {
   const [year = NaN, mon = NaN] = month.split("-").map(Number);
   return new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 10);
+}
+
+export function inPlanCurrency<Row extends SpendingPlanTransaction>(transactions: Row[], book: RateBook): Row[] {
+  return transactions.map(row => {
+    if (row.currencyCode === book.currency) return row;
+    const amountMinor = book.convert(row.amountMinor, row.currencyCode, row.postedOn);
+    return amountMinor === null ? row : { ...row, amountMinor, currencyCode: book.currency };
+  });
+}
+
+function withoutRate(transactions: SpendingPlanTransaction[], categoryId: string, currency: string, month: string) {
+  return transactions.find(row => row.status === "posted" && row.kind !== "transfer" && row.currencyCode !== currency && row.postedOn.startsWith(month)
+    && row.categoryId === categoryId)?.currencyCode;
 }
 
 export function spendingForCategory(
@@ -35,19 +47,8 @@ export function spendingForCategory(
     if (transaction.reviewReasons?.length) continue;
     if (transaction.kind === "transfer") continue;
     if (!transaction.postedOn.startsWith(month)) continue;
-    if (transaction.kind === "refund") {
-      const linked = transaction.refundOfCategoryId !== undefined;
-      const effectiveCategory = linked ? transaction.refundOfCategoryId : transaction.categoryId;
-      const effectiveCurrency = transaction.currencyCode;
-      if (effectiveCategory !== categoryId || effectiveCurrency !== currencyCode) continue;
-      if (transaction.amountMinor <= 0n) continue;
-      spent -= transaction.amountMinor;
-    } else {
-      if (transaction.categoryId !== categoryId) continue;
-      if (transaction.currencyCode !== currencyCode) continue;
-      if (transaction.amountMinor >= 0n) continue;
-      spent += -transaction.amountMinor;
-    }
+    if (transaction.categoryId !== categoryId || transaction.currencyCode !== currencyCode) continue;
+    if (transaction.kind === "refund" || transaction.amountMinor < 0n) spent -= transaction.amountMinor;
   }
   return spent;
 }
@@ -55,8 +56,7 @@ export function spendingForCategory(
 function classificationNeedsReview(transactions: SpendingPlanTransaction[], categoryId: string, currency: string, month: string): boolean {
   return transactions.some(item => {
     if (item.status !== "posted" || !item.reviewReasons?.length || item.currencyCode !== currency || !item.postedOn.startsWith(month)) return false;
-    const category = item.kind === "refund" && item.refundOfCategoryId !== undefined ? item.refundOfCategoryId : item.categoryId;
-    return category === null || category === categoryId;
+    return item.categoryId === null || item.categoryId === categoryId;
   });
 }
 
@@ -64,8 +64,9 @@ export function budgetProgress(transactions: SpendingPlanTransaction[], category
   const spentMinor = spendingForCategory(transactions, categoryId, currency, month);
   const rolloverResult = rollover && limit !== null ? rollover.startsMonth ? rolloverBudget(transactions, categoryId, currency, rollover.startsMonth, month, limit, rollover.history) : { status: "unavailable" as const, reason: "history" as const, missingInput: "Rollover start month is missing" } : null;
   const classificationPartial = classificationNeedsReview(transactions, categoryId, currency, month);
+  const unconverted = withoutRate(transactions, categoryId, currency, month);
   const sourcePartial = sourceCoverage && sourceCoverageNeedsReview(sourceCoverage);
-  const limitation = limit === null ? "Historical target unavailable" : rolloverResult?.status === "unavailable" ? rolloverResult.missingInput : classificationPartial ? "Current-month financial classification needs review" : sourcePartial ? "Source observations or import coverage need review" : null;
+  const limitation = limit === null ? "Historical target unavailable" : rolloverResult?.status === "unavailable" ? rolloverResult.missingInput : classificationPartial ? "Current-month financial classification needs review" : unconverted ? `No exchange rate for ${unconverted}` : sourcePartial ? "Source observations or import coverage need review" : null;
   const carriedMinor = rollover ? rolloverResult?.status === "available" ? rolloverResult.carriedMinor : null : 0n;
   const allowanceMinor = rollover ? rolloverResult?.status === "available" ? rolloverResult.allowanceMinor : null : limit;
   const remainingMinor = limitation === null && allowanceMinor !== null ? allowanceMinor - spentMinor : null;

@@ -35,6 +35,7 @@
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
+    "app/.well-known/oauth-*/**/*.ts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     ".next-qa/types/**/*.ts",
@@ -45,7 +46,6 @@
   "exclude": [
     "node_modules",
     ".qa",
-    "promo",
     "desktop"
   ]
 }

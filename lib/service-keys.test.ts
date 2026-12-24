@@ -1,19 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { createClient } from "@supabase/supabase-js";
+import { serviceDb } from "@/lib/service-db";
 import { removeServiceKeys, saveServiceKeys, serviceKey, serviceKeyStatus } from "./service-keys";
 
-vi.mock("@supabase/supabase-js", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: vi.fn() }));
 
 let rows: { name: string; value_encrypted: string }[] = [];
 beforeEach(() => {
   rows = [];
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://synthetic.invalid");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic");
+  vi.stubEnv("DATABASE_URL", "synthetic");
   vi.stubEnv("BANK_TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
   vi.stubEnv("OPENAI_API_KEY", "");
   vi.stubEnv("OPENROUTER_API_KEY", "");
-  vi.mocked(createClient).mockReturnValue({ from: () => ({
+  vi.mocked(serviceDb).mockReturnValue({ from: () => ({
     select: async () => ({ data: rows, error: null }),
     upsert: async (next: typeof rows) => { rows = [...rows.filter(row => !next.some(item => item.name === row.name)), ...next]; return { error: null }; },
     delete: () => ({ in: async (_: string, names: string[]) => { rows = rows.filter(row => !names.includes(row.name)); return { error: null }; } }),
@@ -40,7 +39,7 @@ it("prefers the stored key and seals it at rest", async () => {
 });
 
 it("uses .env when the database is not set up", async () => {
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+  vi.stubEnv("DATABASE_URL", "");
   vi.stubEnv("OPENROUTER_API_KEY", "sk-or-env");
   expect(await serviceKey("openrouter_api_key")).toBe("sk-or-env");
   await expect(saveServiceKeys({ openrouter_api_key: "x" })).rejects.toThrow("npm run setup");

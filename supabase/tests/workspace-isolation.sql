@@ -87,7 +87,6 @@ begin
     values(md5('financial_evidence_receipts'||workspace_b)::uuid,workspace_b,array[]::text[],
       jsonb_build_object('id',md5('financial_evidence_receipts'||workspace_b)::uuid,'workspaceId',workspace_b,'query','{}'::jsonb,'metrics','[]'::jsonb,'sources','[]'::jsonb,'scopes','[]'::jsonb));
   insert into public.agent_runs(id,workspace_id) values(md5('agent_runs'||workspace_b)::uuid,workspace_b);
-  insert into public.agent_tasks(run_id,workspace_id,agent) values(md5('agent_runs'||workspace_b)::uuid,workspace_b,'lead');
   insert into public.agent_proposals(run_id,workspace_id,agent,kind,conflict_key,title) values(md5('agent_runs'||workspace_b)::uuid,workspace_b,'lead','finding','synthetic','Synthetic finding');
   if to_regclass(format('%I.organizer_ops',app_schema)) is not null then
     insert into public.organizer_ops(id,workspace_id,transaction_id,identity_key,category_id,before,after)
@@ -98,6 +97,7 @@ begin
     insert into public.organize_identity_aliases(workspace_id,identity_id,alias_type,value) values(workspace_b,md5('organize_identities'||workspace_b)::uuid,'description_key','synthetic foreign');
     insert into public.organize_questions(id,workspace_id,identity_key,question,created_by) values(md5('organize_questions'||workspace_b)::uuid,workspace_b,'internal:synthetic','Synthetic question?','system');
     insert into public.organize_memory(workspace_id,identity_id,category_id,source,confirmed_at) values(workspace_b,md5('organize_identities'||workspace_b)::uuid,md5('categories'||workspace_b)::uuid,'owner',now());
+    insert into public.payee_answers(workspace_id,identity_id,incoming) values(workspace_b,md5('organize_identities'||workspace_b)::uuid,'back');
   end if;
   insert into public.bank_connections(id,workspace_id,aspsp_name,aspsp_country) values(md5('bank_connections'||workspace_b)::uuid,workspace_b,'Synthetic Bank','DE');
   insert into public.bank_connection_accounts(connection_id,workspace_id,provider_account_uid,currency_code,account_name)
@@ -136,10 +136,15 @@ begin
     insert into public.shared_payback_allocations(workspace_id,payment_id,share_id,person_id,amount_minor,currency_code,request_id,actor_id)
       values(workspace_b,md5('transactions'||workspace_b)::uuid,md5('transaction_splits'||workspace_b)::uuid,md5('expense_people'||workspace_b)::uuid,1,'EUR',gen_random_uuid(),user_b);
   end if;
+  insert into public.customizations(workspace_id,document) values(workspace_b,'{"v":1,"look":{},"nav":{},"pages":{},"own":[]}');
+  insert into public.customization_versions(workspace_id,version,document,summary,source) select workspace_id,version,document,'Synthetic change','owner' from public.customizations where workspace_id=workspace_b;
   insert into public.scalable_value_history(workspace_id,on_date,currency_code,securities_minor,crypto_minor,cash_minor,total_minor) values(workspace_b,'2026-10-01','EUR',1,2,3,6);
   insert into public.scalable_trade_details(workspace_id,provider_id,isin,price_text) values(workspace_b,'isolation-trade','XS0000000001','1.5');
   insert into public.scalable_security_charts(workspace_id,isin,timeframe,currency_code,points,fetched_at) values(workspace_b,'IE00B4L5Y983','one_month','EUR','[{"at":"2026-10-01T00:00:00Z","price":"1.5"}]','2026-10-02T00:00:00Z');
   insert into public.scalable_security_trades(workspace_id,provider_id,isin,side,occurred_at,quantity_text) values(workspace_b,'isolation-chart-trade','IE00B4L5Y983','BUY','2026-10-01T00:00:00Z','2');
+  insert into public.mcp_connections(id,workspace_id,name,kind,access) values(md5('mcp_connections'||workspace_b)::uuid,workspace_b,'Synthetic agent','token','write');
+  insert into public.mcp_activity(workspace_id,connection_id,request_key,input_hash,tool,status,summary)
+    values(workspace_b,md5('mcp_connections'||workspace_b)::uuid,'synthetic',repeat('a',64),'accounts_create','done','Synthetic change');
   foreign_account := md5('accounts'||workspace_b)::uuid;
   foreign_goal := md5('goals'||workspace_b)::uuid;
   foreign_import := md5('imports'||workspace_b)::uuid;
@@ -147,19 +152,23 @@ begin
   foreign_assumption := md5('financial_assumptions'||workspace_b)::uuid;
   foreign_plan := md5('spending_plans'||workspace_b)::uuid;
   foreign_event := md5('planning_events'||workspace_b)::uuid;
-  for target_table in select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=app_schema and c.relkind='r' and c.relname not in ('auth_users','service_keys') loop
+  for target_table in select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=app_schema and c.relkind='r' and c.relname not in ('auth_users','service_keys','mcp_clients','mcp_codes','mcp_tokens') loop
     if target_table='workspaces' then execute format('select count(*) from %I.workspaces where id=$1',app_schema) into total using workspace_b;
     elsif target_table='transaction_sources' then execute format('select count(*) from %I.transaction_sources where transaction_id=$1',app_schema) into total using foreign_transaction;
     else execute format('select count(*) from %I.%I where workspace_id=$1',app_schema,target_table) into total using workspace_b;
     end if;
     if total=0 then raise exception 'Missing foreign fixture for table %; update isolation coverage',target_table; end if;
   end loop;
+  foreach target_table in array array['mcp_clients','mcp_codes','mcp_tokens'] loop
+    if has_table_privilege('authenticated',format('%I.%I',app_schema,target_table),'select') or has_table_privilege('anon',format('%I.%I',app_schema,target_table),'select') then
+      raise exception 'Agent secrets in % must stay with the server',target_table; end if;
+  end loop;
   perform set_config('request.jwt.claim.sub', user_a::text, true);
   execute 'set local role authenticated';
   if public.owns_workspace(workspace_b) then raise exception 'Foreign workspace ownership leaked'; end if;
   if not public.owns_workspace(workspace_a) then raise exception 'Own workspace ownership unavailable'; end if;
   if (select count(*) from public.accounts where workspace_id=workspace_a) <> 1 then raise exception 'Own account must remain readable'; end if;
-  for target_table in select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=app_schema and c.relkind='r' and c.relname not in ('auth_users','service_keys') loop
+  for target_table in select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname=app_schema and c.relkind='r' and c.relname not in ('auth_users','service_keys','mcp_clients','mcp_codes','mcp_tokens') loop
     begin
       if target_table='workspaces' then execute format('select count(*) from %I.workspaces where id=$1',app_schema) into total using workspace_b;
       elsif target_table='transaction_sources' then execute format('select count(*) from %I.transaction_sources where transaction_id=$1',app_schema) into total using foreign_transaction;
@@ -211,6 +220,7 @@ begin
     format('select public.undo_transaction_splits(%L,0)',md5('transaction_split_sets'||workspace_b)::uuid),
     format('select public.undo_ai_organization(array[%L]::uuid[])',md5('organizer_ops'||workspace_b)::uuid),
     format('select public.confirm_organize_memory(%L,null,null,true,%L)',md5('organize_identities'||workspace_b)::uuid,'Synthetic'),
+    format('select public.answer_payee(%L,%L)',md5('organize_identities'||workspace_b)::uuid,'back'),
     format('select public.answer_organize_question(%L,%L)',md5('organize_questions'||workspace_b)::uuid,'dismissed'),
     format('select public.mark_own_exchange(%L,0)',foreign_transaction),
     format('select public.claim_scheduled_summary(%L,%L,%L)',workspace_b,'weekly','2026-10-01'),

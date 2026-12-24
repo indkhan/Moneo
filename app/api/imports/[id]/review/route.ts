@@ -1,12 +1,8 @@
 import { requireWorkspace } from "@/lib/auth";
-import { createHash } from "node:crypto";
-import { serviceDb } from "@/lib/service-db";
 import { z } from "zod";
-import { mapRows, parseCsv, parseExcel } from "@/lib/import/csv";
-import { importRowPayload } from "@/lib/import/row";
+import { decideImportRow } from "@/lib/import/decide-row";
 import { reviewErrorMessage } from "@/lib/import/review-error";
 import { pendingSettlementSchema } from "@/lib/finance/pending-holds";
-import { hasServiceRoleKey } from "@/lib/env";
 
 const reviewSchema = z.object({ sourceId: z.string().min(1), action: z.enum(["accept", "reject", "undo"]),
   decisionId: z.uuid().optional(), expectedRouteId: z.string().uuid().nullable().optional(), accountId: z.string().uuid().optional(),
@@ -34,33 +30,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (result.error) return Response.json({ error: reviewErrorMessage(result.error.message) }, { status: 409 });
       return Response.json({ status: result.data.status });
     }
-    if (action === "accept" && source.status === "review" && !source.normalized_row) {
-      const { data: imported, error: importError } = await supabase.from("imports")
-        .select("mapping, route_accounts, storage_path, file_hash").eq("id", id).eq("workspace_id", workspace.id).single();
-      if (importError) throw importError;
-      if (!hasServiceRoleKey()) throw new Error("Import service is not configured");
-      if (!imported.storage_path.startsWith(`${workspace.id}/`)) throw new Error("Import file is outside the workspace");
-      const service = serviceDb();
-      const file = await service.storage.from("imports").download(imported.storage_path);
-      if (file.error) throw file.error;
-      if (!file.data || file.data.size > 10_000_000) throw new Error("Stored import file unavailable");
-      const bytes = await file.data.arrayBuffer();
-      if (createHash("sha256").update(new Uint8Array(bytes)).digest("hex") !== imported.file_hash) throw new Error("Stored import file differs from the reviewed original");
-      const rows = imported.storage_path.endsWith(".csv") ? parseCsv(new TextDecoder().decode(bytes)) : await parseExcel(bytes);
-      const mapped = mapRows(rows, imported.mapping).find(row => row.rowNumber === source.row_number);
-      if (!mapped) throw new Error("Excluded source observation cannot be accepted");
-      const prepared = await service.rpc("prepare_import_review", { p_source_id: sourceId, p_workspace_id: workspace.id,
-        p_mapping: imported.mapping, p_routes: imported.route_accounts, p_row: { ...importRowPayload(workspace.id, id, mapped), sourceId } });
-      if (prepared.error) throw prepared.error;
-    }
-    const result = await supabase.rpc(settlement ? "settle_import_review" : "resolve_normalized_import_review", {
-      p_source_id: sourceId, ...(settlement ? {
-        p_pending_id: settlement.pendingId, p_pending_version: settlement.pendingVersion,
-        p_expected_released_minor: settlement.expectedReleasedMinor, p_released_minor: settlement.releasedMinor,
-        p_note: settlement.note, p_request_id: settlement.requestId,
-      } : { p_action: action }), p_expected_route_id: expectedRouteId ?? null,
-      p_account_id: accountId ?? null, p_expected_account_version: expectedAccountVersion ?? null,
-    });
+    const result = await decideImportRow(context, id, source, { sourceId, action, expectedRouteId, accountId, expectedAccountVersion, settlement });
     if (result.error) return Response.json({ error: reviewErrorMessage(result.error.message) }, { status: result.error.code === "PT409" ? 409 : 400 });
     return Response.json({ status: result.data.status });
   } catch (error) {

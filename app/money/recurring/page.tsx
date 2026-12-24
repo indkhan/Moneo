@@ -1,107 +1,107 @@
-import Link from "next/link";
-import { Suspense } from "react";
+import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
+import { addAssumptionSafely, deleteAssumptionSafely, toggleAssumptionSafely, updateAssumptionSafely } from "@/app/plan/actions";
+import { PlanningHistory } from "@/app/plan/history";
+import { cadenceLabels } from "@/lib/finance/cadences";
+import { ghostButton, primaryButton } from "@/components/form-styles";
+import { PageSections } from "@/components/customize/page-sections";
+import { SafeForm } from "@/components/safe-form";
+import { Amount } from "@/components/ui/amount";
+import { CategoryTile } from "@/components/ui/category";
+import { Drawer } from "@/components/ui/drawer";
+import { Figure, Figures } from "@/components/ui/figure";
+import { Empty, listRow, Page, PageHeader, Section } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
-import { cadenceWords, recurringCadences } from "@/lib/finance/cadences";
+import { displayFormat } from "@/lib/display-format";
+import { recurringCadences } from "@/lib/finance/cadences";
 import { calendarDate } from "@/lib/finance/calendar";
-import { expandSchedule } from "@/lib/finance/model";
 import { formatInputAmount } from "@/lib/finance/format";
-import { formatMoney, monthlyEquivalent } from "@/lib/recurring/series";
-import { addSchedule, deleteSchedule, updateSchedule } from "./actions";
-import { ScheduleDialog } from "./forms";
+import { rateBook } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
+import { expandSchedule } from "@/lib/finance/model";
+import { loadPriceChanges } from "@/lib/finance/price-changes";
+import { monthlyEquivalent } from "@/lib/recurring/series";
+import { cn } from "@/lib/utils";
+import { MissingRates } from "@/app/plan/currency/missing-rates";
 import { DetectedPatterns } from "./detected";
 import { OccurrenceReview } from "./occurrences";
 import { RecurringReview } from "./review";
+import { ScheduleFields } from "./schedule-fields";
+import { absMinor } from "@/lib/finance/minor";
 
-export const metadata = { title: "Recurring" };
+export const metadata = { title: "Bills" };
 
-const UPCOMING_DAYS = 30;
+type Context = Awaited<ReturnType<typeof requireWorkspace>>;
+const billsShowNoPriceChangeWhenLookupFails = (): Awaited<ReturnType<typeof loadPriceChanges>> => new Map();
 
-export default async function RecurringPage() {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { redirect("/setup"); }
-  const { supabase, workspace } = context;
-  const money = (amount: string | bigint, currency: string) => formatMoney(amount, currency, workspace.locale);
-  const today = calendarDate(new Date(), workspace.timezone);
-
-  const [{ data: accounts, error: accountsError }, { data: scheduleData, error: schedulesError }, { data: categoryData }] = await Promise.all([
-    supabase.from("accounts").select("id, name, currency_code, archived_at").eq("workspace_id", workspace.id).order("name"),
-    supabase.from("financial_assumptions").select("id, name, category:categories(name), account_id, amount_minor::text, currency_code, cadence, starts_on, ends_on, schedule_anchor_on, source, version")
-      .eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).is("removed_at", null).in("cadence", recurringCadences).order("name").limit(500),
-    supabase.from("categories").select("name").eq("workspace_id", workspace.id).order("name").limit(500),
-  ]);
-  const categories = (categoryData ?? []).map(row => row.name as string);
-  const liveAccounts = (accounts ?? []).filter(account => !account.archived_at).map(account => ({ id: account.id as string, name: account.name as string, currencyCode: account.currency_code as string }));
-  const names: Record<string, string> = Object.fromEntries((accounts ?? []).map(account => [account.id, account.name]));
-
-  const schedules = (scheduleData ?? []).map(item => {
-    const dated = { ...item, account_id: item.account_id ?? "unassigned" };
-    const upcoming = expandSchedule(dated, today, UPCOMING_DAYS);
-    const amount = BigInt(item.amount_minor);
-    return { ...item, amount, next: expandSchedule(dated, today, 400)[0]?.date ?? null, upcoming: amount * BigInt(upcoming.length), monthly: monthlyEquivalent(amount, item.cadence) };
+async function loadBills({ supabase, workspace }: Context, today: string) {
+  const { data, error } = await supabase.from("financial_assumptions").select("id, name, category:categories(name), account_id, amount_minor::text, currency_code, cadence, starts_on, ends_on, schedule_anchor_on, source, confirmed, enabled, version")
+    .eq("workspace_id", workspace.id).is("removed_at", null).order("name").limit(500);
+  if (error) throw error;
+  return data.map(item => {
+    const amount = BigInt(item.amount_minor), next = expandSchedule({ ...item, enabled: true, account_id: item.account_id ?? "unassigned" }, today, 400)[0]?.date ?? null;
+    return { ...item, amount, next, active: item.enabled && item.confirmed && next !== null, repeats: (recurringCadences as readonly string[]).includes(item.cadence) };
   }).sort((a, b) => (a.next ?? "9999").localeCompare(b.next ?? "9999") || a.name.localeCompare(b.name));
-  const totals = new Map<string, { out: bigint; in: bigint; upcomingOut: bigint; upcomingIn: bigint }>();
-  for (const item of schedules) {
-    if (!item.next) continue;
-    const total = totals.get(item.currency_code) ?? { out: 0n, in: 0n, upcomingOut: 0n, upcomingIn: 0n };
-    if (item.monthly < 0n) total.out += item.monthly; else total.in += item.monthly;
-    if (item.upcoming < 0n) total.upcomingOut += item.upcoming; else total.upcomingIn += item.upcoming;
-    totals.set(item.currency_code, total);
+}
+type Bill = Awaited<ReturnType<typeof loadBills>>[number];
+
+export default async function BillsPage({ searchParams }: { searchParams?: Promise<{ add?: string }> } = {}) {
+  let context: Context;
+  try { context = await requireWorkspace(); } catch { redirect("/setup"); }
+  const { supabase, workspace } = context, { locale, display_currency: currency } = workspace, today = calendarDate(new Date(), workspace.timezone);
+  const [bills, accountRows, categoryRows, priceChanges, params, rates] = await Promise.all([loadBills(context, today),
+    supabase.from("accounts").select("id, name, currency_code, archived_at").eq("workspace_id", workspace.id).order("name"),
+    supabase.from("categories").select("name").eq("workspace_id", workspace.id).order("name").limit(500),
+    loadPriceChanges(supabase, workspace.id).catch(billsShowNoPriceChangeWhenLookupFails), searchParams, loadRates(supabase, workspace.id, currency, { from: today, to: today })]);
+  if (accountRows.error) throw accountRows.error;
+  if (categoryRows.error) throw categoryRows.error;
+  const categories = categoryRows.data.map(row => row.name), names = new Map(accountRows.data.map(account => [account.id, account.name]));
+  const accounts = accountRows.data.filter(account => !account.archived_at).map(account => ({ id: account.id, name: account.name, currencyCode: account.currency_code }));
+  const { money, dayMonth, date } = displayFormat(locale);
+
+  const book = rateBook(rates, currency), withoutRate = new Set<string>(), perMonth = { out: 0n, in: 0n };
+  for (const bill of bills) {
+    if (!bill.active) continue;
+    const monthly = bill.cadence === "daily" ? bill.amount * 365n / 12n : bill.repeats ? monthlyEquivalent(bill.amount, bill.cadence) : 0n;
+    const converted = book.total([[bill.currency_code, monthly]], today, withoutRate);
+    if (converted < 0n) perMonth.out -= converted; else perMonth.in += converted;
   }
+  const active = bills.filter(bill => bill.active), rest = bills.filter(bill => !bill.active);
 
-  return (
-    <main className="mx-auto w-full max-w-[1400px] space-y-8 px-4 py-6 text-foreground sm:px-8 lg:py-8">
-      <header className="space-y-4">
-        <div className="flex flex-col gap-1">
-          <p className="eyebrow">Money · bills, subscriptions, income</p>
-          <h1 className="page-title">Recurring payments</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Confirmed bills, subscriptions and income. Suggestions below only reach your forecast once you confirm them.</p>
-        </div>
-        {liveAccounts.length > 0 && <ScheduleDialog title="Add a recurring payment" trigger="Add recurring" submitLabel="Add recurring" action={addSchedule} accounts={liveAccounts} categories={categories}
-          triggerClassName="min-h-10 w-fit rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
-          defaults={{ name: "", amount: "", direction: "out", cadence: "monthly", startsOn: today, category: "" }} />}
-      </header>
-      {accountsError && <p role="alert">Could not load accounts: {accountsError.message}</p>}
-      <Suspense fallback={null}><RecurringReview supabase={supabase} workspace={workspace} prices /></Suspense>
+  const row = (bill: Bill) => {
+    const change = priceChanges.get(`${bill.account_id}:${bill.name}`), state = !bill.next ? "Ended" : !bill.enabled ? "Paused" : !bill.confirmed ? "Estimate" : null;
+    const identity = () => <><input type="hidden" name="assumptionId" value={bill.id} /><input type="hidden" name="version" value={bill.version} /><input type="hidden" name="requestId" value={crypto.randomUUID()} /></>;
+    return <li key={bill.id}><Drawer title={bill.name} triggerLabel={`Edit ${bill.name}`} triggerClassName={`${listRow} w-[calc(100%+1.25rem)] text-left`} trigger={<>
+      <CategoryTile name={bill.category?.name} />
+      <span className="min-w-0 flex-1"><span className="block truncate font-medium">{bill.name}</span><span className="block truncate text-xs text-muted-foreground">{[state, cadenceLabels[bill.cadence as keyof typeof cadenceLabels] ?? bill.cadence, bill.account_id && names.get(bill.account_id), bill.ends_on && `until ${date(bill.ends_on)}`].filter(Boolean).join(" · ")}</span></span>
+      <span className="text-right"><Amount minor={bill.amount} currency={bill.currency_code} locale={locale} />
+        {change ? <span className={cn("block text-xs", change.changeMinor > 0n ? "text-warning" : "text-success")}>{change.changeMinor > 0n ? "Up" : "Down"} {money(change.changeMinor > 0n ? change.changeMinor : -change.changeMinor, change.currencyCode)}</span> : bill.next && !state && <span className="block text-xs text-muted-foreground">{dayMonth(bill.next)}</span>}</span></>}>
+      <SafeForm action={updateAssumptionSafely} className="grid grid-cols-2 gap-x-3 gap-y-4">{identity()}
+        <ScheduleFields ends categories={categories} defaults={{ name: bill.name, amount: formatInputAmount(absMinor(bill.amount), bill.currency_code), direction: bill.amount < 0n ? "out" : "in", cadence: bill.cadence, startsOn: bill.next ?? bill.starts_on, endsOn: bill.ends_on ?? "", category: bill.category?.name ?? "", currencyCode: bill.currency_code }} />
+        <button className={`${primaryButton} col-span-2 mt-2`}>Save</button></SafeForm>
+      <div className="mt-4 flex gap-1"><SafeForm action={toggleAssumptionSafely}>{identity()}<input type="hidden" name="enabled" value={bill.enabled ? "false" : "true"} /><button className={`${ghostButton} -ml-3`}>{bill.enabled ? "Pause" : "Resume"}</button></SafeForm>
+        <SafeForm action={deleteAssumptionSafely}>{identity()}<button className={`${ghostButton} text-danger`}>Remove</button></SafeForm></div>
+    </Drawer></li>;
+  };
+  const list = (title: string, items: Bill[], action?: React.ReactNode) => items.length > 0 && <Section title={title} action={action}><ul>{items.map(row)}</ul></Section>;
+  const match = <OccurrenceReview supabase={supabase} workspace={workspace} accountNames={names} schedules={active.filter(bill => bill.repeats)} />;
+  const out = active.filter(bill => bill.cadence !== "once" && bill.amount < 0n), income = active.filter(bill => bill.cadence !== "once" && bill.amount > 0n), once = active.filter(bill => bill.cadence === "once");
 
-      <section aria-label="Confirmed payments and income" className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="text-sm font-medium">Confirmed payments and income</h2>
-          {totals.size > 0 && <dl className="flex flex-wrap gap-x-6 gap-y-1 text-right text-sm">{[...totals].map(([currency, total]) => <div key={currency} className="grid">
-            <dt className="text-xs text-muted-foreground">About per month ({currency})</dt>
-            <dd className="font-mono font-semibold tabular-nums">{money(total.out, currency)} out{total.in > 0n && <span className="ml-2 text-success">+{money(total.in, currency)} in</span>}</dd>
-            <dd className="text-xs text-muted-foreground">Next {UPCOMING_DAYS} days: {money(total.upcomingOut, currency)} out{total.upcomingIn > 0n ? `, +${money(total.upcomingIn, currency)} in` : ""}</dd>
-          </div>)}</dl>}
-        </div>
-        {schedulesError ? <p role="alert">Could not load confirmed schedules: {schedulesError.message}</p> : schedules.length ? <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border text-xs text-muted-foreground"><tr>
-              <th className="px-4 py-2.5 font-medium">Name</th><th className="px-3 py-2.5 font-medium max-sm:hidden">Category</th><th className="px-3 py-2.5 font-medium max-sm:hidden">How often</th><th className="px-3 py-2.5 font-medium">Next</th>
-              <th className="px-4 py-2.5 text-right font-medium">Amount</th>
-            </tr></thead>
-            <tbody className="divide-y divide-border">{schedules.map(item => <tr key={item.id} className={item.next ? "" : "text-muted-foreground"}>
-              <td className="px-4 py-2.5"><ScheduleDialog title={`Edit ${item.name}`} trigger={item.name} triggerClassName="text-left font-medium hover:underline" submitLabel="Save"
-                action={updateSchedule} remove={deleteSchedule} hidden={{ assumptionId: item.id }} categories={categories}
-                defaults={{ name: item.name, amount: formatInputAmount(item.amount < 0n ? -item.amount : item.amount, item.currency_code), direction: item.amount < 0n ? "out" : "in",
-                  cadence: item.cadence, startsOn: item.next ?? item.starts_on, category: item.category?.name ?? "", currencyCode: item.currency_code }} />
-                <span className="ml-2 text-xs text-muted-foreground max-sm:ml-0 max-sm:block">{item.account_id ? names[item.account_id] ?? "Unknown account" : "No account"}</span>
-                <span className="block text-xs text-muted-foreground sm:hidden">{[item.category?.name, cadenceWords[item.cadence] ?? item.cadence].filter(Boolean).join(" · ")}</span></td>
-              <td className="px-3 py-2.5 text-muted-foreground max-sm:hidden">{item.category?.name ?? "—"}</td>
-              <td className="px-3 py-2.5 max-sm:hidden">{cadenceWords[item.cadence] ?? item.cadence}</td>
-              <td className="whitespace-nowrap px-3 py-2.5 font-mono">{item.next ?? "Ended"}</td>
-              <td className={`whitespace-nowrap px-4 py-2.5 text-right font-mono tabular-nums ${item.amount > 0n ? "text-success" : ""}`}>{money(item.amount, item.currency_code)}</td>
-            </tr>)}</tbody>
-          </table>
-        </div> : <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">{liveAccounts.length ? "No confirmed schedules yet. Confirm a detected pattern below or add one with Add recurring." : accountsError ? "Accounts couldn’t load, so schedules can’t be added right now. Reload to try again." : <>A recurring payment needs an account. <Link className="underline" href="/money/accounts">Add one in Accounts</Link>.</>}</p>}
-        <p className="text-xs text-muted-foreground">Click a name to change its amount, date or category, or to remove it. Pause, end or change the account of a schedule in <Link href="/plan" className="underline">Plan</Link>. Monthly totals are approximate and per currency (52 weeks a year).</p>
-      </section>
-
-      <Suspense fallback={<p className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">Looking for recurring patterns in your history…</p>}>
-        <DetectedPatterns supabase={supabase} workspace={workspace} names={names} today={today} categories={categories} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <OccurrenceReview supabase={supabase} workspace={workspace} accountNames={names} schedules={schedulesError ? null : scheduleData ?? []} />
-      </Suspense>
-    </main>
-  );
+  return <Page>
+    <PageHeader path="/money/recurring" actions={accounts.length > 0 && <Drawer trigger={<><Plus className="size-4" aria-hidden="true" />Bill</>} triggerLabel="Add a bill or income" triggerClassName={primaryButton} title="New bill or income" initiallyOpen={params?.add === "1"}>
+      <SafeForm action={addAssumptionSafely} className="grid grid-cols-2 gap-x-3 gap-y-4"><ScheduleFields ends accounts={accounts} categories={categories} defaults={{ name: "", amount: "", direction: "out", cadence: "monthly", startsOn: today, category: "" }} /><button className={`${primaryButton} col-span-2 mt-2`}>Add</button></SafeForm></Drawer>} />
+    <PageSections page="bills" context={context} sections={{
+    totals: (perMonth.out > 0n || perMonth.in > 0n || withoutRate.size > 0) && <><Figures>
+      {perMonth.out > 0n && <Figure label="Out per month" value={money(-perMonth.out, currency)} note={`${money(perMonth.out * 12n, currency)} a year`} />}
+      {perMonth.in > 0n && <Figure label="In per month" value={`+${money(perMonth.in, currency)}`} tone="text-success" />}</Figures>
+      <MissingRates currencies={[...withoutRate]} to={currency} className="mt-3" /></>,
+    review: <RecurringReview supabase={supabase} workspace={workspace} prices />,
+    bills: out.length ? list("Bills", out, match) : <Section title="Bills" action={match}><Empty>{accounts.length ? "No bills yet." : "Bills need an account first."}</Empty></Section>,
+    income: list("Income", income),
+    once: list("One-off", once),
+    detected: <DetectedPatterns supabase={supabase} workspace={workspace} names={names} today={today} categories={categories} />,
+    ended: list("Paused and ended", rest),
+    edits: <PlanningHistory entityType="assumption" destination="/money/recurring" />,
+    }} />
+  </Page>;
 }

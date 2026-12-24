@@ -1,4 +1,6 @@
 import { recurringCadences } from "./cadences";
+import { absMinor } from "./minor";
+import { checkedDayTime } from "./calendar";
 
 export type RecurringTransaction = {
   id: string;
@@ -8,6 +10,7 @@ export type RecurringTransaction = {
   currencyCode: string;
   accountId: string;
   merchantId?: string | null;
+  payee?: string | null;
 };
 
 export type RecurringSeries = {
@@ -26,29 +29,19 @@ export type RecurringSeries = {
   observedOccurrences: number;
   evidenceLimited: boolean;
   sameDateAlternatives: number;
+  payeePayments: number;
 };
 
 const MAX_TRANSACTIONS = 10_000;
 const AMOUNT_TOLERANCE_PERCENT = 15n;
 
-function parseDate(date: string): number {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Invalid date: ${date}`);
-  const timestamp = Date.parse(`${date}T00:00:00Z`);
-  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== date) throw new Error(`Invalid date: ${date}`);
-  return timestamp;
-}
-
 function normalizeDescription(description: string): string {
   return description.toLowerCase().replace(/\b(?:invoice|reference|ref)[\s:#-]+[a-z0-9-]+\b/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function abs(value: bigint): bigint {
-  return value < 0n ? -value : value;
-}
-
 function amountFits(min: bigint, max: bigint) {
-  const largest = abs(max) > abs(min) ? abs(max) : abs(min);
-  return largest === 0n ? min === max : abs(max - min) * 100n <= largest * AMOUNT_TOLERANCE_PERCENT;
+  const largest = absMinor(max) > absMinor(min) ? absMinor(max) : absMinor(min);
+  return largest === 0n ? min === max : absMinor(max - min) * 100n <= largest * AMOUNT_TOLERANCE_PERCENT;
 }
 
 type CadenceRule = {cadence: RecurringSeries["cadence"]; tolerance: number; minimum: number} & ({days: number} | {months: number});
@@ -88,13 +81,18 @@ function occurrenceIndex(anchor: ParsedDate, observed: ParsedDate, cadence: Cade
   return closest;
 }
 
+const CADENCE_DAYS: Record<RecurringSeries["cadence"], number> = { weekly: 7, biweekly: 14, monthly: 31, quarterly: 92, yearly: 366 };
+export function stillRunning({ cadence }: Pick<RecurringSeries, "cadence">, lastPaidOn: string, today: string) {
+  return checkedDayTime(today) - checkedDayTime(lastPaidOn) <= (CADENCE_DAYS[cadence] + 2 * recurringDateTolerance(cadence)) * 86400000;
+}
+
 export function detectRecurring(transactions: RecurringTransaction[]): RecurringSeries[] {
   if (transactions.length > MAX_TRANSACTIONS) throw new Error(`Too many transactions: ${transactions.length}`);
   const groups = new Map<string, RecurringTransaction[]>();
   const dates = new Map<string, ParsedDate>();
   for (const transaction of transactions) {
     if (!dates.has(transaction.date)) {
-      const timestamp = parseDate(transaction.date), date = new Date(timestamp);
+      const timestamp = checkedDayTime(transaction.date), date = new Date(timestamp);
       dates.set(transaction.date, {timestamp, year: date.getUTCFullYear(), month: date.getUTCMonth(), day: date.getUTCDate()});
     }
     if (transaction.amountMinor === 0n) continue;
@@ -169,6 +167,7 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
       for (const item of ordered) counts.set(item.description.trim(), (counts.get(item.description.trim()) ?? 0) + 1);
       let label = anchor.description.trim();
       let best = 0;
+      const until = observed.at(-1)?.date ?? anchor.date;
       for (const [candidate, count] of counts) {
         if (count > best || (count === best && candidate < label)) {
           label = candidate;
@@ -179,7 +178,7 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
       const confidence = Math.max(0.1, Math.min(0.95, Math.round((0.6 + 0.05 * (ordered.length - candidate.minimum) + (exactAmounts ? 0.1 : 0) - 0.05 * candidate.missing) * 100) / 100));
       series.push({
         cadence: candidate.cadence,
-        label: label.slice(0, 120).trimEnd(),
+        label: (anchor.payee?.trim() || label).slice(0, 120).trimEnd(),
         accountId: anchor.accountId,
         currencyCode: anchor.currencyCode,
         amountMinMinor: min,
@@ -193,6 +192,7 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
         observedOccurrences: observed.length,
         evidenceLimited: observed.length > ordered.length,
         sameDateAlternatives,
+        payeePayments: group.filter(row => row.date >= anchor.date && row.date <= until).length,
     });
     }
   }

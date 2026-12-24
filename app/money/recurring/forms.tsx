@@ -1,81 +1,38 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
-import { Modal } from "@/components/command-palette";
-import { cadenceWords, recurringCadences } from "@/lib/finance/cadences";
+import { useActionState, useRef, type ReactNode } from "react";
+import { primaryButton } from "@/components/form-styles";
+import { SAVED_EVENT } from "@/components/safe-form";
+import { Drawer } from "@/components/ui/drawer";
+import { recurringCadences } from "@/lib/finance/cadences";
 import type { ActionState } from "./actions";
+import { ScheduleFields, type ScheduleDefaults } from "./schedule-fields";
 
 type Action = (state: ActionState, form: FormData) => Promise<ActionState>;
-const inputClass = "min-h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm";
 
 function Hidden({ values }: { values: Record<string, string> }) {
   return <>{Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}</>;
 }
 
-export function ActionForm({ action, hidden = {}, className, children }: { action: Action; hidden?: Record<string, string>; className?: string; children: React.ReactNode }) {
-  const [state, submit, pending] = useActionState<ActionState, FormData>(action, {});
-  return <form action={submit} className={className}>
+export function ActionForm({ action, hidden = {}, className, children, onDone }: { action: Action; hidden?: Record<string, string>; className?: string; children: ReactNode; onDone?: () => void }) {
+  const form = useRef<HTMLFormElement>(null);
+  const [state, submit, pending] = useActionState<ActionState, FormData>(async (previous, data) => {
+    const next = await action(previous, data);
+    if (next.done) { form.current?.dispatchEvent(new CustomEvent(SAVED_EVENT, { bubbles: true })); onDone?.(); }
+    return next;
+  }, {});
+  return <form ref={form} action={submit} className={className}>
     <Hidden values={hidden} />
     <fieldset disabled={pending} className="contents">{children}</fieldset>
-    {pending && <p role="status" className="basis-full text-xs text-muted-foreground">Saving…</p>}
-    {state.error && <p role="alert" className="basis-full text-xs text-danger">{state.error}</p>}
+    {state.error && <p role="alert" className="col-span-full basis-full text-[13px] text-danger">{state.error}</p>}
   </form>;
 }
 
-export type ScheduleDefaults = { name: string; amount: string; direction: "out" | "in"; cadence: string; startsOn: string; category: string; currencyCode?: string };
-
-export function ScheduleDialog({ title, trigger, triggerLabel, triggerClassName, action, remove, hidden = {}, defaults, accounts, categories, submitLabel, onDone }: {
-  title: string; trigger: React.ReactNode; triggerLabel?: string; triggerClassName?: string; action: Action; remove?: Action; hidden?: Record<string, string>; defaults: ScheduleDefaults;
-  accounts?: { id: string; name: string; currencyCode: string }[]; categories: string[]; submitLabel: string; onDone?: () => void;
+export function ConfirmSchedule({ title, trigger, triggerLabel, triggerClassName, action, hidden, defaults, categories, submitLabel, onDone }: {
+  title: string; trigger: ReactNode; triggerLabel?: string; triggerClassName: string; action: Action; hidden: Record<string, string>; defaults: ScheduleDefaults; categories: string[]; submitLabel: string; onDone?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const [state, submit, pending] = useActionState<ActionState, FormData>(async (previous, data) => {
-    const next = await action(previous, data);
-    if (next.done) { setOpen(false); onDone?.(); }
-    return next;
-  }, {});
-  const [removed, removeSubmit, removing] = useActionState<ActionState, FormData>(async (previous, data) => {
-    if (!remove) return {};
-    const next = await remove(previous, data);
-    if (next.done) setOpen(false);
-    return next;
-  }, {});
-  const [values, setValues] = useState(defaults);
-  const [accountId, setAccountId] = useState(accounts?.[0]?.id ?? "");
-  const close = () => setOpen(false);
-  const currencyCode = accounts ? accounts.find(account => account.id === accountId)?.currencyCode ?? "" : defaults.currencyCode ?? "";
-  const set = (key: keyof ScheduleDefaults) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setValues(current => ({ ...current, [key]: event.target.value }));
-  const summary = values.amount && values.startsOn ? `${cadenceWords[values.cadence] ?? ""}: ${values.amount} ${currencyCode} ${values.direction === "out" ? "going out" : "coming in"}, next on ${values.startsOn}` : "";
-  const listId = useId();
-  return <>
-    <button type="button" aria-label={triggerLabel} className={triggerClassName} onClick={() => { setValues(defaults); setConfirmingRemove(false); setOpen(true); }}>{trigger}</button>
-    <Modal open={open} onClose={close} label={title} className="inset-0 size-full items-center justify-center px-4">
-      <form action={submit} className="grid max-h-[calc(100dvh-2rem)] w-full max-w-md gap-3 overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-xl">
-        <Hidden values={{ ...hidden, shownStartsOn: defaults.startsOn, ...(currencyCode ? { currencyCode } : {}) }} />
-        <h2 className="text-base font-semibold">{title}</h2>
-        {summary && <p className="rounded-lg bg-muted px-3 py-2 text-sm">{summary}</p>}
-        <label className="grid gap-1 text-sm">Name<input name="name" required maxLength={120} value={values.name} onChange={set("name")} className={inputClass} /></label>
-        {accounts && <label className="grid gap-1 text-sm">Account<select name="accountId" required value={accountId} onChange={event => setAccountId(event.target.value)} className={inputClass}>
-          {accounts.map(account => <option key={account.id} value={account.id}>{account.name} ({account.currencyCode})</option>)}</select></label>}
-        <div className="grid grid-cols-2 gap-3">
-          <label className="grid gap-1 text-sm">Direction<select name="direction" value={values.direction} onChange={set("direction")} className={inputClass}>
-            <option value="out">Going out</option><option value="in">Coming in</option></select></label>
-          <label className="grid gap-1 text-sm">Amount{currencyCode && ` (${currencyCode})`}<input name="amount" required inputMode="decimal" pattern="\d+([.,]\d+)?" value={values.amount} onChange={set("amount")} className={inputClass} /></label>
-          <label className="grid gap-1 text-sm">How often<select name="scheduleCadence" value={values.cadence} onChange={set("cadence")} className={inputClass}>
-            {recurringCadences.map(cadence => <option key={cadence} value={cadence}>{cadenceWords[cadence]}</option>)}</select></label>
-          <label className="grid gap-1 text-sm">Next date<input name="startsOn" type="date" required value={values.startsOn} onChange={set("startsOn")} className={inputClass} /></label>
-        </div>
-        <label className="grid gap-1 text-sm">Category<input name="category" list={listId} maxLength={100} placeholder="e.g. Job, Rent, Subscriptions" value={values.category} onChange={set("category")} className={inputClass} /></label>
-        <datalist id={listId}>{categories.map(name => <option key={name} value={name} />)}</datalist>
-        {(state.error || removed.error) && <p role="alert" className="text-sm text-danger">{state.error ?? removed.error}</p>}
-        <div className="flex flex-wrap items-center gap-2">
-          <button disabled={pending || removing} className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50">{pending ? "Saving…" : submitLabel}</button>
-          <button type="button" onClick={close} className="min-h-10 rounded-lg border border-border px-4 text-sm hover:bg-muted">Cancel</button>
-          {remove && !confirmingRemove && <button type="button" onClick={() => setConfirmingRemove(true)} className="ml-auto min-h-10 rounded-lg border border-danger/40 px-4 text-sm font-medium text-danger hover:bg-danger-soft">Remove from recurring</button>}
-        </div>
-        {remove && confirmingRemove && <div role="group" aria-label="Confirm removal" className="space-y-2 rounded-lg border border-border p-3 text-sm"><p>This stops {values.name}’s future forecast dates. Past transactions and marked payments stay.</p><button formAction={removeSubmit} formNoValidate disabled={pending || removing} className="min-h-10 rounded-lg bg-danger px-4 text-sm font-medium text-background disabled:opacity-50">{removing ? "Removing…" : `Yes, remove ${values.name}`}</button></div>}
-      </form>
-    </Modal>
-  </>;
+  return <Drawer title={title} trigger={trigger} triggerLabel={triggerLabel} triggerClassName={triggerClassName}>
+    <ActionForm action={action} hidden={hidden} onDone={onDone} className="grid grid-cols-2 gap-x-3 gap-y-4">
+      <ScheduleFields defaults={defaults} categories={categories} cadences={recurringCadences} cadenceName="scheduleCadence" /><button className={`${primaryButton} col-span-2 mt-2`}>{submitLabel}</button></ActionForm>
+  </Drawer>;
 }

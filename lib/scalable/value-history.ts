@@ -2,7 +2,7 @@ import { delta, type Delta } from "./delta";
 
 type Format = { money: (minor: bigint | string, currency: string) => string; date: (value: string) => string };
 export type ValueEntry = { date: string; valueMinor: bigint; priceMinor: bigint | null; shares: string | null; calculated: boolean; trades: { side: "BUY" | "SELL"; quantity: string }[] };
-export type ValueRow = { date: string; label: string; value: string; change: Delta | null; shares: string | null; price: string | null; priceChange: Delta | null; trades: string | null; calculated: boolean };
+type ValueRow = { date: string; label: string; value: string; change: Delta | null; shares: string | null; price: string | null; priceChange: Delta | null; trades: string | null; calculated: boolean };
 export type ValueHistoryView = { points: { date: string; label: string; amount: string; y: number }[]; days: ValueRow[]; months: ValueRow[]; calculatedBefore: string | null };
 
 const DAY_ROWS = 30;

@@ -4,21 +4,21 @@ import { enableBankingClient, EnableBankingError, type BankTransaction, type Psu
 import { serviceDb } from "@/lib/service-db";
 import { claimBankSync } from "@/lib/bank/sync-lease";
 import { importFile } from "@/workflows/import-file";
-import { startSyncAgentRun } from "@/lib/import/follow-up";
+import { startPassAfter } from "@/lib/organize/start-pass";
 import { retryFirstBankSync, syncBankConnection } from "./bank-sync";
 
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
 vi.mock("@/workflows/import-file", () => ({ importFile: vi.fn() }));
 vi.mock("@/lib/service-db", () => ({ serviceDb: vi.fn() }));
-vi.mock("@/lib/import/follow-up", () => ({ startSyncAgentRun: vi.fn() }));
+vi.mock("@/lib/organize/start-pass", () => ({ startPassAfter: vi.fn() }));
 vi.mock("@/lib/bank/enable-banking", async original => ({ ...await original<typeof import("@/lib/bank/enable-banking")>(), enableBankingClient: vi.fn() }));
 
 type Row = Record<string, unknown>;
 let tables: Record<string, Row[]>;
 function table(name: string) {
-  const filters: [string, unknown][] = [];
+  const filters: ((row: Row) => boolean)[] = [];
   let patch: Row | undefined, insert: Row | undefined, upsert: Row[] | undefined;
-  const rows = () => tables[name].filter(row => filters.every(([column, value]) => row[column] === value));
+  const rows = () => tables[name].filter(row => filters.every(keeps => keeps(row)));
   const run = () => {
     if (insert) {
       if (name === "imports" && tables.imports.some(row => row.file_hash === insert!.file_hash && row.status !== "undone")) return { data: null, error: { code: "23505", message: "duplicate" } };
@@ -34,8 +34,11 @@ function table(name: string) {
     return { data: rows(), error: null };
   };
   const builder = {
-    select: () => builder, neq: () => builder,
-    eq: (column: string, value: unknown) => { filters.push([column, value]); return builder; },
+    select: () => builder, neq: () => builder, is: () => builder, not: () => builder, order: () => builder, limit: () => builder,
+    eq: (column: string, value: unknown) => { filters.push(row => row[column] === value); return builder; },
+    in: (column: string, values: unknown[]) => { filters.push(row => values.includes(row[column])); return builder; },
+    gte: (column: string, value: string) => { filters.push(row => String(row[column]) >= value); return builder; },
+    range: (from: number, to: number) => ({ then: (resolve: (value: unknown) => void) => resolve({ data: rows().slice(from, to + 1), error: null, count: rows().length }) }),
     insert: (row: Row) => { insert = row; return builder; },
     update: (row: Row) => { patch = row; return builder; },
     upsert: (rows: Row[]) => { upsert = rows; return builder; },
@@ -65,6 +68,13 @@ async function lease(name: string, args: Record<string, string>) {
   if (held) connection.sync_lease_until = Date.now() + LEASE_MS;
   return { data: held, error: null };
 }
+function settle(args: Record<string, string>) {
+  const row = tables.bank_connection_accounts.find(item => item.connection_id === args.p_connection_id && item.provider_account_uid === args.p_provider_account_uid)!;
+  const id = args.p_account_id ?? `account-${tables.accounts.length + 1}`;
+  if (!args.p_account_id) tables.accounts.push({ id, workspace_id: "w1", name: row.account_name, currency_code: row.currency_code, archived_at: null });
+  Object.assign(row, { account_id: id, asks_account_id: null, asks_matches: null });
+  return { data: id, error: null };
+}
 async function sync(psu: PsuContext | undefined = PSU) {
   const token = await claimBankSync(serviceDb(), "c1", "w1");
   expect(token).toEqual(expect.any(String));
@@ -75,10 +85,10 @@ beforeEach(() => {
   tables = {
     bank_connections: [{ id: "c1", workspace_id: "w1", status: "active", valid_until: "2099-01-01T00:00:00Z", last_error: null }],
     bank_connection_accounts: [{ connection_id: "c1", workspace_id: "w1", iban: "DE89370400440532013000", provider_account_uid: "u1", currency_code: "EUR", account_name: "Revolut ••1234", last_booked_on: null }],
-    imports: [], workspace_settings: [{ workspace_id: "w1", timezone: "Europe/Berlin" }], bank_transaction_raw: [], own_account_identifiers: [{ workspace_id: "w1", iban: "NL91ABNA0417164300" }],
+    imports: [], workspace_settings: [{ workspace_id: "w1", timezone: "Europe/Berlin" }], bank_transaction_raw: [], accounts: [], transactions: [], balance_snapshots: [], own_account_identifiers: [{ workspace_id: "w1", iban: "NL91ABNA0417164300" }],
   };
   vi.useFakeTimers({ now, toFake: ["Date"] });
-  rpc = vi.fn(async (name: string, args: Record<string, string>) => name.endsWith("_bank_sync") ? lease(name, args) : { error: null });
+  rpc = vi.fn(async (name: string, args: Record<string, string>) => name.endsWith("_bank_sync") ? lease(name, args) : name === "settle_bank_account" ? settle(args) : { error: null });
   vi.mocked(serviceDb).mockReturnValue({ from: table, rpc, storage: { from: () => ({ upload: async () => ({ error: null }) }) } } as never);
   bank = { application: vi.fn().mockResolvedValue({}), balances: vi.fn().mockResolvedValue([]), bookedTransactions: vi.fn().mockResolvedValue([tx("a", "2026-10-01", "5.00"), tx("b", "2026-10-02", "7.25")]) };
   vi.mocked(enableBankingClient).mockResolvedValue(bank as never);
@@ -168,12 +178,12 @@ it("saves the bank's balance even when no transaction arrives", async () => {
   bank.bookedTransactions.mockResolvedValue([]);
   await sync();
   expect(importFile).not.toHaveBeenCalled();
-  expect(rpc).toHaveBeenCalledWith("record_bank_balance", expect.objectContaining({ p_connection_id: "c1", p_account_name: "Revolut ••1234", p_amount_minor: "1234", p_balance_type: "CLBD", p_as_of: "2026-10-01T22:00:00.000Z" }));
+  expect(rpc).toHaveBeenCalledWith("record_bank_balance", expect.objectContaining({ p_connection_id: "c1", p_provider_account_uid: "u1", p_amount_minor: "1234", p_balance_type: "CLBD", p_as_of: "2026-10-01T22:00:00.000Z" }));
   expect(tables.bank_connections[0].last_error).toBeNull();
 });
 
 it("keeps syncing the other accounts when one is rate limited, and holds that one until the bank's Retry-After", async () => {
-  tables.bank_connection_accounts.push({ connection_id: "c1", provider_account_uid: "u2", currency_code: "EUR", account_name: "Revolut ••5678", last_booked_on: "2026-09-30" });
+  tables.bank_connection_accounts.push({ connection_id: "c1", workspace_id: "w1", provider_account_uid: "u2", currency_code: "EUR", account_name: "Revolut ••5678", last_booked_on: "2026-09-30" });
   bank.bookedTransactions.mockImplementation(async (uid: string) => {
     if (uid === "u1") throw new EnableBankingError(429, undefined, "limited", 120);
     return [tx(`${uid}-a`, "2026-10-01", "5.00")];
@@ -257,12 +267,55 @@ it("asks for full history on the first sync and falls back to 90 days when the b
 });
 
 it("requests one agent pass after every account is imported", async () => {
-  tables.bank_connection_accounts.push({ connection_id: "c1", provider_account_uid: "u2", currency_code: "EUR", account_name: "Revolut ••5678", last_booked_on: null });
+  tables.bank_connection_accounts.push({ connection_id: "c1", workspace_id: "w1", provider_account_uid: "u2", currency_code: "EUR", account_name: "Revolut ••5678", last_booked_on: null });
   bank.bookedTransactions.mockImplementation(async (uid: string) => [tx(`${uid}-a`, "2026-10-01", "5.00")]);
   await sync();
   expect(importFile).toHaveBeenCalledTimes(2);
   expect(vi.mocked(importFile).mock.calls.every(call => call[4] === false)).toBe(true);
-  expect(startSyncAgentRun).toHaveBeenCalledOnce();
-  expect(startSyncAgentRun).toHaveBeenCalledWith(expect.anything(), "w1", ["import-1", "import-2"]);
-  expect(vi.mocked(startSyncAgentRun).mock.invocationCallOrder[0]).toBeGreaterThan(Math.max(...vi.mocked(importFile).mock.invocationCallOrder));
+  expect(startPassAfter).toHaveBeenCalledOnce();
+  expect(startPassAfter).toHaveBeenCalledWith(expect.anything(), "w1", ["import-1", "import-2"], expect.any(String));
+  expect(vi.mocked(startPassAfter).mock.invocationCallOrder[0]).toBeGreaterThan(Math.max(...vi.mocked(importFile).mock.invocationCallOrder));
+});
+
+const connect = (over: Row) => { tables.bank_connection_accounts.push({ connection_id: "c0", workspace_id: "w1", iban: "DE89370400440532013000", provider_account_uid: "old", currency_code: "EUR", account_name: "Old name", bank_connections: { status: "revoked" }, ...over }); };
+const keep = (account: Row, payments: [string, string, string][]) => {
+  tables.accounts.push({ workspace_id: "w1", currency_code: "EUR", archived_at: null, ...account });
+  tables.transactions.push(...payments.map(([posted_on, amount_minor, description], index) => ({ workspace_id: "w1", account_id: account.id, status: "posted", posted_on, amount_minor, description,
+    transaction_sources: [{ source_transactions: { import_id: "file", row_number: index + 2, external_id: null } }] })));
+};
+const csvOf = (call = 0) => tables.imports[call]?.route_accounts;
+
+it("keeps an account through a rename: it is found by id and the rows go there", async () => {
+  await sync();
+  tables.accounts[0].name = "Everyday";
+  bank.bookedTransactions.mockResolvedValue([tx("c", "2026-10-03", "1.00")]);
+  await sync();
+  expect(tables.accounts).toHaveLength(1);
+  expect(tables.imports[1].mapping).toMatchObject({ accountName: "Everyday" });
+  expect(csvOf(1)).toEqual({ '["Everyday", "EUR"]': "account-1" });
+});
+
+it("signing in again continues the same account from its last payment", async () => {
+  tables.accounts.push({ id: "mine", workspace_id: "w1", name: "Everyday", currency_code: "EUR", archived_at: null });
+  connect({ account_id: "mine", last_booked_on: "2026-09-20" });
+  await sync();
+  expect(tables.accounts).toHaveLength(1);
+  expect(tables.bank_connection_accounts[0].account_id).toBe("mine");
+  expect(bank.bookedTransactions).toHaveBeenCalledWith("u1", "2026-09-13", PSU);
+});
+
+it("asks once when a file already holds the same payments, stores nothing for that account, and goes on after the answer", async () => {
+  const same = Array.from({ length: 6 }, (_, index) => ({ id: `t${index}`, date: `2026-10-0${index + 1}`, amount: `${index + 1}.00` }));
+  keep({ id: "file-account", name: "Giro file" }, same.map(item => [item.date, `-${item.amount.replace(".", "")}`, `Kartenzahlung ${item.id}`]));
+  bank.bookedTransactions.mockResolvedValue(same.map(item => tx(item.id, item.date, item.amount)));
+  await sync();
+  expect(tables.bank_connection_accounts[0]).toMatchObject({ asks_account_id: "file-account", asks_matches: 6 });
+  expect(tables.imports).toHaveLength(0);
+  bank.bookedTransactions.mockClear();
+  await sync();
+  expect(bank.bookedTransactions).not.toHaveBeenCalled();
+  settle({ p_connection_id: "c1", p_provider_account_uid: "u1", p_account_id: "file-account" });
+  await sync();
+  expect(csvOf()).toEqual({ '["Giro file", "EUR"]': "file-account" });
+  expect(tables.accounts).toHaveLength(1);
 });

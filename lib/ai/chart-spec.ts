@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { absMinor } from "@/lib/finance/minor";
 
 const amount = z.string().regex(/^-?(?:0|[1-9]\d{0,17})$/, "Values are whole minor-unit strings");
 const positive = amount.refine(value => !value.startsWith("-") && value !== "0", "Values must be above zero");
@@ -106,7 +107,7 @@ const circular = z.object({
   items: z.array(z.object({ label: text, value: notNegative, href }).strict()).min(2).max(20),
 }).strict();
 
-export const chartSchema = z.union([cartesian, combo, band, waterfall, sankey, scatter, calendar, circular]);
+const chartSchema = z.union([cartesian, combo, band, waterfall, sankey, scatter, calendar, circular]);
 export type ChartSpec = z.infer<typeof chartSchema>;
 export type ChartUnit = ChartSpec["unit"];
 export type CartesianSpec = z.infer<typeof cartesian>;
@@ -117,7 +118,6 @@ export type SankeySpec = z.infer<typeof sankey>;
 export type ScatterSpec = z.infer<typeof scatter>;
 export type CalendarSpec = z.infer<typeof calendar>;
 export type CircularSpec = z.infer<typeof circular>;
-export type ReferenceLine = z.infer<typeof reference>;
 
 function acyclic(links: { from: string; to: string }[]) {
   const next = new Map<string, string[]>();
@@ -138,7 +138,7 @@ export function averageMinor(items: string[]): bigint {
   if (!items.length) return 0n;
   const sum = items.reduce((total, item) => total + BigInt(item), 0n), count = BigInt(items.length);
   const quotient = sum / count, remainder = sum % count;
-  const away = (remainder < 0n ? -remainder : remainder) * 2n >= count;
+  const away = absMinor(remainder) * 2n >= count;
   return away ? quotient + (sum < 0n ? -1n : 1n) : quotient;
 }
 
@@ -170,12 +170,11 @@ export const chartColumnSchema = z.union([
   z.object({ kind: z.literal("money"), currency }).strict(),
   z.object({ kind: z.literal("money"), currencyColumn: columnName }).strict(),
 ]);
-export const chartDatasetSchema = z.object({
+const chartDatasetSchema = z.object({
   columns: z.record(columnName, chartColumnSchema),
   rows: z.array(z.record(columnName, z.string().max(200).nullable())).max(5000),
 }).strict().refine(dataset => Object.values(dataset.columns).every(column => !("currencyColumn" in column) || dataset.columns[column.currencyColumn]?.kind === "text"), "A currency column must be a text column");
 export type ChartDataset = z.infer<typeof chartDatasetSchema>;
-export type ChartColumn = ChartDataset["columns"][string];
 
 export function chartDatasets(prefix = "chart") {
   const stored = new Map<string, ChartDataset>();

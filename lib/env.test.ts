@@ -1,108 +1,31 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  appPort, appUrl, bankTokenKey, desktopBridgeUrl, enableBankingApiUrl, getSupabaseConfig, hasBankTokenKey, hasServiceRoleKey,
-  hasSupabase, isDesktopPreview, isDesktopRuntime, loopbackUrl, ownerCredentials, qaMockAi, scalableMcpOrigin, serviceKeyFromEnv, serviceRoleConfig, supabaseClientConfig,
+  appPort, appUrl, bankTokenKey, desktopBridgeUrl, enableBankingApiUrl, hasBankTokenKey, hasDatabase,
+  isDesktopPreview, isDesktopRuntime, loopbackUrl, qaMockAi, scalableMcpOrigin, serviceKeyFromEnv,
 } from "./env";
-
-const URL_KEY = "NEXT_PUBLIC_SUPABASE_URL";
-const ANON_KEY = "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY";
 
 afterEach(() => vi.unstubAllEnvs());
 
 it("enables the mock model only for an explicitly opted-in QA backend", () => {
   vi.stubEnv("MONEO_QA_MOCK_AI", "");
-  vi.stubEnv(URL_KEY, "http://127.0.0.1:54521");
+  vi.stubEnv("DATABASE_URL", "postgresql://postgres:pw@127.0.0.1:54522/postgres");
   expect(qaMockAi()).toBe(false);
   vi.stubEnv("MONEO_QA_MOCK_AI", "1");
   expect(qaMockAi()).toBe(true);
-  vi.stubEnv(URL_KEY, "http://127.0.0.1:54321");
+  vi.stubEnv("DATABASE_URL", "postgresql://postgres:pw@127.0.0.1:54322/postgres");
   expect(qaMockAi()).toBe(false);
 });
-
-function setEnv(url: string | undefined, key: string | undefined) {
-  vi.stubEnv(URL_KEY, url);
-  vi.stubEnv(ANON_KEY, key);
-}
 
 function failureOf(read: () => unknown) {
   try { read(); } catch (error) { return error as Error; }
   return null;
 }
 
-describe("supabase public configuration", () => {
-  it("reports missing when both values are absent", () => {
-    setEnv(undefined, undefined);
-    expect(getSupabaseConfig().status).toBe("missing");
-    expect(hasSupabase()).toBe(false);
-  });
-
-  it("treats blank values as missing", () => {
-    setEnv("   ", "  ");
-    expect(getSupabaseConfig().status).toBe("missing");
-    expect(hasSupabase()).toBe(false);
-  });
-
-  it("reports partial when only one value is present", () => {
-    setEnv("https://example.supabase.co", undefined);
-    const urlOnly = getSupabaseConfig();
-    expect(urlOnly.status).toBe("partial");
-    expect(urlOnly.detail).toMatch("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
-    expect(hasSupabase()).toBe(false);
-
-    setEnv(undefined, "test-publishable-key");
-    const keyOnly = getSupabaseConfig();
-    expect(keyOnly.status).toBe("partial");
-    expect(keyOnly.detail).toMatch("NEXT_PUBLIC_SUPABASE_URL");
-  });
-
-  it("reports invalid for a malformed URL", () => {
-    setEnv("not-a-url", "test-publishable-key");
-    const config = getSupabaseConfig();
-    expect(config.status).toBe("invalid");
-    expect(config.detail).toMatch("NEXT_PUBLIC_SUPABASE_URL");
-    expect(hasSupabase()).toBe(false);
-  });
-
-  it.each(["https:example.supabase.co", "https:/example.supabase.co"])(
-    "reports invalid when the scheme delimiter is missing in %s",
-    (url) => {
-      setEnv(url, "test-publishable-key");
-      const config = getSupabaseConfig();
-      expect(config.status).toBe("invalid");
-      expect(config.detail).toMatch("NEXT_PUBLIC_SUPABASE_URL");
-      expect(hasSupabase()).toBe(false);
-    },
-  );
-
-  it("accepts an uppercase http(s) scheme like the Supabase SDK", () => {
-    setEnv("HTTPS://example.supabase.co", "test-publishable-key");
-    expect(getSupabaseConfig().status).toBe("configured");
-    expect(hasSupabase()).toBe(true);
-  });
-
-  it("reports configured for a valid URL and key", () => {
-    setEnv("https://example.supabase.co", "test-publishable-key");
-    expect(getSupabaseConfig().status).toBe("configured");
-    expect(hasSupabase()).toBe(true);
-    expect(supabaseClientConfig()).toEqual({ url: "https://example.supabase.co", key: "test-publishable-key" });
-  });
-
-  it("refuses to hand out a client configuration that is incomplete", () => {
-    setEnv("https://example.supabase.co", undefined);
-    expect(() => supabaseClientConfig()).toThrow("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
-  });
-});
-
-describe("service role configuration", () => {
-  it("is absent until both the address and the key are set", () => {
-    vi.stubEnv(URL_KEY, "https://example.supabase.co");
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", undefined);
-    expect(serviceRoleConfig()).toBeNull();
-    expect(hasServiceRoleKey()).toBe(false);
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "  service-key  ");
-    expect(serviceRoleConfig()).toEqual({ url: "https://example.supabase.co", key: "service-key" });
-    expect(hasServiceRoleKey()).toBe(true);
-  });
+it("treats a blank database address as not set up", () => {
+  vi.stubEnv("DATABASE_URL", "   ");
+  expect(hasDatabase()).toBe(false);
+  vi.stubEnv("DATABASE_URL", "postgresql://127.0.0.1/postgres");
+  expect(hasDatabase()).toBe(true);
 });
 
 describe("address and port", () => {
@@ -175,14 +98,6 @@ describe("optional integrations", () => {
     expect(serviceKeyFromEnv("OPENAI_API_KEY")).toBeUndefined();
     vi.stubEnv("OPENAI_API_KEY", "  sk-test  ");
     expect(serviceKeyFromEnv("OPENAI_API_KEY")).toBe("sk-test");
-  });
-
-  it("sign the owner in only when both credentials are set", () => {
-    vi.stubEnv("MONEO_OWNER_EMAIL", "owner@example.test");
-    vi.stubEnv("MONEO_OWNER_PASSWORD", undefined);
-    expect(ownerCredentials()).toBeNull();
-    vi.stubEnv("MONEO_OWNER_PASSWORD", "pw");
-    expect(ownerCredentials()).toEqual({ email: "owner@example.test", password: "pw" });
   });
 });
 

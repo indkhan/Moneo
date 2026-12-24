@@ -14,7 +14,7 @@ function fake(tables: Record<string, Row[] | Row | null>) {
       neq: (column: string, value: unknown) => { tests.push(row => row[column] !== value); return query; },
       is: (column: string, value: unknown) => { tests.push(row => row[column] === value); return query; },
       gt: (column: string, value: string) => { tests.push(row => Date.parse(String(row[column])) > Date.parse(value)); return query; },
-      not: () => query, order: () => query, limit: () => query,
+      or: () => query, not: () => query, order: () => query, limit: () => query,
       maybeSingle: () => ({ data: tables[table] ?? null, error: null }),
       then: (resolve: (value: unknown) => unknown) => {
         const rows = ((tables[table] as Row[] | undefined) ?? []).filter(row => tests.every(test => test(row)));

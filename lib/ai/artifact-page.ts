@@ -42,5 +42,5 @@ export function artifactDocument(html: string, data: Record<string, unknown>, op
   const page = artifactPage(html, data, options);
   const srcdoc = page.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   return `<!doctype html><html><head><meta charset="utf-8"><style>:root{color-scheme:${scheme}}html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block;background:transparent}</style></head>`
-    + `<body><iframe title="Artifact page" sandbox="allow-scripts" srcdoc="${srcdoc}"></iframe></body></html>`;
+    + `<body><iframe title="Page" sandbox="allow-scripts" srcdoc="${srcdoc}"></iframe></body></html>`;
 }

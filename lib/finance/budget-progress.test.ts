@@ -25,16 +25,14 @@ it.each(["ordinary", "transfer", "refund"])("withholds remaining and over-limit 
   expect(progress([known, { ...unknown, kind }])).toMatchObject({ spentMinor: 1000n, allowanceMinor: 10000n, remainingMinor: null, overLimit: null, partial: true });
 });
 it.each([
-  [{ categoryId: null }, true], [{ categoryId: "other" }, false], [{ currencyCode: "USD" }, false],
+  [{ categoryId: null }, true], [{ categoryId: "other" }, false], [{ currencyCode: "USD" }, true],
   [{ status: "pending" }, false], [{ postedOn: "2026-09-01" }, false],
-  [{ kind: "refund", categoryId: null, refundOfCategoryId: "other" }, false],
-  [{ kind: "refund", categoryId: "other", refundOfCategoryId: "food" }, true],
-  [{ kind: "refund", categoryId: "other", refundOfCategoryId: null }, true],
+  [{ kind: "refund", categoryId: null }, true], [{ kind: "refund", categoryId: "other" }, false],
 ] as const)("scopes classification uncertainty %j", (patch, partial) => {
   expect(progress([known, { ...unknown, ...patch }])).toMatchObject({ partial, remainingMinor: partial ? null : 9000n });
 });
 it("uses posting-currency refunds, exact money and does not mutate evidence", () => {
-  const rows = [known, { ...known, amountMinor: 400n, kind: "refund", categoryId: "other", refundOfCategoryId: "food", refundOfCurrencyCode: "USD" }];
+  const rows = [known, { ...known, amountMinor: 400n, kind: "refund" }];
   const before = structuredClone(rows);
   expect(progress(rows)).toMatchObject({ spentMinor: 600n, remainingMinor: 9400n });
   expect(budgetProgress([{ ...known, amountMinor: -9007199254740993n }], "food", "EUR", "2026-10", 9007199254740999n)).toMatchObject({ remainingMinor: 6n });

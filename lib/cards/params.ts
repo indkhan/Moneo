@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { resolveToken, type ResolvedParams } from "@/lib/ai/artifact-data";
+import { dayTime } from "@/lib/finance/calendar";
 
 const name = z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_]{0,39}$/);
 const PERIODS = { "7d": "7 days", "30d": "30 days", "90d": "90 days", "6m": "6 months", "12m": "12 months", mtd: "This month", ytd: "This year" } as const;
@@ -7,7 +8,7 @@ type Period = keyof typeof PERIODS;
 
 const label = z.string().trim().min(1).max(40);
 
-export const cardParamSchema = z.discriminatedUnion("kind", [
+const cardParamSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("month"), name, months: z.number().int().min(2).max(24).default(12), default: z.enum(["current", "previous"]).default("current") }).strict(),
   z.object({ kind: z.literal("period"), name, options: z.array(z.enum(Object.keys(PERIODS) as [Period, ...Period[]])).min(2).max(7), default: z.enum(Object.keys(PERIODS) as [Period, ...Period[]]) }).strict(),
   z.object({ kind: z.literal("choice"), name, options: z.array(z.object({ value: z.string().min(1).max(100), label: z.string().min(1).max(40) }).strict()).min(2).max(12), default: z.string().min(1).max(100) }).strict(),
@@ -42,7 +43,7 @@ export function resolveParams(declared: CardParam[], requested: Record<string, s
     if (param.kind === "month") {
       const options = Array.from({ length: param.months }, (_, index) => {
         const start = resolveToken(`@month_start:${-index}`, today);
-        return { value: start.slice(0, 7), label: new Intl.DateTimeFormat(locale, { month: "short", year: index >= 12 || start.slice(0, 4) !== today.slice(0, 4) ? "2-digit" : undefined, timeZone: "UTC" }).format(new Date(`${start}T00:00:00Z`)) };
+        return { value: start.slice(0, 7), label: new Intl.DateTimeFormat(locale, { month: "short", year: index >= 12 || start.slice(0, 4) !== today.slice(0, 4) ? "2-digit" : undefined, timeZone: "UTC" }).format(new Date(dayTime(start))) };
       }).reverse();
       const value = options.some(option => option.value === wanted) ? wanted! : resolveToken(param.default === "previous" ? "@month_start:-1" : "@month_start", today).slice(0, 7);
       const from = `${value}-01`;

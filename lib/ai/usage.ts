@@ -37,7 +37,7 @@ export type UsageGroup = {
   audio_seconds: number; average_duration_ms: number | null;
 };
 
-export type UsageDay = { day: string; requests: number; input_tokens: number; output_tokens: number };
+type UsageDay = { day: string; requests: number; input_tokens: number; output_tokens: number };
 
 export type UsageSummary = { totals: UsageGroup & { unreported: number }; byModel: UsageGroup[]; byTask: UsageGroup[]; bySource: UsageGroup[]; byDay: UsageDay[] };
 

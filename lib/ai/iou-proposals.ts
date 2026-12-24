@@ -1,3 +1,4 @@
+import { displayFormat } from "@/lib/display-format";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calendarDate } from "@/lib/finance/calendar";
@@ -24,7 +25,7 @@ export async function proposeIou({ supabase, workspace, chatRequestId }: Context
   if (payload.date > today) throw new Error("The date cannot be in the future");
   const formatted = formatMoney(payload.amountMinor, payload.currencyCode, workspace.locale);
   const { data, error } = await supabase.from("agent_proposals").insert({ workspace_id: workspace.id, agent: "chat", kind: "iou_create", ...(chatRequestId ? { chat_request_id: chatRequestId } : {}),  conflict_key: `iou_create:${crypto.randomUUID()}`,
-    title: sentence(payload.direction, payload.person, formatted), detail: `${payload.direction === "lent" ? "Lent" : "Borrowed"} on ${payload.date}. Added to Wealth and net worth once you accept.`,
+    title: sentence(payload.direction, payload.person, formatted), detail: `${payload.direction === "lent" ? "Lent" : "Borrowed"} on ${displayFormat(workspace.locale).date(payload.date)}. Added to Wealth and net worth once you accept.`,
     payload, confidence: 100 }).select("id").single();
   if (error) throw new Error(error.message);
   let replaced = 0;
@@ -40,11 +41,4 @@ export async function proposeIou({ supabase, workspace, chatRequestId }: Context
     }
   }
   return { proposalId: data.id as string, title: sentence(payload.direction, payload.person, formatted), replaced };
-}
-
-export async function openIouProposals(supabase: SupabaseClient, workspaceId: string) {
-  const { data, error } = await supabase.from("agent_proposals").select("id, kind, title, detail, evidence").eq("workspace_id", workspaceId).is("run_id", null)
-    .eq("kind", "iou_create").in("status", ["proposed", "failed"]).order("created_at").limit(50);
-  if (error) throw new Error(error.message);
-  return (data ?? []) as { id: string; kind: "iou_create"; title: string; detail: string; evidence: { transactions?: { id: string }[] } }[];
 }

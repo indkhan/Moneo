@@ -5,8 +5,8 @@ import { applicationMigrationSql, canonicalFunctionDefinition, replayMigrations,
 import { checkLegacyHome, LEGACY_HOME_MIGRATION, seedLegacyHome } from "./legacy-home-cells.mjs";
 
 process.loadEnvFile(".env.qa");
-if (!process.env.SUPABASE_DB_URL) throw new Error("SUPABASE_DB_URL is required");
-const connection = new URL(process.env.SUPABASE_DB_URL);
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
+const connection = new URL(process.env.DATABASE_URL);
 const db = postgres(connection.toString(), { max: 1, connect_timeout: 10, onnotice: () => {},
   connection: { application_name: process.env.MONEO_MIGRATION_QA_APP_NAME ?? "moneo-migration-qa", lock_timeout: "10s", statement_timeout: "120s" } });
 const files = readdirSync("supabase/migrations").filter(file => file.endsWith(".sql")).sort();

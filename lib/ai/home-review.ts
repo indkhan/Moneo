@@ -1,4 +1,5 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { needsCategory } from "@/lib/finance/needs-category";
+import type { Db } from "@/lib/database";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { cardTransactions, type CardTransaction } from "@/lib/ai/open-proposals";
 
@@ -11,10 +12,10 @@ function readSkippedAt(value: unknown) {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
 }
 
-export async function loadHomeReview(supabase: SupabaseClient, workspaceId: string): Promise<HomeReview> {
+export async function loadHomeReview(supabase: Db, workspaceId: string): Promise<HomeReview> {
   const loans = await loadLoanPayoutIds(supabase, workspaceId);
   const uncategorizedSince = (since: string | null) => {
-    let count = supabase.from("transactions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("status", "posted").is("category_id", null).neq("kind", "transfer");
+    let count = needsCategory(supabase.from("transactions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("status", "posted"));
     if (since) count = count.gt("created_at", since);
     if (loans.size) count = count.not("id", "in", `(${[...loans].join(",")})`);
     return count;

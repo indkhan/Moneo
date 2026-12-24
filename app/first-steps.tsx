@@ -1,48 +1,37 @@
+import { ArrowRight, Check, FileUp, Landmark } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { ghostButton, outlineButton } from "@/components/form-styles";
 import type { FirstRun } from "@/lib/first-run";
-import { StartAgentRun } from "./ai/agents/start-run";
 import { SkipAiSetup } from "./skip-ai-setup";
-import { card } from "./section-fallback";
 
-const primary = "inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 sm:min-h-9";
-const secondary = "inline-flex min-h-11 items-center rounded-lg border border-input px-4 text-sm font-medium hover:bg-muted sm:min-h-9";
-const quiet = "underline hover:text-foreground";
+const WAYS = [
+  { href: "/money/accounts?connect=bank#connected", icon: Landmark, title: "Connect a bank", detail: "Keeps itself up to date. 10 minutes, once." },
+  { href: "/import", icon: FileUp, title: "Import a statement", detail: "A CSV or Excel file from your bank." },
+] as const;
 
-function Step({ n, done, title, children }: { n: number; done: boolean; title: string; children: ReactNode }) {
-  return <li className={`flex min-w-0 flex-col gap-3 rounded-lg border p-4 ${done ? "border-border" : "border-input"}`}>
-    <h3 className="flex items-center gap-2 text-sm font-medium">{done
-      ? <span className="grid size-6 shrink-0 place-items-center rounded-full bg-success-soft text-success"><Check className="size-3.5" aria-label="Done" /></span>
-      : <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted font-mono text-xs">{n}</span>}{title}</h3>
-    {children}
+function Step({ done, title, children }: { done?: boolean; title: string; children?: ReactNode }) {
+  return <li className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm">
+    <span aria-hidden={!done} className={`grid size-5 shrink-0 place-items-center rounded-full ${done ? "bg-foreground text-background" : "border border-input"}`}>{done && <Check className="size-3" aria-label="Done" />}</span>
+    <span className={`min-w-0 flex-1 ${done ? "text-muted-foreground" : "font-medium"}`}>{title}</span>{children}
   </li>;
 }
 
-export function FirstSteps({ steps }: { steps: FirstRun }) {
-  const { ai, money, agents } = steps;
-  return <section aria-labelledby="first-steps" className={`${card} flex flex-col gap-4`}>
-    <div><h2 id="first-steps" className="text-base font-medium">Get started</h2><p className="text-sm text-muted-foreground">Set up Moneo in a few steps. Each one works on its own.</p></div>
-    <ol className={`grid gap-3 ${agents ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
-      <Step n={1} done={ai !== "todo"} title={ai === "on" ? "AI is on" : ai === "skipped" ? "AI skipped" : "Turn on AI"}>
-        {ai === "todo" ? <>
-          <p className="text-sm text-muted-foreground">Sign in with ChatGPT or Claude, or paste an API key. Voice calls require an OpenAI API key.</p>
-          <div className="mt-auto flex flex-wrap items-center gap-2"><Link href="/settings#ai-access" className={primary}>Turn on AI</Link><SkipAiSetup /></div>
-        </> : <p className="text-sm text-muted-foreground">{ai === "on" ? "Chat and the agent team are ready. Voice calls require an OpenAI API key." : <>Turn it on any time in <Link href="/settings#ai-access" className={quiet}>Settings</Link>.</>}</p>}
-      </Step>
-      <Step n={2} done={money} title={money ? "Money added" : "Add your money"}>
-        {money ? <p className="text-sm text-muted-foreground">Your accounts are on <Link href="/money/accounts" className={quiet}>Accounts</Link>. Import more any time.</p> : <>
-          <div className="space-y-1"><Link href="/import" className={primary}>Import a statement</Link><p className="text-xs text-muted-foreground">A CSV or PDF from your bank. The quick way.</p></div>
-          <div className="space-y-1"><Link href="/money/accounts?connect=bank#connected" className={secondary}>Connect a bank</Link><p className="text-xs text-muted-foreground">Needs a free Enable Banking account and takes about 10 minutes once.</p></div>
-          <p className="mt-auto text-xs text-muted-foreground">or <Link href="/money/accounts" className={quiet}>add an account by hand</Link></p>
-        </>}
-      </Step>
-      {agents && <Step n={3} done={agents.done} title={agents.done ? "Agent team has run" : "Run the agent team"}>
-        {agents.done ? <p className="text-sm text-muted-foreground"><Link href="/ai/agents" className={quiet}>See what it found</Link>.</p> : <>
-          <p className="text-sm text-muted-foreground">It sorts categories, finds recurring payments and suggests budgets from your transactions.</p>
-          <div className="mt-auto">{ai === "on" ? <StartAgentRun className={`${primary} gap-2 disabled:opacity-50`} /> : <Link href="/settings#ai-access" className={secondary}>Turn on AI first</Link>}</div>
-        </>}
-      </Step>}
-    </ol>
+export function FirstSteps({ steps: { ai, money } }: { steps: FirstRun }) {
+  const rows = <ul className="divide-y divide-border">
+    <Step done={ai !== "todo"} title={ai === "on" ? "AI is on" : ai === "skipped" ? "AI is off" : "Turn on AI to ask questions and sort payments"}>
+      {ai === "todo" && <span className="flex items-center gap-1"><SkipAiSetup /><Link href="/settings#ai-access" className={outlineButton}>Turn on</Link></span>}
+      {ai === "skipped" && <Link href="/settings#ai-access" className={ghostButton}>Turn on</Link>}
+    </Step>
+  </ul>;
+  if (money) return <section aria-label="Get started">{rows}</section>;
+  return <section aria-label="Get started" className="mx-auto max-w-3xl pt-[6vh]">
+    <h2 className="display-figure max-w-[18ch] text-[clamp(2.5rem,6vw,4rem)] leading-[1.02]">All your money, <span className="highlighter whitespace-nowrap">in one place.</span></h2>
+    <ul className="mt-12 grid gap-3 sm:grid-cols-2">{WAYS.map(({ href, icon: Icon, title, detail }) => <li key={href}>
+      <Link href={href} className="group flex h-full min-h-44 flex-col justify-between rounded-2xl bg-muted p-5 transition-colors hover:bg-foreground hover:text-background">
+        <span className="flex items-start justify-between"><Icon className="size-6" strokeWidth={1.6} aria-hidden="true" /><ArrowRight className="size-5 opacity-40 transition group-hover:translate-x-1 group-hover:opacity-100" aria-hidden="true" /></span>
+        <span><span className="block text-lg font-semibold tracking-[-0.02em]">{title}</span><span className="mt-0.5 block text-sm opacity-70">{detail}</span></span></Link></li>)}</ul>
+    <p className="mt-3 text-sm text-muted-foreground"><Link href="/money/accounts" className="underline-offset-4 hover:text-foreground hover:underline">Or add an account by hand</Link></p>
+    <div className="mt-10">{rows}</div>
   </section>;
 }

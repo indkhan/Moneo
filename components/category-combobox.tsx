@@ -60,7 +60,7 @@ export function CategoryCombobox({ label, options, value, onChange, allowCreate 
   return <span className={`relative block min-w-0 ${className}`}>
     <input ref={inputRef} role="combobox" aria-label={label} aria-expanded={shown.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={active >= 0 ? `${id}-${active}` : undefined}
       autoComplete="off" value={value} maxLength={100} placeholder={placeholder} disabled={disabled} suppressHydrationWarning
-      className="min-h-9 w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm text-foreground outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+      className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none focus:border-foreground lg:h-9"
       onChange={event => { onChange(event.target.value); setOpen(true); setActive(-1); }}
       onFocus={event => { event.target.select(); setOpen(true); }}
       onBlur={() => { setOpen(false); setActive(-1); }}

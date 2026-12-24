@@ -10,7 +10,7 @@ let db: ReturnType<typeof postgres>;
 beforeAll(() => {
   if (!live) return;
   process.loadEnvFile(".env.qa");
-  db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
 });
 afterAll(async () => { await db?.end(); });
 

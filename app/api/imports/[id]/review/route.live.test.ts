@@ -19,7 +19,7 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { id:
     return query;
   }, rpc: (name: string, args: Record<string, unknown>) => fixture.rpc(false, name, args),
 } }) }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   storage: { from: () => ({ download: async () => ({ data: new Blob([fixture.csv + (fixture.tampered ? "changed" : "")]), error: null }) }) },
   rpc: (name: string, args: Record<string, unknown>) => fixture.rpc(true, name, args),
 }) }));
@@ -27,7 +27,7 @@ afterEach(() => { vi.unstubAllEnvs(); fixture.tampered = false; });
 
 it.skipIf(process.env.RUN_IMPORT_EXCLUSION_DB_TESTS !== "1")("runs hash-verified legacy parsing/preparation through the authenticated RPC with ingestion parity, retry and undo", async () => {
   process.loadEnvFile(".env.qa");
-  const connection = new URL(process.env.SUPABASE_DB_URL!);
+  const connection = new URL(process.env.DATABASE_URL!);
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic-mocked-storage-boundary");
   const db = postgres(connection.toString(), { max: 1, onnotice: () => {} });
   const schema = `mne007_route_qa_${Date.now()}`;
@@ -47,7 +47,7 @@ it.skipIf(process.env.RUN_IMPORT_EXCLUSION_DB_TESTS !== "1")("runs hash-verified
       const [{ id: workspace }] = await tx.unsafe(`select id from ${schema}.workspaces where owner_id=$1`, [actor]);
       fixture.workspaceId = workspace;
       await tx`select set_config('request.jwt.claim.sub',${actor},true)`;
-      await tx.unsafe(`insert into ${schema}.accounts(id,workspace_id,name,currency_code) values($1,$2,'Frozen','EUR')`, [account, workspace]);
+      await tx.unsafe(`insert into ${schema}.accounts(id,workspace_id,name,currency_code,created_at) values($1,$2,'Frozen','EUR',now()-interval '1 day')`, [account, workspace]);
       fixture.read = async (table, filters) => {
         if (!["imports", "source_transactions"].includes(table) || filters.some(([key]) => !["id", "workspace_id", "import_id"].includes(key))) throw new Error("Unexpected integration read");
         await tx.unsafe("set local role authenticated");

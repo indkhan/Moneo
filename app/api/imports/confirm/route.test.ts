@@ -37,8 +37,7 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({
 }) }));
 
 beforeEach(() => {
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic-key");
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+  vi.stubEnv("DATABASE_URL", "synthetic-key");
   fixture.imports = [{ id: "old-import", status: "undone" }];
   fixture.inserts = [];
   fixture.race = false;
@@ -124,7 +123,7 @@ it("rejects NUL source evidence before effects even when corrected or excluded",
     form.set("mapping", JSON.stringify({ ...JSON.parse(String(form.get("mapping"))), rowDecisions: [decision] }));
     const response = await POST(new Request("http://localhost/api/imports/confirm", { method: "POST", body: form }));
     expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: expect.stringContaining("NUL") });
+    expect(await response.json()).toMatchObject({ error: expect.stringContaining("not a CSV file") });
     expect(fixture.inserts).toHaveLength(0);
     expect(start).not.toHaveBeenCalled();
   }

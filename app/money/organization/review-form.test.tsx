@@ -17,8 +17,8 @@ function element(node:ReactNode,type:string,name?:string,prop='name'):Record<str
 }
 beforeEach(()=>{state.length=0;preselected.ids=[];});afterEach(()=>vi.unstubAllGlobals());
 function chip(node:ReactNode,label:string):(()=>void)|undefined{
- if(!isValidElement<{children?:ReactNode;onClick?:()=>void}>(node))return undefined;
- if(node.type==='button'&&Children.toArray(node.props.children).join('').includes(label))return node.props.onClick;
+ if(!isValidElement<{children?:ReactNode;onClick?:()=>void;'aria-label'?:string}>(node))return undefined;
+ if(node.type==='button'&&node.props['aria-label']?.includes(label))return node.props.onClick;
  for(const child of Children.toArray(node.props.children)){const found=chip(child,label);if(found)return found;}
  return undefined;
 }
@@ -45,7 +45,7 @@ it('retains a newer manual draft when an older optional suggestion completes',as
  const proposal={transactionId:id,version:0,descriptionKey:'cedar shop',merchantName:'cedar shop',merchantId:null,categoryId:null,basis:'review-required' as const,financialReviewRequired:false,evidence:[]};
  const tree=OrganizationQueue({items:[{row:{id,version:0,description:'CEDAR SHOP REF:1',posted_on:'2026-09-01',amount_minor:'-100',currency_code:'EUR'},proposal}],
   merchants:[],categories:[],requestId:id,locale:'en-US'});
- const request=element(tree,'button','button','type')!.onClick as ()=>Promise<void>;
+ const request=element(tree,'button','Suggest with AI','aria-label')!.onClick as ()=>Promise<void>;
  const pending=request();
  (element(tree,'input','merchantSearch')!.onChange as (event:unknown)=>void)({target:{value:'Typed by hand'}});
  complete({ok:true,json:async()=>({providerStatus:'available',proposals:[{transactionId:id,basis:'provider-suggestion',merchantName:'Cedar Shop',merchantId:null,categoryId:null}]})});

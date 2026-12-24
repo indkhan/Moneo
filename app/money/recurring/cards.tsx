@@ -4,16 +4,16 @@ import { useEffect, useState } from "react";
 import { useBusy } from "@/components/use-busy";
 import Link from "next/link";
 import { IouCard } from "@/components/iou-card";
-import { decideAgentProposals } from "@/lib/ai/agent-actions";
+import { outlineButton, primaryButton, quietLink } from "@/components/form-styles";
+import { decisionBody, decisionCard, evidenceLink, evidenceSummary } from "@/components/ui/decision";
+import { decideAgentProposals, reopenProposal } from "@/lib/ai/agent-actions";
 import { displayFormat } from "@/lib/display-format";
 import { confirmRecurringCard, loadRecurringCards } from "./actions";
-import { ScheduleDialog } from "./forms";
+import { ConfirmSchedule } from "./forms";
 
 type Card = { id: string; title: string; detail: string; conflict_key?: string };
 type Loaded = Awaited<ReturnType<typeof loadRecurringCards>>;
 
-const primary = "min-h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50";
-const secondary = "min-h-9 rounded-lg border border-border px-4 text-sm hover:bg-muted disabled:opacity-50";
 const detected = (card: Card) => /^recurring_(new|price):/.test(card.conflict_key ?? "");
 
 export function RecurringCards({ cards, onDecided, deferRefresh = false, locale, onNavigate }: {
@@ -40,7 +40,7 @@ export function RecurringCards({ cards, onDecided, deferRefresh = false, locale,
     );
     return () => { cancelled = true; };
   }, [missingIds, attempt]);
-  return <div className="space-y-3">{failed && <p role="alert" className="text-sm text-danger">Could not load these payments. <button type="button" className="underline" onClick={() => { setFailed(false); setLoaded(undefined); setAttempt(value => value + 1); }}>Try again</button></p>}{cards.map(card => detected(card)
+  return <div className="divide-y divide-border not-in-data-flat:divide-y-0">{failed && <p role="alert" className="text-sm text-danger">Could not load these payments. <button type="button" className="underline" onClick={() => { setFailed(false); setLoaded(undefined); setAttempt(value => value + 1); }}>Try again</button></p>}{cards.map(card => detected(card)
     ? <RecurringCard key={card.id} card={card} loaded={loaded} locale={locale} deferRefresh={deferRefresh} onDecided={onDecided} onNavigate={onNavigate} />
     : <IouCard key={card.id} id={card.id} initial={{ ...card, status: "proposed", kind: "recurring_edit" }} locale={loaded?.locale ?? locale} onDecided={onDecided} />)}</div>;
 }
@@ -65,28 +65,28 @@ function RecurringCard({ card, loaded, locale, deferRefresh, onDecided, onNaviga
       if (result?.error) fail(result.error);
     } catch (cause) { fail(cause instanceof Error ? cause.message : "Could not save"); }
   });
-  return <section aria-label="Recurring proposal" className="rounded-xl border border-border bg-card p-4">
-    <p className="font-medium leading-snug">{card.title}</p>
-    {price && card.detail && !outcome && <p className="mt-1 text-sm text-muted-foreground">{card.detail}</p>}
-    {outcome ? <p role="status" className="mt-2 text-sm text-muted-foreground">{outcome === "saved" ? <>Saved. <Link href="/money/recurring" onClick={onNavigate} className="text-foreground underline">Open Recurring</Link></>
-      : price ? "Kept current amount." : "Dismissed."}</p> : <>
-      {details && <details className="mt-2.5 text-sm">
-        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Show {details.transactions.length} {details.transactions.length === 1 ? "payment" : "payments"}</summary>
-        <ul className="mt-2 divide-y divide-border rounded-lg border border-border bg-background">{details.transactions.map(row =>
-          <li key={row.id}><Link href={`/money/transactions?transaction=${row.id}`} onClick={onNavigate} className="flex items-baseline gap-3 px-3 py-2 hover:bg-muted">
-            <span className="shrink-0 font-mono text-xs text-muted-foreground">{date(row.date)}</span>
-            <span className="min-w-0 flex-1 truncate">{row.description}</span>
-            <span className="shrink-0 font-mono">{money(row.amountMinor, details.currencyCode)}</span></Link></li>)}</ul>
-      </details>}
-      {hasDetails && details === null && <p className="mt-2 text-sm text-muted-foreground">Payments changed since this was detected. <Link href="/money/recurring" onClick={onNavigate} className="underline">Check Recurring</Link> or dismiss.</p>}
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {details ? <ScheduleDialog title={price ? `Update ${details.name}` : `Confirm ${details.name}`} trigger={price ? "Update amount" : "Yes, recurring"} triggerClassName={primary}
-          submitLabel={price ? "Save" : "Confirm recurring"} action={confirmRecurringCard} hidden={{ proposalId: card.id, ...(deferRefresh ? { deferRefresh: "1" } : {}) }} categories={loaded?.categories ?? []}
+  const reopen = () => start(async () => {
+    setError(undefined);
+    const failed = (await reopenProposal(card.id).catch(() => ({ error: "Could not undo. Try again." }))).error;
+    if (failed) return setError(failed);
+    setOutcome(undefined);
+    onDecided?.(card.id, true);
+  });
+  return <section aria-label="Recurring proposal" className={decisionCard}><div className={decisionBody}>
+    <div className="min-w-56 flex-1"><p className="font-medium">{card.title}</p>
+      {price && card.detail && !outcome && <p className="mt-0.5 text-muted-foreground">{card.detail}</p>}
+      {!outcome && details?.planned && <p className="mt-0.5 text-warning">Same amount and day as “{details.planned}”</p>}
+      {!outcome && details && <details><summary className={evidenceSummary}>{details.transactions.length} {details.transactions.length === 1 ? "payment" : "payments"}</summary>
+        <ul className="mt-1">{details.transactions.map(row => <li key={row.id}><Link href={`/money/transactions?transaction=${row.id}`} onClick={onNavigate} className={evidenceLink}><span className="w-24 shrink-0">{date(row.date)}</span><span className="min-w-0 flex-1 truncate">{row.description}</span><span>{money(row.amountMinor, details.currencyCode)}</span></Link></li>)}</ul></details>}
+      {!outcome && hasDetails && details === null && <p className="mt-0.5 text-muted-foreground">These payments changed. <Link href="/money/recurring" onClick={onNavigate} className="underline">Open bills</Link></p>}</div>
+    {error && <p role="alert" className="order-last basis-full text-danger">{error}</p>}
+    {outcome ? <p role="status" className="text-muted-foreground">{outcome === "saved" ? <>Saved. <Link href="/money/recurring" onClick={onNavigate} className="underline">Open bills</Link></> : <>{price ? "Kept" : "Dismissed"}<button type="button" disabled={pending} aria-label={`Undo: ${card.title}`} onClick={reopen} className={`${quietLink} ml-3`}>Undo</button></>}</p>
+      : <div className="flex flex-wrap items-center gap-2">
+        {details ? <ConfirmSchedule title={price ? `Update ${details.name}` : details.name} trigger={price ? "Update" : "Yes"} triggerClassName={primaryButton}
+          submitLabel={price ? "Save" : "Confirm"} action={confirmRecurringCard} hidden={{ proposalId: card.id, ...(deferRefresh ? { deferRefresh: "1" } : {}) }} categories={loaded?.categories ?? []}
           defaults={details} onDone={() => { setOutcome("saved"); onDecided?.(card.id); }} />
-          : <button type="button" disabled className={primary}>{hasDetails ? (price ? "Update amount" : "Yes, recurring") : "Loading…"}</button>}
-        <button type="button" disabled={pending} onClick={dismiss} className={secondary}>{price ? "Keep current" : "Not recurring"}</button>
-      </div>
-    </>}
-  </section>;
+          : <button type="button" disabled className={primaryButton}>{price ? "Update" : "Yes"}</button>}
+        <button type="button" disabled={pending} onClick={dismiss} className={outlineButton}>{price ? "Keep" : "No"}</button>
+      </div>}
+  </div></section>;
 }

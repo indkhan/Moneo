@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useNow } from "@/lib/use-now";
-import { VoiceKeyToast } from "@/components/voice-key-toast";
 import { ArrowUp, Check, Mic, X } from "lucide-react";
 import { useAiAccess } from "@/lib/ai/use-ai-access";
-import { useVoiceInput, VOICE_MAX_SECONDS } from "@/lib/ai/use-voice-input";
-import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-access";
+import { useVoiceInput } from "@/lib/ai/use-voice-input";
+import { VoiceBars } from "@/components/voice-bars";
 
 const clock = (ms: number) => { const seconds = Math.floor(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`; };
 
@@ -21,7 +20,6 @@ export function VoiceInput({ onSend, onDone, disabled = false, compact = false }
   const wasActive = useRef(false);
   const now = useNow(1000, status === "recording");
   const access = useAiAccess();
-  const [needsKey, setNeedsKey] = useState(false);
   useEffect(() => {
     if (status === "recording") done.current?.focus();
     if (status === "idle" && wasActive.current && (!document.activeElement || document.activeElement === document.body)) mic.current?.focus();
@@ -31,26 +29,21 @@ export function VoiceInput({ onSend, onDone, disabled = false, compact = false }
 
   const active = status !== "idle";
   const icon = compact ? "size-8" : "size-9";
-  const action = "inline-flex size-9 items-center justify-center rounded-xl text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ai disabled:opacity-40";
+  const action = "inline-flex size-9 items-center justify-center rounded-xl text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-40";
   const label = status === "starting" ? "Starting the microphone…" : status === "finishing" ? "Finishing…" : "Listening…";
+  if (!access?.voice) return null;
   return <>
-    <button ref={mic} type="button" onClick={() => { if (access?.voice === false) setNeedsKey(true); else void start(); }} onContextMenu={event => event.preventDefault()} disabled={disabled || active}
-      aria-label="Talk: record a voice message" title={access?.voice === false ? VOICE_NEEDS_OPENAI_KEY : "Talk"} className={`flex shrink-0 touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-colors select-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ai disabled:opacity-40 ${access?.voice === false ? "opacity-60" : ""} ${icon}`}>
+    <button ref={mic} type="button" onClick={() => void start()} onContextMenu={event => event.preventDefault()} disabled={disabled || active}
+      aria-label="Talk: record a voice message" title="Talk" className={`flex shrink-0 touch-manipulation items-center justify-center rounded-lg text-muted-foreground transition-colors select-none hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-40 ${icon}`}>
       <Mic className="size-4" aria-hidden="true" /></button>
-    {needsKey && <VoiceKeyToast onDismiss={() => setNeedsKey(false)} />}
     {voice.error && !active && <p role="alert" className="absolute bottom-full left-0 mb-2 flex max-w-full items-center gap-2 rounded-lg border border-danger/30 bg-danger-soft py-1 pr-1 pl-3 text-xs text-danger shadow-sm">
       {voice.error}<button type="button" onClick={voice.cancel} aria-label="Dismiss" className="grid size-7 place-items-center rounded-md hover:bg-danger/10"><X className="size-3.5" aria-hidden="true" /></button></p>}
-    {voice.note && !active && <p role="status" className="absolute bottom-full left-0 mb-2 flex max-w-full items-center gap-2 rounded-lg border border-border bg-card py-1 pr-1 pl-3 text-xs text-muted-foreground shadow-sm">
-      {voice.note}<button type="button" onClick={voice.cancel} aria-label="Dismiss" className="grid size-7 place-items-center rounded-md hover:bg-muted"><X className="size-3.5" aria-hidden="true" /></button></p>}
     {active && <div role="group" aria-label="Voice message" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); voice.cancel(); } }}
-      className="absolute inset-0 z-10 flex min-h-28 flex-col gap-2 rounded-2xl border border-ai-border bg-card p-2.5 shadow-[0_0_0_3px_var(--color-ai-soft)]">
+      className="absolute inset-0 z-10 flex min-h-28 flex-col gap-2 rounded-2xl border border-foreground bg-card p-2.5">
       <p ref={words} aria-live="polite" className={`min-h-0 flex-1 overflow-y-auto px-1 whitespace-pre-wrap ${compact ? "text-sm" : "text-[15px]"} ${voice.text ? "" : "text-muted-foreground"}`}>{voice.text || label}</p>
-      {voice.note && <p role="status" className="px-1 text-xs text-muted-foreground">{voice.note}</p>}
       <div className="flex items-center gap-2">
-        <span className="flex items-center gap-2 pl-1" aria-hidden="true"><span className={`size-2 rounded-full bg-danger ${status === "recording" ? "motion-safe:animate-pulse" : "opacity-40"}`} />
-          <span className="flex h-6 items-center gap-[3px]">{[0.45, 0.7, 1, 0.8, 0.55, 0.35].map((scale, index) =>
-            <span key={index} className="w-[3px] rounded-full bg-ai transition-[height] duration-100" style={{ height: `${4 + Math.round(voice.level * scale * 18)}px` }} />)}</span></span>
-        <span className="font-mono text-xs text-muted-foreground"><span className="sr-only">Recording </span>{clock(status === "recording" ? Math.max(0, now - voice.startedAt) : 0)} / {clock(VOICE_MAX_SECONDS * 1000)}</span>
+        <VoiceBars level={voice.level} live={status === "recording"} />
+        <span className="text-xs text-muted-foreground tabular-nums"><span className="sr-only">Recording </span>{status === "recording" && clock(Math.max(0, now - voice.startedAt))}</span>
         <span className="ml-auto" />
         <button type="button" onClick={() => { voice.cancel(); mic.current?.focus(); }} aria-label="Cancel and discard recording" title="Cancel" className={`${action} text-muted-foreground hover:bg-muted hover:text-foreground`}><X className="size-4" aria-hidden="true" /></button>
         <button ref={done} type="button" onClick={() => void voice.done()} disabled={status !== "recording"} aria-label="Done: put the words in the box to edit" title="Edit before sending" className={`${action} border border-input hover:bg-muted`}><Check className="size-4" aria-hidden="true" /></button>

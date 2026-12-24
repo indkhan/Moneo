@@ -3,14 +3,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Skeleton } from "@/components/skeleton";
 import { cn } from "@/lib/utils";
+import { subscribeTheme } from "@/lib/subscribe-theme";
 
 type Theme = "light" | "dark" | "system";
 
-function subscribeTheme(notify: () => void) {
-  const observer = new MutationObserver(notify);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return () => observer.disconnect();
-}
 function readTheme(): Theme {
   const theme = document.documentElement.dataset.theme;
   return theme === "light" || theme === "dark" ? theme : "system";

@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 import { CurrencySelect } from "@/components/currency-select";
+import { control, fieldLabel, primaryButton } from "@/components/form-styles";
 import { convertFx, minorDigits } from "@/lib/finance/fx";
 import { formatMoney } from "@/lib/finance/format";
-
-const inputClass = "min-h-11 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/15";
 
 export function ratePreview(from: string, to: string, rate: string, locale?: string): string | null {
   if (from === to) return /^[A-Z]{3}$/.test(from) ? "Choose two different currencies." : null;
@@ -23,15 +22,12 @@ export function RateFields({ from: initialFrom, to: initialTo, today, locale }: 
   const [to, setTo] = useState(initialTo);
   const [rate, setRate] = useState("");
   const preview = ratePreview(from, to, rate, locale);
-  return <>
-    <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-end">
-      <label className="grid gap-1 text-sm font-medium">From<CurrencySelect name="from" label="From currency" defaultValue={initialFrom} locale={locale} onChange={setFrom} className="max-sm:w-full" /></label>
-      <label className="grid gap-1 text-sm font-medium">To<CurrencySelect name="to" label="To currency" defaultValue={initialTo} locale={locale} onChange={setTo} className="max-sm:w-full" /></label>
-      <label className="grid gap-1 text-sm font-medium sm:w-32">Rate<input name="rate" required placeholder="1.08" inputMode="decimal" aria-label="Rate" value={rate} onChange={event => setRate(event.target.value)} className={inputClass} /></label>
-      <label className="grid gap-1 text-sm font-medium">Rate date<input name="rateDate" required type="date" defaultValue={today} max={today} aria-label="Rate date" className={inputClass} /></label>
-      <label className="grid gap-1 text-sm font-medium sm:w-32">Source<input name="source" defaultValue="manual" maxLength={120} aria-label="Rate source" className={inputClass} /></label>
-      <button className="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">Add rate</button>
-    </div>
-    <p aria-live="polite" className="mt-3 min-h-5 text-sm font-medium">{preview}</p>
-  </>;
+  return <div className="grid grid-cols-2 gap-x-3 gap-y-4">
+    <label className={fieldLabel}>From<CurrencySelect name="from" label="From currency" defaultValue={initialFrom} locale={locale} onChange={setFrom} /></label>
+    <label className={fieldLabel}>To<CurrencySelect name="to" label="To currency" defaultValue={initialTo} locale={locale} onChange={setTo} /></label>
+    <label className={fieldLabel}>Rate<input name="rate" required placeholder="1.08" inputMode="decimal" aria-label="Rate" value={rate} onChange={event => setRate(event.target.value)} className={control} /></label>
+    <label className={fieldLabel}>On<input name="rateDate" required type="date" defaultValue={today} max={today} aria-label="Rate date" className={control} /></label>
+    <p aria-live="polite" className="col-span-2 min-h-5 text-sm">{preview}</p>
+    <button className={`${primaryButton} col-span-2`}>Add</button>
+  </div>;
 }

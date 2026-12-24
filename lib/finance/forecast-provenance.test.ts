@@ -12,11 +12,10 @@ const fixture = vi.hoisted(() => ({ rate: "1", snapshotVersion: 1, revision: 1, 
 const requireWorkspace = async () => ({
   workspace: { id: "00000000-0000-4000-8000-000000000001", display_currency: "EUR", timezone: "UTC" },
   settings: settingsSchema.parse({ ai_data_scopes: ["accounts", "transactions", "planning"] }),
-  supabase: { from: (table: string) => {
+  supabase: { rpc: async () => ({ data: [{ id: "rate", from_currency: "USD", to_currency: "EUR", rate_text: fixture.rate, rate_date: "2026-10-01", source: "manual" }], error: null }), from: (table: string) => {
     fixture.reads.push(table);
     const data = table === "accounts" ? [{ id: "cash", name: "Cash", type: "checking", currency_code: "USD", archived_at: null, version: fixture.revisionTable === table ? fixture.revision : 1 }] :
       table === "balance_snapshots" ? [{ id: "snapshot", account_id: "cash", amount_minor: "1", currency_code: "USD", as_of: "2026-10-01T08:00:00Z", provenance: "manual", version: fixture.snapshotVersion }] :
-      table === "fx_rates" ? [{ id: "rate", from_currency: "USD", to_currency: "EUR", rate_text: fixture.rate, rate_date: "2026-10-01", source: "manual" }] :
       table === fixture.revisionTable && table === "goals" ? [{ id: "goal", name: "Goal", currency_code: "EUR", target_minor: "1000", recorded_saved_minor: "100", saved_as_of: "2026-10-01", planned_monthly_minor: "0", contribution_starts_on: null, target_date: null, status: "active", version: fixture.revision }] :
       table === fixture.revisionTable && table === "spending_plans" ? [{ id: "budget", category_id: "food", currency_code: "EUR", limit_minor: "1000", enabled: true, version: fixture.revision }] : [];
     let columns = "";
@@ -44,7 +43,7 @@ it("retains original forecast evidence and marks rounding-invisible rate and sna
   expect(evidenceFreshness(receipt, toolSourceVersion(changed), receipt.calculationVersion).status).toBe("stale");
   expect(defined(receipt.sources[0]).record).toMatchObject({ calculationEvidence: { source: {
     balances: { snapshots: [{ currency_code: "USD", amount_minor: "1", version: 1 }] },
-    conversions: expect.arrayContaining([expect.objectContaining({ input: expect.objectContaining({ from: "USD", to: "EUR", amountMinor: "1", rate: "1" }), result: expect.objectContaining({ rate: { numerator: "1", denominator: "1" } }) })]),
+    conversions: expect.arrayContaining([expect.objectContaining({ input: expect.objectContaining({ from: "USD", to: "EUR", amountMinor: "1", rate: expect.objectContaining({ ids: ["rate"], numerator: "1" }) }), result: expect.objectContaining({ rate: { numerator: "1", denominator: "1" } }) })]),
   } } });
   fixture.rate = "1"; fixture.snapshotVersion = 2;
   expect(evidenceFreshness(receipt, toolSourceVersion(await evaluateForecast({ horizonDays: 2 }, context)), receipt.calculationVersion).status).toBe("stale");

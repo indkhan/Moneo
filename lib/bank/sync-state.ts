@@ -6,7 +6,7 @@ export function syncRunning(connection: { sync_started_at: string | null; last_s
   return now - started < SYNC_STALE_MS && (!connection.last_synced_at || Date.parse(connection.last_synced_at) < started);
 }
 
-export const BACKGROUND_SPACING_MS = 20 * 3_600_000;
+const BACKGROUND_SPACING_MS = 20 * 3_600_000;
 export const ALIGNED_SPACING_MS = 12 * 3_600_000;
 
 export function accountDue(account: { last_attempted_at: string | null; next_allowed_at: string | null }, ownerPresent: boolean, now = Date.now(), spacing = BACKGROUND_SPACING_MS) {

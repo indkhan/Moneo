@@ -1,4 +1,5 @@
 import { formatMoney as formatCurrency } from "@/lib/finance/format";
+import { absMinor } from "@/lib/finance/minor";
 
 export function normalizeLabel(label: string): string {
   return label.trim().replace(/\s+/g, " ").toLowerCase();
@@ -16,7 +17,7 @@ export function seriesKey(args: {
 
 export function formatMoney(minor: string | bigint, currency: string, locale?:string): string {
   const value = typeof minor === "bigint" ? minor : BigInt(minor);
-  const abs = value < 0n ? -value : value;
+  const abs = absMinor(value);
   return `${value < 0n ? "−" : ""}${formatCurrency(abs,currency,locale)}`;
 }
 

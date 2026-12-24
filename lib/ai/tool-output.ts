@@ -16,13 +16,13 @@ const CURRENCY = /^[A-Z]{3}$/;
 const INTEGER = /^-?\d{1,19}$/;
 const ID_KEY = /^(account|category|merchant)(?:_id|Id)?$/;
 
-function money(value: unknown, currency: unknown): string | null {
+function money(value: unknown, currency: unknown, locale?: string): string | null {
   if (typeof currency !== "string" || !CURRENCY.test(currency)) return null;
   if (typeof value === "string" ? !INTEGER.test(value) : !Number.isSafeInteger(value)) return null;
-  try { return formatMoney(value as string | number, currency); } catch { return null; }
+  try { return formatMoney(value as string | number, currency, locale); } catch { return null; }
 }
 
-export function readableToolOutput(output: unknown, names: EntityNames = {}): unknown {
+export function readableToolOutput(output: unknown, names: EntityNames = {}, locale?: string): unknown {
   function walk(value: unknown, inherited?: string, parent?: string): unknown {
     if (Array.isArray(value)) return value.map(item => walk(item, inherited));
     if (!value || typeof value !== "object") return value;
@@ -35,11 +35,11 @@ export function readableToolOutput(output: unknown, names: EntityNames = {}): un
       const minor = /^(.*?)(_minor|Minor)$/.exec(key);
       if (minor) {
         const formatted = child && typeof child === "object" && !Array.isArray(child)
-          ? Object.fromEntries(Object.entries(child).flatMap(([code, amount]) => { const shown = money(amount, code); return shown ? [[code, shown]] : []; }))
-          : money(child, currency);
+          ? Object.fromEntries(Object.entries(child).flatMap(([code, amount]) => { const shown = money(amount, code, locale); return shown ? [[code, shown]] : []; }))
+          : money(child, currency, locale);
         if (formatted && (typeof formatted === "string" || Object.keys(formatted).length)) result[`${minor[1]}${minor[2] === "Minor" ? "Formatted" : "_formatted"}`] = formatted;
       } else if ((key === "netWorth" || key === "accountBalanceTotals") && child && typeof child === "object") {
-        result[`${key}Formatted`] = Object.fromEntries(Object.entries(child).flatMap(([code, amount]) => { const shown = money(amount, code); return shown ? [[code, shown]] : []; }));
+        result[`${key}Formatted`] = Object.fromEntries(Object.entries(child).flatMap(([code, amount]) => { const shown = money(amount, code, locale); return shown ? [[code, shown]] : []; }));
       }
       const id = ID_KEY.exec(key);
       if (id && typeof child === "string") {

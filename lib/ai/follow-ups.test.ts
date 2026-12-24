@@ -8,7 +8,7 @@ it("puts the model's questions first, then deterministic app actions, at most fo
 });
 
 it("links instead of acting, and validates the visible plan", () => {
-  expect(chatFollowUps("List my subscriptions", [])).toEqual([{ label: "Review recurring payments", href: "/money/recurring" }, { label: "Let the agent team dig deeper", href: "/ai/agents" }]);
+  expect(chatFollowUps("List my subscriptions", [])).toEqual([{ label: "Review recurring payments", href: "/money/recurring" }]);
   expect(planInput.safeParse({ steps: ["Compare September with August", "Rank categories by change"] }).success).toBe(true);
   expect(planInput.safeParse({ steps: [] }).success).toBe(false);
   expect(planInput.safeParse({ steps: ["x".repeat(121)] }).success).toBe(false);

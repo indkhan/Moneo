@@ -5,11 +5,13 @@ import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { parseManualAmount, splitInput } from "@/lib/finance/transaction-input";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
 import { logError } from "@/lib/log";
+import { absMinor } from "@/lib/finance/minor";
+import { exactText } from "@/lib/like-pattern";
 
 export type SharedSplitContext = { supabase: Db; workspace: { id: string; locale?: string }; chatRequestId?: string };
 
-export const NEEDS_ATTENTION_HREF = "/ai/activity?filter=attention";
-export const transactionHref = (id: string) => `/money/transactions?transaction=${id}`;
+const NEEDS_ATTENTION_HREF = "/inbox";
+const transactionHref = (id: string) => `/money/transactions?transaction=${id}`;
 
 const minorSigned = z.string().regex(/^-?(0|[1-9]\d{0,18})$/);
 const version = z.number().int().min(0).max(2147483647);
@@ -50,7 +52,6 @@ export const sharedSplitPayloadSchema = z.object({
   && payload.children.filter(child => child.personId || child.personName).length === payload.children.length - 1, "Your share comes first, then one share per person");
 
 export type SharedSplitPayload = z.infer<typeof sharedSplitPayloadSchema>;
-export type SharedSplitChild = z.infer<typeof sharedSplitChild>;
 
 const transactionColumns = "id, description, posted_on, amount_minor::text, currency_code, status, kind, review_reasons, transfer_id, refund_of_id, category_id, version";
 
@@ -101,7 +102,7 @@ export async function resolveSharedSplitDraft(context: SharedSplitContext, input
   const people = await listSharedExpensePeople(supabase, workspace.id);
   let ownCategoryId = transaction.category_id;
   if (parsed.ownCategory) {
-    const needle = parsed.ownCategory.replace(/[%_\\]/g, "\\$&");
+    const needle = exactText(parsed.ownCategory);
     const { data, error } = await supabase.from("categories").select("id, name").eq("workspace_id", workspace.id).ilike("name", needle).limit(5);
     if (error) throw new Error(error.message);
     const matches = (data ?? []).filter(category => normalizedName(category.name) === normalizedName(parsed.ownCategory ?? ""));
@@ -319,7 +320,7 @@ export function explicitSharedSplitConfirmation(message: string, expected: { cur
     const nameTokens = spokenText(person.name).split(/\s+/).filter(Boolean);
     const positions = tokens.flatMap((_, index) => nameTokens.length && nameTokens.every((word, offset) => tokens[index + offset]?.replace(/[.,]$/, "") === word) ? [index] : []);
     const amount = BigInt(person.amountMinor);
-    return { position: positions.length === 1 ? positions[0] ?? -1 : -1, length: nameTokens.length, amount: amount < 0n ? -amount : amount };
+    return { position: positions.length === 1 ? positions[0] ?? -1 : -1, length: nameTokens.length, amount: absMinor(amount) };
   });
   if (!people.length || people.some(person => person.position < 0)) return false;
   people.sort((a, b) => a.position - b.position);
@@ -361,7 +362,7 @@ export async function readSharedExpenses(db: ReadonlyDb, workspaceId: string, in
     balancesByKey.set(key, balance);
   }
   const money = (amountMinor: string, currencyCode: string) => formatMoney(amountMinor, currencyCode, locale);
-  const abs = (value: string) => { const amount = BigInt(value); return (amount < 0n ? -amount : amount).toString(); };
+  const abs = (value: string) => absMinor(value).toString();
   return {
     people,
     balances: [...balancesByKey.values()]

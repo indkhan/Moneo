@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { liveAccounts } from "@/lib/ai/transaction-proposals";
 import { loadBalanceEvidence, resolveBalances } from "@/lib/finance/balances";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 
 type Context = { supabase: SupabaseClient; workspace: { id: string; timezone: string; locale: string } };
 
@@ -14,7 +14,6 @@ export async function cashAccountOptions(supabase: SupabaseClient, workspaceId: 
   return { accounts: cash.map(({ id, name }) => ({ id, name })), selected: cash.length === 1 ? cash[0].id : null, createsCash: cash.length === 0 };
 }
 
-const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
 
 export async function applyCashWithdrawal({ supabase, workspace }: Context, proposalId: string, payload: unknown, accountOverride?: string) {
   const parsed = cashWithdrawalSchema.parse(payload);
@@ -50,11 +49,13 @@ export async function applyCashWithdrawal({ supabase, workspace }: Context, prop
     const saved = await supabase.rpc("record_manual_balance", { p_account_id: accountId, p_amount_minor: amount, p_date: date, p_reviewed: false, p_covered_transactions: null,
       p_expected_snapshot_id: latest.data?.id ?? null, p_expected_version: latest.data?.version ?? 0, p_request_id: crypto.randomUUID() });
     if (saved.error) throw new Error(saved.error.message);
+    return z.object({ snapshotId: z.uuid() }).parse(saved.data).snapshotId;
   };
-  if (before?.amount_minor == null) await record("0", dayBefore(parsed.date));
+  let snapshotId: string | null = null;
+  if (before?.amount_minor == null) snapshotId = await record("0", daysBefore(parsed.date, 1));
   else {
     const after = await balance(), expected = BigInt(before.amount_minor) + BigInt(parsed.amountMinor);
-    if (after?.amount_minor !== expected.toString()) await record(expected.toString(), calendarDate(new Date(), workspace.timezone));
+    if (after?.amount_minor !== expected.toString()) snapshotId = await record(expected.toString(), calendarDate(new Date(), workspace.timezone));
   }
-  return { href: "/money/accounts", undo: "Undo from the transaction", accountId, createdAccount };
+  return { href: "/money/accounts", undo: "Undo on the card", accountId, createdAccount, snapshotId };
 }

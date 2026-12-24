@@ -1,10 +1,10 @@
 import { investigationSchema } from "@/lib/finance/investigation";
+import { isCalendarDate } from "@/lib/finance/calendar";
 
 export function periodProblem(params: Record<string, string | string[] | undefined>) {
   const value = (key: string) => { const raw = params[key]; return (Array.isArray(raw) ? raw[0] : raw) || ""; };
-  const real = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
   const names: Record<string, string> = { from: "From", to: "To", comparisonFrom: "Compare from", comparisonTo: "Compare to" };
-  for (const key of Object.keys(names)) if (value(key) && !real(value(key))) return `${names[key]} isn’t a real date. Use year, month and day.`;
+  for (const key of Object.keys(names)) if (value(key) && !isCalendarDate(value(key))) return `${names[key]} isn’t a real date. Use year, month and day.`;
   if (value("from") && value("to") && value("from") > value("to")) return "From must be on or before To.";
   if (Boolean(value("comparisonFrom")) !== Boolean(value("comparisonTo"))) return "A comparison needs both Compare from and Compare to.";
   if (value("comparisonFrom") > value("comparisonTo")) return "Compare from must be on or before Compare to.";

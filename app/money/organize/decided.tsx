@@ -1,49 +1,51 @@
+import { Check, Undo2 } from "lucide-react";
 import Link from "next/link";
+import { outlineButton } from "@/components/form-styles";
+import { Amount } from "@/components/ui/amount";
+import { CategoryTile } from "@/components/ui/category";
+import { Empty, listRow } from "@/components/ui/page";
 import { displayFormat } from "@/lib/display-format";
 import { PAGE_SIZE, SOURCES, SOURCE_LABEL, type Decision, type RunGroup } from "@/lib/organize/surfaces";
 import { confirmSafely, undoSafely } from "./actions";
-import { Action, Chips, Empty, card } from "./parts";
+import { Action, Chips } from "./parts";
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 const href = (params: Record<string, string | number | undefined>) => `/money/organize?${new URLSearchParams(Object.entries({ tab: "decided", ...params }).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]))}`;
 
-export function Decided({ decisions, total, groups, source, page, categories, merchants, locale, timezone }: { decisions: Decision[]; total: number; groups: RunGroup[]; source?: string; page: number;
+export function Runs({ groups, locale, timezone }: { groups: RunGroup[]; locale: string; timezone: string }) {
+  const { dateTime } = displayFormat(locale, timezone);
+  return <ul>{groups.map(group => <li key={group.key} className={listRow}>
+    <span className="min-w-0 flex-1">{dateTime(group.createdAt)}</span>
+    <span className="text-[13px] text-muted-foreground">{group.opIds.length} labelled</span>
+    <Action action={undoSafely} fields={group.opIds.map(id => ["op", id])} label="Undo" name={`Undo all ${group.opIds.length} labels from ${dateTime(group.createdAt)}`} />
+  </li>)}</ul>;
+}
+
+export function Decided({ decisions, total, source, page, categories, merchants, locale, timezone }: { decisions: Decision[]; total: number; source?: string; page: number;
   categories: Map<string, string>; merchants: Map<string, string>; locale: string; timezone: string }) {
-  const { date, money, dateTime } = displayFormat(locale, timezone);
-  return <div className="space-y-4">
+  const { date } = displayFormat(locale, timezone);
+  return <div className="grid grid-cols-1 gap-4">
     <Chips label="Filter by who decided" items={[{ href: href({}), text: "All", active: !source }, ...SOURCES.map(item => ({ href: href({ source: item }), text: SOURCE_LABEL[item], active: source === item }))]} />
-    {groups.length > 0 && !source && <section aria-label="Organizer passes" className="space-y-2">
-      <h2 className="text-sm font-medium">Take back a whole pass</h2>
-      <ul className="divide-y divide-border rounded-xl border border-border bg-card text-sm">{groups.map(group => <li key={group.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
-        <span className="min-w-0 flex-1">{dateTime(group.createdAt)}<span className="text-muted-foreground"> · {plural(group.opIds.length, "label", "labels")}</span></span>
-        <Action action={undoSafely} fields={group.opIds.map(id => ["op", id])} label="Undo all" name={`Undo all ${group.opIds.length} labels from ${dateTime(group.createdAt)}`} />
-      </li>)}</ul>
-      <p className="text-xs text-muted-foreground">Rows you changed since are left as they are.</p>
-    </section>}
-    {decisions.length === 0 ? <Empty>No rows were labelled {source ? `by ${SOURCE_LABEL[source as keyof typeof SOURCE_LABEL].toLowerCase()}` : "by the organizer"} yet.</Empty>
-      : <ul aria-label="Decisions" className="space-y-2">{decisions.map(row => {
-        const labels = [row.category_id && categories.get(row.category_id), row.merchant_id && merchants.get(row.merchant_id)].filter(Boolean).join(" · ") || "No labels";
-        return <li key={row.id}><article aria-label={row.description} className={`${card} !p-3.5 sm:!p-4`}>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="shrink-0 font-mono text-xs text-muted-foreground">{date(row.posted_on)}</span>
-            <Link href={`/money/transactions?transaction=${row.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{row.description}</Link>
-            <span className="shrink-0 font-mono text-sm">{money(row.amount_minor, row.currency_code)}</span>
+    {decisions.length === 0 ? <Empty>Nothing labelled {source ? "this way" : "yet"}.</Empty>
+      : <ul aria-label="Decisions">{decisions.map(row => {
+        const category = row.category_id ? categories.get(row.category_id) ?? null : null, merchant = row.merchant_id ? merchants.get(row.merchant_id) : undefined;
+        return <li key={row.id}><article aria-label={row.description} className={`group ${listRow} relative py-2`}>
+          <CategoryTile name={category} />
+          <div className="min-w-0 flex-1">
+            <Link href={`/money/transactions?transaction=${row.id}`} title={row.description} className="block truncate font-medium after:absolute after:inset-0">{merchant ?? row.description}</Link>
+            <p className="truncate text-[13px] text-muted-foreground" title={row.ai_reason ?? undefined}><span className="text-foreground">{category ?? "No category"}</span>{row.ai_confidence && row.ai_confidence !== "high" && " · not sure"}{row.ai_reason && ` · ${row.ai_reason}`}</p>
           </div>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-            <span>{labels}</span>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{SOURCE_LABEL[row.source]}{row.ai_confidence && ` · ${row.ai_confidence} confidence`}</span>
-          </p>
-          {row.ai_reason && <p className="mt-1 text-sm text-muted-foreground">{row.ai_reason}</p>}
-          {(row.source === "ai" || row.organize_op_id) && <div className="mt-2 flex flex-wrap gap-2">
-            {row.source === "ai" && <Action action={confirmSafely} fields={[["row", row.id]]} label="Looks right" name={`Confirm the labels on ${row.description}`} tone="primary" />}
-            {row.organize_op_id && <Action action={undoSafely} fields={[["op", row.organize_op_id]]} label="Undo" name={`Undo the labels on ${row.description}`} />}
-          </div>}
+          <span className="relative flex shrink-0 items-center lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+            {row.source === "ai" && <span className="max-sm:hidden"><Action action={confirmSafely} fields={[["row", row.id]]} label={<Check className="size-4" aria-hidden="true" />} name={`Confirm the labels on ${row.description}`} look="icon" /></span>}
+            {row.organize_op_id && <Action action={undoSafely} fields={[["op", row.organize_op_id]]} label={<Undo2 className="size-4" aria-hidden="true" />} name={`Undo the labels on ${row.description}`} look="icon" />}
+          </span>
+          <span className="hidden w-24 shrink-0 text-right text-[13px] text-muted-foreground sm:block">{date(row.posted_on)}</span>
+          <Amount minor={row.amount_minor} currency={row.currency_code} locale={locale} className="shrink-0 text-right font-medium sm:w-24" />
         </article></li>;
       })}</ul>}
-    {total > PAGE_SIZE && <div className="flex flex-wrap items-center gap-4 text-sm">
-      {page > 0 && <Link className="underline" href={href({ source, page: page - 1 || undefined })}>Newer</Link>}
-      <span className="text-muted-foreground">{page * PAGE_SIZE + 1}–{Math.min(total, (page + 1) * PAGE_SIZE)} of {total}</span>
-      {(page + 1) * PAGE_SIZE < total && <Link className="underline" href={href({ source, page: page + 1 })}>Older</Link>}
+    {total > PAGE_SIZE && <div className="flex flex-wrap items-center gap-2 text-sm">
+      {page > 0 && <Link className={outlineButton} href={href({ source, page: page - 1 || undefined })}>Newer</Link>}
+      {(page + 1) * PAGE_SIZE < total && <Link className={outlineButton} href={href({ source, page: page + 1 })}>Older</Link>}
+      <span className="ml-1 text-[13px] text-muted-foreground">{page * PAGE_SIZE + 1}–{Math.min(total, (page + 1) * PAGE_SIZE)} of {total}</span>
     </div>}
   </div>;
 }

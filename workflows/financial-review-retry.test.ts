@@ -16,7 +16,7 @@ vi.mock("@/lib/settings", async original => ({ ...await original<typeof import("
 vi.mock("@/lib/ai/provider", () => ({ modelForSettings: async () => ({}) }));
 vi.mock("@/lib/finance/capture-evidence", () => ({ captureToolEvidence: vi.fn(async () => []) }));
 vi.mock("ai", async original => ({ ...await original<typeof import("ai")>(), generateText: vi.fn(async () => ({ text: "Synthetic review" })) }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   rpc: async (name: string, args: Record<string, unknown>) => {
     if (name === "register_financial_review_run") return { data: !state.cancel_requested, error: null };
     if (name === "fail_financial_review") {
@@ -51,7 +51,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
 beforeEach(() => {
   Object.assign(state, { status: "queued", stage: "queued", cancel_requested: false, runtimeId: "run", writes: [], writeError: null, saveError: null, saves: 0 });
   vi.clearAllMocks();
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid"); vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic");
+  vi.stubEnv("DATABASE_URL", "synthetic");
 });
 afterEach(() => vi.unstubAllEnvs());
 

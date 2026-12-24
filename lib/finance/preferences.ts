@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { minorDigits } from "./fx";
+import { absMinor } from "./minor";
 
 export const forecastPreferencesSchema = z.object({
   currency_code: z.string().refine(value => { try { minorDigits(value); return true; } catch { return false; } }, "Unsupported currency"),
@@ -15,7 +16,7 @@ export function defaultForecastPreferences(currency: string): ForecastPreference
 }
 export function forecastCases(amount: bigint, uncertaintyBps = 1000) {
   if (!Number.isInteger(uncertaintyBps) || uncertaintyBps < 0 || uncertaintyBps > 10000) throw new Error("Invalid uncertainty assumption");
-  const magnitude = amount < 0n ? -amount : amount;
+  const magnitude = absMinor(amount);
   const adjustment = (magnitude * BigInt(uncertaintyBps) + 9999n) / 10000n;
   return { expectedMinor: amount, conservativeMinor: amount - adjustment, optimisticMinor: amount + adjustment };
 }

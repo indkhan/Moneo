@@ -8,21 +8,12 @@ export function connect(port: number, user: string, password: string, database =
   return postgres({ host: "127.0.0.1", port, user, password, database, max: 1, onnotice: () => {}, connect_timeout: 10 });
 }
 
-const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
-
-export async function applyRoleSecrets(db: Db, password: string, jwtSecret: string) {
-  for (const role of ["supabase_admin", "postgres", "authenticator", "supabase_auth_admin", "supabase_storage_admin"])
-    await db.unsafe(`alter role ${role} with password ${literal(password)}`);
-  await db.unsafe(`alter database postgres set "app.settings.jwt_secret" to ${literal(jwtSecret)}`);
-  await db.unsafe(`alter database postgres set "app.settings.jwt_exp" to '3600'`);
-}
-
-export async function bootstrap(db: Db, folder: string, files: string[], password: string, jwtSecret: string) {
+export async function bootstrap(db: Db, folder: string, files: string[], password: string) {
   for (const file of files) {
     const sql = readFileSync(path.join(folder, file), "utf8");
     await db.begin(tx => tx.unsafe(sql));
   }
-  await applyRoleSecrets(db, password, jwtSecret);
+  for (const role of ["supabase_admin", "postgres"]) await db.unsafe(`alter role ${role} with password '${password.replaceAll("'", "''")}'`);
 }
 
 export const bootstrapFiles = (folder: string) => readdirSync(folder).filter(file => file.endsWith(".sql")).sort();
@@ -63,20 +54,11 @@ export async function applyMigrations(admin: Db, owner: Db, folder: string, pend
   } finally {
     await revokeMigrationOwners(admin);
   }
-  await owner`notify pgrst, 'reload schema'`;
   return pending.length;
 }
 
-export async function createOwner(admin: Db, apiUrl: string, serviceKey: string, email: string, password: string) {
-  const [existing] = await admin<{ id: string }[]>`select id from auth.users where email = ${email}`;
-  if (existing) return false;
-  const response = await fetch(`${apiUrl}/auth/v1/admin/users`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "content-type": "application/json" },
-    body: JSON.stringify({ email, password, email_confirm: true }),
-    signal: AbortSignal.timeout(15_000),
-  });
-  const body = await response.json().catch(() => ({})) as { error_code?: string };
-  if (!response.ok && body.error_code !== "email_exists") throw new Error(`Could not create the owner account: ${response.status} ${JSON.stringify(body)}`);
-  return response.ok;
+export async function createOwner(admin: Db, email: string) {
+  await admin`insert into auth.users (id, aud, role, email)
+    select gen_random_uuid(), 'authenticated', 'authenticated', ${email}
+    where not exists (select 1 from auth.users where email = ${email})`;
 }

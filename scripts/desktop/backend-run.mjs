@@ -9,13 +9,12 @@ const home = path.resolve(option("--home"));
 const resources = path.resolve(option("--resources") ?? built);
 await fs.mkdir(path.join(home, "run"), { recursive: true });
 const backend = await loadBackend(path.join(home, "run"));
-const running = await backend.startBackend({ resources, home }, step => console.log(`[${step.state}] ${step.label}${step.detail ? `: ${step.detail}` : ""}`));
+const running = await backend.startBackend({ resources, home }, { onStep: step => console.log(`[${step.state}] ${step.label}${step.detail ? `: ${step.detail}` : ""}`) });
 running.onExit((service, code) => console.error(`${service} exited unexpectedly (${code})`));
-await running.storageReady;
 const stopFile = path.join(home, "run", "stop");
 await fs.rm(stopFile, { force: true });
 await fs.writeFile(path.join(home, "run", "env.json"), JSON.stringify(running.env, null, 2), { mode: 0o600 });
-console.log(`Backend running at ${running.env.NEXT_PUBLIC_SUPABASE_URL}; env in ${path.join(home, "run", "env.json")}`);
+console.log(`Backend running; env in ${path.join(home, "run", "env.json")}`);
 
 let stopping = false;
 const stop = async () => {

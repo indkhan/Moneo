@@ -1,7 +1,7 @@
 import { createServer } from "node:net";
 import { log, readSettings, updateSettings } from "./paths";
 
-export const DEFAULT_PORT = 47300;
+const DEFAULT_PORT = 47300;
 
 function listen(port: number) {
   return new Promise<number | null>(resolve => {

@@ -1,0 +1,272 @@
+{
+  "app/ai/library/[id]/artifact-chat.tsx": {
+    "moneo/no-effect": {
+      "count": 3
+    }
+  },
+  "app/ai/library/[id]/card-resizer.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "app/error.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "app/home-grid.tsx": {
+    "moneo/no-effect": {
+      "count": 4
+    }
+  },
+  "app/home-notices.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "app/import/page.tsx": {
+    "moneo/no-effect": {
+      "count": 3
+    }
+  },
+  "app/money/recurring/cards.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "app/money/transactions/ledger-table.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "app/plan/currency/missing-rates.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "app/settings/autosave.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "app/settings/diagnostics/log-list.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "app/settings/form.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/ai-panel-dialog.tsx": {
+    "moneo/no-effect": {
+      "count": 3
+    }
+  },
+  "components/ai-panel.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/analysis-panel.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/artifact-frame.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/bank-picker.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/cards/card-view.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/cards/fit-box.tsx": {
+    "moneo/no-effect": {
+      "count": 4
+    }
+  },
+  "components/category-combobox.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/chat-chart.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/chat-form.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/chat-workspace.tsx": {
+    "moneo/no-effect": {
+      "count": 4
+    }
+  },
+  "components/citation-chip.tsx": {
+    "moneo/no-effect": {
+      "count": 3
+    }
+  },
+  "components/client-error-reporter.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/command-palette.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/connected-banks.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/currency-select.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/customize/edit-data.ts": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/customize/nav-editor.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/customize/page-canvas.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/customize/panels.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/customize/provider.tsx": {
+    "moneo/no-effect": {
+      "count": 3
+    }
+  },
+  "components/customize/use-drag.ts": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/decision-card.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/focus-on-open.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/iou-card.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/pending-call-records.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/refresh-page.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/safe-form.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/scalable-connection.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/scalable-position-news.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/service-worker.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/sync-on-open.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/theme-preference.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/ui/category-picker.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/ui/drawer.tsx": {
+    "moneo/no-effect": {
+      "count": 3
+    }
+  },
+  "components/ui/scroll-to-current.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/update-pill.tsx": {
+    "moneo/no-effect": {
+      "count": 1
+    }
+  },
+  "components/voice-call.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/voice-input.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/voice-key.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/widget-customize.tsx": {
+    "moneo/no-effect": {
+      "count": 2
+    }
+  },
+  "components/widget-frame.tsx": {
+    "moneo/no-effect": {
+      "count": 4
+    }
+  }
+}

@@ -7,7 +7,7 @@ import { defined } from "@/lib/testing";
 
 it.skipIf(process.env.RUN_INVESTIGATION_REQUEST_DB_TESTS !== "1")("freezes owned request identity and fences durable budgets to the elected running worker", async () => {
   process.loadEnvFile(".env.qa");
-  const connection = new URL(defined(process.env.SUPABASE_DB_URL));
+  const connection = new URL(defined(process.env.DATABASE_URL));
   const db = postgres(connection.toString(), {max: 1, connection: {application_name: "qa_mne019_request_gate"}, onnotice: () => {}});
   const schema = `qa_request_${randomUUID().replaceAll("-", "")}`, owner = randomUUID(), other = randomUUID();
   const rollback = new Error("Fixture rollback");

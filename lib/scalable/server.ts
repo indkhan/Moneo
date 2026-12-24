@@ -1,13 +1,13 @@
 import "server-only";
 import { serviceDb } from "@/lib/service-db";
 import { decryptToken, encryptToken } from "@/lib/bank/token-crypto";
-import { getEnv, hasBankTokenKey, hasServiceRoleKey } from "@/lib/env";
+import { getEnv, hasBankTokenKey, hasDatabase } from "@/lib/env";
 import { refreshTokens, scalableMcp, ScalableError, type ScalableMcp, type ScalableTokens } from "./client";
 
 export const scalableRedirectUri = () => new URL("/api/scalable/callback", getEnv().NEXT_PUBLIC_APP_URL).toString();
 
 export function scalableConfigured() {
-  return hasBankTokenKey() && hasServiceRoleKey();
+  return hasBankTokenKey() && hasDatabase();
 }
 
 export const sealTokens = (tokens: ScalableTokens, connectionId: string) => encryptToken(JSON.stringify(tokens), connectionId);

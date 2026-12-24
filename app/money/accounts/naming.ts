@@ -1,5 +1,7 @@
 export const accountTypes = ["checking", "savings", "cash", "credit", "investment", "wallet", "other"] as const;
 
+export const typeLabel = (type: string | null | undefined) => type ? type.charAt(0).toUpperCase() + type.slice(1) : "Account";
+
 const knownExports: [RegExp, string][] = [[/^account-statement_/i, "Revolut"]];
 const fileLike = /[_]|\d{4}-\d{2}-\d{2}|\.(csv|xlsx)$/i;
 const iban = /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/;

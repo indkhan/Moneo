@@ -13,7 +13,7 @@ const sentences = [
 const pauses = [4, 2];
 const RATE = 24000;
 
-const db = process.env.SUPABASE_DB_URL ? postgres(process.env.SUPABASE_DB_URL, { max: 1, onnotice: () => {} }) : null;
+const db = process.env.DATABASE_URL ? postgres(process.env.DATABASE_URL, { max: 1, onnotice: () => {} }) : null;
 let workspaceId, originalVoice = "marin";
 if (db && process.env.E2E_USER_EMAIL) {
   const [row] = await db`select w.id as workspace_id, s.ai_models->>'chat' as chat, s.voice from public.workspaces w join auth.users u on u.id=w.owner_id

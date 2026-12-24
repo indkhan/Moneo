@@ -1,3 +1,4 @@
+import { flushCompileCache } from "node:module";
 import { isDesktopPreview, isDesktopRuntime } from "@/lib/env";
 
 type DesktopParent = { on(event: "message", listener: (message: { data: unknown }) => void): void };
@@ -16,8 +17,13 @@ export async function startNodeRuntime() {
   desktop.on("message", message => {
     if (released || message.data !== DESKTOP_BACKEND_READY) return;
     released = true;
+    keepCompiledCode();
     startBackgroundWork(startedAt).catch((error: unknown) => console.error("Background jobs did not start; they start with the next launch", error));
   });
+}
+
+function keepCompiledCode() {
+  for (const seconds of [10, 120]) setTimeout(flushCompileCache, seconds * 1000).unref();
 }
 
 async function startBackgroundWork(requestsServedSince?: Date) {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Db } from "@/lib/database";
 import { recurringCadences } from "@/lib/finance/cadences";
-import { payloadSchemas } from "@/lib/ai/agent-team";
+import { categoryByName } from "@/lib/category-by-name";
 
 type Context = { supabase: Db; workspace: { id: string } };
 
@@ -13,22 +13,21 @@ export const scheduleFields = z.object({
   category: z.string().trim().max(100).nullable(),
 }).strict();
 export type ScheduleFields = z.infer<typeof scheduleFields>;
-export const seriesSchema = payloadSchemas.recurring;
+const versioned = z.object({ id: z.uuid(), version: z.number().int().min(0).max(2147483647) }).strict();
+export const seriesSchema = z.object({ accountId: z.uuid(), label: z.string().trim().min(1).max(200), cadence: z.enum(recurringCadences), currencyCode: z.string().regex(/^[A-Z]{3}$/),
+  evidence: z.array(versioned).min(3).max(1000), runAnchorId: z.uuid(), evidenceLimited: z.boolean() }).strict();
 export type SeriesDecision = z.infer<typeof seriesSchema>;
 
 async function categoryId({ supabase, workspace }: Context, name: string | null | undefined) {
-  if (!name) return null;
-  const { data, error } = await supabase.from("categories").upsert({ workspace_id: workspace.id, name }, { onConflict: "workspace_id,name" }).select("id").single();
-  if (error) throw new Error(error.message);
-  return data.id as string;
+  return name ? (await categoryByName(supabase, workspace.id, name)).id : null;
 }
 
-export async function createSchedule(context: Context, accountId: string, fields: ScheduleFields) {
+export async function createSchedule(context: Context, accountId: string, fields: ScheduleFields, id: string = crypto.randomUUID()) {
   const { supabase, workspace } = context;
   const { data: account, error: accountError } = await supabase.from("accounts").select("currency_code").eq("workspace_id", workspace.id).eq("id", accountId).is("archived_at", null).maybeSingle();
   if (accountError || !account) throw new Error("Account not found");
   const { data, error } = await supabase.from("financial_assumptions").insert({
-    workspace_id: workspace.id, account_id: accountId, name: fields.name, kind: BigInt(fields.amountMinor) > 0n ? "income" : "expense",
+    id, workspace_id: workspace.id, account_id: accountId, name: fields.name, kind: BigInt(fields.amountMinor) > 0n ? "income" : "expense",
     amount_minor: fields.amountMinor, currency_code: account.currency_code, cadence: fields.cadence, starts_on: fields.startsOn,
     category_id: await categoryId(context, fields.category), source: "user", confirmed: true, enabled: true,
   }).select("id").single();

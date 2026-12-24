@@ -1,0 +1,12 @@
+"use client";
+
+import { Trash2 } from "lucide-react";
+import { deleteArtifact } from "./actions";
+
+export function DeleteArtifactButton({ id, title, className = "", label = "Delete page" }: { id: string; title: string; className?: string; label?: string }) {
+  return <form action={deleteArtifact.bind(null, id)} className={className}
+    onSubmit={event => { if (!window.confirm(`Delete “${title}”? It also leaves Today. This cannot be undone.`)) event.preventDefault(); }}>
+    <button type="submit" aria-label={label ? undefined : `Delete ${title}`} className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg text-xs text-muted-foreground hover:text-danger lg:min-h-8 lg:min-w-8">
+      <Trash2 className="size-3.5" aria-hidden="true" />{label}</button>
+  </form>;
+}

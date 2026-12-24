@@ -6,6 +6,7 @@ import { generateObject } from "ai";
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 vi.mock("@/lib/ai/provider", () => ({ modelForSettings: async () => ({}) }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { display_currency: "EUR" } }) }));
+vi.mock("@/lib/import/destination", () => ({ fileAccounts: async (_db: unknown, _workspace: string, _rows: unknown, mapping: unknown) => ({ mapping, accounts: [], choices: [] }) }));
 afterEach(() => vi.clearAllMocks());
 
 it("returns an editable mapping when source money needs numeric clarification", async () => {
@@ -28,7 +29,7 @@ it("cancels provider mapping when the upload request is canceled", async () => {
     throw new Error("Unreachable");
   });
   const form = new FormData();
-  form.set("file", new File(["date,description,amount\n2026-10-01,Coffee,-2.00"], "bank.csv"));
+  form.set("file", new File(["day,what,how much\n2026-10-01,Coffee,-2.00"], "bank.csv"));
   const response = POST(new Request("http://localhost/api/imports/inspect", { method: "POST", body: form, signal: controller.signal }));
   await ready;
   controller.abort();
@@ -39,12 +40,12 @@ it.each([
   {
     filename: "revolut.csv",
     csv: "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\nCard Payment,Current,2026-09-01 10:00:00,2026-09-01 12:00:00,Shop,-12.50,0.00,EUR,COMPLETED,100.00",
-    expected: { dateColumn: "Completed Date", descriptionColumn: "Description", productColumn: "Product", statusColumn: "State", balanceColumn: "Balance", typeColumn: "Type", feeColumn: "Fee", dateFormat: "iso", timestampTimezoneConfirmed: false },
+    expected: { dateColumn: "Completed Date", descriptionColumn: "Description", productColumn: "Product", statusColumn: "State", balanceColumn: "Balance", paymentTextColumn: "Type", feeColumn: "Fee", dateFormat: "iso", timestampTimezoneConfirmed: true },
   },
   {
     filename: "bank.csv",
     csv: "Booking date,Value date,Transaction type,Booking text,Amount,Currency,Account IBAN,Category,Sender,Recipient,Transfer purpose\n01.09.2026,01.09.2026,Card payment,Shop,-12.50,EUR,synthetic-account,Shopping,,,",
-    expected: { dateColumn: "Booking date", descriptionColumn: "Booking text", categoryColumn: "Category", typeColumn: "Transaction type", accountColumn: "Account IBAN", dateFormat: "dmy" },
+    expected: { dateColumn: "Booking date", descriptionColumn: "Booking text", categoryColumn: "Category", paymentTextColumn: "Transaction type", accountColumn: "Account IBAN", dateFormat: "dmy" },
   },
 ])("previews $filename immediately without an AI mapping call", async ({ filename, csv, expected }) => {
   const form = new FormData();

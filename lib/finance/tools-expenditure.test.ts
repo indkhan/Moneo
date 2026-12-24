@@ -6,9 +6,9 @@ const account = "00000000-0000-4000-8000-000000000001";
 const rows = [{ id: "eur", parent_transaction_id: "eur", account_id: account, posted_on: "2026-10-07", amount_minor: "-100", currency_code: "EUR", status: "posted", kind: "ordinary", review_reasons: [], version: 0 }, { id: "usd", parent_transaction_id: "usd", account_id: account, posted_on: "2026-10-07", amount_minor: "-101", currency_code: "USD", status: "posted", kind: "ordinary", review_reasons: [], version: 2 }];
 function context(rates = [{ id: "dated-rate", from_currency: "USD", to_currency: "EUR", rate_text: "0.905", rate_date: "2026-10-07", source: "synthetic" }]) {
   const calls: unknown[][] = [];
-  const supabase = { from: (table: string) => {
+  const supabase = { rpc: async () => ({ data: rates, error: null }), from: () => {
     let accountIds: string[] | undefined;
-    const query = { select: () => query, eq: () => query, gte: () => query, lte: () => query, order: () => query, in: (key: string, values: string[]) => { calls.push([key, values]); accountIds = values; return query; }, range: async () => ({ data: table === "fx_rates" ? rates : rows.filter(row => !accountIds || accountIds.includes(row.account_id)), error: null }) };
+    const query = { select: () => query, eq: () => query, gte: () => query, lte: () => query, order: () => query, in: (key: string, values: string[]) => { calls.push([key, values]); accountIds = values; return query; }, range: async () => ({ data: rows.filter(row => !accountIds || accountIds.includes(row.account_id)), error: null }) };
     return query;
   } };
   return { value: { supabase, workspace: { id: "synthetic-workspace", display_currency: "EUR" } } as unknown as FinanceContext, calls };
@@ -18,7 +18,7 @@ it("keeps unspecified currency accounting unchanged and enables explicit exact b
   const fixture = context();
   expect(await cashflow(period, fixture.value, false)).toMatchObject({ unavailable: "Some transactions require currency conversion" });
   const result = await cashflow({ ...period, view: "base" }, fixture.value, false);
-  expect(result).toMatchObject({ spendingMinor: "191", conversionCoverage: { status: "complete" }, reporting: { postings: [{ id: "eur" }, { id: "usd", version: 2, rate: { id: "dated-rate" } }] }, sourceCoverage: { financialCompleteness: "unknown", exclusions: { currency: 0 } } });
+  expect(result).toMatchObject({ spendingMinor: "191", conversionCoverage: { status: "complete" }, reporting: { postings: [{ id: "eur" }, { id: "usd", version: 2, rate: { ids: ["dated-rate"] } }] }, sourceCoverage: { financialCompleteness: "unknown", exclusions: { currency: 0 } } });
   expect(result.sourceCoverage.scope).not.toHaveProperty("currencyCode");
 });
 it("returns explicit incomplete reporting and original subtotals when dated evidence is missing", async () => {
@@ -32,9 +32,9 @@ const dinnerRows = [
   { id: "ali-payback", parent_transaction_id: "ali-pay", account_id: account, posted_on: "2026-10-06", amount_minor: "3000", currency_code: "EUR", status: "posted", kind: "transfer", review_reasons: [], version: 1, person_id: "ali" },
 ];
 function dinnerContext() {
-  const supabase = { from: (table: string) => {
+  const supabase = { rpc: async () => ({ data: [], error: null }), from: (table: string) => {
     const query = { select: () => query, eq: () => query, gte: () => query, lte: () => query, order: () => query, in: () => query,
-      range: async () => ({ data: table === "fx_rates" ? [] : table === "effective_transactions" ? dinnerRows : [], error: null }),
+      range: async () => ({ data: table === "effective_transactions" ? dinnerRows : [], error: null }),
       then: (resolve: (value: unknown) => unknown) => resolve({ data: [], error: null }) };
     return query;
   } };

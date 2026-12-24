@@ -12,11 +12,11 @@ export function ChatComposer({ id, label, value, onChange, onSubmit, onStop, bus
   onStop: () => void; busy: boolean; disabled?: boolean; placeholder: string; compact?: boolean; busyText: string; attachments?: ChatAttachments;
   voice?: { onSend: (text: string) => void }; tools?: React.ReactNode;
 }) {
-  const button = `flex items-center justify-center rounded-xl bg-primary text-primary-foreground hover:opacity-90 ${compact ? "size-9" : "size-11"}`;
+  const button = `flex items-center justify-center rounded-full bg-primary text-primary-foreground hover:opacity-90 ${compact ? "size-8" : "size-9"}`;
   const files = attachments?.items ?? [];
   const sendable = (value.trim() || attachments?.ready.length) && !attachments?.uploading && !files.some(item => item.error);
   return <form onSubmit={onSubmit} onPaste={event => { if (attachments && event.clipboardData.files.length) { event.preventDefault(); attachments.add(event.clipboardData.files); } }}
-    className="relative rounded-2xl border border-input bg-card p-2.5 transition-colors focus-within:border-muted-foreground/60">
+    className="relative rounded-2xl border border-input bg-card p-2 shadow-[0_8px_30px_-18px_rgb(0_0_0/0.35)] transition-colors focus-within:border-muted-foreground/50">
     {files.length > 0 && <ul className="flex flex-wrap gap-2 px-1 pb-2" aria-label="Attachments">{files.map(item => <li key={item.id} className={`flex max-w-56 items-center gap-2 rounded-lg border p-1.5 pr-1 text-xs ${item.error ? "border-danger text-danger" : "border-border"}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- private, signed or local blob images cannot go through the image optimizer */}
       {item.preview ? <img src={item.preview} alt="" className="size-8 shrink-0 rounded object-cover" /> : <FileText className="size-5 shrink-0" aria-hidden="true" />}
@@ -26,19 +26,19 @@ export function ChatComposer({ id, label, value, onChange, onSubmit, onStop, bus
     </li>)}</ul>}
     <label htmlFor={id} className="sr-only">{label}</label>
     <textarea id={id} value={value} onChange={event => onChange(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
-      maxLength={4000} rows={1} placeholder={placeholder} className={`block w-full resize-none bg-transparent [field-sizing:content] outline-none! ${compact ? "max-h-48 min-h-10 px-2.5 py-2 text-sm" : "max-h-60 min-h-12 px-3 py-2.5 text-[15px]"}`} />
-    <div className={`flex items-center justify-between gap-3 ${compact ? "pl-2.5" : "pl-3"}`}>
-      <div className="flex min-w-0 items-center gap-2">
-        {attachments && <label className={`flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground has-disabled:cursor-default has-disabled:opacity-40 ${compact ? "size-8" : "size-9"}`} title={ATTACH_HINT}>
+      maxLength={4000} rows={1} placeholder={placeholder} className={`block w-full resize-none bg-transparent [field-sizing:content] outline-none ${compact ? "max-h-48 min-h-10 px-2.5 py-2 text-sm" : "max-h-60 min-h-12 px-3 py-2.5 text-[15px]"}`} />
+    <div className={`flex items-center justify-between gap-3 pl-1`}>
+      <div className="flex min-w-0 items-center gap-0.5">
+        {attachments && <label className={`flex shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground has-disabled:cursor-default has-disabled:opacity-40 ${"size-8"}`} title={ATTACH_HINT}>
           <span className="sr-only">{ATTACH_HINT}</span><Paperclip className="size-4" aria-hidden="true" />
           <input type="file" accept={ATTACHMENT_ACCEPT} multiple disabled={disabled || attachments.full} className="sr-only" onChange={event => { if (event.target.files) attachments.add(event.target.files); event.target.value = ""; }} />
         </label>}
         {tools}
-        <span role={busy ? "status" : undefined} className="truncate text-xs text-muted-foreground">{busy ? files.length ? "Files send after this reply finishes." : busyText : ""}</span>
+        <span role={busy ? "status" : undefined} className="truncate text-xs text-muted-foreground">{busy ? files.length ? "Files send after this reply" : busyText : ""}</span>
       </div>
       <div className="flex items-center gap-1.5">{voice && <VoiceInput compact={compact} disabled={disabled} onSend={voice.onSend}
           onDone={text => { onChange(withSpoken(value, text)); document.getElementById(id)?.focus(); }} />}
         {busy && <button type="button" onClick={onStop} aria-label="Stop" className={button}><Square className={`${compact ? "size-3" : "size-3.5"} fill-current`} aria-hidden="true" /></button>}
-        {(!busy || value.trim()) && <button disabled={disabled || !sendable || (busy && files.length > 0)} aria-label={busy ? "Queue message" : "Send"} className={`${button} disabled:opacity-30`}><ArrowUp className={compact ? "size-4" : "size-5"} aria-hidden="true" /></button>}</div></div>
+        {(!busy || value.trim()) && <button disabled={disabled || !sendable || (busy && files.length > 0)} aria-label={busy ? "Queue message" : "Send"} className={`${button} disabled:opacity-30`}><ArrowUp className="size-4" aria-hidden="true" /></button>}</div></div>
   </form>;
 }

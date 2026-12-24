@@ -29,7 +29,7 @@ describe("shared expense adapter", () => {
     const tables: Record<string, unknown[]> = {
       shared_expense_shares: [{ id: share, person_id: ali, person_name: "Ali", transaction_id: purchase, transaction_version: 1, description: "Dinner", posted_on: "2026-10-01", currency_code: "EUR", original_minor: "3000", open_minor: "-1000" }],
       shared_payback_review_rows: [{ payment_id: payment, payment_version: 2, person_id: ali, candidate_person_ids: [ali], suggested_share_ids: [share], description: "Ali pays", posted_on: "2026-10-03", currency_code: "EUR", amount_minor: "3000", remaining_minor: "0", status: "pending" }],
-      shared_payback_allocation_rows: [{ id: allocation, payment_id: payment, payment_version: 1, share_id: share, amount_minor: "-1000", currency_code: "EUR", description: "Return", posted_on: "2026-10-14" }],
+      shared_payback_allocation_rows: [{ id: allocation, payment_id: payment, payment_version: 1, share_id: share, amount_minor: "-1000", currency_code: "EUR", share_minor: "-1000", share_currency: "EUR", description: "Return", posted_on: "2026-10-14" }],
     };
     const db = { from: (table: string) => query(tables[table] ?? []) } as unknown as ReadonlyDb;
     await expect(listSharedExpenseShares(db, workspace, { personId: ali })).resolves.toEqual([
@@ -85,8 +85,8 @@ describe("shared expense adapter", () => {
     ];
     const returnRow = row("00000000-0000-4000-8000-000000000019", "00000000-0000-4000-8000-000000000020", ali, "-1000", "2026-10-14");
     const allocations = [
-      { id: aliPayback.id, shareId: aliShare },
-      { id: returnRow.id, shareId: aliShare },
+      { id: aliPayback.id, shareId: aliShare, settledMinor: "3000", settledCurrency: "EUR" },
+      { id: returnRow.id, shareId: aliShare, settledMinor: "-1000", settledCurrency: "EUR" },
     ];
     const movements = sharedPeopleMovementsFromRows([...purchaseRows, aliPayback, ...refundRows, returnRow], allocations);
     expect(movements.map(movement => [movement.source, movement.personId === ali ? "ali" : "sara", movement.deltaMinor, movement.postedOn])).toEqual([
@@ -102,11 +102,19 @@ describe("shared expense adapter", () => {
     expect(totalsOn("2026-10-12")).toEqual({ sara: "3000" });
     expect(totalsOn("2026-10-13")).toEqual({ ali: "-1000", sara: "2000" });
     expect(totalsOn("2026-10-14")).toEqual({ sara: "2000" });
-    const undone = sharedPeopleMovementsFromRows(purchaseRows, [{ id: aliPayback.id, shareId: aliShare }].slice(1));
+    const undone = sharedPeopleMovementsFromRows(purchaseRows, []);
     expect(sharedPeopleTotals(undone, "2026-10-03")).toEqual([
       { personId: ali, currencyCode: "EUR", netMinor: "3000" },
       { personId: sara, currencyCode: "EUR", netMinor: "3000" },
     ]);
+  });
+
+  it("settles a share in the share's currency when the payback came in another one", () => {
+    const row = (id: string, amount: string, currency_code: string, posted_on: string): SharedEffectivePersonRow => ({ id, parent_transaction_id: id, person_id: ali, amount_minor: amount, currency_code, posted_on, refund_of_id: null });
+    const movements = sharedPeopleMovementsFromRows([row(share, "-11000", "USD", "2026-10-01"), row(allocation, "9800", "EUR", "2026-10-05")],
+      [{ id: allocation, shareId: share, settledMinor: "11000", settledCurrency: "USD" }]);
+    expect(sharedPeopleTotals(movements, "2026-10-04")).toEqual([{ personId: ali, currencyCode: "USD", netMinor: "11000" }]);
+    expect(sharedPeopleTotals(movements, "2026-10-05")).toEqual([]);
   });
 
   it("loads only posted person rows and allocation ids from the effective projection", async () => {
@@ -115,7 +123,7 @@ describe("shared expense adapter", () => {
         { id: share, parent_transaction_id: purchase, person_id: ali, amount_minor: "-3000", currency_code: "EUR", posted_on: "2026-10-01", refund_of_id: null, status: "posted", kind: "transfer" },
         { id: "mine", parent_transaction_id: purchase, person_id: null, amount_minor: "-3000", currency_code: "EUR", posted_on: "2026-10-01", refund_of_id: null, status: "posted", kind: "ordinary" },
       ],
-      shared_payback_allocation_rows: [{ id: allocation, share_id: share }],
+      shared_payback_allocation_rows: [{ id: allocation, share_id: share, share_minor: "3000", share_currency: "EUR" }],
     };
     const ranged = (table: string) => {
       const data = tables[table] ?? [];

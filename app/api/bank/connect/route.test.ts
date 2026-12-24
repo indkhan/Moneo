@@ -6,11 +6,12 @@ import { POST } from "./route";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 vi.mock("@/lib/bank/enable-banking", async original => ({ ...await original<typeof import("@/lib/bank/enable-banking")>(), enableBankingClient: vi.fn(), enableBankingConfigured: vi.fn() }));
+vi.mock("@/lib/service-keys", () => ({ serviceKey: async () => undefined }));
 vi.mock("@/lib/service-db", async original => ({ ...await original<typeof import("@/lib/service-db")>(), serviceDb: vi.fn() }));
 
 const startAuthorization = vi.fn();
 beforeEach(() => {
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "synthetic");
+  vi.stubEnv("DATABASE_URL", "synthetic");
   vi.mocked(requireWorkspace).mockResolvedValue({ workspace: { id: "ws-1" } } as never);
   vi.mocked(enableBankingConfigured).mockResolvedValue(true);
   vi.mocked(enableBankingClient).mockResolvedValue({

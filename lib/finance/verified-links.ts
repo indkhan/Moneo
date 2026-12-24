@@ -1,4 +1,5 @@
 import { minorDigits } from "./fx";
+import { absMinor } from "./minor";
 export type LinkRate = { id?: string; from_currency: string; to_currency: string; rate_text: string; rate_date?: string; source?: string };
 export function comparisonMinor(amount: bigint, from: string, to: string, rate: LinkRate | null) {
   const fromScale=10n**BigInt(minorDigits(from)), toScale=10n**BigInt(minorDigits(to));
@@ -16,7 +17,7 @@ export function comparisonMinor(amount: bigint, from: string, to: string, rate: 
 }
 export function transferPrincipal(amount: bigint, fee: bigint, treatment: "included"|"additional") {
   if(fee<0n) throw new Error("Fee must be nonnegative");
-  const magnitude=amount<0n?-amount:amount;
+  const magnitude=absMinor(amount);
   const principal=treatment==="included" ? magnitude+(amount<0n?-fee:fee) : magnitude;
   if(principal<=0n) throw new Error("Transfer principal must be positive");
   return principal;

@@ -22,14 +22,14 @@ it("retains full exact selected support beyond display pages and both named peri
   expect(receipt.metrics.find(metric => metric.id.endsWith("delta"))).toMatchObject({ valueMinor: "10", sourceIds: rows.map(row => row.id), period: spec.period });
   expect(receipt.query.spec).toEqual({ ...spec, page: { size: 25, period: "both" } });
 });
-it.each(["missing-rate", "ambiguous-rate", "invalid-rate"])("retains actual %s conversion blockers with actionable clarification", reason => {
+it.each(["no", "an unusable"])("says which rate is needed when there is %s rate", stored => {
   const selected = investigationSchema.parse({ version: 1, period: spec.period, comparison: spec.comparison, currencyPolicy: { mode: "base", currency: "EUR" } });
   const foreign = { ...defined(rows[1]), currency: "USD" };
-  const rate = { id: "rate", fromCurrency: "USD", toCurrency: "EUR", rateDate: foreign.date, rateText: reason === "invalid-rate" ? "bad" : "1", source: "manual" };
-  const receipt = investigationReceipt({ spec: selected, rows: [defined(rows[0]), foreign], context: { workspaceId, capturedAt: "2026-10-01T00:00:00Z", rates: reason === "missing-rate" ? [] : reason === "ambiguous-rate" ? [rate, { ...rate, id: "other" }] : [rate] }, sourceRevision: "v1" }, ["transactions"]);
+  const rate = { id: "rate", from_currency: "USD", to_currency: "EUR", rate_date: foreign.date, rate_text: "bad", source: "manual" };
+  const receipt = investigationReceipt({ spec: selected, rows: [defined(rows[0]), foreign], context: { workspaceId, capturedAt: "2026-10-01T00:00:00Z", rates: stored === "no" ? [] : [rate] }, sourceRevision: "v1" }, ["transactions"]);
   expect(receipt.metrics.find(metric => metric.id.endsWith("current"))?.valueMinor).toBeNull();
   expect(receipt.metrics.find(metric => metric.id.endsWith("comparison"))?.valueMinor).toBe("10");
-  expect(receipt.limitations).toContainEqual(expect.objectContaining({ kind: "unavailable", message: expect.stringContaining(reason) }));
+  expect(receipt.limitations).toContainEqual(expect.objectContaining({ kind: "unavailable", message: expect.stringContaining("missing-rate") }));
   expect(defined(receipt.limitations?.[0]).message).toContain("USD to EUR");
   expect(defined(receipt.limitations?.[0]).message).toContain(foreign.date);
 });

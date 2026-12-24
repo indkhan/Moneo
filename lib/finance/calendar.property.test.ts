@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { checkProperty, fc } from "@/lib/property-check";
-import { calendarDate, calendarDayBoundary, reviewedLocalTimestamp } from "./calendar";
+import { calendarDate, calendarDayBoundary, daysAfter, daysBefore, daysBetween, isCalendarDate, reviewedLocalTimestamp } from "./calendar";
 import { defined } from "@/lib/testing";
 
 const HOUR = 3_600_000;
@@ -81,3 +81,17 @@ describe("calendar days in an explicit time zone", () => {
     }));
   });
 });
+
+const part = (value: number, width: number) => String(value).padStart(width, "0");
+const longest = (year: number, month: number) => month === 2 ? year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28 : [4, 6, 9, 11].includes(month) ? 30 : 31;
+const anyDay = fc.record({ year: fc.integer({ min: 1900, max: 2200 }), month: fc.integer({ min: 0, max: 13 }), day: fc.integer({ min: 0, max: 32 }) });
+
+it("accepts exactly the days that exist", () => checkProperty("calendar dates exist", fc.property(anyDay, ({ year, month, day }) => {
+  expect(isCalendarDate(`${part(year, 4)}-${part(month, 2)}-${part(day, 2)}`)).toBe(month >= 1 && month <= 12 && day >= 1 && day <= longest(year, month));
+})));
+
+it("goes back the same number of days it went forward", () => checkProperty("day arithmetic is reversible", fc.property(fc.integer({ min: 0, max: 60_000 }), fc.integer({ min: 0, max: 4_000 }), (start, days) => {
+  const day = daysAfter("1970-01-01", start), later = daysAfter(day, days);
+  expect(daysBefore(later, days)).toBe(day);
+  expect(daysBetween(day, later)).toBe(days);
+})));

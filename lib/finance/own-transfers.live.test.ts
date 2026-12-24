@@ -1,5 +1,5 @@
-import { createHmac, randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
+import { ownerDb } from "@/lib/service-db";
 import postgres from "postgres";
 import { expect, it } from "vitest";
 import { confirmOwnAccount, linkOwnTransfers } from "./own-transfers";
@@ -10,14 +10,9 @@ const OLD_ACCOUNT = "DE02120300000000202051";
 
 async function fixture() {
   process.loadEnvFile(".env.qa");
-  const db = postgres(defined(process.env.SUPABASE_DB_URL), { max: 1, onnotice: () => {} });
+  const db = postgres(defined(process.env.DATABASE_URL), { max: 1, onnotice: () => {} });
   const user = randomUUID();
-  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const now = Math.floor(Date.now() / 1000);
-  const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: user, role: "authenticated", aud: "authenticated", iat: now, exp: now + 300 })}`;
-  const token = `${unsigned}.${createHmac("sha256", defined(process.env.JWT_SECRET)).update(unsigned).digest("base64url")}`;
-  const supabase = createClient(defined(process.env.NEXT_PUBLIC_SUPABASE_URL), defined(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY), {
-    global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+  const supabase = ownerDb(user);
   await db`insert into auth.users(id,email) values(${user},${`qa-${user}@example.invalid`})`;
   const { id: workspace } = defined((await db<{ id: string }[]>`select id from public.workspaces where owner_id=${user}`)[0]);
   const account = randomUUID(), imported = randomUUID();

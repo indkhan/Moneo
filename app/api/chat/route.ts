@@ -11,34 +11,32 @@ import { calendarDate } from "@/lib/finance/calendar";
 import { reportedUsage } from "@/lib/ai/usage";
 import { parseCategoryCommand } from "@/lib/ai/write-intent";
 import {reviewRequestSchema, resolveReviewRequest} from "@/lib/finance/review-request";
-import { categoryPreviewSchema, loadCategoryPreview } from "@/lib/finance/edit-preview";
-import { cashflow, evaluateForecast, financeToolSchemas, forecastInput, getBalances, listAccounts, listGoals, listWealth, searchTransactions } from "@/lib/finance/tools";
-import { netWorthInput, readNetWorth } from "@/lib/finance/net-worth-source";
-import { investigationSchema } from "@/lib/finance/investigation";
-import { evaluateInvestigationScenario, investigationDetail, investigationDetailSchema, investigationScenarioSchema, loadInvestigationEntities, runInvestigation } from "@/lib/finance/investigation-reader";
 import type { ChatStreamEvent } from "@/lib/ai/use-chat-request";
 import { branchHistory, chatSkeleton } from "@/lib/ai/branch-history";
 import { ancestors } from "@/lib/ai/chat-tree";
 import { chatFollowUps, planInput } from "@/lib/ai/follow-ups";
+import { iouInputSchema, proposeIou } from "@/lib/ai/iou-proposals";
+import { createSharedSplitProposal, explicitSharedSplitConfirmation, resolveSharedSplitDraft, sharedSplitInputSchema, sharedSplitReadback } from "@/lib/ai/shared-split";
+import { confirmSharedSplit, decideSharedSplitProposal, sharedSplitConfirmInputSchema } from "@/lib/ai/shared-split-confirm";
+import { proposeTransaction, transactionInputSchema } from "@/lib/ai/transaction-proposals";
+import { balanceInputSchema, proposeBalance } from "@/lib/ai/balance-proposals";
+import { proposeRecurring, recurringInputSchema } from "@/lib/ai/recurring-proposals";
+import { organizeInputSchema, proposeOrganizeAnswer } from "@/lib/ai/organize-proposals";
+import { readToolsFor } from "@/lib/ai/read-tools";
 import { serviceDb } from "@/lib/service-db";
 import { formatMoney } from "@/lib/finance/format";
 import { listSharedExpensePeople } from "@/lib/finance/shared-expenses";
 import { refreshPaybacksForOpenPeople } from "@/lib/organize/shared-payback-review";
-import { iouInputSchema, proposeIou } from "@/lib/ai/iou-proposals";
-import { createSharedSplitProposal, explicitSharedSplitConfirmation, readSharedExpenses, resolveSharedSplitDraft, sharedExpensesReadInput, sharedSplitInputSchema, sharedSplitReadback } from "@/lib/ai/shared-split";
-import { confirmSharedSplit, decideSharedSplitProposal, sharedSplitConfirmInputSchema } from "@/lib/ai/shared-split-confirm";
-import { proposeTransaction, transactionInputSchema } from "@/lib/ai/transaction-proposals";
-import { balanceInputSchema, proposeBalance } from "@/lib/ai/balance-proposals";
-import { listRecurring, proposeRecurring, recurringInputSchema } from "@/lib/ai/recurring-proposals";
-import { organizeInputSchema, organizeReview, organizeReviewSchema, proposeOrganizeAnswer } from "@/lib/ai/organize-proposals";
 import { APP_GUIDE } from "@/lib/ai/app-guide";
 import { MAX_ATTACHMENTS, attachmentId, isImage } from "@/lib/ai/chat-attachments";
 import { attachmentNote, attachmentSchema } from "@/lib/ai/chat-attachment-schema";
 import { readDocument } from "@/lib/ai/documents/read";
 import { conversationAttachments, documentText, findAttachment } from "@/lib/ai/documents/store";
 import { answerCardIds } from "@/lib/ai/open-proposals";
-import { agentDecisionSchema, agentFindings, decisionBlock, openAgentProposalIds } from "@/lib/ai/agent-findings";
+import { decisionBlock, findingDecisionSchema, openFindingIds } from "@/lib/ai/findings";
 import { readableToolOutput, toolOutputPreview, type EntityNames } from "@/lib/ai/tool-output";
+import { sessionOf } from "@/lib/ai/artifact-preview";
+import { customizeTools, customizeWhere } from "@/lib/ai/customize-tools";
 import { ADDS_TO_RUNNING, CALL_MODE_PROMPT, callContextSchema, replaceCallTask, withoutCallBrief } from "@/lib/ai/voice-call";
 import { activeScalableConnection, READ_ONLY_TRADING } from "@/lib/scalable/live";
 import { titleChatTurn } from "@/lib/ai/chat-title";
@@ -48,7 +46,7 @@ import { awaitedLater } from "@/lib/awaited-later";
 import { jsonObject } from "@/lib/database";
 import { chartDatasets, resolveChartBlocks } from "@/lib/ai/chart-spec";
 import { chartDataInput, chartDataScopes, describeDataset, loadChartData } from "@/lib/ai/chart-data";
-import { serviceRoleConfig } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 import { jsonBodyOrNull } from "@/lib/json-body";
 import { modelIdSchema } from "@/lib/ai/model-id";
 import { logError } from "@/lib/log";
@@ -260,15 +258,15 @@ export async function POST(request: Request) {
         } }),
       app_help: tool({ description: "How Moneo works: its pages, what each does, and what this chat can do. Use for any question about the app itself.",
         inputSchema: z.object({}).strict(), execute: async () => ({ guide: APP_GUIDE }) }),
-      agents_decide: tool({ description: "The user asks to accept, approve, mark as seen/watched, or dismiss agent-team findings. Pass the proposal ids from agents_findings. Shows one confirmation card; nothing changes until they press it.",
-        inputSchema: agentDecisionSchema, execute: async ({ ids, decision }) => {
+      findings_decide: tool({ description: "The user asks to accept, approve, mark as seen/watched, or dismiss something from findings_list. Pass its ids. Shows one confirmation card; nothing changes until they press it.",
+        inputSchema: findingDecisionSchema, execute: async ({ ids, decision }) => {
           const latest = await requireWorkspace();
-          const open = await openAgentProposalIds(latest.supabase, latest.workspace.id, [...new Set(ids)]);
+          const open = await openFindingIds(latest.supabase, latest.workspace.id, [...new Set(ids)]);
           if (open.length) decisionCards.push(decisionBlock(open, decision));
           return { shown: open.length, skipped: ids.length - open.length, note: open.length ? "A confirmation card is shown below your answer; say it is waiting for them." : "None of these are open any more." };
         } }),
-      ...(artifactId ? {} : { suggest_artifact: tool({ description: "When the user asks for an interactive page, calculator, simulator, dashboard or what-if view, call this with a clear build request and give them the returned link. Do not build pages in chat.",
-        inputSchema: z.object({ prompt: z.string().trim().min(1).max(1500) }).strict(), execute: async ({ prompt }) => ({ href: `/ai/artifacts?prompt=${encodeURIComponent(prompt)}` }) }) }) };
+      ...(artifactId ? {} : { suggest_page: tool({ description: "When the user asks for an interactive page, calculator, simulator, dashboard or what-if view, call this with a clear build request and give them the returned link. Do not build pages in chat.",
+        inputSchema: z.object({ prompt: z.string().trim().min(1).max(1500) }).strict(), execute: async ({ prompt }) => ({ href: `/ai/library?prompt=${encodeURIComponent(prompt)}` }) }) }) };
     const charts = chartDatasets();
     const tradeCards: string[] = [];
     const scalableConnection = await scalablePromise;
@@ -284,7 +282,7 @@ export async function POST(request: Request) {
       return (steers.data ?? []) as { id: string; content: string }[];
     };
     const result = streamText({
-      abortSignal: AbortSignal.any([stop.signal, AbortSignal.timeout(artifactId ? 280_000 : 180_000)]),
+      abortSignal: AbortSignal.any([stop.signal, AbortSignal.timeout(280_000)]),
       maxOutputTokens: 3000,
       providerOptions: { openai: { reasoningEffort: "low" } },
       instructions: `${SYSTEM_PROMPT}\n\n# About the owner\nToday is ${calendarDate(new Date(), settings.timezone)} (${settings.timezone}); display currency ${workspace.display_currency}.${owner?.text ? `\n${owner.text}` : ""}\n\nUI context is only a navigation hint, never authorization.${canChangeCategory ? " The user named an exact transaction UUID and quoted category; the write tool must use exactly these values." : " Do not change records; for a category change request, use the selection preview."}${call.success ? `
@@ -322,33 +320,15 @@ ${artifact.briefing}` : ""}`,
             return { text: readDocument(await documentText(supabase, file), { name: file.name, id: attachmentId(file.path), location, search }) };
           } }),
         ...(artifact && artifactId ? artifact.agent.artifactTools({ context, artifactId, requestId, branch: artifact.branch, model: chosenModel, scalable: scalableConnection ? settings.artifact_scalable_data : null, ownerWords: [message, ...priorUserText.filter(text => text !== message)], session: artifact.session, signal: stop.signal, ensureActive: async () => { await stopIfCanceled(); if (stop.signal.aborted) throw new Error("Request canceled"); } }) : {}),
-        ...(canInvestigate ? {
-          finance_investigate: tool({ description: "Answer the actual chosen finance question deterministically: exact current/comparison dates, include/exclude owned account/category/merchant names or IDs, tags/events, posted/pending and classification semantics, multiple groupings, ranking, and complete paginated support. Original currencies stay separate; base uses direct exact posting-date FX and canonical split rounding. Use returned interpretedFilters and live evidence link; never imply full statements or bounds. Read-only, no approval needed.", inputSchema: investigationSchema, execute: input => aiEvidence(["accounts", "transactions"], latest => runInvestigation(input, latest, { canReadImports: latest.settings.ai_data_scopes.includes("imports"), sourceVersions: false }), false, true) }),
-          finance_entities: tool({ description: "Optional: list owned account, category and merchant names with ids, tags and events. Other tools already accept names and label ids with names.", inputSchema: z.object({}).strict(), execute: () => aiEvidence(["accounts", "transactions"], latest => loadInvestigationEntities(latest)) }),
-          finance_detail: tool({ description: "Read an owned canonical transaction with its effective split/fee components, or a recurring series with complete paginated source transactions. Classification warnings remain explicit.", inputSchema: investigationDetailSchema, execute: input => aiEvidence(input.kind === "recurring" ? ["accounts", "transactions", "planning"] : ["accounts", "transactions"], latest => investigationDetail(input, latest, { canReadImports: latest.settings.ai_data_scopes.includes("imports") }), false, true) }),
-          finance_scenario: tool({ description: "Compare the same investigation against at most 100 hypothetical effective-record amount/date/category overrides. Read-only; canonical ledger, sources, balances and recurrence remain unchanged. Use exact minor-unit strings and owned effective IDs.", inputSchema: investigationScenarioSchema, execute: input => aiEvidence(["accounts", "transactions"], latest => evaluateInvestigationScenario(input, latest, { canReadImports: latest.settings.ai_data_scopes.includes("imports") }), false, true) }),
-        } : {}),
+        ...(artifactId ? {} : customizeTools({ ...customizeWhere(capturedContext), context: requireWorkspace, build: { requestId, model: chosenModel, signal: stop.signal, scalable: scalableConnection ? settings.artifact_scalable_data : null,
+          ownerWords: [message, ...priorUserText.filter(text => text !== message)], session: sessionOf(request), ensureActive: async () => { await stopIfCanceled(); if (stop.signal.aborted) throw new Error("Request canceled"); } } })),
+        ...Object.fromEntries(readToolsFor(settings.ai_data_scopes).map(([name, { description, inputSchema, scopesFor, alsoReads, run }]) => [name, tool({ description, inputSchema,
+          execute: (input = {}) => aiEvidence(scopesFor(input), latest => run(input, latest), alsoReads.includes("planning"), alsoReads.includes("imports")) })])),
         ...(replaceable ? { call_replace_task: tool({ description: `Only when the user explicitly drops their latest request from this call ("${replaceable.text.slice(0, 80)}", requestId ${replaceable.requestId}) for this one, as in "leave that, do this" or "no, I meant last month". Otherwise both run. Stops it, or lets it finish and dismisses its cards. Call before answering this request.`,
           inputSchema: z.object({ requestId: z.uuid() }).strict(), execute: async ({ requestId: target }) => {
             if (target !== replaceable.requestId) throw new Error("Only the latest request from this call can be replaced");
             return replaceCallTask(supabase, { workspaceId: workspace.id, conversationId, requestId: target });
           } }) } : {}),
-        ...(settings.ai_data_scopes.includes("transactions") ? { agents_findings: tool({ description: "Read what the agent team found in its recent runs: open proposals (categorizations, recurring bills, budgets, anomaly findings) with ids, plus each run's briefing and page link. Set includeDecided to also see accepted and dismissed ones.",
-          inputSchema: z.object({ includeDecided: z.boolean().optional() }).strict(), execute: ({ includeDecided }) => aiEvidence(["transactions"], latest => agentFindings(latest.supabase, workspace.id, { includeDecided })) }) } : {}),
-        ...(settings.ai_data_scopes.includes("transactions") ? { organize_review: tool({ description: "Read what the organizer (the AI that labels categories and merchants) has done: decisions lists rows labelled by the AI, a rule, a confirmed payee or the bank's data with who decided, confidence, reason and the payee's identityId; memory lists what the owner told it each payee is. Read-only; the owner reviews and undoes on the AI organizer page (/money/organize).",
-          inputSchema: organizeReviewSchema, execute: input => aiEvidence(["transactions"], latest => organizeReview(latest, input)) }) } : {}),
-        ...(settings.ai_data_scopes.includes("imports") ? { imports_status: tool({
-          description: "Read recorded import workflow status and row counts. Completed means processing finished, not that all financial classifications or current balances are complete. Use this to answer whether imports are still running; do not infer status from balance freshness or filenames.",
-          inputSchema: z.object({}).strict(), execute: () => aiEvidence(["imports"], async latest => {
-            const { data, error } = await latest.supabase.from("imports")
-              .select("id, filename, status, total_rows, new_rows, matched_rows, review_rows, classification_review_rows, rejected_rows, error")
-              .eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(30);
-            if (error) throw error;
-            return { imports: data ?? [] };
-          }),
-        }) } : {}),
-        ...(settings.ai_data_scopes.includes("transactions") && settings.ai_data_scopes.includes("planning") ? { shared_expenses: tool({ description: "Read shared-expense people and what each person owes by currency from the underlying purchases, exact native amounts with links, plus pending payback questions. Currencies stay separate and are never combined. A pending payback allocates nothing: the share stays open and its question stays in Needs attention at the returned link, which is where the owner confirms it. Read-only.",
-          inputSchema: sharedExpensesReadInput, execute: input => aiEvidence(["transactions", "planning"], latest => readSharedExpenses(latest.supabase, workspace.id, input, latest.workspace.locale)) }) } : {}),
         ...(settings.ai_data_scopes.includes("transactions") ? {
           shared_split: tool({ description: "Split one booked ordinary payment out with people, giving each person their exact amount in the transaction currency; your share is the exact remainder. When this chat was opened on that exact transaction and every person already exists, the split applies with Undo from the transaction. Otherwise it shows a card to accept. In a voice call it only prepares the draft to read back; nothing splits until the owner confirms the exact names and amounts.",
             inputSchema: sharedSplitInputSchema, execute: input => scopedTool(["transactions"], async latest => {
@@ -376,15 +356,9 @@ ${artifact.briefing}` : ""}`,
               answeredRequestIds: (call.data.answered ?? []).flatMap(answer => answer.requestId ? [answer.requestId] : []),
             })) }) } : {}),
         } : {}),
-        ...(settings.ai_data_scopes.includes("transactions") ? { transactions_previewCategory: tool({ description: "Read-only impact preview for exact selected transaction UUIDs and an existing category UUID. Returns a link where the user reviews current entries and explicitly confirms an audited bulk change. Never changes any transaction.", inputSchema: categoryPreviewSchema, execute: ({ transactionIds, categoryId }) => aiEvidence(["transactions"], latest =>
-          loadCategoryPreview(latest.supabase, workspace.id, transactionIds, categoryId)) }) } : {}),
-        ...(canInvestigate ? { reviews_investigate: tool({ description: "Investigate the selected query or an explicitly dated default review, with exact spending changes, account evidence, classification limitations and permitted planning evidence. Read-only.", inputSchema: z.object({ query: investigationSchema.optional() }).strict(), execute: ({ query } = {}) => aiEvidence(["accounts", "transactions"], async latest => {
-          const { loadFinancialReviewEvidence } = await import("@/lib/finance/review-loader");
-          return loadFinancialReviewEvidence(latest.supabase, latest.workspace, { timezone: latest.settings.timezone, scopes: latest.settings.ai_data_scopes, now: new Date() }, query);
-        }, true, true) }) } : {}),
         ...(canInvestigate ? { reviews_start: tool({ description: "Investigate the current user's finance question through a bounded, durable, cancelable review. Preserve their chosen dates, entities and focus in query/focus; the application binds the exact question and visible navigation context. Use ordinary finance queries for quick answers, and this tool when follow-up evidence gathering or a saved report is useful. Do not start when the user declines investigation or only asks what a review does. Repeated calls reuse one job; no canonical financial changes.", inputSchema: reviewRequestSchema.omit({question: true, version: true, context: true, allowedScopes: true}), execute: (input = {includePlanning: false, output: "answer", budget: {maxQueries: 6, maxSupportRecords: 60, maxOutputTokens: 4000, maxDurationMs: 90000}}) => scopedTool(["accounts", "transactions"], async latest => {
           if (stop.signal.aborted) throw new Error("Request canceled");
-          if (!serviceRoleConfig()) throw new Error("Financial review service is not configured");
+          if (!hasDatabase()) throw new Error("Financial review service is not configured");
           const specification = resolveReviewRequest({...input, version: 1, question: message, context: capturedContext, allowedScopes: settings.ai_data_scopes}, calendarDate(new Date(), settings.timezone));
           if (specification.includePlanning) requireAiScope(latest.settings, "planning");
           const { startFinancialReview } = await import("@/lib/finance/start-review");
@@ -396,10 +370,6 @@ ${artifact.briefing}` : ""}`,
             const loaded = await loadChartData(latest, input, { canReadImports: latest.settings.ai_data_scopes.includes("imports") });
             return describeDataset(charts.add(loaded.dataset), loaded, latest.workspace.locale);
           }, false, true) }) } : {}),
-        ...(settings.ai_data_scopes.includes("accounts") ? { accounts_list: tool({ description: "List the user's accounts", inputSchema: z.object({}), execute: () => aiEvidence(["accounts"], latest => listAccounts(latest)) }),
-        accounts_getBalances: tool({ description: "Get dated balances, provenance and source coverage", inputSchema: z.object({}), execute: () => aiEvidence(["accounts"], latest => getBalances(latest, latest.settings.ai_data_scopes.includes("imports")), false, true) }) } : {}),
-        ...(settings.ai_data_scopes.includes("transactions") ? { analytics_cashflow: tool({ description: "Exact accepted posted income/spending with source coverage. Choose view base for direct exact posting-date FX and per-canonical-posting half-away rounding, or original for separate currency subtotals. Omitted view preserves single-currency accounting. Conversion completeness does not prove statement completeness; partial totals are not bounds. Missing rates return incomplete evidence, never guessed money.", inputSchema: financeToolSchemas.periodInput, execute: input => aiEvidence(["transactions"], latest => cashflow(input, latest, latest.settings.ai_data_scopes.includes("imports")), false, true) }),
-        transactions_search: tool({ description: "Find transactions, newest first within each kind of match. Filter by description text (rows containing it come first with match \"text\", then rows whose description is similar, such as a nickname or typo of the name, with match \"similar_name\": judge those yourself), posted date range (from/to), absolute amount range in minor units, and limit (default 20, max 50). Names are loose (nicknames, short forms, typos; messy bank text): a close name alone is not a match, the amount, currency and direction must fit too. An empty result usually means a bad search: try a shorter part of the name, or the amount with a date range, before saying it isn't there.", inputSchema: financeToolSchemas.searchInput, execute: input => aiEvidence(["transactions"], latest => searchTransactions(input, latest)) }) } : {}),
         ...(settings.ai_data_scopes.length ? { data_query: tool({ description: dataQueryDescription(settings.ai_data_scopes), inputSchema: dataQueryInput,
           execute: ({ sql, maxRows, chart }) => aiEvidence(settings.ai_data_scopes, async latest => {
             try {
@@ -414,13 +384,8 @@ ${artifact.briefing}` : ""}`,
             const names = new Map((await listSharedExpensePeople(latest.supabase, latest.workspace.id)).map(person => [person.id, person.name]));
             return { waiting: waiting.map(review => ({ transactionId: review.paymentId, description: review.description, date: review.postedOn,
               amount: formatMoney(review.amountMinor, review.currencyCode, latest.workspace.locale), possiblyFrom: review.candidatePersonIds.map(id => names.get(id)) })),
-              link: "/ai/activity?filter=attention", note: waiting.length ? "Name each payment and link the user to Needs attention to confirm it." : "No unconfirmed paybacks found." };
+              link: "/inbox", note: waiting.length ? "Name each payment and link the user to the Inbox to confirm it." : "No unconfirmed paybacks found." };
           }) }) } : {}),
-        ...(settings.ai_data_scopes.includes("planning") && settings.ai_data_scopes.includes("transactions") ? { recurring_list: tool({ description: "List confirmed recurring payments and income (id, name, amount, direction, cadence, next date, category) and detected suggestions not yet confirmed. Use before recurring_propose to change, remove or confirm one.", inputSchema: z.object({}).strict(), execute: () => aiEvidence(["transactions", "planning"], latest => listRecurring(latest)) }) } : {}),
-        ...(settings.ai_data_scopes.includes("planning") ? { goals_list: tool({ description: "List the user's goals", inputSchema: z.object({}), execute: () => aiEvidence(["planning"], latest => listGoals(latest)) }),
-        wealth_list: tool({ description: "List what the Wealth page holds: money the user lent to people and owes to people (by person), plus other assets, holdings and debts, with totals per currency. Use for questions like \"how much have I lent and to whom\" or \"what do I owe\".", inputSchema: z.object({}).strict(), execute: () => aiEvidence(["planning"], latest => listWealth(latest)) }) } : {}),
-        ...(settings.ai_data_scopes.includes("planning") && settings.ai_data_scopes.includes("accounts") ? { net_worth: tool({ description: "The user's net worth, today or on any past date, from the same calculation as Home and Wealth: the total, its parts, this month's change split into money in and out, investments and newly added, what was left out, how fresh each input is, and transfers with one side so far. Pass `days` for a daily trend. Quote this total; never work out net worth from balances and wealth yourself.", inputSchema: netWorthInput, execute: input => aiEvidence(["accounts", "planning"], latest => readNetWorth(latest, input)) }) } : {}),
-        ...(settings.ai_data_scopes.includes("planning") && settings.ai_data_scopes.includes("accounts") && settings.ai_data_scopes.includes("transactions") ? { forecast_evaluate: tool({ description: "Deterministic account headroom and dated funding shortfalls with source coverage. Choose accountId for available to spend; aggregate cash requires explicit funding. Cases are assumptions, not probabilities", inputSchema: forecastInput, execute: input => aiEvidence(["accounts", "transactions", "planning"], latest => evaluateForecast(input, latest), false, true) }) } : {}),
         ...(canChangeCategory ? {
           transactions_setCategory: tool({
             description: "Change only the category of a specific transaction, only when the current user explicitly asked for this change. Search first if its ID is unknown. The correction is audited and can be undone from the returned transaction link.",

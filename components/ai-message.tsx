@@ -47,7 +47,7 @@ type Cited = { file: ChatAttachment; citation: Citation };
 const Citations = createContext<Cited[]>([]);
 const CITE_HREF = /^#moneo-cite-(\d+)$/;
 
-export function withCitations(content: string, files: ChatAttachment[], streaming = false) {
+function withCitations(content: string, files: ChatAttachment[], streaming = false) {
   const cited: Cited[] = [];
   const text = (streaming ? content.replace(/\{\{[^}]*\}?$/, "") : content).split(/(```[\s\S]*?(?:```|$))/).map((part, index) => index % 2 ? part
     : part.replace(CITATION_PATTERN, (...match) => {

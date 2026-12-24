@@ -1,9 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { applyProposal, decideProposals } from "@/lib/ai/agent-apply";
-import { loadOrganizationSuggestions } from "@/lib/import/organization-loader";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-vi.mock("@/lib/import/organization-loader", () => ({ loadOrganizationSuggestions: vi.fn() }));
 vi.mock("@/lib/scalable/orders", async importOriginal => { const original = await importOriginal<typeof import("@/lib/scalable/orders")>();
   return { ...original, applyScalableProposal: vi.fn(async () => { throw new original.OrderOutcomeUnknown("Scalable didn't confirm this."); }) }; });
 vi.mock("@/lib/recurring/suggestions", async importOriginal => ({ ...await importOriginal<object>(), loadSuggestions: async () => ({ candidates: [], superseded: [] }) }));
@@ -29,32 +27,6 @@ function fakeContext(options: { rpc?: Record<string, { data?: unknown; error?: {
   return { calls, context: { supabase, workspace: { id: id(1), timezone: "Europe/Berlin" }, user: { id: id(2) } } as never };
 }
 beforeEach(() => vi.clearAllMocks());
-
-const categorize = { rows: [{ id: id(10), version: 3 }], patch: { category_id: id(60) }, merchantName: null, ruleKey: "cafe luna", evidence: [{ id: id(11), version: 1 }] };
-
-it("accepts a categorization through the audited organization review and saves its rule", async () => {
-  vi.mocked(loadOrganizationSuggestions).mockResolvedValue({ proposals: [{ evidence: [{ id: id(11), version: 2 }] }] } as never);
-  const { calls, context } = fakeContext({ rpc: { create_organization_review: { data: { id: id(70) }, error: null } } });
-  const result = await applyProposal(context, { id: id(5), kind: "categorize", payload: categorize });
-  expect(calls.map(call => call.name)).toEqual(["create_organization_review", "apply_organization_review"]);
-  expect(calls[0].args).toMatchObject({ p_rows: categorize.rows, p_patch: categorize.patch, p_rule_key: "cafe luna", p_evidence: [{ id: id(11), version: 2 }], p_request_id: id(5) });
-  expect(calls[1].args).toEqual({ p_review_id: id(70), p_save_rule: true });
-  expect(result.href).toBe(`/money/organization?review=${id(70)}`);
-});
-
-it("refuses a categorization when a person corrected the rows after the agent ran", async () => {
-  vi.mocked(loadOrganizationSuggestions).mockResolvedValue({ proposals: [] } as never);
-  const { calls, context } = fakeContext();
-  await expect(applyProposal(context, { id: id(5), kind: "categorize", payload: categorize })).rejects.toThrow("corrected");
-  expect(calls).toEqual([]);
-});
-
-it("confirms a recurring schedule with the versioned evidence the user reviewed", async () => {
-  const { calls, context } = fakeContext();
-  const payload = { accountId: id(20), label: "Gym", cadence: "monthly", currencyCode: "EUR", evidence: [1, 2, 3].map(n => ({ id: id(n + 30), version: 1 })), runAnchorId: id(31), evidenceLimited: false };
-  await applyProposal(context, { id: id(5), kind: "recurring", payload });
-  expect(calls[0]).toMatchObject({ name: "review_recurring_series_versions", args: { p_decision: "confirmed", p_evidence: payload.evidence, p_run_anchor_id: id(31) } });
-});
 
 it("refuses an own-account confirmation that names no real transaction", async () => {
   const { calls, context } = fakeContext();

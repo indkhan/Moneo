@@ -2,6 +2,7 @@ import {beforeEach,expect,it,vi} from 'vitest';
 import {requireWorkspace} from '@/lib/auth';
 import {loadOrganizationSuggestions} from '@/lib/import/organization-loader';
 import {createReview,applyReview,dismissReview,toggleRule,undoReview} from './actions';
+import {groupedByDescription} from './review-form';
 const rpc=vi.fn();
 vi.mock('@/lib/auth',()=>({requireWorkspace:vi.fn()}));
 vi.mock('@/lib/import/organization-loader',()=>({loadOrganizationSuggestions:vi.fn()}));
@@ -60,7 +61,6 @@ it('returns organization Undo to its owned review and guards the full current se
 });
 
 it("groups the queue by description with the newest entry first in each group", async () => {
-  const { groupedByDescription } = await import("./review-form");
   const entry = (description: string, posted_on: string) => ({ row: { description, posted_on } });
   const groups = groupedByDescription([entry("Salary Acme", "2026-06-01"), entry("Netto", "2026-07-01"), entry("salary acme ", "2026-08-01")]);
   expect(groups.map(group => group.map(item => item.row.posted_on))).toEqual([["2026-08-01", "2026-06-01"], ["2026-07-01"]]);

@@ -1,21 +1,21 @@
 import "server-only";
-import { maskAccountNumber } from "@/lib/import/csv";
+import { maskAccountNumber } from "@/lib/iban";
 import { serviceDb } from "@/lib/service-db";
 import { EnableBankingError, enableBankingClient, enableBankingConfigured, type BankAccount, type PsuContext } from "./enable-banking";
 import { BANK_REDIRECT_URL } from "./return-listener";
 import { decryptToken } from "./token-crypto";
-import { hasServiceRoleKey } from "@/lib/env";
+import { hasDatabase } from "@/lib/env";
 
 export function enableBankingErrorMessage(error: unknown, fallback: string) {
   if (!(error instanceof EnableBankingError)) return fallback;
   if (error.code === "REDIRECT_URI_NOT_ALLOWED") return `Enable Banking rejected the return address. Add ${BANK_REDIRECT_URL} as a Redirect URL in your Enable Banking application, then try again.`;
-  if (error.status === 401 || error.status === 403) return "Enable Banking rejected the App ID or private key. Check them under Import → Connected banks, then try again.";
+  if (error.status === 401 || error.status === 403) return "Enable Banking rejected the App ID or private key. Check them under Accounts → Connect, then try again.";
   if (error.rateLimited) return "Enable Banking is limiting requests right now. Try again later.";
   if (error.status >= 500) return "Enable Banking or the bank is not responding. Try again later.";
   return error.code ? `${fallback} (Enable Banking said ${error.code}). Try again.` : fallback;
 }
 
-export function psuFrom(request: Request): PsuContext {
+export function psuFrom(request: { headers: Pick<Headers, "get"> }): PsuContext {
   return {
     ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "127.0.0.1",
     userAgent: (request.headers.get("user-agent") ?? "Moneo").slice(0, 500),
@@ -37,7 +37,7 @@ export function consentValidUntil(maximumSeconds: number | null | undefined, now
 const sessionsExpireWithTheirConsent = () => undefined;
 
 export async function revokeBankSessions(workspaceId: string) {
-  if (!(await enableBankingConfigured()) || !hasServiceRoleKey()) return;
+  if (!(await enableBankingConfigured()) || !hasDatabase()) return;
   try {
     const { data } = await serviceDb().from("bank_connections").select("id, session_id_encrypted").eq("workspace_id", workspaceId).not("session_id_encrypted", "is", null);
     const client = await enableBankingClient();

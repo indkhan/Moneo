@@ -66,9 +66,7 @@ const app = new Desktop(exe, "journey");
 
 try {
   await app.launch();
-  const setup = await app.setupPage();
-  await recorder.attach(setup);
-  check("first run: setup window explains the private database", /private database/i.test(await setup.locator("#intro").innerText()));
+  await recorder.attach(await app.startPage());
   let page = await app.appPage();
   await recorder.attach(page);
   const port = Number(new URL(page.url()).port), origin = `http://localhost:${port}`;
@@ -77,7 +75,7 @@ try {
   await page.waitForTimeout(1_500);
 
   const pages = ["/money/transactions", "/money/organization", "/money/investigations", "/import", "/money/accounts", "/money/recurring",
-    "/plan", "/plan/spending", "/plan/currency", "/money/wealth", "/ai", "/ai/agents", "/ai/artifacts", "/ai/activity", "/settings", "/"];
+    "/plan", "/plan/spending", "/plan/currency", "/money/wealth", "/ai", "/ai/library", "/ai/activity", "/settings", "/"];
   const opened = [];
   for (let round = 0; round < 2; round++) for (const section of pages) {
     const started = Date.now();

@@ -4,8 +4,10 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ASK_EVENT, type AskSeed } from "./ask-about";
-import { Sparkle } from "lucide-react";
+import { PanelRight } from "lucide-react";
+import { CUSTOMIZED_EVENT } from "@/lib/customize/event";
 import { cn } from "@/lib/utils";
+import { useAppEvent } from "@/lib/use-window-event";
 
 const AiPanelDialog = dynamic(() => import("./ai-panel-dialog").then(module => module.AiPanelDialog), {
   ssr: false,
@@ -16,18 +18,15 @@ export function AiPanel() {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [seed, setSeed] = useState<(AskSeed & { nonce: number }) | null>(null);
-  useEffect(() => {
-    const listener = (event: Event) => { setSeed({ ...(event as CustomEvent<AskSeed>).detail, nonce: Date.now() }); setLoaded(true); setOpen(true); };
-    window.addEventListener(ASK_EVENT, listener);
-    return () => window.removeEventListener(ASK_EVENT, listener);
-  }, []);
+  useAppEvent<AskSeed>(ASK_EVENT, asked => { setSeed({ ...asked, nonce: Date.now() }); setLoaded(true); setOpen(true); });
+  useAppEvent(CUSTOMIZED_EVENT, () => { if (matchMedia("(max-width: 1023px)").matches) setOpen(false); });
   useEffect(() => {
     document.documentElement.toggleAttribute("data-ai-panel", open);
     return () => document.documentElement.removeAttribute("data-ai-panel");
   }, [open]);
   return <>
     <button type="button" onClick={() => { setLoaded(true); setOpen(!open); }} aria-expanded={open} aria-haspopup="dialog" aria-controls={loaded ? "moneo-ai-panel" : undefined} aria-label="Ask Moneo" title="Open or close the assistant"
-      className={cn("flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-input text-ai hover:bg-muted sm:px-3", open && "bg-muted")}><Sparkle className="size-[18px] fill-current" aria-hidden="true" /><span className="hidden text-[13px] font-medium sm:inline">Ask</span></button>
+      className={cn("grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground", open && "bg-foreground/10 text-foreground")}><PanelRight className="size-[17px]" strokeWidth={1.8} aria-hidden="true" /></button>
     {loaded && createPortal(<AiPanelDialog open={open} seed={seed} onClose={() => setOpen(false)} />, document.body)}
   </>;
 }

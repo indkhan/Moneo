@@ -6,7 +6,6 @@ const eligibility = vi.hoisted(() => ({ settingsFail: false, modelFail: false, s
 vi.mock("@/lib/settings", () => ({ loadWorkspaceSettings: async () => { if (eligibility.settingsFail) throw new Error("settings unavailable"); return {}; }, requireAiScope: () => { if (eligibility.scopesDenied) throw new Error("scopes denied"); } }));
 vi.mock("@/lib/ai/provider", () => ({ modelForSettings: async () => { if (eligibility.modelFail) throw new Error("model catalogue unavailable"); return {}; } }));
 vi.mock("@/lib/finance/start-review", () => ({ dispatchFinancialReview: vi.fn() }));
-vi.mock("@/lib/ai/agent-dispatch", () => ({ startAgentRun: vi.fn(async () => null) }));
 
 const landed = Date.parse("2026-11-14T08:00:00Z");
 const state = vi.hoisted(() => ({ job: null as { status: string } | null, pass: true, waitingAccounts: 0 }));

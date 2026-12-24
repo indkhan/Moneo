@@ -1,6 +1,8 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useState } from "react";
+import { iconButton } from "@/components/ui/inspector";
 import { useBusy } from "@/components/use-busy";
 import { dismissAttentionItem } from "./actions";
 
@@ -17,9 +19,7 @@ export function DismissAttention({ kind, id }: { kind: "import" | "analysis" | "
         if (result.error) setError(result.error);
         else setDismissed(true);
       } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not dismiss"); }
-    })} className="min-h-8 rounded-lg border border-border px-3 text-xs font-medium hover:bg-muted disabled:opacity-50">
-      {pending ? "Dismissing…" : "Dismiss"}
-    </button>
+    })} aria-label="Dismiss" title="Dismiss" className={iconButton}><X className="size-4" aria-hidden="true" /></button>
     {error && <span role="alert" className="text-xs text-danger">{error}</span>}
   </div>;
 }

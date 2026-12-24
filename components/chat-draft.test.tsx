@@ -17,6 +17,7 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
     return host.slots[index];
   },
   useEffect: (effect: () => void) => { host.effects.push(effect); },
+  useEffectEvent: (callback: unknown) => callback,
   useCallback: (callback: unknown) => callback,
   useMemo: (factory: () => unknown) => factory(),
 }));

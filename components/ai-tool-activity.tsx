@@ -13,12 +13,13 @@ const labels: Record<string, string> = {
   investments_portfolio: "Read Scalable portfolio", investments_transactions: "Read Scalable trades", investments_security: "Look up a security",
   investments_readTools: "Explore Scalable data", investments_read: "Read Scalable details", investments_calculate: "Calculate from records",
   investments_watchlist: "Read Scalable watchlist", investments_order: "Preview a Scalable order", investments_cancelOrder: "Prepare an order cancellation",
-  document_read: "Read an attached file", write_page: "Design the page", card_preset: "Make a Home card", write_card: "Design a Home card", remove_card: "Remove a Home card",
+  document_read: "Read an attached file", write_page: "Design the page", card_preset: "Make a Today card", write_card: "Design a Today card", remove_card: "Remove a Today card",
+  customize_read: "Look at the app", customize_change: "Change the app",
 };
 
 export type ToolStep = { id?: string; name: string; state: "running" | "done" | "failed"; input?: unknown; output?: string };
 
-export function toolSummary(input: unknown): string {
+function toolSummary(input: unknown): string {
   const values: string[] = [];
   const walk = (value: unknown) => {
     if (values.length >= 4 || value === null || value === undefined) return;

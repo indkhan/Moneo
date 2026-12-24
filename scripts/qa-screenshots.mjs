@@ -4,7 +4,7 @@ import { chromium, devices } from "@playwright/test";
 
 const QA_APP = process.env.E2E_BASE_URL ?? "http://localhost:3100";
 if (new URL(QA_APP).port === "3000") {
-  console.error("Port 3000 is the owner's app. Screenshots come from the QA app only (AGENTS.md Test backend).");
+  console.error("Port 3000 is the owner's app. Screenshots come from the QA app only.");
   process.exit(2);
 }
 const SESSION = process.env.E2E_STORAGE_STATE ?? "e2e/.auth.json";
@@ -44,7 +44,7 @@ try {
       const slug = page === "/" ? "home" : page.replace(/^\//, "").replace(/[^a-z0-9]+/gi, "-");
       const file = path.join(folder, `${slug}-${view.name}.png`);
       if (response) await tab.screenshot({ path: file, fullPage: true, animations: "disabled", style: "*, *::before, *::after { transition: none !important; }" });
-      if (page !== "/setup" && new URL(tab.url()).pathname === "/setup") problems.push("The QA session was not accepted. Run `npm run qa:auth`; if a fresh session still lands here, run `npm run qa:reset` (skill verify-ui, Doctor).");
+      if (page !== "/setup" && new URL(tab.url()).pathname === "/setup") problems.push("The QA session was not accepted. Run `npm run qa:auth`; if a fresh session still lands here, run `npm run qa:reset`.");
       const status = response?.status() ?? 0;
       if (!response || status >= 400 || problems.length) failed = true;
       console.log(`${status || "ERR"}  ${file}${problems.length ? `\n     ${[...new Set(problems)].join("\n     ")}` : ""}`);

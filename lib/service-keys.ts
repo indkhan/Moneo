@@ -1,10 +1,10 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
 import { decryptToken, encryptToken } from "@/lib/bank/token-crypto";
-import { serviceKeyFromEnv, serviceRoleConfig, type ServiceKeyVariable } from "@/lib/env";
+import { serviceKeyFromEnv, hasDatabase, type ServiceKeyVariable } from "@/lib/env";
 import { logWarn } from "@/lib/log";
+import { serviceDb } from "@/lib/service-db";
 
-export const SERVICE_KEYS = {
+const SERVICE_KEYS = {
   openai_api_key: "OPENAI_API_KEY",
   openrouter_api_key: "OPENROUTER_API_KEY",
   enable_banking_app_id: "ENABLE_BANKING_APP_ID",
@@ -18,11 +18,7 @@ const TTL = 5_000;
 let cache: { at: number; values: Partial<Record<ServiceKey, string>> } | null = null;
 let warned = false;
 
-function db() {
-  const config = serviceRoleConfig();
-  if (!config) return null;
-  return createClient(config.url, config.key, { auth: { persistSession: false, autoRefreshToken: false } });
-}
+const db = () => hasDatabase() ? serviceDb() : null;
 
 async function stored(): Promise<Partial<Record<ServiceKey, string>>> {
   if (cache && Date.now() - cache.at < TTL) return cache.values;

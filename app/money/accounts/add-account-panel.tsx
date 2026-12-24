@@ -1,40 +1,26 @@
 "use client";
 
+import { ChevronRight, FileUp, Landmark, PencilLine, Plus, TrendingUp } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ConnectBank } from "@/components/connected-banks";
+import { outlineButton } from "@/components/form-styles";
 import { ConnectScalable } from "@/components/scalable-connection";
+import { Drawer } from "@/components/ui/drawer";
+import { listRow, quietAction } from "@/components/ui/page";
 
 type Choice = "bank" | "scalable" | "manual";
-const CHOICES: { id: Choice; label: string; detail: string }[] = [
-  { id: "bank", label: "Connect a bank", detail: "Transactions and balances sync on their own" },
-  { id: "scalable", label: "Connect Scalable", detail: "Holdings, cash and portfolio value" },
-  { id: "manual", label: "Enter by hand", detail: "Type the balance yourself" },
-];
-const choiceClass = "flex min-h-12 w-full flex-col items-start rounded-lg px-3 py-2 text-left hover:bg-muted";
+const icon = "grid size-9 shrink-0 place-items-center rounded-lg bg-muted";
+const CHOICES = [["bank", "Connect a bank", Landmark], ["scalable", "Connect Scalable", TrendingUp], ["manual", "Enter by hand", PencilLine]] as const;
 
-export function AddAccountPanel({ children }: { children: ReactNode }) {
-  const panel = useRef<HTMLDetailsElement>(null);
-  const [choice, setChoice] = useState<Choice | null>(null);
-  useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("connect");
-    if (wanted === "scalable" && panel.current) { panel.current.open = true; setChoice("scalable"); }
-  }, []);
-  const close = () => { if (panel.current) panel.current.open = false; setChoice(null); panel.current?.querySelector("summary")?.focus(); };
-  return <details ref={panel} className="group" onToggle={event => { if (!event.currentTarget.open) setChoice(null); }}
-    onKeyDown={event => { if (event.key === "Escape") close(); }} onClick={event => { if ((event.target as HTMLElement).closest("[data-close]")) close(); }}>
-    <summary className="inline-flex h-11 cursor-pointer list-none items-center rounded-xl bg-primary px-4 text-[13px] font-medium text-primary-foreground hover:opacity-90">Add account</summary>
-    <div className="absolute right-0 z-10 mt-2 max-h-[80vh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-border bg-card p-3 shadow-lg">
-      {choice === null ? <ul aria-label="Add account" className="grid gap-1">
-        {CHOICES.slice(0, 2).map(item => <li key={item.id}><button type="button" className={choiceClass} onClick={() => setChoice(item.id)}>
-          <span className="text-sm font-medium">{item.label}</span><span className="text-xs text-muted-foreground">{item.detail}</span></button></li>)}
-        <li><Link href="/import" className={choiceClass}><span className="text-sm font-medium">Import a file</span><span className="text-xs text-muted-foreground">A CSV or Excel export from your bank</span></Link></li>
-        {CHOICES.slice(2).map(item => <li key={item.id}><button type="button" className={choiceClass} onClick={() => setChoice(item.id)}>
-          <span className="text-sm font-medium">{item.label}</span><span className="text-xs text-muted-foreground">{item.detail}</span></button></li>)}
-      </ul> : <div className="space-y-3 p-1">
-        <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={() => setChoice(null)}>← All choices</button>
-        {choice === "bank" ? <ConnectBank onCancel={close} /> : choice === "scalable" ? <ConnectScalable /> : children}
-      </div>}
-    </div>
-  </details>;
+export function AddAccountPanel({ initial, children }: { initial?: Choice; children: ReactNode }) {
+  return <Drawer trigger={<><Plus className="size-4" aria-hidden="true" />Add</>} triggerLabel="Add an account" triggerClassName={outlineButton} title="Add an account" hash="add-account" initiallyOpen={!!initial}><Choices initial={initial}>{children}</Choices></Drawer>;
+}
+
+function Choices({ initial, children }: { initial?: Choice; children: ReactNode }) {
+  const [choice, setChoice] = useState(initial);
+  if (choice) return <><button type="button" className={`${quietAction} -ml-2 mb-3`} onClick={() => setChoice(undefined)}>All ways</button>{choice === "bank" ? <ConnectBank /> : choice === "scalable" ? <ConnectScalable /> : children}</>;
+  const row = `${listRow} w-[calc(100%+1.25rem)] text-left font-medium`, arrow = <ChevronRight className="size-4 text-subtle" aria-hidden="true" />;
+  return <ul>{CHOICES.map(([id, label, Icon]) => <li key={id}><button type="button" className={row} onClick={() => setChoice(id)}><span className={icon}><Icon className="size-4.5" aria-hidden="true" /></span><span className="flex-1">{label}</span>{arrow}</button></li>)}
+    <li><Link href="/import" className={row}><span className={icon}><FileUp className="size-4.5" aria-hidden="true" /></span><span className="flex-1">Import a file</span>{arrow}</Link></li></ul>;
 }

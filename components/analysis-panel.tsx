@@ -2,6 +2,9 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { LoaderCircle } from "lucide-react";
+import { control, fieldLabel, ghostButton, primaryButton, quietLink, textarea } from "@/components/form-styles";
+import { displayFormat } from "@/lib/display-format";
 import { usePolling } from "@/lib/use-polling";
 import {resolveReviewRequest, type ReviewRequest} from "@/lib/finance/review-request";
 import type {ReviewProgress} from "@/lib/finance/review-controller";
@@ -81,38 +84,33 @@ export function AnalysisPanel({ locale, timezone }: { locale: string; timezone: 
       : { ...current, status: data.status, stage: data.status })); }
   }
 
-  return <section className="p-5 sm:p-6"><h2 className="text-sm font-medium text-foreground">Deep Financial Analysis</h2>
-    <p className="mt-1 text-sm text-muted-foreground">A saved, evidence-checked review of a period you choose. It takes longer than a chat answer, uses an AI request, and only starts when you press Run review.</p>
-    <form onSubmit={start} className="mt-4 grid gap-3">
-      <label className="grid gap-1 text-sm">What would you like to investigate?<textarea name="question" required maxLength={2000} defaultValue="Review my finances" className="rounded-lg border border-border bg-background p-2" /></label>
-      <label className="grid gap-1 text-sm">Focus (optional)<input name="focus" maxLength={500} placeholder="For example, subscriptions" className="rounded-lg border border-border bg-background p-2" /></label>
-      <fieldset className="grid gap-2 sm:grid-cols-2"><legend className="mb-2 text-sm">Review period (optional)</legend>
-        <label className="grid gap-1 text-sm">From<input name="from" type="date" className="rounded-lg border border-border bg-background p-2" /></label>
-        <label className="grid gap-1 text-sm">Through<input name="to" type="date" className="rounded-lg border border-border bg-background p-2" /></label>
-      </fieldset>
-      <fieldset className="grid gap-2 sm:grid-cols-2"><legend className="mb-2 text-sm">Compare with (optional)</legend>
-        <label className="grid gap-1 text-sm">Comparison from<input name="comparisonFrom" type="date" className="rounded-lg border border-border bg-background p-2" /></label>
-        <label className="grid gap-1 text-sm">Comparison through<input name="comparisonTo" type="date" className="rounded-lg border border-border bg-background p-2" /></label>
-      </fieldset>
-      <p className="text-sm text-muted-foreground">Leave dates blank to compare this month so far with the same part of last month.</p>
-      <label className="text-sm">Result<select name="output" className="ml-2 rounded-lg border border-border bg-background p-2"><option value="answer">Focused answer</option><option value="report">Saved report</option></select></label>
-      <label className="text-sm">Planning evidence (optional)<select name="planning" className="ml-2 rounded-lg border border-border bg-background p-2"><option value="">Spending only</option><option value="goals">Goals</option><option value="7">7-day forecast</option><option value="30">30-day forecast</option></select></label>
-      <button type="submit" disabled={busy} className="justify-self-start rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">{busy ? "Starting…" : "Run review"}</button>
+  const { dateTime, date } = displayFormat(locale, timezone);
+  const progress = review?.review_progress, asked = review?.review_request;
+  return <section aria-label="Deep review">
+    <form onSubmit={start} className="grid grid-cols-2 gap-x-3 gap-y-4">
+      <label className={`${fieldLabel} col-span-2`}>Question<textarea name="question" required maxLength={2000} rows={2} defaultValue="Review my finances" className={`${textarea} [field-sizing:content]`} /></label>
+      <label className={`${fieldLabel} col-span-2`}>Focus<input name="focus" maxLength={500} placeholder="Subscriptions" className={control} /></label>
+      <label className={fieldLabel}>From<input name="from" type="date" className={control} /></label>
+      <label className={fieldLabel}>To<input name="to" type="date" className={control} /></label>
+      <label className={fieldLabel}>Compare from<input name="comparisonFrom" type="date" className={control} /></label>
+      <label className={fieldLabel}>Compare to<input name="comparisonTo" type="date" className={control} /></label>
+      <label className={fieldLabel}>Include<select name="planning" className={control}><option value="">Spending only</option><option value="goals">Goals</option><option value="7">7-day forecast</option><option value="30">30-day forecast</option></select></label>
+      <label className={fieldLabel}>Result<select name="output" className={control}><option value="answer">Short answer</option><option value="report">Full report</option></select></label>
+      <button type="submit" disabled={busy} className={`${primaryButton} justify-self-start`}>{busy ? "Starting…" : "Run review"}</button>
     </form>
-    {jobs.length > 0 && <label className="mt-4 block text-sm">Saved reviews<select aria-label="Saved reviews" value={jobId ?? ""} onChange={event => { setReview(null); setJobId(event.target.value); }} className="ml-2 max-w-full rounded-lg border border-border bg-background p-2">{jobs.map(job => <option key={job.id} value={job.id}>{job.created_at ? `${new Date(job.created_at).toLocaleString(locale, { timeZone: timezone, dateStyle: "medium", timeStyle: "short" })} · ` : ""}{label(job.status)}</option>)}</select>{jobs.length === 20 && <Link href="/ai/activity?filter=analyses" className="ml-2 underline">Older reviews</Link>}</label>}
     {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
-    {lost && <p role="alert" className="mt-3 text-sm text-danger">Could not check this review. It may still be running. <button type="button" onClick={() => setLost(false)} className="underline">Check again</button></p>}
-    {review && <div className="mt-4"><p role="status" className="text-sm">{review.cancel_requested && ["queued", "running"].includes(review.status) ? "Stop requested. Waiting for active work to finish stopping." : label(review.status)}</p>
-      {review.review_request && <p className="mt-2 text-sm">{review.review_request.question} · {review.review_request.query.period.from} through {review.review_request.query.period.to}</p>}
-      {review.review_progress && <div className="mt-2 text-sm text-muted-foreground"><p>Evidence checks {review.review_progress.queries.length}/{review.review_progress.request.budget.maxQueries} · Supporting records {review.review_progress.supportRecords}/{review.review_progress.request.budget.maxSupportRecords}</p>
-        {review.review_progress.limitations.map((limitation, index) => <p key={index}>{limitation}</p>)}
-      </div>}
-      {review.error && <p role="alert" className="text-sm text-danger">{review.error}</p>}
-      {["queued", "running"].includes(review.status) && !review.cancel_requested && <button onClick={cancel} className="mt-2 text-sm underline">Stop</button>}
-      {review.status === "canceled" && <p className="mt-2 text-sm text-muted-foreground">{review.stage === "cancellation_unconfirmed" ? "Stop requested. The runtime ended, but request termination could not be confirmed." : "Application work stopped."} Completed edits remain in history. A provider may already have processed submitted data.</p>}
-      {review.analysis && <p className="mt-3 text-sm text-muted-foreground">Saved {new Date(review.analysis.created_at).toLocaleString(locale, { timeZone: timezone })} · Data {label(review.analysis.freshness.status).toLowerCase()}: {review.analysis.freshness.reason}</p>}
-      {review.analysis && <ReviewVerification evidence={review.analysis.evidence} />}
-      {review.analysis && <article className="mt-4"><h3 className="font-semibold">{review.analysis.title}</h3><div className="mt-2"><AiMessage content={review.analysis.body} /></div><details className="mt-3 rounded-lg border border-border bg-muted p-3"><summary className="cursor-pointer text-xs">Technical details (raw evidence)</summary><pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(review.analysis.evidence, null, 2)}</pre></details></article>}
+    {jobs.length > 0 && <div className="mt-8 flex items-center gap-2"><select aria-label="Saved reviews" value={jobId ?? ""} onChange={event => { setReview(null); setJobId(event.target.value); }} className={`${control} min-w-0 flex-1`}>{jobs.map(job => <option key={job.id} value={job.id}>{job.created_at ? `${dateTime(job.created_at)}` : "Just now"}{job.status === "completed" ? "" : ` · ${label(job.status)}`}</option>)}</select>{jobs.length === 20 && <Link href="/ai/activity?filter=analyses" className={quietLink}>Older</Link>}</div>}
+    {lost && <p role="alert" className="mt-3 text-sm text-danger">Lost contact with this review. <button type="button" onClick={() => setLost(false)} className="underline">Check again</button></p>}
+    {review && <div className="mt-5">
+      {review.status !== "completed" && <p role="status" className="flex items-center gap-2 text-sm">{running && <LoaderCircle className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />}{review.cancel_requested && running ? "Stopping…" : review.status === "canceled" ? "Stopped" : running && progress ? `Checked ${progress.queries.length} of ${progress.request.budget.maxQueries}` : label(review.status)}
+        {running && !review.cancel_requested && <button type="button" onClick={cancel} className={`${ghostButton} ml-auto`}>Stop</button>}</p>}
+      {asked && <p className="mt-1 text-[13px] text-muted-foreground">{asked.question} · {date(asked.query.period.from)} – {date(asked.query.period.to)}</p>}
+      {progress?.limitations.map((limitation, index) => <p key={index} className="mt-1 text-[13px] text-muted-foreground">{limitation}</p>)}
+      {review.error && <p role="alert" className="mt-2 text-sm text-danger">{review.error}</p>}
+      {review.analysis && <article className="mt-6"><h3 className="text-lg font-semibold tracking-[-0.02em]">{review.analysis.title}</h3>
+        <p className="mt-1 text-xs text-muted-foreground">{dateTime(review.analysis.created_at)}{review.analysis.freshness.status !== "current" && <span title={review.analysis.freshness.reason} className="ml-2 text-warning">Out of date</span>}</p>
+        <div className="mt-4"><AiMessage content={review.analysis.body} /></div><ReviewVerification evidence={review.analysis.evidence} />
+        <details className="mt-4 text-xs text-muted-foreground"><summary className="cursor-pointer">Raw evidence</summary><pre className="mt-3 overflow-x-auto whitespace-pre-wrap break-words">{JSON.stringify(review.analysis.evidence, null, 2)}</pre></details></article>}
     </div>}
   </section>;
 }

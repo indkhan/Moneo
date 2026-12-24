@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { cache } from "react";
 import { jsonObject, type Db } from "@/lib/database";
+import { absMinor } from "./minor";
+import { daysBetween } from "./calendar";
 
 export type IouDirection = "lent" | "borrowed";
 const prefixes = { lent: "Lent to ", borrowed: "Owed to " } as const;
@@ -31,7 +33,6 @@ function mentions(description: string, person: string) {
 }
 
 export type LoanStart = { person: string; direction: IouDirection; amountMinor: bigint; currencyCode: string; date: string };
-const dayGap = (a: string, b: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000;
 
 export function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) {
   const ids = new Set<string>();
@@ -39,7 +40,7 @@ export function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) 
     const signed = loan.direction === "lent" ? -loan.amountMinor : loan.amountMinor;
     const first = loan.person.trim().split(/\s+/)[0] ?? "";
     const match = transactions.find(row => !ids.has(row.id) && row.currency_code === loan.currencyCode && BigInt(row.amount_minor) === signed
-      && dayGap(row.posted_on, loan.date) <= 10 && (mentions(row.description, loan.person) || mentions(row.description, first)));
+      && daysBetween(row.posted_on, loan.date) <= 10 && (mentions(row.description, loan.person) || mentions(row.description, first)));
     if (match) ids.add(match.id);
   }
   return ids;
@@ -47,17 +48,18 @@ export function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) 
 
 export const loadLoanPayoutIds = cache(async (supabase: Db, workspaceId: string): Promise<Set<string>> => {
   const [events, settled, links] = await Promise.all([
-    supabase.from("wealth_events").select("item_id, after").eq("workspace_id", workspaceId).is("undone_at", null).order("created_at").limit(2000),
+    supabase.from("wealth_events").select("item_id, name:after->>name, amount_minor:after->>amount_minor, currency_code:after->>currency_code, as_of:after->>as_of").eq("workspace_id", workspaceId).is("undone_at", null)
+      .or(Object.values(prefixes).map(prefix => `after->>name.like."${prefix}%"`).join(",")).order("created_at").limit(2000),
     supabase.from("agent_proposals").select("id, payload").eq("workspace_id", workspaceId).eq("kind", "iou_settle").eq("status", "accepted").limit(1000),
     supabase.from("iou_repayments").select("request_id, transaction_id, applied_minor::text, transaction_amount_minor::text, undone_at").eq("workspace_id", workspaceId).limit(5000),
   ]);
   if (events.error) throw new Error(events.error.message);
   const loans = new Map<string, LoanStart>();
-  for (const { item_id, after } of (events.data ?? []) as { item_id: string; after: { name?: string; amount_minor?: string | number; currency_code?: string; as_of?: string } }[]) {
-    const parsed = parseIouName(String(after?.name ?? ""));
-    if (loans.has(item_id) || !parsed || after.amount_minor === undefined || !after.currency_code || !after.as_of) continue;
-    const amount = BigInt(after.amount_minor);
-    loans.set(item_id, { ...parsed, amountMinor: amount < 0n ? -amount : amount, currencyCode: after.currency_code, date: String(after.as_of).slice(0, 10) });
+  for (const event of events.data ?? []) {
+    const parsed = parseIouName(event.name ?? "");
+    if (loans.has(event.item_id) || !parsed || !event.amount_minor || !event.currency_code || !event.as_of) continue;
+    const amount = BigInt(event.amount_minor);
+    loans.set(event.item_id, { ...parsed, amountMinor: absMinor(amount), currencyCode: event.currency_code, date: event.as_of.slice(0, 10) });
   }
   if (settled.error) throw new Error(settled.error.message);
   if (links.error) throw new Error(links.error.message);
@@ -68,7 +70,7 @@ export const loadLoanPayoutIds = cache(async (supabase: Db, workspaceId: string)
   for (const row of links.data ?? []) {
     if (!row.transaction_id || row.undone_at) continue;
     const received = BigInt(row.transaction_amount_minor);
-    applied.set(row.transaction_id, { minor: (applied.get(row.transaction_id)?.minor ?? 0n) + BigInt(row.applied_minor), received: received < 0n ? -received : received });
+    applied.set(row.transaction_id, { minor: (applied.get(row.transaction_id)?.minor ?? 0n) + BigInt(row.applied_minor), received: absMinor(received) });
   }
   const repaid = [...repaidBeforeLinks, ...[...applied].filter(([, { minor, received }]) => minor >= received).map(([id]) => id)];
   if (!loans.size) return new Set(repaid);

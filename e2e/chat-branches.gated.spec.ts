@@ -2,15 +2,15 @@ import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
 import { compileCard } from "../lib/cards/sandbox";
-import { e2eStorageStatePath, gatedSkipReason, hasSupabaseEnv } from "./fixtures";
+import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
 if (state) test.use({ storageState: state });
-test.skip(!hasSupabaseEnv() || !state || !process.env.SUPABASE_DB_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
+test.skip(!hasTestDatabase() || !state || !process.env.DATABASE_URL || !process.env.E2E_USER_EMAIL, gatedSkipReason());
 
 test("switching replies, regenerating with another model and editing all continue from the version on screen", async ({ page }) => {
   test.setTimeout(90_000);
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const conversationId = randomUUID(), first = randomUUID(), again = randomUUID();
   const question = `Branch QA ${first.slice(0, 8)}`;
@@ -71,7 +71,7 @@ test("switching replies, regenerating with another model and editing all continu
 
 test("an artifact's page follows the reply on screen, and the next request continues from that reply's page", async ({ page }) => {
   test.setTimeout(90_000);
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   const [{ id: workspaceId }] = await db`select w.id from public.workspaces w join auth.users u on u.id = w.owner_id where u.email = ${process.env.E2E_USER_EMAIL!}`;
   const artifactId = randomUUID(), conversationId = randomUUID(), first = randomUUID(), again = randomUUID();
   const title = `Branch artifact ${first.slice(0, 8)}`;
@@ -97,18 +97,18 @@ test("an artifact's page follows the reply on screen, and the next request conti
       sent.push(route.request().postDataJSON() as Record<string, unknown>);
       await route.fulfill({ json: { conversationId, answer: "Noted", parent: first } });
     });
-    const shown = page.getByRole("region", { name: "Artifact" }).frameLocator("iframe").frameLocator("iframe");
-    const chat = page.getByLabel("Artifact chat messages");
+    const shown = page.getByRole("region", { name: "Page", exact: true }).frameLocator("iframe").frameLocator("iframe");
+    const chat = page.getByLabel("Page chat messages");
 
-    await page.goto(`/ai/artifacts/${artifactId}`);
+    await page.goto(`/ai/library/${artifactId}`);
     await expect(shown.getByText("Weekly page")).toBeVisible({ timeout: 30_000 });
     await chat.getByRole("button", { name: "Previous answer" }).click();
     await expect(chat.getByText("Monthly built")).toBeVisible();
     await expect(shown.getByText("Monthly page")).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(new RegExp(`branch=${first}`));
-    await page.getByRole("link", { name: "Home card", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Create a Home card" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add to Home" })).toHaveCount(0);
+    await page.getByRole("link", { name: "Card", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Make a card" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to Today" })).toHaveCount(0);
     await page.getByRole("link", { name: "Page", exact: true }).click();
     await expect(page).toHaveURL(/tab=page/);
 

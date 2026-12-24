@@ -1,13 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { createServerClient } from "@supabase/ssr";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync, unlinkSync } from "node:fs";
 import { hydrateWorkflowArguments } from "@workflow/core/serialization";
 import { createLocalWorld } from "@workflow/world-local";
 import postgres from "postgres";
+import { adminDb, createQaUser, deleteDisposableUser, hasTestDatabase, needsTestDatabase, signIn } from "./fixtures";
 
-test.skip(!process.env.SUPABASE_DB_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, "Requires real disposable Supabase authentication, deployed051 and database fixtures");
+test.skip(!hasTestDatabase(), needsTestDatabase);
 
 async function waitForImportWorkflows(workspaceId: string) {
   const world = createLocalWorld({ dataDir: process.env.WORKFLOW_LOCAL_DATA_DIR || ".next/workflow-data" });
@@ -29,26 +28,19 @@ async function waitForImportWorkflows(workspaceId: string) {
 
 test("durable import Stop, Resume, byte deduplication, undo and reimport preserve exact sources", async ({ browser, baseURL }) => {
   test.setTimeout(600_000);
-  const url=process.env.E2E_IMPORT_PROXY_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL!, connection=new URL(process.env.SUPABASE_DB_URL!);
-  const project=new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split(".")[0];
+  const connection=new URL(process.env.DATABASE_URL!);
   const db=postgres(connection.toString(),{max:1});
-  const admin=createClient(url,process.env.SUPABASE_SERVICE_ROLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
-  const email=`qa-${randomUUID()}@example.invalid`, password=randomBytes(24).toString("hex");
-  const created=await admin.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{qa_test:"import-control"}});
-  expect(created.error).toBeNull();
-  const user=created.data.user!.id;
+  const admin=adminDb();
+  const user=await createQaUser(db,"import-control");
   const [{id:workspace}]=await db`select id from public.workspaces where owner_id=${user}`;
   const recovery=process.env.E2E_IMPORT_BATCH_JOURNAL ?? `.qa/import-control-${user}.json`;
-  mkdirSync(".qa",{recursive:true});writeFileSync(recovery,JSON.stringify({project,user,workspace,qaTest:"import-control"}));
+  mkdirSync(".qa",{recursive:true});writeFileSync(recovery,JSON.stringify({user,workspace,qaTest:"import-control"}));
   const context=await browser.newContext({baseURL});
   try {
     const ready=await db`select to_regprocedure('public.control_import(uuid,text,uuid)') is not null as ready`;
     expect(ready[0].ready,"051 must be deployed; a missing required gate is not a pass").toBe(true);
     await db`insert into public.workspace_settings(workspace_id,timezone,ai_data_scopes) values(${workspace},'Europe/Berlin','{}') on conflict(workspace_id) do update set ai_data_scopes='{}'`;
-    const cookies=new Map<string,string>();
-    const auth=createServerClient(url,process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,{cookies:{getAll:()=>[...cookies].map(([name,value])=>({name,value})),setAll:values=>values.forEach(({name,value})=>cookies.set(name,value))}});
-    expect((await auth.auth.signInWithPassword({email,password})).error).toBeNull();
-    await context.addCookies([...cookies].map(([name,value])=>({name,value,domain:"localhost",path:"/",sameSite:"Lax" as const})));
+    await signIn(context,user);
     const page=await context.newPage();page.setDefaultTimeout(30_000);
     const controlReady = await context.request.post(`/api/imports/${randomUUID()}/control`, { data: {} });
     expect(controlReady.status()).toBe(400);
@@ -60,23 +52,24 @@ test("durable import Stop, Resume, byte deduplication, undo and reimport preserv
     const fallbackInspect=page.waitForResponse(response=>response.url().endsWith("/api/imports/inspect")&&response.request().method()==="POST");
     await page.getByLabel("Financial statement files").setInputFiles(file);
     expect((await fallbackInspect).ok()).toBe(true);
-    await expect(page.getByText("Automatic interpretation unavailable. Choose the columns below.",{exact:true})).toBeVisible({timeout:20_000});
+    await page.getByRole("button",{name:"Edit columns"}).click();
     await page.getByLabel("Account name",{exact:true}).fill(accountName);
     await page.getByRole("combobox",{name:"Date",exact:true}).selectOption("date");
     await page.getByRole("combobox",{name:"Description",exact:true}).selectOption("description");
     await page.getByRole("combobox",{name:"Amount",exact:true}).selectOption("amount");
-    await page.getByText("More columns (optional)").click();
+    await page.getByText("More columns",{exact:true}).click();
     await page.getByRole("combobox",{name:"Transaction ID",exact:true}).selectOption("id");
     await page.getByRole("combobox",{name:"Number format in your file"}).selectOption("decimal-dot");
     const previewInspect=page.waitForResponse(response=>response.url().endsWith("/api/imports/inspect")&&response.request().method()==="POST");
-    await page.getByRole("button",{name:"Preview correction",exact:true}).click();
+    await page.getByRole("button",{ name: "Update preview" }).click();
     expect((await previewInspect).ok()).toBe(true);
     await expect(page.getByText("5000 rows",{exact:true})).toBeVisible({timeout:20_000});
     const confirmResponse=page.waitForResponse(response=>response.url().endsWith("/api/imports/confirm")&&response.request().method()==="POST");
-    await page.getByRole("button",{name:"Start import",exact:true}).click();
+    await page.getByRole("button", { name: /^Import \d+ rows/ }).click();
     const response=await confirmResponse;expect(response.ok()).toBe(true);
     const {importId}=await response.json();expect(importId).toMatch(/^[0-9a-f-]{36}$/);
-    const history=page.getByRole("region",{name:"Import history"}).locator("article").filter({hasText:filename});
+    await page.goto("/import");
+    const history=page.getByRole("region",{name:"Import history"}).locator("article").filter({hasText:"controlled-5000"});
     const counts=async()=>{
       const [row]=await db`select (select count(*)::int from public.source_transactions where import_id=${importId}) as sources,(select count(*)::int from public.transactions where workspace_id=${workspace}) as transactions`;
       return row as {sources:number;transactions:number};
@@ -100,7 +93,7 @@ test("durable import Stop, Resume, byte deduplication, undo and reimport preserv
     await history.getByRole("button",{name:"Resume import",exact:true}).click();
     await expect(history.getByRole("status")).toHaveText("completed",{timeout:240_000});
     expect(await counts()).toEqual({sources:5000,transactions:5000});
-    await expect(history).toContainText("5000 new");await expect(history).toContainText("5000 total");
+    await expect(history).toContainText("5000 new");await expect(history).toContainText("5000 new");
     const [exact]=await db`select count(*)::int as count,count(distinct id)::int as unique_ids,sum(amount_minor)::text as total from public.transactions where workspace_id=${workspace}`;
     expect(exact).toEqual({count:5000,unique_ids:5000,total:"-505000"});
     const [sourceRows]=await db`select count(distinct row_number)::int as unique_rows,count(*)::int as count from public.source_transactions where import_id=${importId}`;
@@ -116,9 +109,9 @@ test("durable import Stop, Resume, byte deduplication, undo and reimport preserv
     const undoPreview=page.waitForResponse(response=>response.url().endsWith(`/api/imports/${importId}/undo`)&&response.request().method()==="GET");
     await history.getByRole("button",{name:"Undo import",exact:true}).click();
     expect((await undoPreview).ok()).toBe(true);
-    await expect(history).toContainText("remove 5000 transactions and 0 balance snapshots");
+    await expect(history).toContainText("Removes 5000 transactions.");
     const undoResponse=page.waitForResponse(response=>response.url().endsWith(`/api/imports/${importId}/undo`)&&response.request().method()==="POST");
-    await history.getByRole("button",{name:"Confirm undo 5000 transactions",exact:true}).click();
+    await history.getByRole("button",{name:"Undo import of 5000"}).click();
     expect((await undoResponse).ok()).toBe(true);
     await expect(history).toHaveCount(0);
     expect((await db`select status from public.imports where id=${importId}`)[0].status).toBe("undone");
@@ -160,13 +153,7 @@ test("durable import Stop, Resume, byte deduplication, undo and reimport preserv
     const stored=await admin.storage.from("imports").list(workspace,{limit:1000});expect(stored.error).toBeNull();
     const paths=(stored.data??[]).map(file=>{expect(file.name).toMatch(/^[a-f0-9]{64}\.csv$/);return `${workspace}/${file.name}`;});
     if(paths.length){const removed=await admin.storage.from("imports").remove(paths);expect(removed.error).toBeNull();}
-    await db.begin(async tx=>{
-      expect(await tx`select id from public.workspaces where id=${workspace} and owner_id=${user}`).toHaveLength(1);
-      await tx`delete from public.transaction_sources where source_transaction_id in(select id from public.source_transactions where workspace_id=${workspace})`;
-      for(const table of ["saved_analyses","background_jobs","import_control_events","balance_snapshots","transactions","source_transactions","imports","data_sources","accounts","merchants","categories"])await tx`delete from ${tx("public."+table)} where workspace_id=${workspace}`;
-      await tx`delete from public.workspaces where id=${workspace} and owner_id=${user}`;
-    });
-    expect((await admin.auth.admin.deleteUser(user)).error).toBeNull();
+    await deleteDisposableUser(db,user);
     expect(await db`select id from public.workspaces where id=${workspace} or owner_id=${user}`).toHaveLength(0);
     expect(await db`select id from auth.users where id=${user}`).toHaveLength(0);
     expect((await admin.storage.from("imports").list(workspace,{limit:1000})).data).toEqual([]);

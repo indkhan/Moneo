@@ -1,8 +1,9 @@
 import type { ReadonlyDb } from "@/lib/database";
 import { accountLiquidity, availableToSpend, forecastDaily, type ForecastEvent, type ForecastInput } from "./calculations";
-import { convertFx } from "./fx";
+import { convertFx, rateBook } from "./fx";
+import { loadRates } from "./rates";
 import { loadBalanceEvidence, resolveBalances } from "./balances";
-import { calendarDate } from "./calendar";
+import { calendarDate, dayTime, daysAfter } from "./calendar";
 import { buildDebtForecast, loadWealthItems } from "./wealth";
 import { defaultForecastPreferences, forecastCases, forecastPreferencesSchema } from "./preferences";
 import { recurringDateTolerance } from "./recurring";
@@ -18,8 +19,8 @@ type ScheduledEvent = ForecastEvent & { conservativeMinor: bigint; optimisticMin
 export function expandSchedule(item: Scheduled, start: string, days: number, uncertaintyBps = 1000): ScheduledEvent[] {
   if (item.enabled === false || !item.account_id) return [];
   const anchor = item.schedule_anchor_on ?? item.starts_on;
-  const first = new Date(`${anchor}T00:00:00Z`);
-  const horizon = new Date(`${start}T00:00:00Z`);
+  const first = new Date(dayTime(anchor));
+  const horizon = new Date(dayTime(start));
   const end = new Date(horizon.getTime() + days * 86400000);
   const events: ScheduledEvent[] = [];
   const elapsedDays = Math.max(0, Math.floor((horizon.getTime() - first.getTime()) / 86400000));
@@ -77,8 +78,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
       allRows(supabase.from("goal_allocations").select("id, goal_id, account_id, amount_minor::text, version").eq("workspace_id", workspace.id).order("id")),
       allRows(supabase.from("financial_assumptions").select("id, name, source, account_id, amount_minor::text, currency_code, cadence, starts_on, schedule_anchor_on, recurring_evidence_eligible, ends_on, enabled, confirmed, version")
         .eq("workspace_id", workspace.id).eq("enabled", true).eq("confirmed", true).is("removed_at", null).order("id")),
-      allRows(supabase.from("fx_rates").select("id, from_currency, to_currency, rate_text, rate_date, source, created_at")
-        .eq("workspace_id", workspace.id).eq("to_currency", workspace.display_currency).order("id")),
+      loadRates(supabase, workspace.id, workspace.display_currency, { from: calendarDate(new Date(), workspace.timezone), to: calendarDate(new Date(), workspace.timezone) }),
       allRows(supabase.from("recurring_series").select("id, assumption_id, recurring_series_transactions(transaction_id)")
         .eq("workspace_id", workspace.id).in("status", ["confirmed", "dismissed"]).eq("evidence_invalidated", false).order("id")),
       allRows<OccurrenceSettlement>(supabase.from("recurring_occurrence_settlements")
@@ -90,14 +90,13 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
   if (preferencesResult.error) throw preferencesResult.error;
   const preferences = preferencesResult.data ? forecastPreferencesSchema.parse(preferencesResult.data) : defaultForecastPreferences(workspace.display_currency);
   const preferencesVersion = preferencesResult.data?.version ?? 0;
+  const book = rateBook(rates, workspace.display_currency);
   const conversions: { input: Parameters<typeof convertFx>[0]; requestedDate: string; selectedRate: unknown; result: ReturnType<typeof convertFx> }[] = [];
   const convert = (amount: bigint, from: string, date: string) => {
-    const rate = (rates ?? []).filter(row => row.from_currency === from && row.rate_date <= date)
-      .sort((a, b) => b.rate_date.localeCompare(a.rate_date))[0];
-    const input = { amountMinor: amount, from, to: workspace.display_currency,
-      rate: rate?.rate_text, source: rate?.source ?? "forecast", date: rate?.rate_date ?? date };
+    const rate = book.quote(from, date);
+    const input = { amountMinor: amount, from, to: workspace.display_currency, rate, source: rate?.source ?? "forecast", date: rate?.date ?? date };
     const result = convertFx(input);
-    conversions.push({ input, requestedDate: date, selectedRate: rate ?? null, result });
+    conversions.push({ input, requestedDate: date, selectedRate: from === workspace.display_currency ? null : rate, result });
     return result.status === "available" ? result.converted.amountMinor : null;
   };
   const reserved = new Map<string, bigint>();
@@ -123,13 +122,13 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
         series.assumption_id === item.id && series.recurring_series_transactions.some((link: { transaction_id: string }) =>
           balanceEvidence.ledger.some(row => row.id === link.transaction_id && row.account_id === item.account_id &&
             row.currency_code === item.currency_code && row.status === "posted" && row.kind === "ordinary" && !row.review_reasons?.length && row.posted_on <= startDate &&
-            Math.abs(Date.parse(`${row.posted_on}T00:00:00Z`) - Date.parse(`${event.date}T00:00:00Z`)) <= recurringDateTolerance(item.cadence) * 86400000 &&
+            Math.abs(dayTime(row.posted_on) - dayTime(event.date)) <= recurringDateTolerance(item.cadence) * 86400000 &&
             (!row.posted_at || Date.parse(row.posted_at) <= Date.parse(balanceEvidence.asOf)))))) return [];
       for (const link of explicit) if (!link.undone_at && !settlementPosting(item, link, balanceEvidence.ledger))
         missingInputs.push(`occurrence:${item.name}:${event.date}:${link.id}:evidence changed; undo or review the association`);
       if (explicit.length) return reconcileOccurrence(item, event.date, explicit, balanceEvidence.ledger, balanceEvidence.asOf, startDate, workspace.timezone).flatMap(movement => {
-        const horizonEnd = new Date(`${startDate}T00:00:00Z`).getTime() + horizonDays * 86400000;
-        if (Date.parse(`${movement.date}T00:00:00Z`) >= horizonEnd) return [];
+        const horizonEnd = dayTime(startDate) + horizonDays * 86400000;
+        if (dayTime(movement.date) >= horizonEnd) return [];
         const cases = forecastCases(movement.amountMinor, movement.observed ? 0 : preferences.uncertainty_bps);
         const expectedMinor = convert(cases.expectedMinor, item.currency_code, movement.date);
         const conservativeMinor = convert(cases.conservativeMinor, item.currency_code, movement.date);
@@ -229,14 +228,14 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
   const forecast = forecastDaily(input);
   const available = availableToSpend(input);
   const boundary = spendable.some(account => !account.balance.as_of) ? undefined : spendable.flatMap(account => account.balance.as_of ? [calendarDate(account.balance.as_of, workspace.timezone)] : []).sort()[0];
-  const coverageEnd = new Date(Date.parse(`${startDate}T00:00:00Z`) + horizonDays * 86400000).toISOString().slice(0, 10);
+  const coverageEnd = daysAfter(startDate, horizonDays);
   const sourceCoverage = buildSourceCoverage({ from: boundary ?? "0001-01-01", to: coverageEnd, accountIds: [...accountIds], ledgerBasis: "balance_activity" },
     balanceEvidence.ledger.filter(row => accountIds.has(row.account_id)).map(row => ({ ...row, kind: row.kind ?? "ordinary" })), sourceMetadata?.imports, sourceMetadata?.sources);
   const calculationEvidence = { workspace: { displayCurrency: workspace.display_currency, timezone: workspace.timezone }, startDate,
     balances: { accounts: balanceEvidence.accounts, snapshots: balanceEvidence.snapshots, ledger: balanceEvidence.ledger },
     wealth, debts, preferences, preferencesVersion, allocations, assumptions, rates, recurringSeries, settlements, sourceMetadata, scenario: scenarioEvidence, conversions, people };
   return { forecast, available, liquidity: accountLiquidity(input), input, preferences, preferencesVersion, sourceCoverage, asOf: balanceEvidence.asOf, peopleOwed,
-    calculationEvidence, sourceVersion: evidenceFingerprint(calculationEvidence),
+    calculationEvidence, get sourceVersion() { return evidenceFingerprint(calculationEvidence); },
     accountLabels: spendable.map(account => ({ id: account.id, name: account.name })),
     resultBasis: "accepted balance evidence and confirmed assumptions; source completeness unknown" };
 }

@@ -12,15 +12,8 @@ it("names the first half-filled or reversed date range and accepts blank or vali
   expect(dates({ comparisonFrom: "2026-02-01", comparisonTo: "2026-01-01" })?.message).toContain("Compare with");
 });
 
-it("offers a required review question, optional focus and exact period/comparison controls", () => {
+it("asks for a question, a focus, both periods, planning data and the kind of result", () => {
   const html = renderToStaticMarkup(<AnalysisPanel locale="en-GB" timezone="Europe/Berlin" />);
-  expect(html).toContain('name="question"');
-  expect(html).toContain("What would you like to investigate?");
-  expect(html).toContain('name="focus"');
-  for (const name of ["from", "to", "comparisonFrom", "comparisonTo"]) expect(html).toContain(`name="${name}"`);
+  for (const name of ["question", "focus", "from", "to", "comparisonFrom", "comparisonTo", "planning", "output"]) expect(html).toContain(`name="${name}"`);
   expect(html).toContain('type="submit"');
-  expect(html).toContain("this month so far");
-  expect(html).toContain('name="planning"');
-  expect(html).toContain("Planning evidence (optional)");
-  expect(html).toContain("7-day forecast");
 });

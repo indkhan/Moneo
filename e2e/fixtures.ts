@@ -1,5 +1,30 @@
 import * as fs from "node:fs";
+import type { BrowserContext } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import type { Sql } from "postgres";
+import { clientOver, inProcessFetch } from "../lib/db/client";
+import { TEST_SESSION_COOKIE, testSession } from "../lib/test-session";
+
+const FILES = ".qa/files";
+const database = () => { if (!process.env.DATABASE_URL) throw new Error(needsTestDatabase); return process.env.DATABASE_URL; };
+
+export const adminDb = () => clientOver(inProcessFetch(database(), FILES, { role: "service_role" }));
+export const userDb = (userId: string) => clientOver(inProcessFetch(database(), FILES, { role: "authenticated", userId }));
+
+export async function createQaUser(db: Sql, label: string): Promise<string> {
+  const id = randomUUID();
+  await db`insert into auth.users(id, email, raw_user_meta_data) values(${id}, ${`qa-${id}@example.invalid`}, ${db.json({ qa_test: label })})`;
+  return id;
+}
+
+export async function signIn(context: Pick<BrowserContext, "addCookies">, userId: string, session = testSession(userId, process.env.CRON_SECRET ?? "")) {
+  await context.addCookies([{ name: TEST_SESSION_COOKIE, value: session, domain: "localhost", path: "/", httpOnly: true, sameSite: "Lax" }]);
+}
+
+export function storedSessionUser(): string {
+  const { cookies } = JSON.parse(fs.readFileSync(e2eStorageStatePath() ?? "", "utf8")) as { cookies: { name: string; value: string }[] };
+  return cookies.find(cookie => cookie.name === TEST_SESSION_COOKIE)?.value.split(".")[0] ?? "";
+}
 
 export async function ensureAccount(db: Sql, workspace: string) {
   await db`insert into public.accounts(workspace_id,name,type,currency_code) select ${workspace},'Layout checking','checking','EUR'
@@ -84,12 +109,8 @@ export function mockCompletedImport(
   };
 }
 
-export function hasSupabaseEnv(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  );
-}
+export const hasTestDatabase = () => Boolean(process.env.DATABASE_URL);
+export const needsTestDatabase = "Needs the test backend: run `npm run setup -- --qa`";
 
 export function e2eStorageStatePath(): string | null {
   const candidate = process.env.E2E_STORAGE_STATE;
@@ -98,17 +119,4 @@ export function e2eStorageStatePath(): string | null {
   return fs.existsSync(fallback) ? fallback : null;
 }
 
-export function gatedSkipReason(): string {
-  const missing: string[] = [];
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL)
-    missing.push("NEXT_PUBLIC_SUPABASE_URL");
-  if (!process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)
-    missing.push("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
-  if (!e2eStorageStatePath())
-    missing.push("E2E_STORAGE_STATE (or e2e/.auth.json storageState)");
-  return (
-    `Skipped: full authenticated Supabase journey needs ${missing.join(", ")}. ` +
-    `This is a SKIP, not a pass — see e2e/README.md §2. ` +
-    `Credential-free specs (smoke + mocked import journey) still run.`
-  );
-}
+export const gatedSkipReason = () => `Skipped, not passed: needs ${[!hasTestDatabase() && "DATABASE_URL in .env.qa", !e2eStorageStatePath() && "e2e/.auth.json (npm run qa:auth)"].filter(Boolean).join(" and ")}. Start with npm run setup -- --qa.`;

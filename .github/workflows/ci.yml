@@ -41,6 +41,8 @@ jobs:
         if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --prefer-offline --no-audit --no-fund
       - run: npm run lint
+      - run: npm run check:unused
+      - run: npm run check:guides
 
   typecheck:
     runs-on: ubuntu-latest
@@ -85,7 +87,7 @@ jobs:
           console.log("Slowest 10 test files:");
           for (const f of files.slice(0, 10)) console.log(`${f.seconds.toFixed(2).padStart(7)} s  ${f.file}`);
           const slow = files.filter(f => f.seconds > limit);
-          for (const f of slow) console.log(`::error file=${f.file}::${f.file} took ${f.seconds.toFixed(1)} s; a test file may take at most ${limit} s. Split it, or mock the slow part (AGENTS.md Tests).`);
+          for (const f of slow) console.log(`::error file=${f.file}::${f.file} took ${f.seconds.toFixed(1)} s; a test file may take at most ${limit} s. Split it, or mock the slow part.`);
           if (slow.length) process.exit(1);
           EOF
 
@@ -122,9 +124,6 @@ jobs:
             docker pull "$1@$2" && docker tag "$1@$2" "public.ecr.aws/supabase/$3"
           }
           load_image supabase/postgres sha256:7bd84e6a1d5322c7b864b9751873a0ac50f48df3f20a776e88114eadb2948fc0 postgres:17.11.0.011
-          load_image supabase/gotrue sha256:1736a63078f5922b198c4cbe50f80ab9a2d3b54fe8b7b6cfb2e9dc5dbbc12c6b gotrue:v2.197.0
-          load_image postgrest/postgrest sha256:1347d7552b88f17832912c06afbf7c43209af6eeeb60834b04aae12c9bd9d5cc postgrest:v16.5
-          load_image supabase/storage-api sha256:dd4a100612635a8eb0d64387ddc38769fb30eb3ddd9b411d0fe3121e1cb223b3 storage-api:v1.88.0
       - name: Start the test backend
         run: |
           for attempt in 1 2 3 4; do
@@ -174,7 +173,7 @@ jobs:
           ) &
           backend=$!
           until [ -s .env.qa ] || ! kill -0 $backend 2>/dev/null; do sleep 1; done
-          nohup node scripts/qa-server.mjs --production > "$RUNNER_TEMP/qa-server.log" 2>&1 &
+          nohup node scripts/qa-server.mjs --production --mock-ai > "$RUNNER_TEMP/qa-server.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/qa-server.pid"
           wait $backend
           wait $playwright || { cat "$RUNNER_TEMP/playwright.log"; exit 1; }
@@ -187,7 +186,7 @@ jobs:
             sleep 2
           done
       - name: Browser journeys
-        run: npm run test:e2e -- --workers=1 --retries=1 e2e/net-worth.gated.spec.ts e2e/import-journey.mocked.spec.ts
+        run: npm run test:e2e -- --workers=1 --retries=1 e2e/net-worth.gated.spec.ts e2e/import-journey.mocked.spec.ts e2e/new-bank.gated.spec.ts
       - name: QA app log
         if: failure()
         run: cat "$RUNNER_TEMP/qa-server.log"

@@ -4,19 +4,23 @@ import { defined } from "@/lib/testing";
 
 const posting = (id: string, amountMinor: bigint, currencyCode = "USD", extra: Partial<ExpenditurePosting> = {}): ExpenditurePosting => ({ id, amountMinor, currencyCode, postedOn: "2026-10-07", status: "posted", kind: "ordinary", ...extra });
 const options = { view: "base" as const, currencyCode: "EUR", from: "2026-10-01", to: "2026-10-31" };
-const rate = { id: "rate-7", fromCurrency: "USD", toCurrency: "EUR", rateText: "0.905", rateDate: "2026-10-07", source: "synthetic" };
+const rate = { id: "rate-7", from_currency: "USD", to_currency: "EUR", rate_text: "0.905", rate_date: "2026-10-07", source: "synthetic" };
 
 describe("authoritative expenditure reporting", () => {
   it("combines dated converted postings and preserves exact original and rounding evidence", () => {
     const result = reportExpenditure([posting("eur", -100n, "EUR"), posting("usd", -101n)], [rate], options);
     expect(result).toMatchObject({ status: "complete", totals: { incomeMinor: "0", spendingMinor: "191", netMinor: "-191" },
-      perCurrency: { EUR: { spendingMinor: "100" }, USD: { spendingMinor: "101" } }, policy: { rateDate: "exact-posting-date", rounding: "per-posting-half-away-from-zero" } });
+      perCurrency: { EUR: { spendingMinor: "100" }, USD: { spendingMinor: "101" } }, policy: { rateDate: "in-force-on-posting-date", rounding: "per-posting-half-away-from-zero" } });
     expect(result.postings[1]).toMatchObject({ id: "usd", originalAmountMinor: "-101", originalCurrencyCode: "USD", reportingAmountMinor: "-91",
-      rate: { id: "rate-7", source: "synthetic", date: "2026-10-07", numerator: "905", denominator: "1000" },
+      rate: { ids: ["rate-7"], source: "synthetic", date: "2026-10-07", numerator: "905", denominator: "1000" },
       rounding: { scaledNumerator: "-9140500", scaledDenominator: "100000", roundedMinor: "-91" } });
   });
-  it("does not substitute stale, future or reverse rates and never labels a partial sum authoritative", () => {
-    const result = reportExpenditure([posting("a", -100n)], [ { ...rate, rateDate: "2026-10-06" }, { ...rate, rateDate: "2026-10-08" }, { ...rate, fromCurrency: "EUR", toCurrency: "USD" } ], options);
+  it("takes the rate in force on the day, also from the reverse pair, over a later one", () => {
+    const rates = [{ ...rate, id: "friday", rate_date: "2026-10-04", from_currency: "EUR", to_currency: "USD", rate_text: "2" }, { ...rate, id: "tomorrow", rate_date: "2026-10-08" }];
+    expect(reportExpenditure([posting("a", -100n)], rates, options)).toMatchObject({ status: "complete", totals: { spendingMinor: "50" }, postings: [{ rate: { ids: ["friday"], date: "2026-10-04" } }] });
+  });
+  it("never labels a sum with a missing rate authoritative", () => {
+    const result = reportExpenditure([posting("a", -100n)], [{ ...rate, from_currency: "CHF" }], options);
     expect(result).toMatchObject({ status: "incomplete", totals: null, availableTotals: { spendingMinor: "0" }, perCurrency: { USD: { spendingMinor: "100" } },
       exclusions: [{ id: "a", reason: "missing-rate", currencyCode: "USD", postedOn: "2026-10-07" }] });
   });
@@ -30,27 +34,26 @@ describe("authoritative expenditure reporting", () => {
     expect(result).toMatchObject({ status: "incomplete", totals: null, availableTotals: { spendingMinor: "90" }, exclusions: [ { id: "principal", reason: "transfer" }, { id: "pending", reason: "pending" }, { id: "unknown", reason: "classification-review" } ] });
   });
   it.each([["JPY", -1n, "-1"], ["USD", -100n, "-1"], ["KWD", -1000n, "-1"], ["CLF", -10000n, "-1"]])("converts %s accounting precision exactly", (currencyCode, amount, expected) => {
-    const result = reportExpenditure([posting("precision", amount, currencyCode)], [{ ...rate, fromCurrency: currencyCode, toCurrency: "JPY", rateText: "1" }], { ...options, currencyCode: "JPY" });
+    const result = reportExpenditure([posting("precision", amount, currencyCode)], [{ ...rate, from_currency: currencyCode, to_currency: "JPY", rate_text: "1" }], { ...options, currencyCode: "JPY" });
     expect(defined(result.postings[0]).reportingAmountMinor).toBe(expected);
   });
   it("recomputes correction amount and date with the newly applicable rate", () => {
-    const rates = [rate, { ...rate, id: "rate-8", rateDate: "2026-10-08", rateText: "2" }];
+    const rates = [rate, { ...rate, id: "rate-8", rate_date: "2026-10-08", rate_text: "2" }];
     const result = reportExpenditure([posting("corrected", -200n, "USD", { postedOn: "2026-10-08", version: 2 })], rates, options);
-    expect(result.postings[0]).toMatchObject({ version: 2, postedOn: "2026-10-08", originalAmountMinor: "-200", reportingAmountMinor: "-400", rate: { id: "rate-8" } });
+    expect(result.postings[0]).toMatchObject({ version: 2, postedOn: "2026-10-08", originalAmountMinor: "-200", reportingAmountMinor: "-400", rate: { ids: ["rate-8"] } });
   });
   it("rounds each signed posting independently rather than a combined floating total", () => {
-    const result = reportExpenditure([posting("one", -1n), posting("two", -1n), posting("refund", 1n, "USD", { kind: "refund" })], [{ ...rate, rateText: "0.5" }], options);
+    const result = reportExpenditure([posting("one", -1n), posting("two", -1n), posting("refund", 1n, "USD", { kind: "refund" })], [{ ...rate, rate_text: "0.5" }], options);
     expect(result.totals?.spendingMinor).toBe("1");
     expect(result.postings.map(row => row.reportingAmountMinor)).toEqual(["-1", "-1", "1"]);
   });
-  it("rejects invalid report boundaries and never accepts invalid or ambiguous rate evidence", () => {
+  it("rejects invalid report boundaries and never uses an invalid rate", () => {
     expect(() => reportExpenditure([], [], { ...options, from: "2026-10-32" })).toThrow();
     expect(() => reportExpenditure([], [], { ...options, from: "2026-11-01" })).toThrow();
-    for (const rateText of ["0", "-1", "1e2"]) {
-      const result = reportExpenditure([posting("a", -1n)], [{ ...rate, rateText }], options);
-      expect(result).toMatchObject({ status: "incomplete", totals: null, exclusions: [{ reason: "invalid-rate" }] });
+    for (const rate_text of ["0", "-1", "1e2"]) {
+      const result = reportExpenditure([posting("a", -1n)], [{ ...rate, rate_text }], options);
+      expect(result).toMatchObject({ status: "incomplete", totals: null, exclusions: [{ reason: "missing-rate" }] });
     }
-    expect(reportExpenditure([posting("a", -1n)], [rate, { ...rate, id: "other" }], options)).toMatchObject({ totals: null, exclusions: [{ reason: "ambiguous-rate" }] });
   });
   it("applies account and posting-date filters before determining report incompleteness", () => {
     const accountId = "00000000-0000-4000-8000-000000000001";
@@ -69,7 +72,7 @@ describe("authoritative expenditure reporting", () => {
     expect(reportExpenditure([posting("a", -100n), posting("unknown", -1n, "EUR", { reviewReasons: ["kind"] })], [], options)).toMatchObject({ conversionCoverage: { status: "incomplete", missingRateCount: 1, excludedClassificationCount: 1 } });
   });
   it("converts canonical monetary postings once so categorization splits cannot change spending", () => {
-    const rates = [{ ...rate, rateText: "0.5" }];
+    const rates = [{ ...rate, rate_text: "0.5" }];
     const unsplit = reportExpenditure([posting("parent", -2n)], rates, options);
     const split = reportExpenditure([posting("child-a", -1n, "USD", { parentTransactionId: "parent" }), posting("child-b", -1n, "USD", { parentTransactionId: "parent" })], rates, options);
     expect(split.totals).toEqual(unsplit.totals);
@@ -77,7 +80,7 @@ describe("authoritative expenditure reporting", () => {
     expect(split.postings[0]).toMatchObject({ id: "parent", parentAmountMinor: "-2", parentAmountBasis: "effective-components", originalAmountMinor: "-2", reportingAmountMinor: "-1", sourcePostings: [{ id: "child-a", originalAmountMinor: "-1" }, { id: "child-b", originalAmountMinor: "-1" }] });
   });
   it("keeps verified fee components eligible separately from their excluded transfer parent", () => {
-    const result = reportExpenditure([posting("parent", -1000n, "USD", { kind: "transfer", parentTransactionId: "parent" }), posting("fee", -1n, "USD", { parentTransactionId: "parent" })], [{ ...rate, rateText: "0.5" }], options);
+    const result = reportExpenditure([posting("parent", -1000n, "USD", { kind: "transfer", parentTransactionId: "parent" }), posting("fee", -1n, "USD", { parentTransactionId: "parent" })], [{ ...rate, rate_text: "0.5" }], options);
     expect(result.totals?.spendingMinor).toBe("1");
     expect(result.postings[0]).toMatchObject({ id: "fee", parentTransactionId: "parent", parentAmountMinor: "-1000", originalAmountMinor: "-1", reportingAmountMinor: "-1" });
     expect(result.policy).toMatchObject({ aggregation: "canonical-parent-financial-kind" });

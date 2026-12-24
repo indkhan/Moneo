@@ -13,3 +13,8 @@ export function normalizeIban(value: string) {
   const iban = compactIban(value);
   return IBAN.test(iban) ? iban : null;
 }
+
+export function maskAccountNumber(value: string): string {
+  const compact = value.replace(/\s/g, "");
+  return /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/i.test(compact) || /^\d{6,}$/.test(compact) ? `••${compact.slice(-4)}` : value;
+}

@@ -5,8 +5,8 @@ import postgres from "postgres";
 import { applicationMigrationSql, replayMigrations } from "./migration-replay.mjs";
 import { reviewRuntimeRaces } from "./review-runtime-races.mjs";
 if (existsSync(".env.qa")) process.loadEnvFile(".env.qa");
-if (!process.env.SUPABASE_DB_URL) throw new Error("SUPABASE_DB_URL required for disposable-schema SQL acceptance");
-const db = postgres(process.env.SUPABASE_DB_URL, {max: 3, connect_timeout: 10, onnotice: () => {}});
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL required for disposable-schema SQL acceptance");
+const db = postgres(process.env.DATABASE_URL, {max: 3, connect_timeout: 10, onnotice: () => {}});
 const schema = `mne020_${randomUUID().replaceAll("-", "")}`;
 const rollback = new Error("ROLLBACK_OK");
 const isolated = sql => sql.replace(/\bpublic\./g, `${schema}.`).replace(/\bschema public\b/g, `schema ${schema}`)

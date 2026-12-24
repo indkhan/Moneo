@@ -84,7 +84,6 @@ begin
     values(md5('financial_evidence_receipts'||seed_ws)::uuid,seed_ws,array[]::text[],
       jsonb_build_object('id',md5('financial_evidence_receipts'||seed_ws)::uuid,'workspaceId',seed_ws,'query','{}'::jsonb,'metrics','[]'::jsonb,'sources','[]'::jsonb,'scopes','[]'::jsonb));
   insert into public.agent_runs(id,workspace_id) values(md5('agent_runs'||seed_ws)::uuid,seed_ws);
-  insert into public.agent_tasks(run_id,workspace_id,agent) values(md5('agent_runs'||seed_ws)::uuid,seed_ws,'lead');
   insert into public.agent_proposals(run_id,workspace_id,agent,kind,conflict_key,title) values(md5('agent_runs'||seed_ws)::uuid,seed_ws,'lead','finding','synthetic','Synthetic finding');
   insert into public.organizer_ops(workspace_id,transaction_id,identity_key,category_id,before,after)
     values(seed_ws,md5('transactions'||seed_ws)::uuid,'synthetic',md5('categories'||seed_ws)::uuid,'{}','{}');
@@ -93,6 +92,7 @@ begin
     insert into public.organize_identity_aliases(workspace_id,identity_id,alias_type,value) values(seed_ws,md5('organize_identities'||seed_ws)::uuid,'description_key','synthetic foreign');
     insert into public.organize_questions(id,workspace_id,identity_key,question,created_by) values(md5('organize_questions'||seed_ws)::uuid,seed_ws,'internal:synthetic','Synthetic question?','system');
     insert into public.organize_memory(workspace_id,identity_id,category_id,source,confirmed_at) values(seed_ws,md5('organize_identities'||seed_ws)::uuid,md5('categories'||seed_ws)::uuid,'owner',now());
+    insert into public.payee_answers(workspace_id,identity_id,incoming) values(seed_ws,md5('organize_identities'||seed_ws)::uuid,'back');
   end if;
   insert into public.bank_connections(id,workspace_id,aspsp_name,aspsp_country) values(md5('bank_connections'||seed_ws)::uuid,seed_ws,'Synthetic Bank','DE');
   insert into public.bank_connection_accounts(connection_id,workspace_id,provider_account_uid,currency_code,account_name)
@@ -144,6 +144,15 @@ begin
   end if;
   if to_regclass(format('%I.scalable_value_history',app_schema)) is not null then
     insert into public.scalable_value_history(workspace_id,on_date,currency_code,securities_minor,crypto_minor,cash_minor,total_minor) values(seed_ws,'2026-10-01','EUR',1,2,3,6);
+  end if;
+  if to_regclass(format('%I.customizations',app_schema)) is not null then
+    insert into public.customizations(workspace_id,document) values(seed_ws,'{"v":1,"look":{"accent":"#2563eb"},"nav":{},"pages":{},"own":[]}');
+    insert into public.customization_versions(workspace_id,version,document,summary,source) select workspace_id,version,document,'Synthetic change','owner' from public.customizations where workspace_id=seed_ws;
+  end if;
+  if to_regclass(format('%I.mcp_connections',app_schema)) is not null then
+    insert into public.mcp_connections(id,workspace_id,name,kind,access) values(md5('mcp_connections'||seed_ws)::uuid,seed_ws,'Synthetic agent','token','write');
+    insert into public.mcp_activity(workspace_id,connection_id,request_key,input_hash,tool,status,summary)
+      values(seed_ws,md5('mcp_connections'||seed_ws)::uuid,'synthetic',repeat('a',64),'accounts_create','done','Synthetic change');
   end if;
   -- Links that the delete guards protect: a refund of the seeded transaction.
   perform set_config('moneo.link_edit','on',true);

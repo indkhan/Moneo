@@ -1,9 +1,10 @@
 import { SafeForm } from "@/components/safe-form";
+import { primaryButton } from "@/components/form-styles";
 import { resolveRepeatsSafely } from "./repeats-action";
 
 export function ResolveRepeats({ count }: { count: number }) {
-  return <SafeForm action={resolveRepeatsSafely} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 text-sm">
-    <p className="min-w-0 flex-1 basis-64"><span className="font-medium">{count} waiting {count === 1 ? "row repeats" : "rows repeat"} what your ledger already has.</span> <span className="text-muted-foreground">The bank listed {count === 1 ? "it" : "them"} again with no transaction ID, and the counts match, so nothing is posted twice. The rows stay on record, and you can undo each one.</span></p>
-    <button className="min-h-11 rounded-lg border border-input px-3 text-sm font-medium hover:bg-muted">Resolve {count === 1 ? "this repeat" : `${count} repeats`}</button>
+  return <SafeForm action={resolveRepeatsSafely} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/60 px-5 py-4 text-sm">
+    <p><span className="font-medium">{count} {count === 1 ? "row is a repeat" : "rows are repeats"}</span> <span className="text-muted-foreground">of what you already have</span></p>
+    <button className={primaryButton}>Leave {count === 1 ? "it" : "them"} out</button>
   </SafeForm>;
 }

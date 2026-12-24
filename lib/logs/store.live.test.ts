@@ -1,27 +1,20 @@
-import { createHmac, randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { expect, it } from "vitest";
-import type { Database } from "@/lib/database";
-import { serviceClient } from "@/lib/service-db";
+import { ownerDb, serviceDb } from "@/lib/service-db";
 import { LOG_AUDIO_BUCKET } from "./options";
 import { deleteAllLogs, deleteExpiredLogs } from "./store";
 
 const enabled = process.env.RUN_LOGS_DB_TESTS === "1";
 
 function ownerClient(user: string) {
-  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const now = Math.floor(Date.now() / 1000);
-  const unsigned = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: user, role: "authenticated", aud: "authenticated", iat: now, exp: now + 300 })}`;
-  const token = `${unsigned}.${createHmac("sha256", process.env.JWT_SECRET!).update(unsigned).digest("base64url")}`;
-  return createClient<Database>(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
-    global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+  return ownerDb(user);
 }
 
 it.skipIf(!enabled)("deletes logs and their audio older than the owner's retention, only for the owner, and lets the owner delete the rest", { timeout: 30_000 }, async () => {
   process.loadEnvFile(".env.qa");
-  const db = postgres(process.env.SUPABASE_DB_URL!, { max: 1, onnotice: () => {} });
-  const service = serviceClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  const db = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+  const service = serviceDb();
   const owner = randomUUID(), stranger = randomUUID();
   try {
     for (const user of [owner, stranger]) await db`insert into auth.users(id,email) values(${user},${`qa-${user}@example.invalid`})`;

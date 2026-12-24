@@ -1,181 +1,119 @@
-import { CoverageNote } from "@/components/coverage-note";
-import { ScalableInvestments } from "@/components/scalable-investments";
-import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
-import { SafeForm } from "@/components/safe-form";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
-import { SkeletonCard } from "@/components/skeleton";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { PageSections } from "@/components/customize/page-sections";
+import { SafeForm } from "@/components/safe-form";
+import { InBase } from "@/components/ui/in-base";
+import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
-import { calendarDate } from "@/lib/finance/calendar";
-import { carriedDebtPayments, currentOn, loadWealthItems, type WealthItem } from "@/lib/finance/wealth";
+import { displayFormat } from "@/lib/display-format";
 import { loadBalanceEvidence } from "@/lib/finance/balances";
-import { describeOutdated, formatMoney as formatCurrency } from "@/lib/finance/format";
-import { NetWorthChart } from "@/components/net-worth-chart";
-import { WealthForm } from "./form";
-import { removeWealthItemSafely, undoWealthEventSafely } from "./actions";
-import { NetWorthProblems } from "./net-worth-problems";
+import { calendarDate } from "@/lib/finance/calendar";
+import { describeMissingInputs, formatMoney } from "@/lib/finance/format";
+import { rateBook } from "@/lib/finance/fx";
+import { loadRates } from "@/lib/finance/rates";
+import { firstRealValue, loadWealthEvents } from "@/lib/finance/net-worth";
 import { loadImportStates, loadRepaymentLinks, netWorthFindings } from "@/lib/finance/net-worth-checks";
-import { firstRealValue, loadWealthEvents, monthEnds, netWorth } from "@/lib/finance/net-worth";
-import { describeMonthSplit, loadNetWorthEvidence, netWorthModel } from "@/lib/finance/net-worth-source";
-import { chartedIsins } from "@/lib/scalable/charts";
-import { scalableItemId } from "@/lib/scalable/portfolio";
-import { scalablePortfolioHistory } from "@/lib/scalable/portfolio-history";
-import { listExpensePersonAccounts, listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
-import { LentToPeople } from "./lent-to-people";
-import { LoanForm } from "./loan-form";
+import { convertedNetWorth, currenciesWithoutRate, loadNetWorthEvidence, netWorthModel } from "@/lib/finance/net-worth-source";
 import { isLoanLine } from "@/lib/finance/shared-expense-types";
-import { dedupePaybackReviews, groupSharesByPerson } from "../shared-expenses/share-view";
-import { PositionDrawer } from "./position-drawer";
+import { listPersonLines, listSharedExpensePeople } from "@/lib/finance/shared-expenses";
+import { loadWealthItems } from "@/lib/finance/wealth";
+import { worthDates, worthHistory } from "@/lib/finance/worth-history";
+import { chartedIsins } from "@/lib/scalable/charts";
+import { scalableItemId, type ScalablePortfolio } from "@/lib/scalable/portfolio";
+import { scalablePortfolioHistory } from "@/lib/scalable/portfolio-history";
+import { valueHistoryView } from "@/lib/scalable/value-history";
+import { MissingRates } from "../../plan/currency/missing-rates";
+import { summarizePeople } from "../shared-expenses/share-view";
+import { undoWealthEventSafely } from "./actions";
+import { AddWealth } from "./add-wealth";
+import { WealthForm } from "./form";
+import { Investments } from "./investments";
+import { WealthItemRow, type FormChoices } from "./items";
+import { LoanForm } from "./loan-form";
+import { NetWorthProblems } from "./net-worth-problems";
+import { People } from "./people";
+import { PortfolioPanel, PositionPanel } from "./position";
+import { WorthChart } from "./worth-chart";
 
 export const metadata = { title: "Wealth" };
 
-const MONTHS = 12;
 const HISTORY = 50;
-const sections = [["holding", "Investments"], ["asset", "Assets"], ["debt", "Debts"]] as const;
-const addPill = "group rounded-3xl border border-input bg-card open:basis-full open:rounded-xl open:border-border open:p-5";
-const addSummary = "flex min-h-10 cursor-pointer list-none items-center px-4 text-sm font-medium group-open:min-h-0 group-open:px-0";
 type WealthParams = { removed?: string; history?: string; position?: string };
-
-function sum(items: WealthItem[]) {
-  const totals = new Map<string, bigint>();
-  for (const item of items) if (!item.linked_account_id) totals.set(item.currency_code, (totals.get(item.currency_code) ?? 0n) + BigInt(item.amount_minor));
-  return totals;
-}
+type Context = Awaited<ReturnType<typeof requireWorkspace>>;
 
 export default async function WealthPage({ searchParams }: { searchParams?: Promise<WealthParams> } = {}) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
+  let context: Context;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
   const params = (await searchParams) ?? {};
-  return <main className="mx-auto w-full max-w-[1400px] space-y-8 px-4 py-6 sm:px-8 lg:py-8">
-    <header className="flex flex-col gap-1"><p className="eyebrow">Investments · assets · debts</p><h1 className="page-title">Wealth</h1></header>
-    <Suspense fallback={<div role="status"><span className="sr-only">Loading wealth…</span><SkeletonCard /></div>}>
-      <WealthContent context={context} params={params} />
-    </Suspense>
-  </main>;
+  return <Page><Wealth context={context} params={params} /></Page>;
 }
 
-async function WealthContent({ context, params }: { context: Awaited<ReturnType<typeof requireWorkspace>>; params: WealthParams }) {
-  const { supabase, workspace } = context;
-  const db = supabase as SupabaseClient;
-  const formatMoney = (amount: Parameters<typeof formatCurrency>[0], currency: string) => formatCurrency(amount, currency, workspace.locale);
-  const today = calendarDate(new Date(), workspace.timezone);
-  const itemsPromise = loadWealthItems(supabase, workspace.id, true), eventsPromise = loadWealthEvents(db, workspace.id), balancesPromise = loadBalanceEvidence(db, workspace.id, new Date().toISOString());
-  const [items, accounts, assumptions, pending, events, scalable, netWorthEvidence, imports, repayments, charted, sharedPeople, personLines, openPaybacks, sharedAllocations, loanRepayments, personAccounts] = await Promise.all([
+async function Wealth({ context, params }: { context: Context; params: WealthParams }) {
+  const { supabase, workspace } = context, { id, locale, timezone, display_currency: currency } = workspace, db = supabase as SupabaseClient;
+  const today = calendarDate(new Date(), timezone), format = displayFormat(locale, timezone), { money, dateTime } = format;
+  const itemsPromise = loadWealthItems(supabase, id, true), eventsPromise = loadWealthEvents(db, id), balancesPromise = loadBalanceEvidence(db, id, new Date().toISOString());
+  const [items, accounts, assumptions, pending, events, scalable, evidence, imports, repayments, charted, people, personLines] = await Promise.all([
     itemsPromise,
-    supabase.from("accounts").select("id, name, type, currency_code, archived_at").eq("workspace_id", workspace.id).order("name"),
-    supabase.from("financial_assumptions").select("id, name, amount_minor::text, currency_code, starts_on").eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).eq("cadence", "monthly").is("removed_at", null).order("name"),
-    supabase.from("transactions").select("id, description, amount_minor::text, currency_code, posted_on").eq("workspace_id", workspace.id).eq("status", "pending").order("posted_on", { ascending: false }).limit(100),
+    supabase.from("accounts").select("id, name, type, currency_code, archived_at").eq("workspace_id", id).order("name"),
+    supabase.from("financial_assumptions").select("id, name, amount_minor::text, currency_code, starts_on").eq("workspace_id", id).eq("confirmed", true).eq("enabled", true).eq("cadence", "monthly").is("removed_at", null).order("name"),
+    supabase.from("transactions").select("id, description, amount_minor::text, currency_code, posted_on").eq("workspace_id", id).eq("status", "pending").order("posted_on", { ascending: false }).limit(100),
     eventsPromise,
-    supabase.from("scalable_connections").select("status, last_synced_at, portfolio, history_status").eq("workspace_id", workspace.id).in("status", ["active", "expired", "error"])
-      .not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    loadNetWorthEvidence(db, workspace, { balances: balancesPromise, items: itemsPromise, events: eventsPromise }),
-    loadImportStates(db, workspace.id),
-    loadRepaymentLinks(db, workspace.id),
-    chartedIsins(db, workspace.id),
-    listSharedExpensePeople(supabase, workspace.id),
-    listPersonLines(supabase, workspace.id),
-    listSharedPaybackReviews(supabase, workspace.id, { openOnly: true }),
-    listSharedPaybackAllocations(supabase, workspace.id),
-    listLoanRepayments(supabase, workspace.id),
-    listExpensePersonAccounts(supabase, workspace.id),
+    supabase.from("scalable_connections").select("status, last_synced_at, portfolio, history_status").eq("workspace_id", id).in("status", ["active", "expired", "error"]).not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    loadNetWorthEvidence(db, workspace, { balances: balancesPromise, items: itemsPromise, events: eventsPromise }), loadImportStates(db, id), loadRepaymentLinks(db, id), chartedIsins(db, id),
+    listSharedExpensePeople(supabase, id), listPersonLines(supabase, id),
   ]);
   for (const result of [accounts, assumptions, pending]) if (result.error) throw result.error;
-  const active = items.filter(item => !item.removed_at);
-  const choices = { accounts: accounts.data ?? [], assumptions: (assumptions.data ?? []).map(item => ({ id: item.id, currency_code: item.currency_code, label: `${item.name} · ${formatMoney(item.amount_minor, item.currency_code)} · ${item.starts_on}` })),
-    pending: (pending.data ?? []).map(item => ({ id: item.id, currency_code: item.currency_code, label: `${item.description} · ${formatMoney(item.amount_minor, item.currency_code)} · ${item.posted_on}` })), today, currency: workspace.display_currency, locale: workspace.locale };
-  const itemById = new Map(items.map(item => [item.id, item]));
+  const active = items.filter(item => !item.removed_at), names = new Map(active.map(item => [item.id, item.name]));
+  const choices: FormChoices = { accounts: accounts.data ?? [], today, currency, locale,
+    assumptions: (assumptions.data ?? []).map(item => ({ id: item.id, currency_code: item.currency_code, label: `${item.name} · ${money(item.amount_minor, item.currency_code)}` })),
+    pending: (pending.data ?? []).map(item => ({ id: item.id, currency_code: item.currency_code, label: `${item.description} · ${money(item.amount_minor, item.currency_code)} · ${format.dayMonth(item.posted_on)}` })) };
 
-  const evidence = netWorthEvidence.balances, calculatedHistory = netWorthEvidence.scalable;
-  const worth = netWorthModel(netWorthEvidence);
-  const { calculated, valuations: allValuations, accounts: resolved, dated: valuations, now } = worth;
-  const series = worth.points(monthEnds(today, MONTHS));
-  const monthWords = describeMonthSplit(worth.monthSplit(workspace.display_currency), minor => formatMoney(minor, workspace.display_currency));
-  const unbalanced = resolved.filter(account => account.balance.amount_minor === null).length;
-  const totals = netWorth(now);
-  const currencies = [...totals.keys()].sort((a, b) => Number(b === workspace.display_currency) - Number(a === workspace.display_currency) || a.localeCompare(b));
-  const chartPoints = (currency: string) => series.flatMap(point => { const value = netWorth(point).get(currency); return value === undefined || !point.known ? [] : [{ date: point.date, value, uncertain: point.uncertain.join(". ") || undefined }]; });
-  const history = params.history === "all" ? events : events.slice(0, HISTORY);
-  const portfolio = (scalable.data?.portfolio ?? null) as ScalablePortfolio | null;
-  const scalableIds = new Set(portfolio?.itemIds ?? []);
-  const positionLinks = Object.fromEntries([...charted].map(isin => [scalableItemId(workspace.id, `isin:${isin}`), isin]));
-  const openIsin = params.position && positionLinks[scalableItemId(workspace.id, `isin:${params.position}`)] ? params.position : null;
-  const findings = netWorthFindings({ accounts: resolved, snapshots: evidence.snapshots, ledger: evidence.ledger, timeZone: workspace.timezone, locale: workspace.locale, portfolio, imports, repayments,
-    lastCalculated: calculated.rows.at(-1) ?? null, firstReal: firstRealValue(allValuations, calculatedHistory.knownIds, calculated.before, portfolio?.currency ?? "EUR"), movedOnBoundaryMinor: worth.movedOnBoundaryMinor });
-  const scalableHistory = portfolio ? scalablePortfolioHistory({ evidence: netWorthEvidence, model: worth, portfolio, today, timeZone: workspace.timezone }) : { points: [], calculatedBefore: null };
-  const lentGroups = groupSharesByPerson(personLines);
-  const loanIds = new Set(personLines.filter(isLoanLine).map(loan => loan.id));
-  const lentPersonIds = new Set(lentGroups.map(group => group.personId));
-  const paybackQuestions = dedupePaybackReviews(openPaybacks).filter(review =>
-    (review.personId !== null && lentPersonIds.has(review.personId)) || review.candidatePersonIds.some(id => lentPersonIds.has(id)));
+  const worth = netWorthModel(evidence);
+  const earliest = [...evidence.balances.ledger.map(row => row.posted_on), ...worth.valuations.map(row => row.as_of), ...evidence.scalable.rows.map(row => row.on_date), ...evidence.balances.snapshots.map(row => calendarDate(row.as_of, timezone))].reduce((min, date) => date < min ? date : min, today);
+  const book = rateBook(await loadRates(supabase, id, currency, { from: earliest, to: today }), currency), total = convertedNetWorth(worth, book), split = worth.monthSplit(book);
+  const portfolio = (scalable.data?.portfolio ?? null) as ScalablePortfolio | null, scalableIds = new Set(portfolio?.itemIds ?? []);
+  const isins = new Map([...charted].map(isin => [scalableItemId(id, `isin:${isin}`), isin]));
+  const positions = active.filter(item => scalableIds.has(item.id) && item.kind === "holding").sort((a, b) => Number(BigInt(b.amount_minor) - BigInt(a.amount_minor)));
+  const portfolioHistory = portfolio ? scalablePortfolioHistory({ evidence, model: worth, portfolio, today, timeZone: timezone }) : { points: [], calculatedBefore: null };
+  const findings = netWorthFindings({ accounts: worth.accounts, snapshots: evidence.balances.snapshots, ledger: evidence.balances.ledger, timeZone: timezone, locale, portfolio, imports, repayments,
+    lastCalculated: worth.calculated.rows.at(-1) ?? null, firstReal: firstRealValue(worth.valuations, evidence.scalable.knownIds, worth.calculated.before, portfolio?.currency ?? "EUR"), movedOnBoundaryMinor: worth.movedOnBoundaryMinor });
+  const loanIds = new Set(personLines.filter(isLoanLine).map(loan => loan.id)), owing = summarizePeople(personLines, book, today).filter(person => person.open.length > 0);
+  const own = (kind: string) => active.filter(item => item.kind === kind && !scalableIds.has(item.id) && !loanIds.has(item.id));
+  const days = worthHistory(worth.points(worthDates(earliest, today)), book, { loans: loanIds, things: new Set(items.filter(item => item.kind === "asset" && !evidence.scalable.knownIds.has(item.id) && !loanIds.has(item.id)).map(item => item.id)) });
+  const holdings = own("holding"), assets = own("asset"), debts = own("debt"), cash = worth.accounts.filter(account => account.balance.amount_minor !== null).sort((a, b) => Number(BigInt(b.balance.amount_minor ?? 0) - BigInt(a.balance.amount_minor ?? 0)));
+  const moves = split ? [{ label: "this month", minor: split.changeMinor }, ...([split.investmentsMinor, split.moneyMinor, split.ratesMinor].filter(minor => minor !== 0n).length > 1 ? [{ label: "in and out", minor: split.moneyMinor }, { label: "from investments", minor: split.investmentsMinor }] : []), ...(split.ratesMinor !== 0n ? [{ label: "from exchange rates", minor: split.ratesMinor }] : []), { label: "newly added", minor: split.newlyAddedMinor }].filter(move => move.minor !== 0n) : [];
+  const open = params.position, position = open ? positions.find(item => item.id === open || isins.get(item.id) === open) ?? null : null;
+  const list = (title: string, rows: typeof active) => rows.length > 0 && <Section title={title}><ul>{rows.map(item => <WealthItemRow key={item.id} item={item} choices={choices} book={book} />)}</ul></Section>;
 
   return <>
-    <section aria-label="Net worth" className="space-y-4">
-      {currencies.map(currency => { const recorded = chartPoints(currency); const values = recorded.map(point => point.value); const low = values.reduce((a, b) => b < a ? b : a, values[0]), high = values.reduce((a, b) => b > a ? b : a, values[0]); return <div key={currency} className="rounded-xl border border-border bg-card p-6">
-        <h2 className="text-sm text-muted-foreground">Net worth ({currency})</h2>
-        <p className="mt-1 break-words font-mono text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">{formatMoney(totals.get(currency) ?? 0n, currency)}</p>
-        {currency === workspace.display_currency && monthWords && <p className="mt-1 font-mono text-xs text-muted-foreground">This month: {monthWords}</p>}
-        <div className="mt-1"><CoverageNote counted={resolved.length - unbalanced} total={resolved.length} /></div>
-        <dl className="mt-5 grid gap-4 sm:grid-cols-3 border-t border-border pt-4 text-sm">
-          {([["Accounts", now.accounts], ["Investments & assets", now.assets], ["Debts", now.debts]] as const).map(([label, map]) => <div key={label}>
-            <dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 break-words font-mono tabular-nums">{formatMoney(map.get(currency) ?? 0n, currency)}</dd></div>)}
-        </dl>
-        <div className="mt-5"><NetWorthChart label={`Recorded net worth in ${currency} at each month end`}
-          points={recorded.map(point => ({ date: point.date, label: point.date === today ? "Today" : point.date, amount: formatMoney(point.value, currency), y: Number(point.value), uncertain: point.uncertain }))} /></div>
-        <p className="mt-1 flex justify-between text-xs text-muted-foreground"><span>{recorded[0].date}</span><span>Today</span></p>
-        <p className="mt-1 text-xs text-muted-foreground">Lowest {formatMoney(low, currency)} · highest {formatMoney(high, currency)}</p>
-        <details className="mt-2"><summary className="min-h-11 cursor-pointer content-center text-sm underline">Net worth by month</summary>
-          <table className="mt-2 w-full text-sm"><caption className="sr-only">Recorded net worth in {currency} at each month end</caption><thead><tr className="border-b border-border text-left text-xs text-muted-foreground"><th scope="col" className="py-1.5 font-medium">Date</th><th scope="col" className="py-1.5 text-right font-medium">Net worth</th></tr></thead>
-            <tbody>{series.map(point => { const value = netWorth(point).get(currency); return <tr key={point.date} className="border-b border-border last:border-0"><th scope="row" className="py-1.5 text-left font-normal">{point.date === today ? "Today" : point.date}</th><td className="py-1.5 text-right font-mono tabular-nums">{value === undefined || !point.known ? "Nothing recorded" : formatMoney(value, currency)}{point.uncertain.length > 0 && <span className="block font-sans text-xs text-warning">Not proven: {point.uncertain.join(". ")}</span>}</td></tr>; })}</tbody></table>
-        </details>
-      </div>; })}
-      {valuations.outdated.length > 0 && <p className="text-xs text-muted-foreground">{describeOutdated(valuations.outdated)}</p>}
-      {unbalanced > 0 && <p className="text-sm">{unbalanced} account{unbalanced === 1 ? " has" : "s have"} no usable balance and {unbalanced === 1 ? "is" : "are"} left out. <Link href="/money/accounts" className="font-medium text-brand underline">Review account balances</Link></p>}
-      {!currencies.length && !active.length && <div className="rounded-xl border border-border bg-card p-6 text-sm"><p className="font-medium">Add your first item</p><p className="mt-1 text-muted-foreground">Net worth is your accounts plus investments and assets, minus debts. Start with one below.</p></div>}
-      {!currencies.length && active.length > 0 && <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">No recorded balances or valuations count today yet.</p>}
-      {openPaybacks.some(review => BigInt(review.amountMinor) > 0n) && <p className="text-sm text-muted-foreground">Net worth includes the booked payments and the amounts people still owe. <Link href="/ai/activity?filter=attention" className="underline">Review the possible paybacks</Link> to link the two.</p>}
-      <NetWorthProblems findings={findings} unresolved={worth.unresolved} locale={workspace.locale} />
-    </section>
-
-    {portfolio && <ScalableInvestments portfolio={portfolio} positions={active.filter(item => scalableIds.has(item.id) && item.kind === "holding").sort((a, b) => Number(BigInt(b.amount_minor) - BigInt(a.amount_minor)))}
-      history={scalableHistory.points} calculatedBefore={scalableHistory.calculatedBefore}
-      historyFailed={scalable.data?.history_status === "failed"} syncedAt={scalable.data?.last_synced_at ?? null} active={scalable.data?.status === "active"} locale={workspace.locale} timeZone={workspace.timezone} positionLinks={positionLinks} />}
-
-    {lentGroups.length > 0 && <LentToPeople groups={lentGroups} allocations={[...sharedAllocations, ...loanRepayments]} questions={paybackQuestions} people={sharedPeople} accounts={personAccounts} shares={personLines} today={today} locale={workspace.locale} />}
-
-    <section aria-label="Add wealth" className="flex flex-wrap gap-2"><details className={addPill}><summary className={addSummary}>+ Add loan</summary><LoanForm people={sharedPeople} today={today} currency={workspace.display_currency} locale={workspace.locale} /></details>{sections.map(([kind, title]) => <details key={kind} className={addPill}><summary className={addSummary}>+ Add {kind === "holding" ? "investment" : kind}<span className="sr-only"> ({title})</span></summary><WealthForm kind={kind} {...choices} /></details>)}</section>
-
-    {sections.map(([kind, title]) => {
-      const rows = active.filter(item => item.kind === kind && !scalableIds.has(item.id) && !loanIds.has(item.id));
-      if (!rows.length) return null;
-      return <section key={kind} aria-label={title} className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-sm font-medium">{title} <span className="font-normal text-muted-foreground">{rows.length}</span></h2>
-          <p className="font-mono text-sm text-muted-foreground tabular-nums">{[...sum(rows.filter(item => item.as_of <= today))].map(([currency, amount]) => formatMoney(amount, currency)).join(" · ")}</p></div>
-        <div className="divide-y divide-border rounded-xl border border-border bg-card">{rows.map(item => {
-          const payments = (() => { try { return item.kind === "debt" && item.next_payment_on && BigInt(item.monthly_payment_minor ?? "0") > 0n ? carriedDebtPayments({ principalMinor: BigInt(item.amount_minor), annualRate: item.annual_rate_text!, monthlyPaymentMinor: BigInt(item.monthly_payment_minor!), nextPaymentOn: item.next_payment_on, asOf: item.as_of }, today, 365) : []; } catch { return null; } })();
-          return <article key={item.id} id={`item-${item.id}`} className="scroll-mt-24 space-y-2 px-5 py-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="font-medium">{item.name}</h3>
-              <p className="font-mono font-semibold tabular-nums">{formatMoney(item.amount_minor, item.currency_code)}</p></div>
-            <p className="text-xs text-muted-foreground">As of {item.as_of}{item.kind === "holding" ? ` · ${item.quantity_text} × ${item.currency_code} ${item.unit_price_text}` : ""}{item.kind === "debt" ? ` · ${item.annual_rate_text}% a year · ${formatMoney(item.monthly_payment_minor ?? "0", item.currency_code)}/month` : ""}{item.linked_account_id ? " · Inside an account balance" : item.as_of > today ? " · Dated in the future, not in net worth" : currentOn(item, today) ? "" : " · Not from today, last known value"}</p>
-            {item.cost_basis_minor !== null && (() => { const gain = BigInt(item.amount_minor) - BigInt(item.cost_basis_minor); const cost = BigInt(item.cost_basis_minor);
-              return <p className={`text-xs ${gain > 0n ? "text-success" : gain < 0n ? "text-danger" : "text-muted-foreground"}`}>{gain > 0n ? "+" : ""}{formatMoney(gain, item.currency_code)}{cost > 0n ? ` (${gain > 0n ? "+" : ""}${(Number(gain * 10000n / cost) / 100).toFixed(1)}%)` : ""} since bought for {formatMoney(cost, item.currency_code)}</p>; })()}
-            {item.kind === "debt" && (payments === null ? <p className="text-xs text-warning">Update the next repayment date and principal to project payments.</p> : payments.length > 0 && <ul className="space-y-0.5 text-xs text-muted-foreground">{payments.slice(0, 3).map(payment => <li key={payment.date}>{payment.date}: {formatMoney(payment.paymentMinor, item.currency_code)} payment, {formatMoney(payment.interestMinor, item.currency_code)} assumed interest, {formatMoney(payment.remainingMinor, item.currency_code)} left</li>)}</ul>)}
-            <div className="flex flex-wrap items-start gap-4">
-              <details className="min-w-0 flex-1 open:basis-full"><summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Edit</summary><WealthForm kind={item.kind} item={item} {...choices} /></details>
-              <SafeForm action={removeWealthItemSafely}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="version" value={item.version} /><input type="hidden" name="requestId" value={crypto.randomUUID()} /><button aria-label={`Remove ${item.name} (keep history)`} className="min-h-11 text-sm text-muted-foreground hover:text-foreground">Remove</button></SafeForm>
-            </div>
-          </article>;
-        })}</div>
-      </section>;
-    })}
-    {params.removed === "1" && <p role="status" className="text-sm">Removed from your net worth. Its history is kept, and Undo below brings it back.</p>}
-    <details id="wealth-history" open={params.removed === "1" || params.history === "all"} className="scroll-mt-24 rounded-xl border border-border bg-card px-5 py-4"><summary className="cursor-pointer text-sm font-medium">Wealth source history and undo</summary><ul className="mt-3 divide-y divide-border">{history.map(event => {
-      const { after, before } = event; const current = itemById.get(event.item_id);
-      return <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"><span><span className="font-medium">{after.name}</span> <span className="font-mono tabular-nums">{before ? formatMoney(before.amount_minor, before.currency_code) : "New"} → {formatMoney(after.amount_minor, after.currency_code)}</span>{after.removed_at ? " · Removed" : ""}
-        <span className="block text-xs text-muted-foreground">Valued {after.as_of} · saved {new Date(event.created_at).toLocaleString(workspace.locale, { timeZone: workspace.timezone })}{event.undone_at ? " · Undone" : ""}</span></span>
-        {!event.undone_at && current && <SafeForm action={undoWealthEventSafely}><input type="hidden" name="eventId" value={event.id} /><input type="hidden" name="version" value={current.version} /><button aria-label={`Undo ${after.name} change`} className="min-h-11 text-sm text-muted-foreground hover:text-foreground">Undo</button></SafeForm>}</li>;
-    })}</ul>{history.length < events.length && <a href="/money/wealth?history=all#wealth-history" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand underline">Show all {events.length} changes</a>}{!events.length && <p className="mt-2 text-sm text-muted-foreground">Every add, edit and removal appears here with undo.</p>}</details>
-    {params.position ? <PositionDrawer key={params.position} isin={params.position} item={openIsin ? items.find(item => item.id === scalableItemId(workspace.id, `isin:${openIsin}`) && !item.removed_at) ?? null : null} /> : null}
+    <PageHeader path="/money/wealth" actions={<AddWealth forms={[...([["holding", "Investment"], ["asset", "Thing"], ["debt", "Debt"]] as const).map(([kind, label]) => ({ key: kind, label, form: <WealthForm kind={kind} {...choices} /> })),
+      { key: "loan", label: "Loan to someone", form: <LoanForm people={people} today={today} currency={currency} locale={locale} /> }]} />} />
+    <PageSections page="wealth" context={context} sections={{
+      worth: days.length > 0 ? <><WorthChart days={days} currency={currency} locale={locale} moves={moves.map(move => ({ ...move, minor: move.minor.toString() }))} /><MissingRates currencies={currenciesWithoutRate(total.missingInputs)} to={currency} className="mt-3" /></>
+        : <Empty action={<Link href="/money/accounts" className={quietAction}>Add an account<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}>Nothing counted yet.</Empty>,
+      problems: <NetWorthProblems findings={findings} unresolved={worth.unresolved} unbalanced={worth.accounts.length - cash.length} missing={describeMissingInputs(total.missingInputs.filter(input => input.startsWith("valuation:")), names)} locale={locale} />,
+      investments: (portfolio || holdings.length > 0) && <Investments portfolio={portfolio} positions={positions.map(item => ({ item, href: `/money/wealth?position=${isins.get(item.id) ?? item.id}` }))} others={holdings} choices={choices} book={book} history={portfolioHistory.points} calculatedBefore={portfolioHistory.calculatedBefore}
+          historyFailed={scalable.data?.history_status === "failed"} syncedAt={scalable.data?.last_synced_at ?? null} active={scalable.data?.status === "active"} locale={locale} timeZone={timezone} />,
+      cash: cash.length > 0 && <Section title="Cash" action={<Link href="/money/accounts" className={quietAction}>Accounts<ChevronRight className="size-3.5" aria-hidden="true" /></Link>}><ul>{cash.map(account => <li key={account.id}><Link href={`/money/accounts?account=${account.id}`} className={listRow}><span className="min-w-0 flex-1 truncate font-medium">{account.name}</span><InBase minor={BigInt(account.balance.amount_minor ?? "0")} currency={account.currency_code} book={book} date={today} locale={locale} /></Link></li>)}</ul></Section>,
+      people: owing.length > 0 && <People people={owing} book={book} today={today} locale={locale} />,
+      things: list("Things you own", assets),
+      debts: list("Debts", debts),
+      edits: <History events={events} items={items} all={params.history === "all"} removed={params.removed === "1"} format={(minor, code) => formatMoney(minor, code, locale)} when={dateTime} />,
+    }} />
+    {open === "portfolio" && portfolio ? <PortfolioPanel total={money(portfolio.totalMinor, portfolio.currency)} view={valueHistoryView(portfolioHistory.points.map(point => ({ date: point.date, valueMinor: point.value, priceMinor: null, shares: null, trades: [], calculated: !!portfolioHistory.calculatedBefore && point.date < portfolioHistory.calculatedBefore })), portfolio.currency, format)} />
+      : open && <PositionPanel key={open} isin={position ? isins.get(position.id) ?? null : null} item={position} />}
   </>;
+}
+
+function History({ events, items, all, removed, format, when }: { events: Awaited<ReturnType<typeof loadWealthEvents>>; items: { id: string; version: number }[]; all: boolean; removed: boolean; format: (minor: string, currency: string) => string; when: (value: string) => string }) {
+  if (!events.length) return null;
+  const versions = new Map(items.map(item => [item.id, item.version])), shown = all ? events : events.slice(0, HISTORY);
+  return <details id="wealth-history" open={removed || all} className="scroll-mt-6 text-sm"><summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">History</summary>
+    {removed && <p role="status" className="mt-3">Removed. Undo brings it back.</p>}
+    <ul className="mt-2 divide-y divide-border">{shown.map(event => { const { before, after } = event, version = versions.get(event.item_id); return <li key={event.id} className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-2">
+      <p>{after.name} <span className="text-muted-foreground">· {[after.removed_at ? "Removed" : before ? `${format(before.amount_minor, before.currency_code)} → ${format(after.amount_minor, after.currency_code)}` : `Added ${format(after.amount_minor, after.currency_code)}`, when(event.created_at), event.undone_at && "Undone"].filter(Boolean).join(" · ")}</span></p>
+      {!event.undone_at && version !== undefined && <SafeForm action={undoWealthEventSafely}><input type="hidden" name="eventId" value={event.id} /><input type="hidden" name="version" value={version} /><button aria-label={`Undo ${after.name} change`} className={quietAction}>Undo</button></SafeForm>}</li>; })}</ul>
+    {shown.length < events.length && <Link href="/money/wealth?history=all#wealth-history" className={`${quietAction} -ml-2`}>All {events.length}</Link>}</details>;
 }

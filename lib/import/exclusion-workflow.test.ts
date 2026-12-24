@@ -7,7 +7,7 @@ const csv = () => `Date,Description,Amount\n${Array.from({ length: fixture.exclu
 const correctionCsv = "Date,Description,Amount,State,Type,Fee\nbad,Refund,2,unsupported,Card refund,1";
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
 vi.mock("@/workflows/financial-review", () => ({ financialReview: vi.fn() }));
-vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
+vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   rpc: async (name: string, args: Record<string, unknown>) => {
     fixture.calls.push({ name, args });
     if (name === "import_batch_candidates") return { data: fixture.correction ? [{ rowNumber: 2, hasExternalId: false, status: "pending", candidates: [] }] : [], error: null };
@@ -29,8 +29,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({
 afterEach(() => { fixture.calls = []; fixture.status = "queued"; fixture.version = 1; fixture.correction = false; fixture.exclusions = 1; vi.unstubAllEnvs(); });
 
 it("does not persist exclusions after cancellation or run supersession", async () => {
-  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
-  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test-key");
+  vi.stubEnv("DATABASE_URL", "test-key");
   fixture.status = "canceled";
   await importFile("import", "workspace", 1);
   fixture.status = "running"; fixture.version = 2;

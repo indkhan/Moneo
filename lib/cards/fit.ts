@@ -15,8 +15,8 @@ export type Fitted = { wide: boolean; columns: Placed[][]; hidden: string[] };
 export const PART_GAP = 12;
 export const COLUMN_GAP = 20;
 export const LIST_FOOTER = 20;
-export const WIDE_FROM = 470;
-export const FULL_GROW = 240;
+const WIDE_FROM = 470;
+const FULL_GROW = 240;
 const MAIN_SHARE = 1.35 / 2.35;
 const PRIORITIES: Priority[] = ["always", "room", "large"];
 

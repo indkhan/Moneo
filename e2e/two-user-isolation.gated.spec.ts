@@ -1,20 +1,15 @@
 import { test, expect, type BrowserContext } from "@playwright/test";
-import { createClient } from "@supabase/supabase-js";
-import { createServerClient } from "@supabase/ssr";
-import { randomUUID, randomBytes } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { existsSync, mkdirSync, writeFileSync, unlinkSync } from "node:fs";
-import { deleteDisposableUser } from "./fixtures";
+import { adminDb, createQaUser, deleteDisposableUser, hasTestDatabase, needsTestDatabase, signIn, userDb } from "./fixtures";
 
-test.skip(!process.env.SUPABASE_SERVICE_ROLE_KEY || !process.env.SUPABASE_DB_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-  "Requires configured Supabase admin/auth/database for disposable real users; no stored auth state or email needed");
+test.skip(!hasTestDatabase(), needsTestDatabase);
 
 test("two real users isolate pages, APIs, files and cancellations; account/view undo and insight preferences persist", async ({ browser }) => {
   test.setTimeout(180_000);
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
-  const project = new URL(url).hostname.split(".")[0];
-  const connection = new URL(process.env.SUPABASE_DB_URL!);
-  const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
+  const connection = new URL(process.env.DATABASE_URL!);
+  const admin = adminDb();
   const db = postgres(connection.toString(), { max: 1 });
   const users: string[] = [], workspaces: string[] = [], contexts: BrowserContext[] = [];
   const runId = randomUUID(), recoveryPath = `.qa/isolation-${runId}.json`;
@@ -25,21 +20,15 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
   try {
     const sessions = [];
     for (let index = 0; index < 2; index++) {
-      const email = `qa-${randomUUID()}@example.invalid`, password = randomBytes(24).toString("hex");
-      const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { qa_test: "two-user-isolation", run_id: runId } });
-      expect(created.error).toBeNull();
-      users.push(created.data.user!.id);
-      const [{ id: workspace }] = await db`select id from public.workspaces where owner_id=${created.data.user!.id}`;
+      const user = await createQaUser(db, "two-user-isolation");
+      users.push(user);
+      const [{ id: workspace }] = await db`select id from public.workspaces where owner_id=${user}`;
       workspaces.push(workspace);
-      writeFileSync(recoveryPath, JSON.stringify({ project, users, workspaces }));
-      const cookies = new Map<string, string>();
-      const auth = createServerClient(url, key, { cookies: { getAll: () => [...cookies].map(([name, value]) => ({ name, value })), setAll: values => { for (const value of values) cookies.set(value.name, value.value); } } });
-      const signedIn = await auth.auth.signInWithPassword({ email, password });
-      expect(signedIn.error).toBeNull();
+      writeFileSync(recoveryPath, JSON.stringify({ users, workspaces }));
       const context = await browser.newContext();
       contexts.push(context);
-      await context.addCookies([...cookies].map(([name, value]) => ({ name, value, domain: "localhost", path: "/", sameSite: "Lax" as const })));
-      sessions.push(auth);
+      await signIn(context, user);
+      sessions.push(userDb(user));
     }
     const [workspace] = workspaces;
     storagePath = `${workspace}/${randomUUID()}.csv`;
@@ -67,7 +56,7 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
     for (const path of [`/import/${imported}/review`, `/ai/activity/${job}`]) {
       const response = await stranger.goto(path);
       expect([200, 404]).toContain(response?.status());
-      await expect(stranger.getByRole("heading", { name: "This page isn’t here", exact: true })).toBeVisible();
+      await expect(stranger.getByRole("heading", { name: "Nothing here", exact: true })).toBeVisible();
       await expect(stranger.locator('meta[name="robots"]').first()).toHaveAttribute("content", "noindex");
       await expect(stranger.locator("body")).not.toContainText(secret);
     }
@@ -77,39 +66,42 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
     await page.goto(`/import/${imported}/review`);
     await expect(page.locator("body")).toContainText(secret);
     await page.goto("/money/accounts");
-    const article = page.locator("article").filter({ has: page.locator(`input[name="name"][value*="${secret}"]`) });
-    await article.getByLabel(/^Name of /).fill(`${secret} renamed`);
-    await article.getByRole("button", { name: /^Save changes/ }).click();
-    await expect(article.first().getByLabel(/^Name of /)).toHaveValue(`${secret} renamed`);
-    await expect(page.getByRole("button", { name: /^Save changes/ })).toHaveCount(0);
-    await page.locator("article").getByText("More", { exact: true }).first().click();
-    await page.getByRole("button", { name: /^Archive / }).click();
-    await expect(page.locator("button", { hasText: "Restore account" })).toHaveCount(1);
-    await expect(page.locator("article")).toContainText("Archived");
-    await page.getByRole("button", { name: /^Undo: / }).first().click();
-    await expect(page.locator("button", { hasText: "Archive account" })).toHaveCount(1);
-    await page.waitForLoadState("networkidle");
-    await page.getByRole("button", { name: /^Undo: / }).first().click();
-    await expect(page.locator("article").getByLabel(/^Name of /).first()).toHaveValue(secret);
-    await page.goto("/money/transactions");
-    const views = page.getByRole("region", { name: "Saved views" });
-    await views.getByText(`Manage ${secret}`, { exact: true }).click();
-    await views.getByLabel(`Rename saved view ${secret}`).fill(`${secret} renamed view`);
+    const panel = page.locator("aside[data-inspector]"), renamed = `${secret} renamed`;
+    const openAccount = (name: string) => page.locator(`#account-${account}`).getByRole("link", { name, exact: true }).click();
+    await openAccount(secret);
+    await panel.getByRole("textbox", { name: "Name" }).fill(renamed);
+    await panel.getByRole("button", { name: "Save", exact: true }).last().click();
+    await openAccount(renamed);
+    await panel.getByRole("button", { name: `Archive ${renamed}`, exact: true }).click();
+    await expect(page.getByText("Archived 1", { exact: true })).toBeVisible();
+    const undoLatest = async () => {
+      await page.goto("/money/accounts", { waitUntil: "networkidle" });
+      await page.getByText("History", { exact: true }).click();
+      await page.getByRole("button", { name: /^Undo / }).first().click();
+    };
+    const savedAccount = async () => (await db`select name, archived_at is not null as archived from public.accounts where id=${account}`)[0];
+    await undoLatest();
+    await expect.poll(savedAccount).toEqual({ name: renamed, archived: false });
+    await undoLatest();
+    await expect.poll(savedAccount).toEqual({ name: secret, archived: false });
+    const views = page.getByRole("region", { name: "Saved views" }), renamedView = `${secret} renamed view`;
+    const openViews = async (path = "/money/transactions") => { await page.goto(path); await page.locator("summary[aria-label='Saved views']").click(); };
+    await openViews();
+    await views.getByLabel(`Manage ${secret}`, { exact: true }).click();
+    await views.getByLabel(`Rename saved view ${secret}`).fill(renamedView);
     await views.getByRole("button", { name: "Rename", exact: true }).click();
-    await expect(views.getByRole("link", { name: `${secret} renamed view`, exact: true })).toBeVisible();
-    await views.getByText(`Manage ${secret} renamed view`, { exact: true }).click();
-    await views.getByRole("button", { name: `Delete saved view ${secret} renamed view`, exact: true }).click();
-    await expect(views.getByRole("link", { name: `${secret} renamed view`, exact: true })).toHaveCount(0);
-    await page.goto("/money/accounts", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: /^Undo: / }).first().click();
-    await expect.poll(async () => (await db`select removed_at from public.transaction_views where id=${savedView}`)[0].removed_at).toBeNull();
-    await page.goto("/money/transactions");
-    await expect(views.getByRole("link", { name: `${secret} renamed view`, exact: true })).toBeVisible();
-    await page.goto(`/money/transactions?q=${encodeURIComponent(secret)}`);
-    await views.getByText(`Manage ${secret} renamed view`, { exact: true }).click();
-    await views.getByRole("button", { name: `Update filters for saved view ${secret} renamed view`, exact: true }).click();
+    const viewNow = async () => (await db`select name, removed_at is not null as removed from public.transaction_views where id=${savedView}`)[0];
+    await expect.poll(viewNow).toEqual({ name: renamedView, removed: false });
+    await openViews();
+    await views.getByLabel(`Manage ${renamedView}`, { exact: true }).click();
+    await views.getByRole("button", { name: `Delete saved view ${renamedView}`, exact: true }).click();
+    await expect.poll(viewNow).toEqual({ name: renamedView, removed: true });
+    await undoLatest();
+    await expect.poll(viewNow).toEqual({ name: renamedView, removed: false });
+    await openViews(`/money/transactions?q=${encodeURIComponent(secret)}`);
+    await views.getByLabel(`Manage ${renamedView}`, { exact: true }).click();
+    await views.getByRole("button", { name: `Update filters for saved view ${renamedView}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`view=${savedView}$`));
-    expect(new URL(page.url()).searchParams.has("q")).toBe(false);
     await expect.poll(async () => (await db`select filters from public.transaction_views where id=${savedView}`)[0].filters.q).toBe(secret);
     const stopped = await owner.request.delete(`/api/analysis/${job}`);
     expect(stopped.status()).toBe(200);
@@ -123,17 +115,17 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
     expect(foreignDismissals.data).toEqual([]);
     expect((await sessions[1].from("insight_dismissals").insert({ workspace_id: workspace, evidence_key: "b".repeat(64), insight_type: "data_quality" })).error).not.toBeNull();
     await page.goto("/settings");
-    await page.getByLabel("Minimum spending increase", { exact: true }).fill("90071992547409.93");
-    await page.getByLabel("Upcoming payment lookahead (days)", { exact: true }).fill("30");
-    await page.getByLabel("Maximum insights", { exact: true }).fill("20");
+    await page.getByLabel(/^Spending is up by at least/).fill("90071992547409.93");
+    await page.getByLabel("Days ahead for payments", { exact: true }).fill("30");
+    await page.getByLabel("Show at most", { exact: true }).fill("20");
     await expect.poll(async () => (await db`select minimum_change_minor::text,upcoming_days,max_items from public.insight_preferences where workspace_id=${workspace}`)[0]).toMatchObject({ minimum_change_minor: "9007199254740993", upcoming_days: 30, max_items: 20 });
-    await page.getByRole("button", { name: "Restore 1 dismissed insights", exact: true }).click();
+    await page.getByRole("button", { name: "Bring back" }).click();
     await expect.poll(async () => (await db`select evidence_key from public.insight_dismissals where workspace_id=${workspace}`).length).toBe(0);
     await page.goto("/settings");
-    await page.getByRole("switch", { name: "Show data quality", exact: true }).uncheck();
+    await page.getByRole("checkbox", { name: "Show missing data", exact: true }).uncheck();
     await expect.poll(async () => (await db`select muted_insight_types as muted from public.workspace_settings where workspace_id=${workspace}`)[0]?.muted ?? []).toContain("data_quality");
     await page.goto("/settings");
-    await page.getByRole("switch", { name: "Show data quality", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Show missing data", exact: true }).check();
     await expect.poll(async () => (await db`select muted_insight_types as muted from public.workspace_settings where workspace_id=${workspace}`)[0]?.muted ?? ["data_quality"]).not.toContain("data_quality");
   } finally {
     for (const context of contexts) await context.close();

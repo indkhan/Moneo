@@ -5,8 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import postgres from "postgres";
 import { applicationMigrationSql, replayMigrations } from "./migration-replay.mjs";
 process.loadEnvFile(".env.qa");
-const project = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0];
-const connection = new URL(process.env.SUPABASE_DB_URL);
+const connection = new URL(process.env.DATABASE_URL);
 const db = postgres(connection.toString(), { max: 4, connect_timeout: 10, onnotice: () => {} });
 const schema = `moneo_occurrence_qa_${randomUUID().replaceAll("-", "")}`;
 assert(/^moneo_occurrence_qa_[a-f0-9]{32}$/.test(schema));
@@ -17,7 +16,7 @@ let releaseHolder, createdSchema = false;
 try {
   const history = await db`select version from supabase_migrations.schema_migrations order by version`;
   const publicAcl = await db`select nspacl::text from pg_namespace where nspname='public'`;
-  mkdirSync(".qa", { recursive: true }); writeFileSync(recovery, JSON.stringify({ schema, project }));
+  mkdirSync(".qa", { recursive: true }); writeFileSync(recovery, JSON.stringify({ schema }));
   await db.begin(async tx => {
     await tx.unsafe(`create schema ${schema}; create table ${schema}.auth_users(id uuid primary key,email text); grant usage on schema ${schema} to authenticated,service_role`);
     const migrations = readdirSync("supabase/migrations").filter(file => file.endsWith(".sql")).sort().map(file => {

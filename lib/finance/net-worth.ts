@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ReadonlyDb } from "@/lib/database";
-import { calendarDate } from "@/lib/finance/calendar";
+import { calendarDate, dayTime, daysBefore } from "@/lib/finance/calendar";
 import type { WealthItem } from "@/lib/finance/wealth";
 import { coveredRows, latestSnapshotFirst, rowAgainstSnapshot, type BalanceSnapshot, type BalanceTransaction } from "@/lib/finance/balances";
 import { transitOn, type TransitWindow } from "@/lib/finance/transit";
@@ -8,7 +8,7 @@ import { transitOn, type TransitWindow } from "@/lib/finance/transit";
 type Valuation = { item_id: string; created_at: string; kind: string; amount_minor: string; currency_code: string; as_of: string; linked_account_id: string | null; removed?: boolean };
 type Snapshot = Omit<BalanceSnapshot, "provenance">;
 type Posting = Omit<BalanceTransaction, "id"> & { id?: string };
-export type NetWorthPoint = { date: string; accounts: Map<string, bigint>; assets: Map<string, bigint>; debts: Map<string, bigint>; transit: Map<string, bigint>; people: Map<string, bigint>; known: boolean; uncertain: string[]; accountValues?: Map<string, bigint> };
+export type NetWorthPoint = { date: string; accounts: Map<string, bigint>; assets: Map<string, bigint>; debts: Map<string, bigint>; transit: Map<string, bigint>; people: Map<string, bigint>; known: boolean; uncertain: string[]; accountValues?: Map<string, bigint>; itemValues?: Map<string, { currency: string; minor: bigint }> };
 export type PeopleMovement = { currencyCode: string; postedOn: string; deltaMinor: bigint };
 export type CalculatedValue = { on_date: string; currency_code: string; total_minor: string };
 
@@ -36,7 +36,7 @@ export function monthEnds(today: string, months: number): string[] {
 
 export function dayRange(from: string, to: string): string[] {
   const dates: string[] = [];
-  for (let time = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); time <= end; time += 86400000) dates.push(new Date(time).toISOString().slice(0, 10));
+  for (let time = dayTime(from), end = dayTime(to); time <= end; time += 86400000) dates.push(new Date(time).toISOString().slice(0, 10));
   return dates;
 }
 
@@ -46,12 +46,12 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
 }): NetWorthPoint[] {
   const calculatedOn = new Map((calculated?.rows ?? []).map(row => [row.on_date, row]));
   const values = valuations.map(row => ({ key: row.item_id, date: row.as_of, at: row.created_at, amount: BigInt(row.amount_minor), currency: row.currency_code, debt: row.kind === "debt", counts: !row.linked_account_id && !row.removed }));
+  values.sort((a, b) => a.date.localeCompare(b.date) || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   const latestValues = (date: string) => {
     const pick = new Map<string, typeof values[number]>();
     for (const row of values) {
-      if (row.date > date) continue;
-      const prior = pick.get(row.key);
-      if (!prior || row.date > prior.date || (row.date === prior.date && row.at >= prior.at)) pick.set(row.key, row);
+      if (row.date > date) break;
+      pick.set(row.key, row);
     }
     return pick.values();
   };
@@ -59,25 +59,30 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
   const day = (at: string) => { let value = dayCache.get(at); if (value === undefined) { value = calendarDate(at, timeZone); dayCache.set(at, value); } return value; };
   const accounts = [...accountIds].map(id => {
     const rows = (ledger as BalanceTransaction[]).filter(row => row.account_id === id && row.status === "posted");
+    const postings = rows.map(row => ({ row, posted: row.posted_at ? day(row.posted_at) : row.posted_on, amount: BigInt(row.amount_minor) }));
     const anchors = (snapshots as BalanceSnapshot[]).filter(row => row.account_id === id && !row.undone_at).sort(latestSnapshotFirst).map(snapshot => {
-      const boundary = day(snapshot.as_of), observed = day(new Date(Date.parse(snapshot.as_of) - 1).toISOString()) === boundary;
-      const read = rows.map(row => ({ row, posted: row.posted_at ? day(row.posted_at) : row.posted_on, amount: BigInt(row.amount_minor), side: "inside" as "inside" | "after", problem: null as string | null }));
-      let problem: string | null = null, covered = new Set<string>();
-      try { covered = coveredRows(snapshot, rows); } catch (error) { problem = error instanceof Error ? error.message : "This balance can't be proven"; }
-      for (const item of read) {
-        if (covered.has(item.row.id)) continue;
-        try {
-          item.side = rowAgainstSnapshot(item.row, item.posted, snapshot, boundary, observed);
-          if (item.side === "after" && item.row.currency_code !== snapshot.currency_code) throw new Error("Ledger currency differs from account currency");
-        } catch (error) { item.problem = error instanceof Error ? error.message : "This row can't be placed"; item.side = "inside"; }
-      }
-      return { snapshot, boundary, read, problem, amount: BigInt(snapshot.amount_minor) };
+      const boundary = day(snapshot.as_of);
+      const prove = () => {
+        const observed = day(new Date(Date.parse(snapshot.as_of) - 1).toISOString()) === boundary;
+        const read = postings.map(posting => ({ ...posting, side: "inside" as "inside" | "after", problem: null as string | null }));
+        let problem: string | null = null, covered = new Set<string>();
+        try { covered = coveredRows(snapshot, rows); } catch (error) { problem = error instanceof Error ? error.message : "This balance can't be proven"; }
+        for (const item of read) {
+          if (covered.has(item.row.id)) continue;
+          try {
+            item.side = rowAgainstSnapshot(item.row, item.posted, snapshot, boundary, observed);
+            if (item.side === "after" && item.row.currency_code !== snapshot.currency_code) throw new Error("Ledger currency differs from account currency");
+          } catch (error) { item.problem = error instanceof Error ? error.message : "This row can't be placed"; item.side = "inside"; }
+        }
+        return { read, problem };
+      };
+      let proof: ReturnType<typeof prove> | undefined;
+      return { snapshot, boundary, amount: BigInt(snapshot.amount_minor), proof: () => proof ??= prove() };
     });
     const firstPosted = rows.reduce<string | null>((first, row) => first === null || row.posted_on < first ? row.posted_on : first, null);
     return { id, anchors, firstPosted };
   });
   const hasAccountData = accounts.some(account => account.anchors.length > 0);
-  const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
   return dates.map(date => {
     const point: NetWorthPoint = { date, accounts: new Map(), assets: new Map(), debts: new Map(), transit: new Map(), people: new Map(), known: false, uncertain: [] };
     const counted = new Map<string, bigint>();
@@ -87,25 +92,31 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
       const anchor = account.anchors.find(item => item.boundary <= date);
       if (anchor) {
         let amount = anchor.amount;
-        for (const item of anchor.read) if (item.posted <= date) {
+        const { read, problem } = anchor.proof();
+        for (const item of read) if (item.posted <= date) {
           if (item.problem) point.uncertain.push(item.problem);
           if (item.side === "after") amount += item.amount;
         }
-        if (anchor.problem) point.uncertain.push(anchor.problem);
+        if (problem) point.uncertain.push(problem);
         add(point.accounts, anchor.snapshot.currency_code, amount);
         counted.set(account.id, amount);
         continue;
       }
-      if (!account.firstPosted || date < dayBefore(account.firstPosted)) continue;
+      if (!account.firstPosted || date < daysBefore(account.firstPosted, 1)) continue;
       const next = [...account.anchors].reverse().find(item => item.boundary > date);
       if (!next) continue;
       let amount = next.amount;
-      for (const item of next.read) if (item.posted > date && item.side === "inside") amount -= item.amount;
-      if (next.problem) point.uncertain.push(next.problem);
+      const { read, problem } = next.proof();
+      for (const item of read) if (item.posted > date && item.side === "inside") amount -= item.amount;
+      if (problem) point.uncertain.push(problem);
       add(point.accounts, next.snapshot.currency_code, amount);
       counted.set(account.id, amount);
     }
-    for (const row of latestValues(date)) if (row.counts) add(row.debt ? point.debts : point.assets, row.currency, row.amount);
+    const itemValues = new Map<string, { currency: string; minor: bigint }>();
+    for (const row of latestValues(date)) if (row.counts) {
+      add(row.debt ? point.debts : point.assets, row.currency, row.amount);
+      itemValues.set(row.key, { currency: row.currency, minor: row.amount });
+    }
     foldPeople(point, people);
     point.known = hasAccountData ? point.accounts.size > 0 : point.assets.size + point.debts.size > 0;
     const before = calculated?.before ?? null;
@@ -115,15 +126,17 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
     if (point.known) point.transit = transitOn(transit, date, window => (!window.broker || brokerShows) && window.accounts.every(id => counted.has(id)));
     point.uncertain = [...new Set(point.uncertain)];
     point.accountValues = counted;
+    point.itemValues = itemValues;
     return point;
   });
 }
 
 export function currentNetWorth(date: string, accounts: { currency_code: string; balance: { amount_minor: string | null } }[],
-  valuations: { amountMinor: bigint; currencyCode: string; debt: boolean }[], transit: Map<string, bigint> = new Map(), people: PeopleMovement[] = []): NetWorthPoint {
+  valuations: { id?: string; amountMinor: bigint; currencyCode: string; debt: boolean }[], transit: Map<string, bigint> = new Map(), people: PeopleMovement[] = []): NetWorthPoint {
   const point: NetWorthPoint = { date, accounts: new Map(), assets: new Map(), debts: new Map(), transit, people: new Map(), known: false, uncertain: [] };
   for (const account of accounts) if (account.balance.amount_minor !== null) add(point.accounts, account.currency_code, BigInt(account.balance.amount_minor));
   for (const valuation of valuations) add(valuation.debt ? point.debts : point.assets, valuation.currencyCode, valuation.amountMinor);
+  point.itemValues = new Map(valuations.flatMap(({ id, currencyCode, amountMinor }) => id ? [[id, { currency: currencyCode, minor: amountMinor }] as const] : []));
   foldPeople(point, people);
   point.known = point.accounts.size + point.assets.size + point.debts.size > 0;
   return point;

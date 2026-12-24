@@ -8,9 +8,9 @@ const OUTPUT = "lib/database.types.ts";
 
 if (!existsSync(".env.qa")) throw new Error("No test backend: run `npm run setup -- --qa` first");
 process.loadEnvFile(".env.qa");
-if (!process.env.SUPABASE_DB_URL) throw new Error("SUPABASE_DB_URL is required in .env.qa");
+if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required in .env.qa");
 
-const admin = new URL(process.env.SUPABASE_DB_URL);
+const admin = new URL(process.env.DATABASE_URL);
 const name = `moneo_types_${process.pid}_${Date.now()}`;
 const disposable = new URL(admin);
 disposable.pathname = `/${name}`;
