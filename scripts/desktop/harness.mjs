@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -42,7 +42,7 @@ export async function until(what, test, timeout) {
 export const freePort = () => new Promise(resolve => { const server = createServer().listen(0, "127.0.0.1", () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
 export const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-const user32 = `Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);'`;
+const user32 = `Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'`;
 export const powershell = command => execFileSync("powershell.exe", ["-NoProfile", "-Command", command], { encoding: "utf8", maxBuffer: 64 << 20 }).trim();
 const win32 = command => powershell(`${user32}; ${command}`);
 
@@ -148,6 +148,10 @@ export class Desktop {
     const file = path.join(this.home, "logs", name);
     return existsSync(file) ? readFileSync(file, "utf8") : "";
   }
+  databaseLog() {
+    const folder = path.join(this.home, "logs", "postgres");
+    return readdirSync(folder).filter(name => /^postgres-\w{3}\.log$/.test(name)).map(name => readFileSync(path.join(folder, name), "utf8")).join("");
+  }
   external() { return readFileSync(this.externalLog, "utf8"); }
   settings() { return JSON.parse(readFileSync(path.join(this.home, "shell.json"), "utf8")); }
 
@@ -155,6 +159,7 @@ export class Desktop {
     return win32(`(Get-Process -Id ${this.child.pid}).MainWindowHandle`);
   }
   closeWindow(handle) { win32(`[W.U]::PostMessage([IntPtr]${handle}, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)`); }
+  endWindowsSession(handle) { win32(`[W.U]::SendMessage([IntPtr]${handle}, 0x11, [IntPtr]::Zero, [IntPtr]::Zero); [W.U]::SendMessage([IntPtr]${handle}, 0x16, [IntPtr]1, [IntPtr]::Zero)`); }
   windowVisible(handle) { return win32(`[W.U]::IsWindowVisible([IntPtr]${handle})`) === "True"; }
 
   async cleanup({ keepHome = false } = {}) {

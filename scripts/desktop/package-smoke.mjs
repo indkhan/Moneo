@@ -108,6 +108,18 @@ try {
   check("relaunching in the same home keeps the data", (await transactionsText(page)).includes("Before backup coffee"));
   check("the app keeps its port", Number(new URL(page.url()).port) === port);
 
+  if (windows) {
+    app.snapshot();
+    app.endWindowsSession(app.mainWindow());
+    await until("Moneo to end with Windows", async () => app.child.exited, 15_000);
+    await app.cdp?.close().catch(() => {});
+    app.cdp = undefined;
+    await app.launch();
+    page = await app.appPage(120_000);
+    check("shutting Windows down closes the database, so the next start repairs nothing",
+      /database closed in \d+ ms/.test(app.log()) && !/not properly shut down/.test(app.databaseLog()) && (await transactionsText(page)).includes("Before backup coffee"), app.log().match(/database (?:not )?closed in \d+ ms/)?.[0]);
+  }
+
   app.snapshot();
   await app.quit();
   const versionFile = path.join(app.home, "postgres", "PG_VERSION");
