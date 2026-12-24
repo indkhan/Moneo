@@ -7,6 +7,7 @@
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
     "check:bundle": "node scripts/check-bundle-size.mjs",
+    "site": "esbuild site/hero.js --bundle --minify --format=esm --target=es2022 --outfile=docs/assets/hero.js",
     "start": "next start -H 127.0.0.1",
     "check": "node scripts/check.mjs",
     "check:guides": "node scripts/check-guides.mjs",
@@ -100,6 +101,7 @@
     "postcss": "^8.5.32",
     "postgres": "3.4.9",
     "tailwindcss": "^4.3.3",
+    "three": "^0.188.0",
     "typescript": "^5.9.3",
     "typescript-native": "npm:typescript@7.0.2",
     "vitest": "^5.0.2"

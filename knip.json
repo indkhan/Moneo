@@ -8,10 +8,12 @@
     "supabase/tests/*.mjs",
     "e2e/**/*.{ts,mjs}",
     "public/sw.js",
+    "docs/assets/{site,story}.js",
+    "site/hero.js",
     "workflows/*.ts"
   ],
   "project": ["**/*.{ts,tsx,mts,mjs,cjs,js}"],
-  "ignore": ["lib/database.types.ts"],
+  "ignore": ["lib/database.types.ts", "docs/assets/hero.js"],
   "ignoreDependencies": ["tailwindcss"],
   "ignoreExportsUsedInFile": false,
   "include": ["files", "exports", "types", "dependencies"]
