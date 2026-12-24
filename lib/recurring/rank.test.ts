@@ -34,3 +34,10 @@ it("only counts incoming money as regular when it was earned", () => {
   const salary = suggestion("Employer", 280000n, 280000n, 6, { meaning: "earned" }), friend = suggestion("Friend", 3500n, 3500n, 6, { meaning: "back" });
   expect(rankSuggestions([salary, friend])).toMatchObject({ sure: [salary], lessLikely: [friend] });
 });
+
+it("asks about changing amounts until they came often enough", () => {
+  const visits = suggestion("Market", -3400n, -3100n, 3), power = suggestion("Power", -6900n, -6400n, 8), rent = suggestion("Rent", -98000n, -98000n, 3);
+  const { likely, sure } = rankSuggestions([visits, power, rent]);
+  expect(likely).toHaveLength(3);
+  expect(sure).toEqual([rent, power]);
+});

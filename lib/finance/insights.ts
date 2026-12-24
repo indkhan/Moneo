@@ -5,8 +5,9 @@ import { formatMoney } from "./format";
 import { buildReviewInvestigation, type ReviewTransaction } from "./review";
 import { minorDigits } from "./fx";
 import { buildSourceCoverage, sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";
-import { daysAfter, daysBefore, daysBetween } from "./calendar";
+import { daysAfter, daysBefore } from "./calendar";
 import { absMinor } from "./minor";
+import { samePlan, shareAWord } from "./twin";
 import type { ForecastEvent } from "./calculations";
 
 export const insightPreferencesSchema = z.object({ important_only: z.boolean().default(true),
@@ -34,15 +35,13 @@ export function accountShortfalls(accounts: { accountId: string; amountMinor: bi
 }
 export type TwinBill = { first: string; second: string; amountMinor: string };
 
-const words = (name: string) => new Set(name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
-
 export function twinBills(events: ForecastEvent[]): TwinBill[] {
   const bills = events.filter(event => event.source === "confirmed" && event.name && event.expectedMinor < 0n);
   const found = new Map<string, TwinBill>();
   bills.forEach((bill, index) => bills.slice(index + 1).forEach(other => {
-    if (other.name === bill.name || other.accountId !== bill.accountId || other.expectedMinor !== bill.expectedMinor || Math.abs(daysBetween(bill.date, other.date)) > 5) return;
-    const [first = "", second = ""] = [bill.name ?? "", other.name ?? ""].sort(), shared = words(second);
-    if ([...words(first)].some(word => shared.has(word))) found.set(`${first}\n${second}`, { first, second, amountMinor: absMinor(bill.expectedMinor).toString() });
+    if (other.name === bill.name || !samePlan({ ...bill, amountMinor: bill.expectedMinor }, { ...other, amountMinor: other.expectedMinor })) return;
+    const [first = "", second = ""] = [bill.name ?? "", other.name ?? ""].sort();
+    if (shareAWord(first, second)) found.set(`${first}\n${second}`, { first, second, amountMinor: absMinor(bill.expectedMinor).toString() });
   }));
   return [...found.values()];
 }

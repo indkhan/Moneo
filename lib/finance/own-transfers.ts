@@ -31,6 +31,7 @@ export type TransferCandidate = {
 };
 
 const CASH = /\b(bargeldauszahlung|bargeldeinzahlung|geldautomat|cash withdrawal|atm withdrawal|cash deposit)\b/i;
+export const isCash = (text: string) => CASH.test(text);
 const SCALABLE = /\bscalable capital\b/i, SCALABLE_LABEL = /\bscalable\b/i;
 const REVOLUT_POCKET = /^(?:To|From) ([A-Z]{3})(?: MB:\S+)?$/, REVOLUT_EXCHANGE = /^Exchanged (?:to|from) ([A-Z]{3})$/;
 const CURRENCIES = new Set(Intl.supportedValuesOf("currency"));

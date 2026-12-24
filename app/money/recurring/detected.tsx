@@ -21,7 +21,7 @@ export async function DetectedPatterns({ supabase, workspace, names, today, cate
   const { pending, reviewed, invalidated, truncated, cutoff, queryError, storedError, detectError } = await loadSuggestions(supabase, workspace);
   const { likely, lessLikely } = rankSuggestions(pending), failed = storedError ?? queryError ?? detectError;
   const row = (item: Suggestion) => {
-    const { series, related, status, evidence } = item, decision = seriesDecision({ series, evidence });
+    const { series, related, status, evidence, twin } = item, decision = seriesDecision({ series, evidence });
     const hidden = { accountId: decision.accountId, label: decision.label, cadence: decision.cadence, currencyCode: decision.currencyCode,
       sourceEvidence: JSON.stringify(decision.evidence), runAnchorId: decision.runAnchorId, evidenceLimited: String(decision.evidenceLimited) };
     const latest = evidence.at(-1), amount = BigInt(latest?.amount_minor ?? series.amountMaxMinor);
@@ -33,6 +33,7 @@ export async function DetectedPatterns({ supabase, workspace, names, today, cate
       <div className="min-w-48 flex-1"><p className="font-medium">{series.label}</p>
         <details><summary className={evidenceSummary}>{cadence} · {names.get(series.accountId) ?? "Account"} · {evidence.length} payments</summary>
           <ul className="mt-1">{evidence.map(payment => <li key={payment.id}><Link className={evidenceLink} href={`/money/transactions?transaction=${payment.id}`}><span className="w-24 shrink-0">{date(payment.posted_on)}</span><span className="min-w-0 flex-1 truncate">{payment.description}</span><span>{money(payment.amount_minor, payment.currency_code)}</span></Link></li>)}</ul></details>
+        {twin && <p className="mt-0.5 text-[13px] text-warning">Same amount and day as “{twin.name}”</p>}
         {blocked && <p className="mt-0.5 text-[13px] text-warning">Overlaps bills you already decided on.</p>}</div>
       <span className="pt-0.5 text-right">{money(least, series.currencyCode)}{least !== most && ` to ${money(most, series.currencyCode)}`}</span>
       {!blocked && <div className="flex gap-1.5">

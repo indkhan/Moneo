@@ -162,7 +162,7 @@ export async function dismissRecurringProposal(context: Context, proposalId: str
 }
 
 export type RecurringCardDetails = {
-  name: string; amount: string; direction: "out" | "in"; cadence: string; startsOn: string; category: string; currencyCode: string;
+  name: string; amount: string; direction: "out" | "in"; cadence: string; startsOn: string; category: string; currencyCode: string; planned: string | null;
   transactions: { id: string; date: string; description: string; amountMinor: string }[];
 };
 
@@ -175,13 +175,13 @@ export async function recurringCardDetails(context: Context, proposals: { id: st
     const { series: stored, changes } = parsed.data;
     const found = candidates.find(item => item.series.accountId === stored.accountId && item.series.runAnchorId === stored.runAnchorId && item.series.cadence === stored.cadence);
     if (!found) return [id, null];
-    const { series, evidence, assumption } = found;
+    const { series, evidence, assumption, twin } = found;
     const latest = evidence.at(-1);
     const amount = BigInt(changes.amountMinor ?? latest?.amount_minor ?? series.amountMaxMinor);
     const next = latest ? expandSchedule({ account_id: series.accountId, amount_minor: amount.toString(), currency_code: series.currencyCode, cadence: series.cadence,
       starts_on: latest.posted_on, ends_on: null, schedule_anchor_on: series.anchorDate }, today, 400)[0]?.date : undefined;
     const details: RecurringCardDetails = { name: assumption?.name ?? series.label, amount: formatInputAmount(absMinor(amount), series.currencyCode),
-      direction: amount < 0n ? "out" : "in", cadence: series.cadence, startsOn: next ?? today, category: assumption?.category?.name ?? "", currencyCode: series.currencyCode,
+      direction: amount < 0n ? "out" : "in", cadence: series.cadence, startsOn: next ?? today, category: assumption?.category?.name ?? "", currencyCode: series.currencyCode, planned: twin?.name ?? null,
       transactions: evidence.slice(-12).reverse().map(row => ({ id: row.id, date: row.posted_on, description: row.description, amountMinor: row.amount_minor })) };
     return [id, details];
   }));
@@ -196,7 +196,8 @@ export async function syncRecurringProposals(context: Context): Promise<boolean>
   if (suggestions.queryError || suggestions.storedError || suggestions.detectError) return false;
   const money = (minor: string | bigint, currency: string) => formatMoney(minor, currency, workspace.locale);
   const today = calendarDate(new Date(), workspace.timezone);
-  const { likely, sure } = rankSuggestions(suggestions.pending.filter(item => item.related.length <= 1 && !item.evidence.some(row => maybeOwn.has(row.id)) && stillRunning(item.series, item.evidence.at(-1)?.posted_on ?? "", today)));
+  const { likely, sure: steady } = rankSuggestions(suggestions.pending.filter(item => item.related.length <= 1 && !item.evidence.some(row => maybeOwn.has(row.id)) && stillRunning(item.series, item.evidence.at(-1)?.posted_on ?? "", today)));
+  const sure = steady.filter(item => !item.twin);
   const added = new Set(sure.map(item => item.series.runAnchorId));
   const wanted = [
     ...priceChanges(suggestions.candidates).map(({ series, evidence, schedule, latest }) => {
@@ -204,10 +205,10 @@ export async function syncRecurringProposals(context: Context): Promise<boolean>
         detail: `Was ${money(schedule.amount_minor, series.currencyCode)} · charged ${money(latest.amount_minor, series.currencyCode)} on ${latest.posted_on}`,
         payload: { action: "confirm" as const, series: seriesDecision({ series, evidence }), changes: { amountMinor: latest.amount_minor } } };
     }),
-    ...likely.filter(item => !added.has(item.series.runAnchorId)).slice(0, MAX_NEW).concat(sure).map(({ series, evidence }) => {
+    ...likely.filter(item => !added.has(item.series.runAnchorId)).slice(0, MAX_NEW).concat(sure).map(({ series, evidence, twin }) => {
       const latest = evidence.at(-1)?.amount_minor ?? series.amountMaxMinor.toString();
       return { conflict_key: `recurring_new:${series.runAnchorId}:${series.cadence}`, title: `${series.label} · ${money(latest, series.currencyCode)} ${series.cadence}`.slice(0, 200),
-        detail: `${series.occurrences} matching ${latest.startsWith("-") ? "payments" : "incoming payments"}`,
+        detail: `${series.occurrences} matching ${latest.startsWith("-") ? "payments" : "incoming payments"}${twin ? ` · same amount and day as “${twin.name}”` : ""}`,
         payload: { action: "confirm" as const, series: seriesDecision({ series, evidence }), changes: {} } };
     }),
   ];

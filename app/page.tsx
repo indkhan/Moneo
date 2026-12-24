@@ -87,7 +87,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   async function money() {
     const [drawn, known, { missingInputs }] = await Promise.all([ribbon, names, converted]);
     return <><MoneyRibbon key={`${ribbonOptions.text("figure")}${ribbonOptions.text("period")}`} ribbon={drawn} locale={locale} figure={ribbonOptions.text("figure") as "cash" | "worth" | "free"} period={ribbonOptions.number("period")} />
-      {drawn.leftOut.length > 0 && <p className="-mt-1 text-xs text-warning"><IntentLink href="/money/accounts#needs-balance" className="underline-offset-2 hover:underline">Without {drawn.leftOut.map(id => known.get(id) ?? "an account").join(", ")}: no balance yet</IntentLink></p>}
+      {drawn.leftOut.length > 0 && <p className="-mt-1 text-xs text-warning"><IntentLink href="/money/accounts#needs-balance" className="underline-offset-2 hover:underline">{drawn.leftOut.length > 2 ? `${drawn.leftOut.length} accounts` : drawn.leftOut.map(id => known.get(id) ?? "An account").join(" and ")} without a balance</IntentLink></p>}
       <MissingRates currencies={currenciesWithoutRate(missingInputs)} to={currency} className="mt-1" /></>;
   }
   async function bills() {

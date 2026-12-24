@@ -68,6 +68,7 @@ function RecurringCard({ card, loaded, locale, deferRefresh, onDecided, onNaviga
   return <section aria-label="Recurring proposal" className={decisionCard}><div className={decisionBody}>
     <div className="min-w-56 flex-1"><p className="font-medium">{card.title}</p>
       {price && card.detail && !outcome && <p className="mt-0.5 text-muted-foreground">{card.detail}</p>}
+      {!outcome && details?.planned && <p className="mt-0.5 text-warning">Same amount and day as “{details.planned}”</p>}
       {!outcome && details && <details><summary className={evidenceSummary}>{details.transactions.length} {details.transactions.length === 1 ? "payment" : "payments"}</summary>
         <ul className="mt-1">{details.transactions.map(row => <li key={row.id}><Link href={`/money/transactions?transaction=${row.id}`} onClick={onNavigate} className={evidenceLink}><span className="w-24 shrink-0">{date(row.date)}</span><span className="min-w-0 flex-1 truncate">{row.description}</span><span>{money(row.amountMinor, details.currencyCode)}</span></Link></li>)}</ul></details>}
       {!outcome && hasDetails && details === null && <p className="mt-0.5 text-muted-foreground">These payments changed. <Link href="/money/recurring" onClick={onNavigate} className="underline">Open bills</Link></p>}</div>
