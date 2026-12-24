@@ -11,7 +11,7 @@ const updates: { values: unknown; filters: unknown[][] }[] = [];
 beforeEach(() => {
   updates.length = 0;
   vi.stubEnv("DATABASE_URL", "service");
-  const imports = { select: () => imports, eq: () => imports, maybeSingle: async () => ({ data: { route_accounts: { '["Revolut ••6254", "EUR"]': "a1" } }, error: null }) };
+  const imports = { select: () => imports, eq: () => imports, maybeSingle: async () => ({ data: { route_accounts: { '["Revolut ••1111", "EUR"]': "a1" } }, error: null }) };
   vi.mocked(requireWorkspace).mockResolvedValue({ workspace: { id: "ws-1" }, supabase: {
     rpc: async () => ({ data: { status: "undone" }, error: null }), from: () => imports,
   } } as never);
