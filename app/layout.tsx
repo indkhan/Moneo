@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { CustomizeProvider } from "@/components/customize/provider";
 import { AppShell } from "@/components/app-shell";
+import { EarlyClicks } from "@/components/early-clicks";
 import { SyncOnOpen } from "@/components/sync-on-open";
 import { ServiceWorker } from "@/components/service-worker";
 import { ClientErrorReporter } from "@/components/client-error-reporter";
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" data-theme={customization.document.look.appearance ?? theme} className={fontVariables} suppressHydrationWarning>
       <body className="min-h-screen font-sans text-foreground antialiased">
+        <EarlyClicks />
         {stored && <SyncOnOpen />}
         {stored && <ClientErrorReporter />}
         {context && <PendingCallRecords workspaceId={context.workspace.id} />}
