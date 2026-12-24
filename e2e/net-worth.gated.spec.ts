@@ -194,7 +194,7 @@ test("archiving into a bank-synced account adds only the outgoing row, and the b
   const workspace = await workspaceId(), suffix = randomUUID().slice(0, 8), name = `Closing old ${suffix}`, target = `Closing synced ${suffix}`;
   const old = await seedAccount(workspace, name, 8100), synced = await seedAccount(workspace, target, 5000);
   const [connection] = await db`insert into public.bank_connections(workspace_id,aspsp_name,aspsp_country,status) values(${workspace},'Synthetic bank','DE','error') returning id`;
-  await db`insert into public.bank_connection_accounts(connection_id,workspace_id,provider_account_uid,currency_code,account_name) values(${connection.id},${workspace},${`uid-${suffix}`},'EUR',${target})`;
+  await db`insert into public.bank_connection_accounts(connection_id,workspace_id,provider_account_uid,currency_code,account_name,account_id) values(${connection.id},${workspace},${`uid-${suffix}`},'EUR',${target},${synced})`;
   try {
     await archive(page, name, "Another account", { target, hint: "Completes when your bank shows it." });
     expect(await db`select amount_minor::text,kind from public.transactions where account_id=${old}`).toEqual([{ amount_minor: "-8100", kind: "ordinary" }]);

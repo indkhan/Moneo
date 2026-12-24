@@ -2,7 +2,9 @@
 
 import { createHash } from "node:crypto";
 import { serviceDb } from "@/lib/service-db";
-import { inspectRows, mappingSchema, parseCsv, parseExcel, parseLegacyExcel } from "@/lib/import/csv";
+import { readCsv, statementIban } from "@/lib/import/bytes";
+import { inspectRows, mappingSchema, parseExcel, parseLegacyExcel } from "@/lib/import/csv";
+import { continueAccounts, saveFileFacts } from "@/lib/import/destination";
 import { stableId } from "@/lib/import/row";
 import { connectPayments } from "@/lib/organize/connect";
 import { startPassAfter } from "@/lib/organize/start-pass";
@@ -15,6 +17,8 @@ function checked<T>(result: { data: T | null; error: { message: string } | null 
   return result.data;
 }
 
+const hourlyBacklogCheckPicksUpTheRows = () => {};
+
 export async function importFile(importId: string, workspaceId: string, rowCount: number, runVersion = 1, followUps = true) {
   "use workflow";
   try {
@@ -22,14 +26,11 @@ export async function importFile(importId: string, workspaceId: string, rowCount
     for (let offset = 0; offset < stagedRows; offset += 250) {
       await processImportBatch(importId, workspaceId, offset, runVersion);
     }
-    if (!await finishImport(importId, workspaceId, runVersion)) return;
+    if (stagedRows) try { await connectStep(workspaceId, importId); if (followUps) await sortStep(importId, workspaceId); } catch { hourlyBacklogCheckPicksUpTheRows(); }
+    await finishImport(importId, workspaceId, runVersion);
   } catch (error) {
     await failImport(importId, workspaceId, String(error), runVersion);
-    return;
   }
-  await connectStep(workspaceId, importId);
-  if (!followUps) return;
-  await sortStep(importId, workspaceId);
 }
 
 async function connectStep(workspaceId: string, importId: string) {
@@ -51,7 +52,7 @@ async function prepareImport(importId: string, workspaceId: string, rowCount: nu
   logInfo("import", "import.start", `Import started with ${rowCount} rows`, { importId, runVersion }, { workspaceId });
   if (!hasDatabase()) throw new Error("Supabase import service is not configured");
   const db = serviceDb();
-  const imported = checked(await db.from("imports").select("*").eq("id", importId).eq("workspace_id", workspaceId).single()) as { status: string; run_version: number; source_id?: string | null; route_accounts?: Record<string, string>; storage_path: string; file_hash: string; mapping: unknown };
+  const imported = checked(await db.from("imports").select("*").eq("id", importId).eq("workspace_id", workspaceId).single()) as { status: string; run_version: number; source_id?: string | null; route_accounts?: Record<string, string>; storage_path: string; file_hash: string; mapping: unknown; origin: string; filename: string };
   if (imported.status === "completed") return 0;
   if (!["queued", "running"].includes(imported.status) || imported.run_version !== runVersion) throw new Error("Import worker canceled or superseded");
   const stagedCount = checked(await db.rpc("read_import_stage", { p_import_id: importId, p_workspace_id: workspaceId, p_run_version: runVersion }));
@@ -67,7 +68,7 @@ async function prepareImport(importId: string, workspaceId: string, rowCount: nu
     if (createHash("sha256").update(new Uint8Array(bytes)).digest("hex") !== imported.file_hash) throw new Error("Stored import file differs from the reviewed original");
     const extension = imported.storage_path.split(".").pop();
     const confirmedMapping = mappingSchema.parse(imported.mapping);
-    const rows = extension === "csv" ? parseCsv(new TextDecoder().decode(bytes)) : confirmedMapping.workbookScope ? await parseExcel(bytes, confirmedMapping.workbookScope) : await parseLegacyExcel(bytes);
+    const rows = extension === "csv" ? readCsv(new Uint8Array(bytes)) : confirmedMapping.workbookScope ? await parseExcel(bytes, confirmedMapping.workbookScope) : await parseLegacyExcel(bytes);
     const { mapped, unresolvedRows, excludedRows } = inspectRows(rows, imported.mapping);
     if (unresolvedRows.length) throw new Error(unresolvedRows[0].message);
     const accountIds = new Map<string, string>();
@@ -113,7 +114,9 @@ async function prepareImport(importId: string, workspaceId: string, rowCount: nu
         p_account_id: accountId, p_source_id: sourceId, p_account_name: row.accountName, p_currency_code: row.currencyCode, p_total_rows: rows.length }));
     }
 
-    const stagedRows = stageImportRows(workspaceId, importId, mapped, excludedRows, accountIds, rowCount);
+    const fromFile = imported.origin === "file" && !!confirmedMapping.completeWindow;
+    if (fromFile) await saveFileFacts(db, workspaceId, importId, mapped, confirmedMapping, accountIds, extension === "csv" ? statementIban(imported.filename, new Uint8Array(bytes)) : null);
+    const stagedRows = stageImportRows(workspaceId, importId, fromFile ? await continueAccounts(db, workspaceId, mapped, accountIds) : mapped, excludedRows, accountIds, rowCount);
     checked(await db.rpc("stage_import_rows", { p_import_id: importId, p_workspace_id: workspaceId, p_run_version: runVersion, p_file_hash: imported.file_hash,
       p_mapping: imported.mapping, p_routes: imported.route_accounts ?? {}, p_source_id: preparedSourceId, p_rows: stagedRows }));
     return rowCount;

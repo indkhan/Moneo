@@ -3,7 +3,7 @@ import { control, fieldLabel, ghostButton, outlineButton, primaryButton } from "
 import { SafeForm } from "@/components/safe-form";
 import { Drawer } from "@/components/ui/drawer";
 import { quietAction } from "@/components/ui/page";
-import { maskAccountNumber } from "@/lib/import/csv";
+import { maskAccountNumber } from "@/lib/iban";
 import { addOwnAccountSafely, findTransfersSafely, removeOwnAccountSafely } from "./actions";
 
 type Identifier = { id: string; account_id: string | null; iban: string | null; label: string };

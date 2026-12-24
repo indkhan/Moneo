@@ -15,6 +15,7 @@ const engine = (shared.__moneoEngine ??= { pools: new Map(), catalogs: new Map()
 
 const POOL_SIZE = 10;
 const IDLE_SECONDS = 60;
+const OPEN_IDENTITIES = 4;
 const STATEMENT_TIMEOUT = { authenticated: 8_000, service_role: 60_000 };
 
 function claimsOf(identity: Identity) {
@@ -24,10 +25,12 @@ function claimsOf(identity: Identity) {
 function pool(url: string, identity: Identity | null): Pool {
   const key = `${url} ${identity ? claimsOf(identity) : "system"}`;
   const known = engine.pools.get(key);
-  if (known) return known;
+  if (known) { engine.pools.delete(key); engine.pools.set(key, known); return known; }
   const settings = { TimeZone: "UTC", search_path: "public,extensions", ...(identity && { role: identity.role, "request.jwt.claims": claimsOf(identity), statement_timeout: STATEMENT_TIMEOUT[identity.role], lock_timeout: 8_000 }) };
   const created = postgres(url, { max: POOL_SIZE, idle_timeout: IDLE_SECONDS, connect_timeout: 10, onnotice: () => {}, connection: settings });
   engine.pools.set(key, created);
+  const [oldest] = engine.pools.size > OPEN_IDENTITIES ? engine.pools : [];
+  if (oldest) { engine.pools.delete(oldest[0]); void oldest[1].end(); }
   return created;
 }
 

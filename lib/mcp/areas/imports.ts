@@ -3,7 +3,9 @@ import { enableBankingConfigured } from "@/lib/bank/enable-banking";
 import { startBankSync } from "@/lib/bank/start-sync";
 import { jsonObject } from "@/lib/database";
 import { confirmImport, readStatement } from "@/lib/import/confirm";
-import { friendlyAccountName, inspectExcel, mappingSchema, previewImport, proposeAccountRoutes, proposeKnownStatementMapping, proposeStatementTimezones, provenNumericConvention, workbookScopeSchema } from "@/lib/import/csv";
+import { friendlyAccountName, inspectExcel, mappingSchema, previewImport, proposeAccountRoutes, proposeStatementTimezones, provenNumericConvention, workbookScopeSchema } from "@/lib/import/csv";
+import { fileAccounts } from "@/lib/import/destination";
+import { proposeKnownStatementMapping } from "@/lib/import/propose";
 import { controlImport } from "@/lib/import/control";
 import { decideImportRow } from "@/lib/import/decide-row";
 import { findWaitingRepeats } from "@/lib/import/repeats";
@@ -37,15 +39,15 @@ export const imports: McpArea = {
     run: async (input, context) => {
       const bytes = bytesOf(input), scope = input.workbook_scope ?? input.mapping?.workbookScope;
       if (/\.xlsx$/i.test(input.filename) && !scope) return { needs: "workbook_scope", workbook: (await inspectExcel(new Uint8Array(bytes).buffer)).inventory };
-      const { read, workbookScope } = readStatement(input.filename, bytes, scope), rows = await read(), [first] = rows;
+      const { read, workbookScope, iban } = readStatement(input.filename, bytes, scope), rows = await read(), [first] = rows;
       if (!first) throw new Error("The file has no data rows");
       const name = friendlyAccountName(input.filename), known = input.mapping ? proposeAccountRoutes(rows, input.mapping) : proposeKnownStatementMapping(rows, name, context.workspace.display_currency);
       const columns = Object.keys(first).filter(header => !header.startsWith("__moneo_csv_"));
       if (!known) return { needs: "mapping", columns, sample: rows.slice(0, 5), suggested_account_name: name };
       const zoned = proposeStatementTimezones(rows, known, context.settings.timezone);
       const proposed = { ...zoned, ...(!workbookScope && !zoned.numericConvention ? { numericConvention: provenNumericConvention(rows, zoned) } : {}), ...(workbookScope ? { workbookScope } : {}) };
-      const preview = previewImport(rows, proposed);
-      return { mapping: jsonObject.parse(JSON.parse(JSON.stringify(proposed))), preview: { ...jsonObject.parse(JSON.parse(JSON.stringify(preview, (_key, value) => typeof value === "bigint" ? value.toString() : value))), }, columns, rows: rows.length };
+      const { mapping: routed, accounts } = await fileAccounts(context.supabase, context.workspace.id, rows, proposed, iban, !input.mapping), preview = previewImport(rows, routed);
+      return { mapping: jsonObject.parse(JSON.parse(JSON.stringify(routed))), accounts, preview: { ...jsonObject.parse(JSON.parse(JSON.stringify(preview, (_key, value) => typeof value === "bigint" ? value.toString() : value))), }, columns, rows: rows.length };
     } }),
   imports_start: writeTool({ description: "Import a bank statement. Duplicates are matched, unclear rows wait for review. Follow it with imports_status", input: z.object({ ...file, mapping }).strict(), scopes: ["imports"],
     plan: async (input, context) => {

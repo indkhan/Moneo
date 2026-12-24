@@ -1,5 +1,5 @@
 import "server-only";
-import { maskAccountNumber } from "@/lib/import/csv";
+import { maskAccountNumber } from "@/lib/iban";
 import { serviceDb } from "@/lib/service-db";
 import { EnableBankingError, enableBankingClient, enableBankingConfigured, type BankAccount, type PsuContext } from "./enable-banking";
 import { BANK_REDIRECT_URL } from "./return-listener";

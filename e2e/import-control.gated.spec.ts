@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync, unlinkSync } from "node:fs";
 import { hydrateWorkflowArguments } from "@workflow/core/serialization";
 import { createLocalWorld } from "@workflow/world-local";
 import postgres from "postgres";
-import { adminDb, createQaUser, hasTestDatabase, needsTestDatabase, signIn } from "./fixtures";
+import { adminDb, createQaUser, deleteDisposableUser, hasTestDatabase, needsTestDatabase, signIn } from "./fixtures";
 
 test.skip(!hasTestDatabase(), needsTestDatabase);
 
@@ -52,7 +52,7 @@ test("durable import Stop, Resume, byte deduplication, undo and reimport preserv
     const fallbackInspect=page.waitForResponse(response=>response.url().endsWith("/api/imports/inspect")&&response.request().method()==="POST");
     await page.getByLabel("Financial statement files").setInputFiles(file);
     expect((await fallbackInspect).ok()).toBe(true);
-    await expect(page.getByRole("heading",{name:"Columns"})).toBeVisible({timeout:20_000});
+    await page.getByRole("button",{name:"Edit columns"}).click();
     await page.getByLabel("Account name",{exact:true}).fill(accountName);
     await page.getByRole("combobox",{name:"Date",exact:true}).selectOption("date");
     await page.getByRole("combobox",{name:"Description",exact:true}).selectOption("description");
@@ -68,6 +68,7 @@ test("durable import Stop, Resume, byte deduplication, undo and reimport preserv
     await page.getByRole("button", { name: /^Import \d+ rows/ }).click();
     const response=await confirmResponse;expect(response.ok()).toBe(true);
     const {importId}=await response.json();expect(importId).toMatch(/^[0-9a-f-]{36}$/);
+    await page.goto("/import");
     const history=page.getByRole("region",{name:"Import history"}).locator("article").filter({hasText:"controlled-5000"});
     const counts=async()=>{
       const [row]=await db`select (select count(*)::int from public.source_transactions where import_id=${importId}) as sources,(select count(*)::int from public.transactions where workspace_id=${workspace}) as transactions`;
@@ -152,13 +153,7 @@ test("durable import Stop, Resume, byte deduplication, undo and reimport preserv
     const stored=await admin.storage.from("imports").list(workspace,{limit:1000});expect(stored.error).toBeNull();
     const paths=(stored.data??[]).map(file=>{expect(file.name).toMatch(/^[a-f0-9]{64}\.csv$/);return `${workspace}/${file.name}`;});
     if(paths.length){const removed=await admin.storage.from("imports").remove(paths);expect(removed.error).toBeNull();}
-    await db.begin(async tx=>{
-      expect(await tx`select id from public.workspaces where id=${workspace} and owner_id=${user}`).toHaveLength(1);
-      await tx`delete from public.transaction_sources where source_transaction_id in(select id from public.source_transactions where workspace_id=${workspace})`;
-      for(const table of ["saved_analyses","background_jobs","import_control_events","balance_snapshots","transactions","source_transactions","imports","data_sources","accounts","merchants","categories"])await tx`delete from ${tx("public."+table)} where workspace_id=${workspace}`;
-      await tx`delete from public.workspaces where id=${workspace} and owner_id=${user}`;
-    });
-    await db`delete from auth.users where id=${user}`;
+    await deleteDisposableUser(db,user);
     expect(await db`select id from public.workspaces where id=${workspace} or owner_id=${user}`).toHaveLength(0);
     expect(await db`select id from auth.users where id=${user}`).toHaveLength(0);
     expect((await admin.storage.from("imports").list(workspace,{limit:1000})).data).toEqual([]);

@@ -8,7 +8,7 @@ import { claimBankSync, releasedLease } from "@/lib/bank/sync-lease";
 import { checked, jsonObject, type Db } from "@/lib/database";
 import { displayFormat } from "@/lib/display-format";
 import { absMinor } from "@/lib/finance/minor";
-import { readOwnTransferPayload } from "@/lib/finance/own-transfers";
+import { loadMoveCards, readOwnTransferPayload } from "@/lib/finance/own-transfers";
 import { undoImport } from "@/lib/import/undo";
 import { MEANING_LABELS, type Meaning } from "@/lib/organize/meaning";
 import { readMeanings } from "@/lib/organize/meanings";
@@ -53,12 +53,6 @@ export async function meaningQuestions({ supabase, workspace }: { supabase: Db; 
       payments: group.slice(0, SHOWN_PAYMENTS).map(row => ({ id: row.id, date: row.posted_on, description: row.description, amountMinor: row.amount_minor, currency: row.currency_code })), weight: total }];
   });
 }
-
-const cardEvidence = z.object({ transactions: z.array(z.object({ id: z.string(), date: z.string(), description: z.string(), amountMinor: z.string(), currency: z.string() })) });
-const loadMoveCards = async (db: Db, workspaceId: string) => checked(await db.from("agent_proposals").select("id, title, evidence").eq("workspace_id", workspaceId).is("run_id", null).eq("kind", "own_transfer").in("status", ["proposed", "failed"]).order("created_at").limit(100))
-  .map(card => ({ ...card, payments: cardEvidence.safeParse(card.evidence).data?.transactions ?? [] }));
-
-export const loadMoveQuestionPayments = async (db: Db, workspaceId: string) => new Set((await loadMoveCards(db, workspaceId)).flatMap(card => card.payments.map(row => row.id)));
 
 async function moveQuestions({ supabase, workspace }: WorkspaceContext, accounts?: string[]): Promise<Weighed[]> {
   const cards = await loadMoveCards(supabase, workspace.id);

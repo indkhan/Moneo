@@ -91,7 +91,7 @@ test.describe("core journey smoke (no session, no live AI)", () => {
     test.describe("a fresh workspace", () => {
       test.use({ storageState: { cookies: [], origins: [] } });
       test.skip(!hasTestDatabase(), needsTestDatabase);
-      test("Today starts with the first steps: AI can be skipped, money has two routes, and the agent team waits for transactions", async ({ page, context }) => {
+      test("Today starts with the first steps: AI can be skipped and money has two routes", async ({ page, context }) => {
         await withDisposableUser(context, { revoked: false }, async (db, workspace) => {
           const aiOn = (await (await page.request.get("/api/ai/status")).json()).ai as boolean;
           await page.goto("/");
@@ -106,16 +106,12 @@ test.describe("core journey smoke (no session, no live AI)", () => {
           } else await expect(steps.getByText("AI is on")).toBeVisible();
           await expect(steps.getByRole("link", { name: /^Import a statement/ })).toHaveAttribute("href", "/import");
           await expect(steps.getByRole("link", { name: /^Connect a bank/ })).toHaveAttribute("href", "/money/accounts?connect=bank#connected");
-          await expect(steps.getByText("Sort payments, find bills")).toHaveCount(0);
 
           const [account] = await db`insert into public.accounts(workspace_id,name,type,currency_code) values(${workspace},'First checking','checking','EUR') returning id`;
           await db`insert into public.transactions(workspace_id,account_id,posted_on,description,amount_minor,currency_code) values(${workspace},${account.id},'2026-10-01','First coffee',-350,'EUR')`;
           await page.reload();
           await expect(steps.getByRole("link", { name: /^Import a statement/ })).toHaveCount(0);
-          if (aiOn) {
-            await expect(steps.getByText("Sort payments, find bills")).toBeVisible();
-            await expect(steps.getByRole("button", { name: "Run", exact: true })).toBeVisible();
-          } else await expect(steps).toHaveCount(0);
+          await expect(steps).toHaveCount(0);
         });
       });
     });

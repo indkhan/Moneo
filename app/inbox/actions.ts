@@ -13,7 +13,7 @@ import { readableError } from "@/lib/readable-error";
 import { loadGuesses } from "@/lib/organize/pass";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { needsCategory } from "@/lib/finance/needs-category";
-import { loadMoveQuestionPayments } from "@/lib/questions";
+import { loadMoveQuestionPayments } from "@/lib/finance/own-transfers";
 import { logError } from "@/lib/log";
 import { categoryByName } from "@/lib/category-by-name";
 

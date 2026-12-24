@@ -59,4 +59,11 @@ begin
   insert into public.organize_identity_aliases(workspace_id,identity_id,alias_type,value) values(ws,shop,'iban','DE44500105175407324931');
   insert into public.own_account_identifiers(workspace_id,iban,label) values(ws,'DE44500105175407324931','Mine');
   if (select kind from public.organize_identities where id=shop)<>'own_account' then raise exception 'An own IBAN is still somebody else'; end if;
+  insert into public.organize_identity_aliases(workspace_id,identity_id,alias_type,value) values(ws,shop,'counterparty_name','me beispiel');
+  update public.transactions set identity_id=null where id=out_leg;
+  perform public.resolve_organize_identities(ws,jsonb_build_array(jsonb_build_object('transaction_id',out_leg,'kind','person','display_name','Me Beispiel','aliases',
+    '[{"type":"iban","value":"DE98500105175407324932"},{"type":"counterparty_name","value":"me beispiel"}]'::jsonb)));
+  if (select i.kind from public.transactions t join public.organize_identities i on i.id=t.identity_id where t.id=out_leg) is distinct from 'person' then raise exception 'A shared name made a strange account the owner''s'; end if;
+  delete from public.own_account_identifiers where workspace_id=ws and iban='DE44500105175407324931';
+  if (select (kind,before_own) from public.organize_identities where id=shop) is distinct from ('person'::text,null::jsonb) then raise exception 'Taking an own IBAN back did not bring the payee back'; end if;
 end $$;

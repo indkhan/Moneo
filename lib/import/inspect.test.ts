@@ -5,18 +5,19 @@ import { settingsSchema } from "@/lib/settings";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { display_currency: "EUR" }, settings: settingsSchema.parse({ ai_data_scopes: [] }) }) }));
 vi.mock("@/lib/ai/provider", () => ({ getModel: vi.fn() }));
+vi.mock("@/lib/import/destination", () => ({ fileAccounts: async (_db: unknown, _workspace: string, _rows: unknown, mapping: unknown) => ({ mapping, accounts: [], choices: [] }) }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 
 it.each([
   {
     format: "Revolut",
     csv: "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\nCard Payment,Current,2026-09-01 12:00:00,2026-09-01 12:00:00,Shop,-12.50,0.00,EUR,COMPLETED,100.00",
-    mapping: { dateColumn: "Completed Date", dateFormat: "iso", productColumn: "Product", typeColumn: "Type", feeColumn: "Fee", statusColumn: "State" },
+    mapping: { dateColumn: "Completed Date", dateFormat: "iso", productColumn: "Product", paymentTextColumn: "Type", feeColumn: "Fee", statusColumn: "State" },
   },
   {
     format: "bank",
     csv: "Booking date,Value date,Transaction type,Booking text,Amount,Currency,Account IBAN,Category,Sender,Recipient,Transfer purpose\n01.09.2026,01.09.2026,Debit,Shop,-12.50,EUR,SYNTHETIC,Food,,,",
-    mapping: { dateColumn: "Booking date", dateFormat: "dmy", accountColumn: "Account IBAN", typeColumn: "Transaction type", categoryColumn: "Category" },
+    mapping: { dateColumn: "Booking date", dateFormat: "dmy", accountColumn: "Account IBAN", paymentTextColumn: "Transaction type", categoryColumn: "Category" },
   },
 ])("inspects supported $format statements without a provider request or AI permission", async ({ csv, mapping }) => {
   const form = new FormData();

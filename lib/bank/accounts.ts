@@ -24,6 +24,9 @@ export async function loadRegister(db: Db, workspaceId: string): Promise<Registe
 
 export const ownIbans = ({ banks, declared }: Register) => new Set([...banks.flatMap(row => row.iban ? [row.iban] : []), ...declared.map(row => row.iban)]);
 
+export const accountWithIban = (register: Register, iban: string | null, currency: string) => !iban ? null
+  : [...register.banks.filter(row => row.iban === iban).map(row => row.account_id), ...register.declared.filter(row => row.iban === iban).map(row => row.accountId)].find(id => usable(register, id, currency)) ?? null;
+
 const usable = (register: Register, accountId: string | null, currency: string) => register.accounts.some(account => account.id === accountId && account.currency_code === currency && !account.archived_at);
 const fedByAnother = (register: Register, accountId: string | null, uid: string) => register.banks.some(row => row.live && row.account_id === accountId && row.provider_account_uid !== uid);
 
@@ -67,6 +70,15 @@ export async function askWhichAccount(db: Db, workspaceId: string, register: Reg
   return accountQuestion(bank, payments, open.map(account => { const balance = balances.data.find(row => row.account_id === account.id);
     return { id: account.id, name: account.name, balanceMinor: balance ? BigInt(balance.amount_minor) : null,
       payments: rows.filter(row => row.account_id === account.id).map(row => ({ postedOn: row.posted_on, amountMinor: BigInt(row.amount_minor) })) }; }));
+}
+
+export async function accountWithSamePayments(db: Db, workspaceId: string, accountIds: string[], payments: BankPayment[]) {
+  if (!accountIds.length || !payments.length) return null;
+  const dates = payments.map(payment => payment.date).sort();
+  const rows = await allPages<{ account_id: string; posted_on: string; amount_minor: string }>((from, to, count) => db.from("transactions").select("account_id, posted_on, amount_minor::text", count ? { count } : undefined)
+    .eq("workspace_id", workspaceId).in("account_id", accountIds).eq("status", "posted").gte("posted_on", dates[0] ?? "").lte("posted_on", dates.at(-1) ?? "").order("id").range(from, to), 1000);
+  return accountIds.map(accountId => ({ accountId, matches: samePayments(payments, rows.filter(row => row.account_id === accountId).map(row => ({ postedOn: row.posted_on, amountMinor: BigInt(row.amount_minor) }))) }))
+    .filter(found => found.matches).sort((a, b) => b.matches - a.matches)[0]?.accountId ?? null;
 }
 
 const ALIGN_MARGIN_DAYS = 10;

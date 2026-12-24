@@ -52,7 +52,7 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
     await page.goto("/import");
     await expect(page.getByText("No imports yet.")).toBeVisible();
     await expect(page.getByLabel("Financial statement files")).toBeEnabled();
-    await page.getByLabel("Financial statement files").setInputFiles({ name: "august.csv", mimeType: "text/csv", buffer: Buffer.from(AUGUST_CSV) });
+    await page.getByLabel("Financial statement files").setInputFiles(["august.csv", "september.csv"].map(name => ({ name, mimeType: "text/csv", buffer: Buffer.from(AUGUST_CSV) })));
     await page.getByRole("button", { name: /^Import \d+ rows/ }).click();
     await expect(page.locator("main").getByRole("alert").filter({ hasText: "Import history" })).toHaveText("Import history is unavailable. Try again.", { timeout: 15_000 });
     await expect(page.getByLabel("Financial statement files")).toBeEnabled();
@@ -154,13 +154,7 @@ test.describe("deterministic import journey (mocked AI mapping, no credentials)"
     await page
       .getByRole("button", { name: /^Import \d+ rows/ })
       .click();
-    await expect(page.getByText("august.csv")).toBeVisible();
-    await expect(
-      page.getByRole("region", { name: "Import history" }).getByText("2 new"),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "august.csv" }),
-    ).toHaveCount(0);
+    await page.waitForURL("**/money/arrivals/file/import-1");
     expect(unmocked).toEqual([]);
     expect(openAiCalls).toEqual([]);
   });

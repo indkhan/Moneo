@@ -59,11 +59,13 @@ test("the first bank arrives complete, and every answer can be taken back", asyn
   await expect(found(page, "14 transfers")).toContainText(money(280000n));
 
   const before = await ledger(), regular = () => count(db`select count(*)::int n from public.financial_assumptions where workspace_id = ${workspace} and enabled and removed_at is null`), bills = await regular();
+  const toMyself = () => count(db`select count(*)::int n from public.financial_assumptions where workspace_id = ${workspace} and enabled and removed_at is null and amount_minor = -30000`);
+  expect(await toMyself()).toBe(0);
   const mine = page.getByRole("listitem").filter({ hasText: "Is ••7720 yours?" });
   await mine.getByRole("button", { name: "Yes" }).click();
   await expect(mine.getByRole("button", { name: /^Undo/ })).toBeVisible({ timeout: 20_000 });
   expect(await count(db`select count(*)::int n from public.transactions where workspace_id = ${workspace} and kind = 'transfer' and transfer_id is null`)).toBe(15);
-  expect(await regular()).toBe(bills - 1);
+  expect(await regular()).toBe(bills);
   await mine.getByRole("button", { name: /^Undo/ }).click();
   await expect(mine.getByRole("button", { name: "Yes" })).toBeVisible({ timeout: 20_000 });
   expect(await ledger()).toEqual(before);
@@ -83,6 +85,11 @@ test("the first bank arrives complete, and every answer can be taken back", asyn
     await expect(unsure.getByRole("button", { name: label })).toBeVisible({ timeout: 20_000 });
     expect(await ledger()).toEqual(before);
   }
+
+  await mine.getByRole("button", { name: "No" }).click();
+  await expect(mine.getByRole("button", { name: /^Undo/ })).toBeVisible({ timeout: 20_000 });
+  await page.goto("/money/recurring");
+  await expect.poll(toMyself, { timeout: 20_000 }).toBe(1);
 });
 
 for (const saidBefore of [false, true]) test(`a second bank finds its transfers with the first${saidBefore ? ", also when the owner already said it is theirs" : ""}`, async ({ page }) => {
@@ -149,4 +156,71 @@ test("a refused sign-in says so and adds nothing", async ({ page }) => {
   await expect(page).toHaveURL(/\/money\/accounts\?bank=error/);
   await expect(page.getByText("The bank didn’t connect", { exact: false })).toBeVisible();
   expect(await count(db`select count(*)::int n from public.accounts where workspace_id = ${workspace}`)).toBe(0);
+});
+
+const isoDay = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+async function chooseFile(page: Page, until: string, ownIban = true, name = "Altbank.csv") {
+  const sent = await (await fetch(`${FAKE_BANKS}/files/Altbank?until=${until}`)).text();
+  const file = ownIban ? sent : sent.split("\n").map(line => line.split(";").filter((_, index) => index !== 1).join(";")).join("\n");
+  await page.goto("/import");
+  await expect(page.getByLabel("Financial statement files")).toBeEnabled();
+  await page.getByLabel("Financial statement files").setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(file) });
+  await expect(page.getByRole("button", { name: /^Import \d+ rows/ })).toBeEnabled();
+  await expect(page.getByLabel("Date format")).toHaveCount(0);
+  return file.trim().split("\n").length - 1;
+}
+const total = () => count(db`select count(*)::int n from public.transactions where workspace_id = ${workspace}`);
+const accountCount = () => count(db`select count(*)::int n from public.accounts where workspace_id = ${workspace}`);
+const waiting = () => count(db`select count(*)::int n from public.source_transactions where workspace_id = ${workspace} and status = 'review'`);
+
+test("a file first and its bank later become one account without a question", async ({ page }) => {
+  const rows = await chooseFile(page, isoDay(60));
+  await page.getByRole("button", { name: /^Import/ }).click();
+  await ready(page);
+  await expectPageToMatchTheLedger(page);
+  expect(await total()).toBe(rows);
+  await connect(page, "Altbank");
+  await ready(page);
+  expect(await accountCount()).toBe(1);
+  expect(await waiting()).toBe(0);
+  const all = (await (await fetch(`${FAKE_BANKS}/files/Altbank?until=${isoDay(-1)}`)).text()).trim().split("\n").length - 1;
+  expect(await total()).toBe(all);
+});
+
+test("a file of a connected bank adds nothing twice", async ({ page }) => {
+  await connect(page, "Altbank");
+  await ready(page);
+  const before = await ledger();
+  const rows = await chooseFile(page, isoDay(-1));
+  expect(rows).toBe(before.length);
+  await expect(page.getByRole("combobox", { name: "Account" })).toHaveValue(/Altbank/);
+  await expect(page.getByText("All already here")).toBeVisible();
+  await page.getByRole("button", { name: /^Import/ }).click();
+  await ready(page);
+  expect((await ledger()).map(row => row.id)).toEqual(before.map(row => row.id));
+  expect(await waiting()).toBe(0);
+  expect(await accountCount()).toBe(1);
+});
+
+test("a file that does not name its account gets one question when the bank comes, with Undo", async ({ page }) => {
+  const rows = await chooseFile(page, isoDay(60), false, "Household.csv");
+  await page.getByRole("button", { name: /^Import/ }).click();
+  await ready(page);
+  await connect(page, "Altbank");
+  const same = page.getByRole("listitem").filter({ hasText: "Is Altbank ••5530 your “Household”?" });
+  await expect(same.getByRole("button", { name: "Yes" })).toBeVisible({ timeout: 60_000 });
+  expect(await total()).toBe(rows);
+  const before = await ledger();
+  await same.getByRole("button", { name: "Yes" }).click();
+  await expect.poll(total, { timeout: 60_000 }).toBeGreaterThan(rows);
+  await ready(page);
+  const together = await total();
+  expect(await accountCount()).toBe(1);
+  expect(await waiting()).toBe(0);
+  await same.getByRole("button", { name: /^Undo/ }).click();
+  await expect(same.getByRole("button", { name: "No" })).toBeVisible({ timeout: 60_000 });
+  expect((await ledger()).map(row => row.id)).toEqual(before.map(row => row.id));
+  await same.getByRole("button", { name: "No" }).click();
+  await expect.poll(total, { timeout: 60_000 }).toBe(rows + together);
+  expect(await accountCount()).toBe(2);
 });

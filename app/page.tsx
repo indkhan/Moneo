@@ -18,7 +18,6 @@ import { displayFormat } from "@/lib/display-format";
 import { calendarDate } from "@/lib/finance/calendar";
 import { CARD_SMALLEST, cardIdFromKey, cardWidgetKey, homeLayout, suggestedCells, widgetCells, type Cells } from "@/lib/finance/dashboard";
 import { loadHomeSpending } from "@/lib/finance/dashboard-spending";
-import { describeOutdated } from "@/lib/finance/format";
 import { evaluatePlanForWorkspace } from "@/lib/finance/model";
 import { dayRange, firstRealValue, loadWealthEvents, monthEnds } from "@/lib/finance/net-worth";
 import { checksNotice, loadImportStates, loadRepaymentLinks, netWorthFindings } from "@/lib/finance/net-worth-checks";
@@ -107,9 +106,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
     const portfolio = (portfolios.data?.portfolio ?? null) as ScalablePortfolio | null;
     const checks = checksNotice(netWorthFindings({ accounts: worth.accounts, snapshots: evidence.balances.snapshots, ledger: evidence.balances.ledger, timeZone: workspace.timezone, locale, portfolio, imports, repayments,
       lastCalculated: evidence.scalable.rows.at(-1) ?? null, firstReal: firstRealValue(worth.valuations, evidence.scalable.knownIds, worth.firstReal, portfolio?.currency ?? currency), movedOnBoundaryMinor: worth.movedOnBoundaryMinor }));
-    const { outdated } = worth.dated;
-    return <HomeNotices notices={[...(outdated.length ? [{ text: describeOutdated(outdated, displayFormat(locale, workspace.timezone).date), href: "/money/wealth", action: "Update" }] : []),
-      ...syncProblems.map(text => ({ text, href: "/money/accounts#connected", action: "Fix" })), ...(checks ? [{ text: checks, href: "/money/wealth", action: "See" }] : [])]} />;
+    return <HomeNotices notices={[...syncProblems.map(text => ({ text, href: "/money/accounts#connected", action: "Fix" })), ...(checks ? [{ text: checks, href: "/money/wealth", action: "See" }] : [])]} />;
   }
 
   return <>

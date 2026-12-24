@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { start } from "workflow/api";
 import type { WorkspaceContext } from "@/lib/auth";
 import { jsonObject, type Json } from "@/lib/database";
-import { parseCsv, parseExcel, validateImportConfirmation, workbookScopeSchema } from "@/lib/import/csv";
+import { readCsv, statementIban } from "@/lib/import/bytes";
+import { parseExcel, validateImportConfirmation, workbookScopeSchema } from "@/lib/import/csv";
 import { serviceDb } from "@/lib/service-db";
 import { importFile } from "@/workflows/import-file";
 
@@ -18,13 +19,13 @@ export function readStatement(filename: string, bytes: Buffer, scope: unknown) {
   if (extension === "xlsx" && !scope) throw new Error("Review and confirm the workbook scope before importing");
   if (extension === "csv" && scope) throw new Error("Workbook scope is only valid for XLSX files");
   const workbookScope = extension === "xlsx" ? workbookScopeSchema.parse(scope) : undefined;
-  const read = async () => workbookScope ? parseExcel(new Uint8Array(bytes).buffer, workbookScope) : parseCsv(bytes.toString("utf8"));
-  return { extension, workbookScope, read } as const;
+  const read = async () => workbookScope ? parseExcel(new Uint8Array(bytes).buffer, workbookScope) : readCsv(bytes);
+  return { extension, workbookScope, read, iban: extension === "csv" ? statementIban(filename, bytes) : null } as const;
 }
 
 export async function confirmImport({ supabase, workspace }: WorkspaceContext, filename: string, bytes: Buffer, suppliedMapping: unknown): Promise<{ importId: string; status: string }> {
   const { extension, workbookScope, read } = readStatement(filename, bytes, suppliedScope(suppliedMapping));
-  const rows = await read(), mapping = validateImportConfirmation(rows, suppliedMapping);
+  const rows = await read(), mapping = { ...validateImportConfirmation(rows, suppliedMapping), completeWindow: true as const };
   const hash = createHash("sha256").update(bytes).digest("hex");
   const existing = await supabase.from("imports").select("id, status, mapping").eq("workspace_id", workspace.id).eq("file_hash", hash).neq("status", "undone").maybeSingle();
   if (existing.error) throw existing.error;

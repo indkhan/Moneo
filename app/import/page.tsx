@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useHydrated } from "@/lib/use-hydrated";
 import { usePolling } from "@/lib/use-polling";
 import type { ImportMapping, SourceRow, WorkbookScope } from "@/lib/import/csv";
+import { maskAccountNumber } from "@/lib/iban";
+import type { FileAccount } from "@/lib/import/destination";
 import { WorkbookScopeReview, type WorkbookSheet } from "./workbook-scope";
 import { CircleAlert, CirclePause, FileUp, LoaderCircle, Play, Sparkles, Square, Undo2 } from "lucide-react";
 import { formatMoney } from "@/lib/finance/format";
@@ -31,7 +33,7 @@ type Preview = {
   examples: { postedOn: string; description: string; amountMinor: string; currencyCode: string; status?: string; merchant?: string; category?: string }[];
 };
 type Inspection = { workbook?: {inventory: WorkbookSheet[]}; workbookScope?: WorkbookScope; needsWorkbookSelection?: boolean; headers: string[]; sample: SourceRow[]; mapping: ImportMapping | null; preview: Preview | null;
-  format?: string | null; interpretation?: "known" | "proposed" | "reviewed" | "manual"; suggestedAccountName?: string; aiError?: string; previewError?: string; warnings?: string[] };
+  format?: string | null; interpretation?: "known" | "proposed" | "reviewed" | "manual"; suggestedAccountName?: string; aiError?: string; previewError?: string; accounts?: FileAccount[]; choices?: { name: string; currencyCode: string }[] };
 type ImportStatus = { id: string; filename: string; status: string; run_version: number; total_rows: number; new_rows: number; matched_rows: number; review_rows: number; classification_review_rows?: number; rejected_rows: number; error: string | null; created_at: string };
 type HistoryUpdate = Partial<ImportStatus> & Pick<ImportStatus, "id" | "status" | "run_version">;
 type UndoPreview = { import_id: string; filename: string; status: string; deletable_transactions: number; deletable_balances: number; blockers: string[]; safe: boolean };
@@ -81,6 +83,18 @@ function SourceRowReview({ row, nextRow, mapping, onDecision }: { row: { rowNumb
     </div>
     <details className="mt-3"><summary className={`cursor-pointer ${quietLink}`}>Original row</summary><div className="mt-2"><SourceFields row={row.sourceRow} /></div></details>
   </article>;
+}
+
+const day = (iso?: string) => iso ? new Date(`${iso}T12:00`).toLocaleDateString(undefined, { dateStyle: "medium" }) : "";
+const NEW_ACCOUNT = "";
+function AccountTarget({ label, name, currency, known, choices, onName }: { label: string; name: string; currency: string; known?: FileAccount; choices: { name: string; currencyCode: string }[]; onName: (name: string) => void }) {
+  const offered = [...new Set(choices.filter(choice => choice.currencyCode === currency).map(choice => choice.name))], chosen = offered.includes(name), [fresh, setFresh] = useState(chosen ? "" : name);
+  return <div className="grid gap-2">
+    {!!offered.length && <label className={fieldLabel}>{label}<select className={input} value={chosen ? name : NEW_ACCOUNT} onChange={event => onName(event.target.value || fresh)}>
+      <option value={NEW_ACCOUNT}>New account</option>{offered.map(choice => <option key={choice}>{choice}</option>)}</select></label>}
+    {chosen && !!known?.already && <p className="text-[13px] text-muted-foreground">{known.already === known.rows ? "All" : known.already} already here</p>}
+    {!chosen && <label className={fieldLabel}>{offered.length ? "Name" : label === "Account" ? "Account name" : `Account name, ${label}`}<input className={input} maxLength={100} value={name} onChange={event => { setFresh(event.target.value); onName(event.target.value); }} /></label>}
+  </div>;
 }
 
 const statementName = (filename: string) => filename.replace(/\.(csv|xlsx)$/i, "").replace(/ bank sync \d{4}-\d{2}-\d{2}$/, "");
@@ -342,6 +356,7 @@ export default function ImportPage() {
   const namesMissing = !!mapping && (mapping.accountRoutes?.length ? mapping.accountRoutes.some(route => !route.accountName.trim()) : !mapping.accountName.trim());
   const mappingReady = !!result && !stale && !!mapping?.numericConvention && (!result.timestampReviewRequired || !!mapping.timestampTimezoneConfirmed) && !namesMissing;
   const flaggedReady = !unresolved.length && (!decisions.length || rowsReviewed);
+  const settled = !!inspection?.mapping?.numericConvention && (!inspection.preview?.timestampReviewRequired || !!inspection.mapping.timestampTimezoneConfirmed);
   const visibleHistory = history.filter((item) => item.status !== "undone");
   const blocked = !result || stale ? "" : !mapping?.numericConvention ? "Choose the number format" : namesMissing ? "Name every account" : !mappingReady ? "Confirm the time zone" : unresolved.length ? `${unresolved.length} ${unresolved.length === 1 ? "row needs" : "rows need"} a decision` : !flaggedReady ? "Confirm your row changes" : "";
 
@@ -377,10 +392,10 @@ export default function ImportPage() {
         <p className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-muted-foreground">
           {inspection.format && <span>{inspection.format}</span>}
           {result && <>{inspection.format && <span aria-hidden="true">·</span>}<span>{result.totalRows} rows</span>
-            {result.dateRange.from && <><span aria-hidden="true">·</span><span>{result.dateRange.from} – {result.dateRange.to}</span></>}
+            {result.dateRange.from && <><span aria-hidden="true">·</span><span>{day(result.dateRange.from)} – {day(result.dateRange.to)}</span></>}
             <span aria-hidden="true">·</span><span>{result.currencyCode}</span>
             {!!result.pendingRows && <><span aria-hidden="true">·</span><span>{result.pendingRows} pending</span></>}
-            {!!result.classificationReviewRows && <><span aria-hidden="true">·</span><span>{result.classificationReviewRows} to categorize later</span></>}</>}
+</>}
         </p>
       </div>
       {inspection.workbook && <WorkbookScopeReview key={`${index}:${file.name}:${file.lastModified}:${file.size}`} inventory={inspection.workbook.inventory} initialScope={inspection.workbookScope} busy={busy}
@@ -390,18 +405,19 @@ export default function ImportPage() {
       {inspection.previewError && <p role="alert" className="text-sm text-danger">{inspection.previewError}</p>}
 
       {mapping && <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-        {mapping.accountRoutes?.length
-          ? mapping.accountRoutes.map((route, routeIndex) => <label className={fieldLabel} key={routeIndex}>Account for {[route.accountValue, route.productValue, route.currencyCode].filter(Boolean).join(" / ")}<input className={input} maxLength={100} value={route.accountName} onChange={event => setMapping({ ...mapping, accountRoutes: mapping.accountRoutes?.map((item, i) => i === routeIndex ? { ...item, accountName: event.target.value } : item) })} /></label>)
-          : <label className={fieldLabel}>Account name<input className={input} maxLength={100} value={mapping.accountName} onChange={(e) => setMapping({ ...mapping, accountName: e.target.value })} /></label>}
-        <label className={fieldLabel}>Number format in your file
+        {(mapping.accountRoutes?.length ? mapping.accountRoutes : [{ accountName: mapping.accountName, currencyCode: mapping.currencyCode, accountValue: undefined, productValue: undefined }]).map((route, routeIndex) => <AccountTarget key={routeIndex} currency={route.currencyCode} name={route.accountName}
+          label={mapping.accountRoutes && mapping.accountRoutes.length > 1 ? [route.productValue, route.accountValue && maskAccountNumber(route.accountValue), route.currencyCode].filter(Boolean).join(" ") : "Account"}
+          known={inspection.accounts?.find(account => account.accountName === route.accountName && account.currencyCode === route.currencyCode)} choices={inspection.choices ?? []}
+          onName={accountName => setMapping(mapping.accountRoutes?.length ? { ...mapping, accountRoutes: mapping.accountRoutes.map((item, i) => i === routeIndex ? { ...item, accountName } : item) } : { ...mapping, accountName })} />)}
+        {(editorOpen || !settled) && <label className={fieldLabel}>Number format in your file
           <select className={input} value={mapping.numericConvention ?? ""} onChange={event => edit({ numericConvention: event.target.value as ImportMapping["numericConvention"] || undefined })}>
             <option value="">Choose…</option>
             <option value="decimal-dot">1,234.56</option>
             <option value="decimal-comma">1.234,56</option>
           </select>
           {sourceAmount && <span>Your file has <span className="font-mono text-foreground">{sourceAmount}</span></span>}
-        </label>
-        {result?.timestampReviewRequired && <div className="grid gap-2">
+        </label>}
+        {result?.timestampReviewRequired && (editorOpen || !settled) && <div className="grid gap-2">
           <label className={fieldLabel}>Timezone used by the statement<input className={input} list="import-timezones" placeholder="Choose a time zone" value={mapping.timestampTimezone ?? ""} onChange={event => edit({ timestampTimezone: event.target.value, timestampTimezoneConfirmed: false })} /></label>
           <datalist id="import-timezones">{Intl.supportedValuesOf("timeZone").map(zone => <option key={zone} value={zone} />)}</datalist>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mapping.timestampTimezoneConfirmed ?? false} onChange={event => setMapping({ ...mapping, timestampTimezoneConfirmed: event.target.checked })} />This timezone matches the statement.</label>
@@ -421,8 +437,6 @@ export default function ImportPage() {
         </details>)}
         {!!decisions.length && <label className="flex items-center gap-2 border-t border-border pt-3 text-sm"><input type="checkbox" checked={rowsReviewed} onChange={event => setRowsReviewed(event.target.checked)} />I checked these against the original file.</label>}
       </Section>}
-
-      {inspection.warnings?.map(warning => <p key={warning} className="text-sm text-warning">{warning}</p>)}
 
       {editorOpen && mapping && <Section title="Columns">
         <div tabIndex={0} role="region" aria-label="First rows of your file" className="overflow-x-auto rounded-xl bg-muted/60"><table className="w-full text-left text-[13px] [&_td]:max-w-64 [&_td]:truncate [&_td]:px-3 [&_td]:py-1.5 [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium [&_th]:text-muted-foreground"><thead><tr>{inspection.headers.map((header) => <th key={header} title={header}>{header}</th>)}</tr></thead><tbody>
@@ -452,18 +466,18 @@ export default function ImportPage() {
 
       {result && <Section title="Preview" action={!editorOpen && <button type="button" className={ghostButton} onClick={() => setEditorOpen(true)}>Edit columns</button>}>
         <ol className={stale ? "opacity-50" : ""}>
-          {result.examples.slice(0, 10).map((row, i) => <li key={i} className={listRow}>
-            <span className="w-20 shrink-0 text-[13px] tabular-nums text-muted-foreground">{row.postedOn}</span>
+          {result.examples.slice(0, 5).map((row, i) => <li key={i} className={listRow}>
+            <span className="w-24 shrink-0 text-[13px] tabular-nums text-muted-foreground">{day(row.postedOn)}</span>
             <span className="min-w-0 flex-1"><span title={row.description} className="block truncate font-medium">{row.description}</span>
               {(row.merchant || row.category) && <span className="block truncate text-[13px] text-muted-foreground">{[row.merchant, row.category].filter(Boolean).join(" · ")}</span>}</span>
             {row.status && row.status !== "posted" && <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{row.status}</span>}
             <span className="shrink-0 font-medium tabular-nums">{formatMinor(row.amountMinor, row.currencyCode)}</span>
           </li>)}
         </ol>
-        {result.totalRows > Math.min(result.examples.length, 10) && <p className="mt-1 text-[13px] text-muted-foreground">and {result.totalRows - Math.min(result.examples.length, 10)} more</p>}
+        {result.totalRows > Math.min(result.examples.length, 5) && <p className="mt-1 text-[13px] text-muted-foreground">and {result.totalRows - Math.min(result.examples.length, 5)} more</p>}
       </Section>}
 
-      <div className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center gap-2 border-t border-border bg-background/95 px-5 py-3 backdrop-blur sm:mx-0 sm:px-0">
+      <div className="sticky bottom-shelf z-10 -mx-5 flex flex-wrap items-center gap-2 border-t border-border bg-background/95 px-5 py-3 backdrop-blur sm:mx-0 sm:px-0">
         {result && !stale && <button type="button" className={primaryButton} disabled={busy || !mappingReady || !flaggedReady} onClick={() => void confirm()}>Import {result.acceptedRows ?? result.totalRows} rows</button>}
         {mapping && (editorOpen || stale) && <button type="button" className={stale ? primaryButton : outlineButton} disabled={busy} onClick={() => void inspect(file, mapping)}>Update preview</button>}
         {index + 1 < files.length && <button type="button" className={outlineButton} disabled={busy} title={`Next: ${files.slice(index + 1).map(item => item.name).join(", ")}`} onClick={skipFile}>Skip this file</button>}

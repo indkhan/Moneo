@@ -90,6 +90,11 @@ body {
 /* Text on the highlighter follows its colour, whatever the owner picks. */
 .bg-lime { color: var(--color-lime-foreground); }
 
+@utility bottom-shelf {
+  bottom: 0;
+  @variant max-lg { bottom: calc(3.5625rem + env(safe-area-inset-bottom)); }
+}
+
 @utility page-title {
   font-weight: 640;
   font-size: 1.375rem;

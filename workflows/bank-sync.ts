@@ -47,10 +47,10 @@ async function syncAttempt(connectionId: string, workspaceId: string, leaseToken
     try { await importFile(item.importId, workspaceId, item.rowCount, 1, false); } catch { finishBankSyncReadsTheStoredImportStatus(); }
     await holdLeaseStep(connectionId, leaseToken);
   }
-  await finishBankSync(connectionId, workspaceId, leaseToken, staged);
   if (staged.imports.length) {
     try { await sortStep(workspaceId, staged.imports.map(item => item.importId), psu || firstSyncRetry ? "import" : "sync"); } catch { hourlyBacklogCheckPicksUpTheRows(); }
   }
+  await finishBankSync(connectionId, workspaceId, leaseToken, staged);
   return staged.retryAt;
 }
 

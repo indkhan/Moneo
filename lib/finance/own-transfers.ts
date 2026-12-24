@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Db, ReadonlyDb } from "@/lib/database";
+import { checked, type Db, type ReadonlyDb } from "@/lib/database";
 import { z } from "zod";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
@@ -228,6 +228,12 @@ const ownTransferPayloadSchema = z.union([z.object({ name: z.string().trim().min
 const storedPayloadSchema = z.union([ownTransferPayloadSchema, z.object({ transactionId: z.uuid(), name: z.string() }).transform(({ transactionId, name }) => ({ name, transactionIds: [transactionId] })),
   z.object({ transactionId: z.uuid(), pairWith: z.uuid() }).transform(({ transactionId, pairWith }) => ({ pairs: [{ outId: transactionId, inId: pairWith }] }))]);
 export const readOwnTransferPayload = (payload: unknown) => storedPayloadSchema.parse(payload);
+
+const cardEvidence = z.object({ transactions: z.array(z.object({ id: z.string(), date: z.string(), description: z.string(), amountMinor: z.string(), currency: z.string() })) });
+export const loadMoveCards = async (db: ReadonlyDb, workspaceId: string) => checked(await db.from("agent_proposals").select("id, title, evidence").eq("workspace_id", workspaceId).is("run_id", null).eq("kind", "own_transfer").in("status", ["proposed", "failed"]).order("created_at").limit(100))
+  .map(card => ({ ...card, payments: cardEvidence.safeParse(card.evidence).data?.transactions ?? [] }));
+
+export const loadMoveQuestionPayments = async (db: ReadonlyDb, workspaceId: string) => new Set((await loadMoveCards(db, workspaceId)).flatMap(card => card.payments.map(row => row.id)));
 
 const EVIDENCE_ROWS = 50;
 async function askOwnTransfers(db: Db, workspaceId: string, questions: { key: string; title: (total: string) => string; rows: TransferCandidate[]; payload: z.infer<typeof ownTransferPayloadSchema> }[], locale: string) {

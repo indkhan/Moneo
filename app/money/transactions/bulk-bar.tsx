@@ -30,7 +30,7 @@ export function BulkBar({ targets, categories, merchants, query, requestId, loca
   const value = mode === "category" ? match?.id ?? "" : text;
   const totals = new Map<string, bigint>();
   for (const row of targets) totals.set(row.currency_code, (totals.get(row.currency_code) ?? 0n) + BigInt(row.amount_minor));
-  return <section aria-label="Bulk edit" className="sticky bottom-4 z-20 mx-auto mt-4 w-fit max-w-full rounded-2xl border border-border bg-card flex flex-wrap items-center gap-2 p-2 pl-4 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
+  return <section aria-label="Bulk edit" className="sticky bottom-shelf mb-4 z-20 mx-auto mt-4 w-fit max-w-full rounded-2xl border border-border bg-card flex flex-wrap items-center gap-2 p-2 pl-4 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] max-lg:bottom-[calc(4.5rem+env(safe-area-inset-bottom))]">
     {splittable.length > 0 && <Drawer title={splittable.length === 1 ? "Split a payment" : `Split ${splittable.length} payments`} triggerClassName={`${outlineButton} order-1`} trigger={<><Users className="size-4" aria-hidden="true" />Split with friends</>} onOpen={() => load(async () => setCompany(await getCompany()))} onSaved={onClear}>
       {company ? <SplitTogether payments={splittable} company={company} requestId={requestId} locale={locale} /> : <p role="status" className="text-sm text-muted-foreground">Loading…</p>}</Drawer>}
     <SafeForm action={bulkEditTransactionsSafely} className="flex flex-wrap items-center gap-2">

@@ -56,6 +56,17 @@ export function alignPayments(payments: BankPayment[], known: KnownPayment[], as
   return emitted.map((row, index) => counted.has(keys[index] ?? "") ? { ...row, id: "" } : row);
 }
 
+export function alreadyKnown(payments: BankPayment[], known: KnownPayment[]) {
+  const content = (date: string, amountMinor: bigint, description: string) => JSON.stringify([date, amountMinor.toString(), description]);
+  const left = new Map<string, number>();
+  for (const row of known) { const key = content(row.postedOn, row.amountMinor, row.description); left.set(key, (left.get(key) ?? 0) + 1); }
+  return alignPayments(payments, known).filter((row, index) => {
+    const key = content(row.date, payments[index]?.amountMinor ?? 0n, row.description), open = left.get(key) ?? 0;
+    left.set(key, open - 1);
+    return open > 0;
+  }).length;
+}
+
 export function samePayments(payments: BankPayment[], known: Pick<KnownPayment, "postedOn" | "amountMinor">[]) {
   const range = (dates: string[]) => { const sorted = dates.sort(); return [sorted[0] ?? "", sorted.at(-1) ?? ""] as const; };
   const [bankFrom, bankTo] = range(payments.map(payment => payment.date)), [knownFrom, knownTo] = range(known.map(row => row.postedOn));

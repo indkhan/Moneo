@@ -225,6 +225,10 @@ export async function lookAround(runId: string, workspaceId: string) {
   await update(pass, { data_fingerprint: fingerprint });
 }
 
+export async function moreArrived(runId: string, workspaceId: string) {
+  return !!checked(await serviceDb().from("agent_runs").update({ rerun_trigger: null, updated_at: new Date().toISOString() }).eq("id", runId).eq("workspace_id", workspaceId).eq("status", "running").eq("rerun_trigger", "import").select("id").maybeSingle());
+}
+
 export async function finishPass(runId: string, workspaceId: string, problems: string[]) {
   const db = serviceDb(), now = new Date().toISOString();
   logInfo("jobs", "pass.finish", problems.length ? "Sorting finished with a problem" : "Sorting finished", problems.length ? { problems } : undefined, { workspaceId, agentRunId: runId });

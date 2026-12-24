@@ -1,3 +1,4 @@
+import { properName } from "@/lib/proper-name";
 import type { RawContext } from "@/lib/bank/raw-context";
 import { normalizeIban } from "@/lib/iban";
 import { organizationDescriptionKey, organizationDisplayName } from "@/lib/import/organization";
@@ -93,6 +94,6 @@ export function identityCandidate(description: string, raw: IdentityContext | nu
   if (normalizedName) aliases.push({ type: card ? "card_merchant" : "counterparty_name", value: clip(normalizedName, 1000) });
   if (descriptionKey.length >= 3 && kind !== "person") aliases.push({ type: "description_key", value: clip(descriptionKey, 1000) });
   if (!aliases.length) return null;
-  const displayName = name ? clip(name, 200) : descriptionKey.length >= 3 ? organizationDisplayName(descriptionKey) : clip(iban ?? description, 200);
+  const displayName = name ? clip(properName(name), 200) : descriptionKey.length >= 3 ? organizationDisplayName(descriptionKey) : clip(iban ?? description, 200);
   return { kind, displayName: displayName || "Unknown", aliases };
 }

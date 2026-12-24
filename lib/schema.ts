@@ -701,6 +701,7 @@ export const organizeIdentities = pgTable("organize_identities", {
   merchantId: uuid("merchant_id").references(() => merchants.id, { onDelete: "set null" }),
   personId: uuid("person_id").references(() => expensePeople.id, { onDelete: "set null" }),
   createdBy: text("created_by").notNull().default("system"),
+  beforeOwn: jsonb("before_own"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, table => [

@@ -17,7 +17,7 @@ import { counts, kindLabel, kindOf, statusLabel } from "./labels";
 import { useWindowEvent } from "@/lib/use-window-event";
 
 const BulkBar = dynamic(() => import("./bulk-bar").then(module => module.BulkBar), {
-  loading: () => <div aria-busy="true" className="sticky bottom-4 h-14 animate-pulse rounded-2xl bg-muted" />,
+  loading: () => <div aria-busy="true" className="sticky bottom-shelf mb-4 h-14 animate-pulse rounded-2xl bg-muted" />,
 });
 
 export type LedgerRow = {

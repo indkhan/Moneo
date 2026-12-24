@@ -5,6 +5,7 @@ import { recurringCadences } from "@/lib/finance/cadences";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { expandSchedule } from "@/lib/finance/model";
+import { loadMoveQuestionPayments } from "@/lib/finance/own-transfers";
 import { stillRunning } from "@/lib/finance/recurring";
 import { logWarn } from "@/lib/log";
 import { wealthAmount } from "@/lib/finance/wealth";
@@ -191,11 +192,11 @@ const MAX_NEW = 10;
 
 export async function syncRecurringProposals(context: Context): Promise<boolean> {
   const { supabase, workspace } = context;
-  const suggestions = await loadSuggestions(supabase, workspace);
+  const [suggestions, maybeOwn] = await Promise.all([loadSuggestions(supabase, workspace), loadMoveQuestionPayments(supabase, workspace.id)]);
   if (suggestions.queryError || suggestions.storedError || suggestions.detectError) return false;
   const money = (minor: string | bigint, currency: string) => formatMoney(minor, currency, workspace.locale);
   const today = calendarDate(new Date(), workspace.timezone);
-  const { likely, sure } = rankSuggestions(suggestions.pending.filter(item => item.related.length <= 1 && stillRunning(item.series, item.evidence.at(-1)?.posted_on ?? "", today)));
+  const { likely, sure } = rankSuggestions(suggestions.pending.filter(item => item.related.length <= 1 && !item.evidence.some(row => maybeOwn.has(row.id)) && stillRunning(item.series, item.evidence.at(-1)?.posted_on ?? "", today)));
   const added = new Set(sure.map(item => item.series.runAnchorId));
   const wanted = [
     ...priceChanges(suggestions.candidates).map(({ series, evidence, schedule, latest }) => {

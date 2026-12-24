@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { maybeStartFirstReview } from "@/lib/import/follow-up";
-import { banksSyncing, beginPass, finishPass, sortRest } from "@/lib/organize/pass";
+import { banksSyncing, beginPass, finishPass, moreArrived, sortRest } from "@/lib/organize/pass";
 import { startPass } from "@/lib/organize/start-pass";
 import { helper } from "./helper";
 
@@ -11,7 +11,7 @@ vi.mock("@/lib/import/follow-up", () => ({ maybeStartFirstReview: vi.fn() }));
 vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => "db" }));
 vi.mock("@/lib/organize/pass", () => {
   const note = (name: string) => vi.fn(async () => { calls.push(name); });
-  return { beginPass: vi.fn(async () => true), sortKnown: note("known"), sortRest: note("rest"), readRest: note("read"), lookAround: note("look"), banksSyncing: vi.fn(async () => false), finishPass: vi.fn(async () => null) };
+  return { beginPass: vi.fn(async () => true), sortKnown: note("known"), sortRest: note("rest"), readRest: note("read"), lookAround: note("look"), banksSyncing: vi.fn(async () => false), finishPass: vi.fn(async () => null), moreArrived: vi.fn(async () => false) };
 });
 beforeEach(() => { calls.length = 0; vi.clearAllMocks(); vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(Date.parse("2026-11-14T06:00:00Z")); });
 afterEach(() => { vi.useRealTimers(); });
@@ -52,4 +52,12 @@ it("starts one more pass when rows landed while it worked", async () => {
   vi.mocked(finishPass).mockResolvedValueOnce("import");
   await helper("run", "ws");
   expect(startPass).toHaveBeenCalledExactlyOnceWith("db", "ws", "import");
+});
+
+it("sorts again before it says it is done when a file landed while it worked", async () => {
+  vi.mocked(moreArrived).mockResolvedValueOnce(true);
+  await helper("run", "ws");
+  expect(calls).toEqual(["known", "rest", "read", "look", "known", "rest", "read", "look"]);
+  expect(finishPass).toHaveBeenCalledOnce();
+  expect(startPass).not.toHaveBeenCalled();
 });

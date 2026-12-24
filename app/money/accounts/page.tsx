@@ -17,7 +17,7 @@ import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
 import { rateBook } from "@/lib/finance/fx";
 import { loadRates } from "@/lib/finance/rates";
-import { maskAccountNumber } from "@/lib/import/csv";
+import { maskAccountNumber } from "@/lib/iban";
 import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
 import { cn } from "@/lib/utils";
 import { MissingRates } from "../../plan/currency/missing-rates";

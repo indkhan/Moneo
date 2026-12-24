@@ -29,7 +29,7 @@ test("a new owner connects a first and a second bank from Accounts without visit
     const { aspspName } = route.request().postDataJSON();
     opened.push(aspspName);
     connections.unshift(bank(`b${connections.length + 1}`, aspspName));
-    await route.fulfill({ json: { url: "/money/accounts?bank=connected#connected" } });
+    await route.fulfill({ json: { url: `/money/accounts?back=${opened.length}` } });
   });
 
   await page.goto("/money/accounts?connect=bank#connected");
@@ -42,17 +42,13 @@ test("a new owner connects a first and a second bank from Accounts without visit
   await expect(flow.getByRole("button", { name: /Other Bank/ })).toHaveCount(0);
   await flow.getByRole("button", { name: /Testbank/ }).click();
 
-  await expect(page).toHaveURL(/\/money\/accounts\?bank=connected#connected$/);
-  const first = page.getByRole("region", { name: "Testbank" });
-  await expect(first).toBeVisible();
-
+  await expect(page).toHaveURL(/back=1$/);
   await page.getByRole("button", { name: "Add an account" }).click();
   const again = page.getByRole("dialog", { name: "Add an account" });
   await again.getByRole("button", { name: "Connect a bank" }).click();
   await expect(again.getByLabel("Key file")).toHaveCount(0);
   await again.getByRole("button", { name: /Other Bank/ }).click();
-  await expect(page.getByRole("region", { name: "Other Bank" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Testbank" })).toBeVisible();
+  await expect(page).toHaveURL(/back=2$/);
   expect(opened).toEqual(["Testbank", "Other Bank"]);
 });
 

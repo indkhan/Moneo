@@ -3,7 +3,8 @@ import type { z } from "zod";
 import type { WorkspaceContext } from "@/lib/auth";
 import { hasDatabase } from "@/lib/env";
 import type { pendingSettlementSchema } from "@/lib/finance/pending-holds";
-import { mapRows, parseCsv, parseExcel } from "@/lib/import/csv";
+import { readCsv } from "@/lib/import/bytes";
+import { mapRows, parseExcel } from "@/lib/import/csv";
 import { importRowPayload } from "@/lib/import/row";
 import { serviceDb } from "@/lib/service-db";
 
@@ -23,7 +24,7 @@ export async function decideImportRow({ supabase, workspace }: WorkspaceContext,
     if (!file.data || file.data.size > 10_000_000) throw new Error("Stored import file unavailable");
     const bytes = await file.data.arrayBuffer();
     if (createHash("sha256").update(new Uint8Array(bytes)).digest("hex") !== imported.file_hash) throw new Error("Stored import file differs from the reviewed original");
-    const rows = imported.storage_path.endsWith(".csv") ? parseCsv(new TextDecoder().decode(bytes)) : await parseExcel(bytes);
+    const rows = imported.storage_path.endsWith(".csv") ? readCsv(new Uint8Array(bytes)) : await parseExcel(bytes);
     const mapped = mapRows(rows, imported.mapping).find(row => row.rowNumber === source.row_number);
     if (!mapped) throw new Error("Excluded source observation cannot be accepted");
     const prepared = await service.rpc("prepare_import_review", { p_source_id: sourceId, p_workspace_id: workspace.id,

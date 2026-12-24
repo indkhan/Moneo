@@ -30,7 +30,7 @@ export async function startPass(db: Db, workspaceId: string, trigger: Trigger) {
 }
 
 export async function startPassAfter(db: Db, workspaceId: string, importIds: string[], trigger: Trigger) {
-  const landed = await db.from("imports").select("id").eq("workspace_id", workspaceId).in("id", importIds).eq("status", "completed").gt("new_rows", 0).limit(1);
+  const landed = await db.from("imports").select("id").eq("workspace_id", workspaceId).in("id", importIds).in("status", ["running", "completed"]).gt("new_rows", 0).limit(1);
   if (landed.error) throw new Error(landed.error.message);
   return landed.data.length ? startPass(db, workspaceId, trigger) : null;
 }

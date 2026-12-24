@@ -1341,14 +1341,14 @@ isOneToOne: false
                   ]
                 },"organize_identities": {
                   Row: {
-                    "created_at": string,"created_by": string,"display_name": string,"id": string,"kind": string,"merchant_id": string | null,"person_id": string | null,"updated_at": string,"workspace_id": string
+                    "before_own": Json | null,"created_at": string,"created_by": string,"display_name": string,"id": string,"kind": string,"merchant_id": string | null,"person_id": string | null,"updated_at": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"display_name": string,"id"?: string,"kind": string,"merchant_id"?: string | null,"person_id"?: string | null,"updated_at"?: string,"workspace_id": string
+                    "before_own"?: Json | null,"created_at"?: string,"created_by"?: string,"display_name": string,"id"?: string,"kind": string,"merchant_id"?: string | null,"person_id"?: string | null,"updated_at"?: string,"workspace_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"display_name"?: string,"id"?: string,"kind"?: string,"merchant_id"?: string | null,"person_id"?: string | null,"updated_at"?: string,"workspace_id"?: string
+                    "before_own"?: Json | null,"created_at"?: string,"created_by"?: string,"display_name"?: string,"id"?: string,"kind"?: string,"merchant_id"?: string | null,"person_id"?: string | null,"updated_at"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {
