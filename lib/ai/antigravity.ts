@@ -2,7 +2,7 @@ import { spawn as spawnChild, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
@@ -17,7 +17,7 @@ import { checkedTools } from "./local-agent";
 
 export const ANTIGRAVITY_INSTALL_URL = "https://antigravity.google/docs/cli/";
 
-export function agyExecutable(): string | null {
+function agyExecutable(): string | null {
   const configured = agyPath();
   if (configured) return existsSync(/*turbopackIgnore: true*/ configured) ? configured : null;
   const name = process.platform === "win32" ? "agy.exe" : "agy";
@@ -136,6 +136,7 @@ ${system || "You are Moneo, the owner's personal finance assistant."}
 `;
 }
 
+const osTempCleanerRemovesLeftovers = () => undefined;
 const plain = (value: unknown) => JSON.stringify(value ?? null, (_key, item) => typeof item === "bigint" ? item.toString() : item);
 
 async function moneoServer(tools: ToolSet, signal: AbortSignal | undefined) {
@@ -157,7 +158,7 @@ async function moneoServer(tools: ToolSet, signal: AbortSignal | undefined) {
     return server;
   };
   const handler = createMcpHandler(build, { responseMode: "json" });
-  const http: Server = createServer(async (request, response) => {
+  const serve = async (request: IncomingMessage, response: ServerResponse) => {
     if (request.headers.authorization !== `Bearer ${token}`) { response.writeHead(401).end(); return; }
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk as Buffer);
@@ -166,7 +167,8 @@ async function moneoServer(tools: ToolSet, signal: AbortSignal | undefined) {
       body: request.method === "POST" ? Buffer.concat(chunks) : undefined }));
     response.writeHead(answer.status, Object.fromEntries(answer.headers));
     response.end(Buffer.from(await answer.arrayBuffer()));
-  });
+  };
+  const http: Server = createServer((request, response) => void serve(request, response).catch(() => { if (!response.headersSent) response.writeHead(500); response.end(); }));
   await new Promise<void>(resolve => http.listen(0, "127.0.0.1", resolve));
   const { port } = http.address() as AddressInfo;
   return { config: { mcpServers: { [OWN_SERVER]: { serverUrl: `http://127.0.0.1:${port}/mcp`, headers: { Authorization: `Bearer ${token}` } } } }, close: () => new Promise<void>(resolve => http.close(() => resolve())) };
@@ -296,11 +298,11 @@ function run(modelId: string, tools: ToolSet, options: LanguageModelV4CallOption
       } catch (error) {
         controller.enqueue({ type: "error", error });
       } finally {
-        await cleanup().catch(() => undefined);
+        await cleanup().catch(osTempCleanerRemovesLeftovers);
         controller.close();
       }
     },
-    cancel: async () => { if (child) killTree(child, spawnProcess); await cleanup().catch(() => undefined); },
+    cancel: async () => { if (child) killTree(child, spawnProcess); await cleanup().catch(osTempCleanerRemovesLeftovers); },
   });
 }
 

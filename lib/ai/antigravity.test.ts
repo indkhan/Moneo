@@ -149,7 +149,7 @@ it("shows agy as missing, or signed out, without starting a run", async () => {
   expect(await antigravityAccount()).toMatchObject({ installed: false, signedIn: false });
   forgetAntigravityAccount();
   vi.stubEnv("MONEO_AGY_PATH", process.execPath);
-  const spawn = fakeAgy((run, _emit, close) => { run.child.stdout!.write("Not signed in\n"); close(1); });
+  const spawn = fakeAgy((run, _emit, close) => { (run.child.stdout as PassThrough).write("Not signed in\n"); close(1); });
   expect(await antigravityAccount(spawn)).toMatchObject({ installed: true, signedIn: false, models: [] });
   expect(runs[0].args).toEqual(["login", "--status"]);
 });
