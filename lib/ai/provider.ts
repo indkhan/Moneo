@@ -3,6 +3,8 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { defaultSettingsMiddleware, wrapLanguageModel, type LanguageModel, type ToolSet } from "ai";
 import { chatgptFetch, chatgptStatus, usesChatGPT, type AiSource } from "./chatgpt";
 import { claudeAccount, claudeModel, type ClaudeSteering } from "./claude";
+import { antigravityAccount, antigravityModel } from "./antigravity";
+import { ANTIGRAVITY_PREFIX, isAntigravityModel } from "./antigravity-ids";
 import { serviceKey } from "@/lib/service-keys";
 import { AI_AGENTS, type AiAgent, type WorkspaceSettings } from "@/lib/settings";
 import { connectedDefault } from "./model-options";
@@ -10,8 +12,8 @@ import { usageMiddleware, type UsageScope, type UsageSource, type UsageTask } fr
 import { qaMockAi } from "@/lib/env";
 
 export async function modelConnections() {
-  const [chatgpt, claude, openai, openrouter] = await Promise.all([chatgptStatus(), claudeAccount(), serviceKey("openai_api_key"), serviceKey("openrouter_api_key")]);
-  return { openai: chatgpt.signedIn || Boolean(openai), claude: claude.signedIn, openrouter: Boolean(openrouter) };
+  const [chatgpt, claude, antigravity, openai, openrouter] = await Promise.all([chatgptStatus(), claudeAccount(), antigravityAccount(), serviceKey("openai_api_key"), serviceKey("openrouter_api_key")]);
+  return { openai: chatgpt.signedIn || Boolean(openai), claude: claude.signedIn, antigravity: antigravity.signedIn ? antigravity.models : null, openrouter: Boolean(openrouter) };
 }
 
 type SourceModel = Parameters<typeof wrapLanguageModel>[0]["model"];
@@ -26,6 +28,11 @@ function recorded(model: SourceModel, scope: UsageScope, source: UsageSource) {
 
 async function sourceModel(modelId: string): Promise<{ model: SourceModel; source: UsageSource }> {
   if (qaMockAi()) return { model: (await import("./qa-model")).qaModel(modelId), source: "local" };
+  if (isAntigravityModel(modelId)) {
+    const account = await antigravityAccount();
+    if (!account.signedIn) throw new Error(account.problem ?? (account.installed ? "Antigravity is signed out. Sign in under Settings → AI." : "Antigravity isn't installed on this computer. Install it, or pick another AI under Settings → AI."));
+    return { model: antigravityModel(modelId), source: "antigravity" };
+  }
   if (modelId.includes("/")) {
     const apiKey = await serviceKey("openrouter_api_key");
     if (!apiKey) throw new Error("Model IDs with a / run on OpenRouter. Add an OpenRouter API key under Settings → AI access.");
@@ -44,7 +51,7 @@ async function sourceModel(modelId: string): Promise<{ model: SourceModel; sourc
   if (apiKey) return { model: createOpenAI({ apiKey })(modelId), source: "openai" };
   const openRouterKey = await serviceKey("openrouter_api_key");
   if (openRouterKey) return { model: createOpenRouter({ apiKey: openRouterKey }).chat(`openai/${modelId}`), source: "openrouter" };
-  throw new Error("No AI is set up. Sign in with ChatGPT or Claude, or add an API key under Settings → AI access.");
+  throw new Error("No AI is set up. Sign in with ChatGPT, Claude or Antigravity, or add an API key under Settings → AI access.");
 }
 
 export async function getModel(modelId: string, scope: UsageScope) {
@@ -54,7 +61,7 @@ export async function getModel(modelId: string, scope: UsageScope) {
 
 export function modelIdFor(settings: WorkspaceSettings | undefined, agent: AiAgent, source?: AiSource): string {
   if (agent === "voice_call") return settings?.ai_models.voice_call ?? modelIdFor(settings, "chat", source);
-  return settings?.ai_models[agent] ?? settings?.ai_models.default ?? (source === "claude" ? AI_AGENTS[agent].claude : AI_AGENTS[agent].model);
+  return settings?.ai_models[agent] ?? settings?.ai_models.default ?? (source === "claude" ? AI_AGENTS[agent].claude : source === "antigravity" ? ANTIGRAVITY_PREFIX : AI_AGENTS[agent].model);
 }
 
 export async function currentModelId(settings: WorkspaceSettings | undefined, agent: AiAgent): Promise<string> {
@@ -62,7 +69,7 @@ export async function currentModelId(settings: WorkspaceSettings | undefined, ag
   const selected = settings?.ai_models[agent] ?? settings?.ai_models.default;
   if (selected) return selected;
   const [connections, status] = await Promise.all([modelConnections(), chatgptStatus()]);
-  return connectedDefault(agent, connections, status.source === "claude");
+  return connectedDefault(agent, connections, status.source);
 }
 
 export type ModelUsageScope = Omit<UsageScope, "task"> & { task?: UsageTask };
@@ -71,9 +78,11 @@ export async function modelForSettings(settings: WorkspaceSettings | undefined, 
   return getModel(await currentModelId(settings, agent), { ...scope, task: scope.task ?? agent });
 }
 
+export const runsItsOwnLoop = (model: LanguageModel) => typeof model === "object" && (model.provider === "claude-code" || model.provider === "antigravity");
+
 export async function withTools<T extends ToolSet>(model: LanguageModel, tools: T, steering?: ClaudeSteering): Promise<{ model: LanguageModel; tools: T | undefined }> {
-  if (typeof model !== "object" || model.provider !== "claude-code") return { model, tools };
-  const withMcp = await claudeModel(model.modelId, tools, steering);
+  if (typeof model !== "object" || !runsItsOwnLoop(model)) return { model, tools };
+  const withMcp = model.provider === "antigravity" ? antigravityModel(model.modelId, tools) : await claudeModel(model.modelId, tools, steering);
   const usage = usageScopes.get(model);
   return { model: usage ? recorded(withMcp, usage.scope, usage.source) : withMcp, tools: undefined };
 }

@@ -1,4 +1,4 @@
-import { execFile, spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -8,8 +8,9 @@ import type { ClaudeCodeSettings, MessageInjector } from "ai-sdk-provider-claude
 import { z } from "zod";
 import { childProcessEnv, dataDir } from "@/lib/env";
 import { logError } from "@/lib/log";
+import { CHAT_MAX_STEPS, checkedTools } from "./local-agent";
+import { cliSignIn, SignInError, type SpawnProcess } from "./cli-sign-in";
 
-export class ClaudeError extends Error {}
 
 function claudeExecutable(): string | null {
   const require = createRequire(import.meta.url);
@@ -72,51 +73,15 @@ export function availableClaudeAccount(): Promise<ClaudeAccount> {
 }
 export const forgetClaudeAccount = () => { delete cache.moneoClaudeAccount; };
 
-type SignIn = { process: ChildProcess; url: string | null; output: string; done: boolean; error: string | null };
-const login = globalThis as typeof globalThis & { moneoClaudeSignIn?: SignIn };
-const AUTHORIZE_URL = /https:\/\/\S+\/oauth\/authorize\?\S+/;
+const claudeLogin = cliSignIn("moneoClaudeSignIn", { name: "Claude", url: /https:\/\/\S+\/oauth\/authorize\?\S+/, code: /^[\w#.-]{10,500}$/, onExit: () => forgetClaudeAccount() });
+export const claudeSignInState = claudeLogin.state;
+export const submitClaudeCode = claudeLogin.submit;
+export const cancelClaudeSignIn = claudeLogin.cancel;
 
-export function claudeSignInState() {
-  const current = login.moneoClaudeSignIn;
-  return current ? { running: !current.done, url: current.url, error: current.error } : { running: false, url: null, error: null };
-}
-
-export async function startClaudeSignIn(spawnProcess: (command: string, args: string[], options: SpawnOptions) => ChildProcess = spawn) {
+export async function startClaudeSignIn(spawnProcess?: SpawnProcess) {
   const executable = claudeExecutable();
-  if (!executable) throw new ClaudeError("Claude Code is missing from this install. Run npm ci, then restart Moneo.");
-  cancelClaudeSignIn();
-  const child = spawnProcess(/*turbopackIgnore: true*/ executable, ["auth", "login", "--claudeai"], { env: claudeEnv(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-  const state: SignIn = { process: child, url: null, output: "", done: false, error: null };
-  login.moneoClaudeSignIn = state;
-  const read = (chunk: Buffer) => {
-    state.output = (state.output + chunk.toString()).slice(-4000);
-    state.url ??= state.output.match(AUTHORIZE_URL)?.[0] ?? null;
-  };
-  child.stdout?.on("data", read);
-  child.stderr?.on("data", read);
-  child.on("error", () => { state.done = true; state.error = "Claude Code could not start. Try again."; });
-  child.on("exit", code => {
-    state.done = true;
-    if (code !== 0 && code !== null && !state.error) state.error = "Claude sign-in did not finish. Try again.";
-    forgetClaudeAccount();
-  });
-  setTimeout(() => { if (login.moneoClaudeSignIn === state) cancelClaudeSignIn(); }, 15 * 60_000).unref();
-  for (let waited = 0; waited < 10_000 && !state.url && !state.done; waited += 100) await new Promise(resolve => setTimeout(resolve, 100));
-  return claudeSignInState();
-}
-
-export function submitClaudeCode(code: string) {
-  const current = login.moneoClaudeSignIn;
-  const value = code.trim();
-  if (!current || current.done || !current.process.stdin) throw new ClaudeError("The sign-in expired. Start it again.");
-  if (!/^[\w#.-]{10,500}$/.test(value)) throw new ClaudeError("That doesn't look like a Claude sign-in code.");
-  current.process.stdin.write(`${value}\n`);
-}
-
-export function cancelClaudeSignIn() {
-  const current = login.moneoClaudeSignIn;
-  if (current && !current.done) current.process.kill();
-  delete login.moneoClaudeSignIn;
+  if (!executable) throw new SignInError("Claude Code is missing from this install. Run npm ci, then restart Moneo.");
+  return claudeLogin.start(executable, ["auth", "login", "--claudeai"], { env: claudeEnv() }, spawnProcess);
 }
 
 export type ClaudeSteering = { take: () => Promise<{ id: string; content: string }[]>; delivered: (steers: { id: string; content: string }[]) => void };
@@ -144,9 +109,7 @@ function steerClaudeRun(injector: MessageInjector, steering: ClaudeSteering, pol
 export async function claudeModel(modelId: string, tools: ToolSet = {}, steering?: ClaudeSteering, overrides: Partial<ClaudeCodeSettings> = {}) {
   const { claudeCode, createAiSdkMcpServer } = await import("ai-sdk-provider-claude-code");
   const names = Object.keys(tools);
-  const checked = Object.fromEntries(Object.entries(tools).map(([name, definition]) => [name, { ...definition,
-    execute: (input: unknown, options: Parameters<NonNullable<typeof definition.execute>>[1]) =>
-      definition.execute!((definition.inputSchema as z.ZodType).parse(input), options) }])) as ToolSet;
+  const checked = checkedTools(tools);
   const settings: ClaudeCodeSettings = {
     pathToClaudeCodeExecutable: claudeExecutable() ?? undefined,
     env: claudeEnv(),
@@ -185,7 +148,3 @@ export async function claudeModel(modelId: string, tools: ToolSet = {}, steering
     },
   });
 }
-
-export const CHAT_MAX_STEPS = 60;
-
-export const moneoToolName = (name: string) => name.replace(/^mcp__moneo__/, "");

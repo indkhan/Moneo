@@ -71,3 +71,5 @@ export type SetupVariable = "DATABASE_URL" | "MONEO_OWNER_EMAIL" | "BANK_TOKEN_E
 export const isSetupVariableSet = (variable: SetupVariable) => Boolean(read(variable));
 
 export const childProcessEnv = (): NodeJS.ProcessEnv => ({ ...process.env });
+export const agyPath = () => read("MONEO_AGY_PATH");
+export const executableDirs = () => [read("LOCALAPPDATA") && `${read("LOCALAPPDATA")}/agy/bin`, ...(read("PATH") ?? read("Path") ?? "").split(process.platform === "win32" ? ";" : ":")].filter((dir): dir is string => Boolean(dir));

@@ -9,7 +9,8 @@ import { SettingsAutosave } from "./autosave";
 import { ResetData } from "./reset";
 import { AiAccess } from "./ai-access";
 import { chatgptStatus } from "@/lib/ai/chatgpt";
-import { claudeAccount } from "@/lib/ai/claude";
+import { planAccounts, type PlanSource } from "@/lib/ai/plans";
+import { modelConnections } from "@/lib/ai/provider";
 import { serviceKeyStatus } from "@/lib/service-keys";
 import { SetupSecrets } from "./setup-secrets";
 import { PhoneAccessSection } from "./phone-access";
@@ -22,14 +23,13 @@ import { SETTINGS_SECTIONS } from "@/components/settings-sections";
 export const metadata = { title: "Settings" };
 
 
-type SearchParams = { chatgpt?: string; claude?: string };
+type SearchParams = { chatgpt?: string } & Partial<Record<PlanSource, string>>;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const [context, query] = await Promise.all([requireWorkspace(), searchParams]);
   const { workspace, settings } = context;
   const updateChecks = (await cookies()).get(UPDATE_CHECKS_COOKIE)?.value === "1";
-  const [status, keys, claude] = await Promise.all([chatgptStatus(), serviceKeyStatus(), claudeAccount()]);
-  const connections = { openai: status.signedIn || Boolean(keys.openai_api_key.source), claude: claude.signedIn, openrouter: Boolean(keys.openrouter_api_key.source) };
+  const [status, keys, plans, connections] = await Promise.all([chatgptStatus(), serviceKeyStatus(), planAccounts(), modelConnections()]);
   return <Page>
     <PageHeader path="/settings" />
     <div className="grid gap-x-14 gap-y-6 lg:grid-cols-[9rem_minmax(0,46rem)]">
@@ -40,7 +40,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <SetupSecrets />
         <SettingsAutosave>
           <GeneralSettings updateChecks={updateChecks} settings={settings} currency={workspace.display_currency} timeZones={[...new Set(["UTC", ...Intl.supportedValuesOf("timeZone")])]} />
-          <AiAccess status={status} keys={keys} claude={claude} message={query.chatgpt} claudeMessage={query.claude} />
+          <AiAccess status={status} keys={keys} plans={plans} message={query.chatgpt} planMessages={query} />
           <AiModelSettings settings={settings} aiSource={status.source} connections={connections} />
           <VoiceSettings settings={settings} ready={Boolean(keys.openai_api_key.source)} />
           <InsightSwitches settings={settings}><InsightSettings /></InsightSwitches>
