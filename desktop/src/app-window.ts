@@ -2,7 +2,6 @@ import { app, BrowserWindow, dialog, nativeTheme, screen, session, shell, type W
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { trustBankCertificate } from "./certificate";
-import { rememberView, showLastView } from "./last-view";
 import { isAppUrl, isBankConsent, isExternalAllowed } from "./navigation";
 import { log, readSettings, updateSettings } from "./paths";
 
@@ -95,7 +94,6 @@ export function createAppWindow(hooks: { onClose(event: Electron.Event): void; o
   window.on("close", rememberFrame);
   window.on("close", hooks.onClose);
   window.on("session-end", hooks.onSessionEnd);
-  window.on("blur", () => void rememberView(window));
   window.on("focus", () => {
     if (!reloadOnFocus) return;
     reloadOnFocus = false;
@@ -106,7 +104,6 @@ export function createAppWindow(hooks: { onClose(event: Electron.Event): void; o
 
 export async function showStart(window: BrowserWindow, firstRun: boolean) {
   await window.loadFile(path.join(__dirname, "..", "setup", "start.html"), { hash: firstRun ? "new" : "" });
-  if (!firstRun) await showLastView(window);
   window.show();
 }
 
