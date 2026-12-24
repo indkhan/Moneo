@@ -1,19 +1,26 @@
 # Moneo
 
-Moneo is an open-source personal finance app that runs on your own computer. Import bank statements or sync your bank, track accounts and wealth, plan spending, and ask questions about your money in chat or on a voice call. Figures always come from your own records; the AI explains them and suggests changes that you accept.
+**All your money in one app, on your own computer. It changes when you ask.**
 
-Website: **[indkhan.github.io/Moneo](https://indkhan.github.io/Moneo/)** — screenshots, what Moneo does, and the right installer for your computer.
+[![Moneo changing its own look: dark, paper, goals first, terminal](docs/assets/moneo.webp)](https://indkhan.github.io/Moneo/)
 
-Everything stays on your computer. There are no accounts and no sign-in screen: one owner, one workspace. The only data that leaves your computer goes to the services you connect (your AI provider, and optionally your bank or Scalable Capital). Moneo also asks GitHub whether a newer release exists, sending nothing about you or your money.
+**[Try it on the website](https://indkhan.github.io/Moneo/)** · **[Download](https://indkhan.github.io/Moneo/#download)** for Windows, macOS and Linux · Free and open source
+
+- **All of it.** Banks, cards, cash, investments, things and debts in one number.
+- **It sorts itself.** Moving money to your savings is not spending, a refund is not income, and a friend paying you back settles the dinner.
+- **It looks ahead.** Bills, goals, and what is really free to spend.
+- **It changes itself.** “Make it dark.” “Put my goals first.” “A page for my trip to Japan.”
+- **You can call it.** Ask three things at once and get three answers.
+- **Your agents can use it.** A built-in MCP server lets Claude Code, Codex and others read, suggest or write, as you choose.
+- **It is on your phone too.** Over Tailscale, your own private network.
+
+There is no Moneo server and no account. Data leaves your computer only to the services you connect: your AI provider, and your bank or Scalable Capital if you add them. Moneo also asks GitHub whether a newer release exists, sending nothing about you or your money. Figures come from your own records; the AI explains them and suggests changes.
 
 ## Install
 
-### Download the app (no terminal needed)
+### Download the app
 
-Download the installer for your computer from the [website](https://indkhan.github.io/Moneo/#download) or [GitHub releases](https://github.com/indkhan/Moneo/releases), install it and open Moneo; nothing else is needed. Installers are available for Windows x64, macOS (Apple silicon and Intel) and Linux x64. The current Windows installer is unsigned. Check its SHA-256 against the release checksum file before running it. Home then starts with a short checklist: turn on AI (or skip it), add your money by importing a statement or connecting a bank, and, once transactions are in, run the agent team. Enable automatic GitHub update checks in **Settings** in the app window. When a newer release is out, an **Update** button appears in the top bar; it downloads and installs it and keeps your data. See [desktop setup and operation](desktop/README.md) for packaging, data locations, backups and signing requirements. The desktop app bundles its local backend and does not require Docker or Node.js. The source installation below remains supported.
-Scalable questions in chat and voice can combine live holdings, paginated transaction history and transaction details with local JavaScript calculations. The calculation sandbox has no network, filesystem or credentials. Read results remain subject to your AI data scopes and are sent to your configured AI provider as needed to answer. Trades still require accepting an approval card. No additional setup is needed.
-
-Chat can also answer questions no built-in tool covers by running a read-only SQL query over your finance records. It runs as you, only within your own data and AI data scopes, can't change anything, and can't see stored bank or Scalable tokens, AI keys or settings; each query is shown under the answer's tools.
+Get the installer from the [website](https://indkhan.github.io/Moneo/#download) or [GitHub releases](https://github.com/indkhan/Moneo/releases) and open Moneo. You need nothing else: no Docker, Node.js or terminal. The installers are not signed yet, so your computer may warn you; `SHA256SUMS.txt` in the release lets you check the file. Updates arrive through the **Update** button and keep your data. Packaging, data locations and backups are in [desktop/README.md](desktop/README.md).
 
 ### Easiest: let an AI agent install it
 
@@ -191,6 +198,7 @@ Keep this computer on and awake with Moneo running: on a laptop, stay plugged in
 - **Logs** (**Diagnostics → Logs**) keep a record of what happened while you used Moneo: server and browser errors and warnings, every AI call with its prompt, thinking, reply and tool calls (linked to its usage row), voice calls, speech-to-text recordings with their transcript and text-to-speech clips, bank and Scalable syncs, imports, background jobs and scheduled runs. Text goes to the `app_logs` table and recordings to the `logs` folder of Moneo's files, both on this computer; nothing is sent anywhere, and the assistant cannot read them. Choose how long to keep them (1 week, 14 days by default, 30 days, 90 days or forever); older entries and their audio are deleted automatically, **Delete all logs now** removes everything and **Reset all data** clears them too. The desktop app's backups include them. Audio from inside a live voice call stays in the browser and is not recorded yet.
 - **Reporting a problem:** filter the logs to the time it happened, press **Copy for a bug report**, check the preview and paste it into a [GitHub issue](https://github.com/indkhan/Moneo/issues) (or download it as `.txt` or `.json`). The copy replaces money amounts, IBANs and account numbers, names of people, merchants and accounts, emails, API keys and tokens, and chat text with placeholders, and never includes audio.
 - Your data lives in the Docker volume `moneo_db-data`, and imported files and attachments in `.data/files` in the Moneo folder. `docker compose down` keeps the database; **`docker compose down -v` deletes all your data**.
+- **What chat can work out:** it can combine live Scalable holdings and transactions with calculations that run in a sandbox without network, files or credentials. It can also run a read-only SQL query over your finance records. It runs as you, only within your own data and AI data scopes, can't change anything, and can't see stored bank or Scalable tokens, AI keys or settings; each query is shown under the answer's tools.
 - If port 54322 is already in use, add `DB_PORT=` with a free port to `.env` and run `npm run setup` again.
 
 ## Development
