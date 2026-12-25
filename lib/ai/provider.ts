@@ -4,7 +4,7 @@ import { defaultSettingsMiddleware, wrapLanguageModel, type LanguageModel, type 
 import { chatgptFetch, chatgptStatus, usesChatGPT, type AiSource } from "./chatgpt";
 import { claudeAccount, claudeModel, type ClaudeSteering } from "./claude";
 import { antigravityAccount, antigravityModel } from "./antigravity";
-import { ANTIGRAVITY_PREFIX, isAntigravityModel } from "./antigravity-ids";
+import { ANTIGRAVITY_PREFIX, ANTIGRAVITY_PROVIDER, isAntigravityModel } from "./antigravity-ids";
 import { serviceKey } from "@/lib/service-keys";
 import { AI_AGENTS, type AiAgent, type WorkspaceSettings } from "@/lib/settings";
 import { connectedDefault } from "./model-options";
@@ -78,11 +78,11 @@ export async function modelForSettings(settings: WorkspaceSettings | undefined, 
   return getModel(await currentModelId(settings, agent), { ...scope, task: scope.task ?? agent });
 }
 
-export const runsItsOwnLoop = (model: LanguageModel) => typeof model === "object" && (model.provider === "claude-code" || model.provider === "antigravity");
+export const runsItsOwnLoop = (model: LanguageModel) => typeof model === "object" && (model.provider === "claude-code" || model.provider === ANTIGRAVITY_PROVIDER);
 
 export async function withTools<T extends ToolSet>(model: LanguageModel, tools: T, steering?: ClaudeSteering): Promise<{ model: LanguageModel; tools: T | undefined }> {
   if (typeof model !== "object" || !runsItsOwnLoop(model)) return { model, tools };
-  const withMcp = model.provider === "antigravity" ? antigravityModel(model.modelId, tools) : await claudeModel(model.modelId, tools, steering);
+  const withMcp = model.provider === ANTIGRAVITY_PROVIDER ? antigravityModel(model.modelId, tools) : await claudeModel(model.modelId, tools, steering);
   const usage = usageScopes.get(model);
   return { model: usage ? recorded(withMcp, usage.scope, usage.source) : withMcp, tools: undefined };
 }

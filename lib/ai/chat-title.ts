@@ -2,8 +2,10 @@ import { generateObject, type LanguageModel } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { callTurnSchema } from "./voice-call-record";
+import { AGY_RUN_TIMEOUT_MS, ANTIGRAVITY_PROVIDER } from "./antigravity-ids";
 
 const MAX_TITLE = 80;
+export const titleTimeout = (model: LanguageModel) => typeof model === "object" && model.provider === ANTIGRAVITY_PROVIDER ? AGY_RUN_TIMEOUT_MS : 15_000;
 const MAX_INPUT = 2000;
 const SETTLE_BY_MESSAGE = 3;
 
@@ -19,9 +21,10 @@ export const cleanTitle = (raw: string) => raw.replace(/\s+/g, " ").trim().repla
 export async function writeTitle(model: () => Promise<LanguageModel>, text: string, earlier: string[] = []) {
   try {
     const words = text.slice(0, MAX_INPUT);
-    const { object } = await generateObject({ model: await model(), schema: z.object({ title: z.string(), vague: z.boolean() }), system: TITLE_PROMPT,
+    const chosen = await model();
+    const { object } = await generateObject({ model: chosen, schema: z.object({ title: z.string(), vague: z.boolean() }), system: TITLE_PROMPT,
       prompt: earlier.length ? `Said earlier, only to explain words like "that":\n${earlier.join("\n").slice(-MAX_INPUT)}\n\nTitle this:\n${words}` : words,
-      maxOutputTokens: 400, maxRetries: 0, abortSignal: AbortSignal.timeout(15_000), providerOptions: { openai: { reasoningEffort: "low" } } });
+      maxOutputTokens: 400, maxRetries: 0, abortSignal: AbortSignal.timeout(titleTimeout(chosen)), providerOptions: { openai: { reasoningEffort: "low" } } });
     const title = cleanTitle(object.title);
     return title ? { title, vague: object.vague } : null;
   } catch (error) {

@@ -96,3 +96,9 @@ it("reads a chat's words from its messages, or from a call that asked nothing", 
   await expect(words([], [{ transcript: [{ role: "assistant", text: "Hi" }, { role: "user", text: "how much at Netto" }] }])).resolves.toBe("how much at Netto");
   await expect(words([], [])).resolves.toBe("");
 });
+
+it("gives a title on the Antigravity plan time for agy to start", async () => {
+  const { titleTimeout } = await import("./chat-title");
+  expect(titleTimeout({ provider: "antigravity" } as never)).toBe(60_000);
+  expect(titleTimeout({ provider: "openai.responses" } as never)).toBe(15_000);
+});

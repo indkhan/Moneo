@@ -12,7 +12,7 @@ import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4Prompt
 import { asSchema, type ToolSet } from "ai";
 import { agyPath, childProcessEnv, dataDir, executableDirs } from "@/lib/env";
 import { cliSignIn, SignInError, type SpawnProcess } from "./cli-sign-in";
-import { agyModelOf } from "./antigravity-ids";
+import { agyModelOf, ANTIGRAVITY_PROVIDER } from "./antigravity-ids";
 import { checkedTools } from "./local-agent";
 
 export const ANTIGRAVITY_INSTALL_URL = "https://antigravity.google/docs/cli/";
@@ -326,7 +326,7 @@ function run(modelId: string, tools: ToolSet, options: LanguageModelV4CallOption
 
 export function antigravityModel(modelId: string, tools: ToolSet = {}, settings: AntigravityOptions = {}): LanguageModelV4 {
   return {
-    specificationVersion: "v4", provider: "antigravity", modelId, supportedUrls: {},
+    specificationVersion: "v4", provider: ANTIGRAVITY_PROVIDER, modelId, supportedUrls: {},
     doStream: async options => ({ stream: run(modelId, tools, options, settings) }),
     doGenerate: async options => {
       const reader = run(modelId, tools, options, settings).getReader();
