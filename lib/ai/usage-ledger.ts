@@ -6,7 +6,7 @@ import type { AiAgent } from "@/lib/settings";
 import type { TablesInsert } from "@/lib/database.types";
 import { logError } from "@/lib/log";
 
-export type UsageSource = "chatgpt" | "claude" | "openai" | "openrouter" | "local" | "unknown";
+export type UsageSource = "chatgpt" | "claude" | "antigravity" | "openai" | "openrouter" | "local" | "unknown";
 export type UsageTask = AiAgent | "insights" | "voice_summary" | "voice_realtime" | "voice_transcription" | "speech_to_text" | "text_to_speech";
 export type UsageScope = { workspaceId: string; task: UsageTask; conversationId?: string; jobId?: string; agentRunId?: string };
 type UsageTokens = { input: number | undefined; output: number | undefined; reasoning: number | undefined; cachedInput: number | undefined };

@@ -72,7 +72,8 @@ The build takes a few minutes the first time. Then open **http://localhost:3000*
 Go to **Settings → AI** and choose one:
 
 - **Sign in with ChatGPT** to use your ChatGPT Go, Plus or Pro plan,
-- **Sign in with Claude** to use your Claude Pro, Max, Team or Enterprise plan (see [Use your Claude plan](#use-your-claude-plan-optional)), or
+- **Sign in with Claude** to use your Claude Pro, Max, Team or Enterprise plan (see [Use your Claude plan](#use-your-claude-plan-optional)),
+- **Sign in with Antigravity** to use your Google Antigravity plan through the Antigravity CLI (see [Use your Antigravity plan](#use-your-antigravity-plan-optional)), or
 - **Paste an OpenAI API key** ([create one here](https://platform.openai.com/api-keys)) and click **Save**. Usage is billed to that key.
 
 In **Settings → AI**, type or choose one default model for all AI tasks (GPT-6 Luna by default with OpenAI). Open **Model per task** for individual overrides; clearing a field goes back to the default. Model IDs are saved without a provider call, so unavailable models report an error when used. Claude-only installs use a Claude default. A chat or Library page can use its own model: pick it under the message box, and it stays with that chat. Regenerate a reply with the same model or choose another from the arrow beside it, edit an earlier message to branch the conversation, and switch between versions with the arrows; whatever you write next continues from the version on screen.
@@ -130,6 +131,22 @@ Chat, Library pages, briefings, imports and the agents then run on Claude (Opus 
 - **Not yet:** voice, which still needs an OpenAI API key.
 - **Stop using Claude** switches Moneo back to ChatGPT or your API key. It doesn't sign you out of Claude Code.
 - Anthropic's rules say apps may not offer Claude plan sign-in without its approval ([Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview)). Moneo only uses the Claude Code login you set up yourself, on your own computer. Decide for yourself whether that fits your use.
+
+### Use your Antigravity plan (optional)
+
+Moneo can run on your Google Antigravity plan. It starts the Antigravity CLI (`agy`) that you installed and signed in to yourself; Moneo doesn't ship or change it, and never reads its login.
+
+1. [Install the Antigravity CLI](https://antigravity.google/docs/cli/) on the computer that runs Moneo.
+2. In **Settings → AI**, click **Sign in** next to **Antigravity plan**. If `agy` is already signed in, that connects it; otherwise paste the code from the sign-in page and click **Continue**.
+
+Chat, Library pages, briefings, imports and the agents then run through `agy` on its default model. **Settings → AI** lists the models your plan offers as `antigravity:<model>`. Requests count toward your plan's quota (`agy usage`).
+
+- **Never billed to an API key.** Moneo removes `GEMINI_API_KEY`, `GOOGLE_API_KEY`, Google Cloud project settings and `AGY_ADC_AUTH` before it starts `agy`, and only connects it when `agy` is signed in with Google.
+- **Only Moneo's tools.** Each run is a Moneo agent with none of agy's own tools or rules, in a temporary folder. Session-only rules deny its shell, files, web pages and your own MCP servers, so text from a bank statement can't reach them. Moneo's tools come from a private server on `127.0.0.1` that only that run can call. Your agy settings are never changed.
+- **Not yet:** photos and voice. Mid-answer steering waits for the next message.
+- **Disconnect** switches Moneo back to ChatGPT or your API key. It doesn't sign you out of `agy`.
+- **Docker:** `agy` must be installed and signed in inside the Moneo container, so this is mainly for the desktop app.
+- Google's [Antigravity terms](https://antigravity.google/terms) (section 6) and [FAQ](https://antigravity.google/docs/faq) allow running the unmodified CLI headless and wrapping it in another app, but not using its credentials elsewhere or using it as a raw model proxy. Moneo lets `agy` run its own agent loop and only offers it tools. Decide for yourself whether that fits your use.
 
 ### Connect your bank (optional)
 

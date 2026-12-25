@@ -16,11 +16,13 @@ const file = () => path.join(dataDir(), "chatgpt.json");
 const AAD = "moneo:chatgpt";
 const unreadableSignInCountsAsSignedOut = () => null;
 
-export type AiSource = "chatgpt" | "claude" | "api_key";
+export const AI_SOURCES = ["chatgpt", "claude", "antigravity", "api_key"] as const;
+export type AiSource = typeof AI_SOURCES[number];
+const PLAN_SOURCES: AiSource[] = ["claude", "antigravity"];
 const tokensSchema = z.object({ accessToken: z.string(), refreshToken: z.string().nullable(), expiresAt: z.number(), scopes: z.array(z.string()) });
 const stateSchema = z.object({
   hostId: z.string().transform(value => z.uuid().safeParse(value).success ? `urn:uuid:${value}` : value),
-  source: z.enum(["chatgpt", "claude", "api_key"]).default("chatgpt"),
+  source: z.enum(AI_SOURCES).default("chatgpt"),
   account: z.object({ clientId: z.string(), email: z.string().nullable(), idToken: z.string().nullable(), tokens: tokensSchema }).nullable().default(null),
   pending: z.object({ state: z.string(), verifier: z.string(), redirectUri: z.string(), clientId: z.string(), createdAt: z.number() }).nullable().default(null),
 });
@@ -96,7 +98,7 @@ export async function signOut() {
     await fetch(`${AUTH}/oauth/revoke`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ token: state.account.tokens.refreshToken, token_type_hint: "refresh_token", client_id: state.account.clientId }) }).catch(remoteRevokeIsBestEffort);
   }
-  await save({ ...state, account: null, source: state.source === "claude" ? "claude" : "api_key" });
+  await save({ ...state, account: null, source: PLAN_SOURCES.includes(state.source) ? state.source : "api_key" });
 }
 
 export async function setAiSource(source: AiSource) {

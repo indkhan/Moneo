@@ -1,8 +1,8 @@
 import { streamText, tool, stepCountIs, type ToolSet, type ToolExecutionOptions } from "ai";
 import { after } from "next/server";
 import { z } from "zod";
-import { getModel, modelForSettings, SYSTEM_PROMPT, withTools } from "@/lib/ai/provider";
-import { CHAT_MAX_STEPS, moneoToolName } from "@/lib/ai/claude";
+import { getModel, modelForSettings, runsItsOwnLoop, SYSTEM_PROMPT, withTools } from "@/lib/ai/provider";
+import { CHAT_MAX_STEPS, moneoToolName } from "@/lib/ai/local-agent";
 import { DataQueryError, dataQueryChartDataset, dataQueryDescription, dataQueryInput, dataQueryOutput, runDataQuery } from "@/lib/ai/data-query";
 import { aiConfigured } from "@/lib/ai/configured";
 import { requireWorkspace, type ReadonlyWorkspace } from "@/lib/auth";
@@ -404,7 +404,7 @@ ${artifact.briefing}` : ""}`,
       }) }, { take: takeSteers, delivered: steers => emit({ type: "steered", steers }) }),
     });
     let text = "", stepBreak = false;
-    const watchCancel = model.provider === "claude-code" ? setInterval(() => void stopIfCanceled(), 2000) : undefined;
+    const watchCancel = runsItsOwnLoop(model) ? setInterval(() => void stopIfCanceled(), 2000) : undefined;
     try {
       for await (const part of result.fullStream) {
         if (part.type === "text-delta" && part.text) {

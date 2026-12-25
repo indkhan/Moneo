@@ -112,7 +112,7 @@ export function AiModelSettings({ settings, aiSource, connections }: { settings:
   const [scopes, setScopes] = useState<string[]>(settings.ai_data_scopes);
   return <form {...form}><Group id="ai" title="Models and access" status={<SaveStatus status={status} />}>
     <Row label="Model" htmlFor="model:default" control={<ModelPicker onChange={() => changed()} invalid={invalid("model:default")} name="model:default" initial={settings.ai_models.default ?? ""}
-      placeholder={connectedDefault("chat", connections, aiSource === "claude")} options={modelOptions(connections)} />} />
+      placeholder={connectedDefault("chat", connections, aiSource)} options={modelOptions(connections)} />} />
     <details open={AI_AGENT_KEYS.some(agent => Boolean(settings.ai_models[agent])) || undefined} className="group"><summary className="flex min-h-15 cursor-pointer list-none items-center justify-between text-sm [&::-webkit-details-marker]:hidden">Model per task<ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
       <div className="mb-2 border-l border-border pl-4">{AI_AGENT_KEYS.map(agent => <Row key={agent} className="py-1" label={AI_AGENTS[agent].label} htmlFor={`model:${agent}`} control={<ModelPicker onChange={() => changed()} invalid={invalid(`model:${agent}`)} name={`model:${agent}`} initial={settings.ai_models[agent] ?? ""} placeholder="Same" options={modelOptions(connections)} />} />)}</div>
     </details>

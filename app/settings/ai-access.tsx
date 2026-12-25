@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
 import { sortWithNewAi } from "@/lib/organize/start-pass";
-import { chatgptStatus, setAiSource, signOut, startSignIn, type AiSource } from "@/lib/ai/chatgpt";
-import { availableClaudeAccount, cancelClaudeSignIn, claudeAccount, claudeSignInState, ClaudeError, forgetClaudeAccount, setClaudeConnected, startClaudeSignIn, submitClaudeCode } from "@/lib/ai/claude";
+import { AI_SOURCES, chatgptStatus, setAiSource, signOut, startSignIn, type AiSource } from "@/lib/ai/chatgpt";
+import { SignInError } from "@/lib/ai/cli-sign-in";
+import { isPlanSource, PLAN_SOURCES, PLANS, type PlanAccount, type PlanSource } from "@/lib/ai/plans";
 import { appPort } from "@/lib/env";
 import { connectOnComputer, fromRemoteDevice } from "@/lib/remote-device";
 import { control, ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
@@ -30,62 +31,68 @@ async function chooseSource(form: FormData) {
   "use server";
   const { workspace } = await requireWorkspace();
   const source = form.get("source");
-  if (source === "chatgpt" || source === "claude" || source === "api_key") { await setAiSource(source satisfies AiSource); await sortWithNewAi(workspace.id); }
+  if (AI_SOURCES.includes(source as AiSource)) { await setAiSource(source as AiSource); await sortWithNewAi(workspace.id); }
   revalidatePath("/settings");
 }
 
-const claudeBack = (message: string) => redirect(`/settings?claude=${encodeURIComponent(message)}#ai-access`);
+const planBack = (source: PlanSource, message: string) => redirect(`/settings?${source}=${encodeURIComponent(message)}#ai-access`);
+const planOf = (form: FormData) => { const source = form.get("plan"); if (!isPlanSource(source)) throw new Error("Unknown plan"); return source; };
 
-async function signInWithClaude() {
+async function signInWithPlan(form: FormData) {
   "use server";
   await requireWorkspace();
-  if (fromRemoteDevice(await headers())) claudeBack(connectOnComputer("Claude sign-in"));
-  if ((await availableClaudeAccount()).signedIn) claudeBack(await claudeSignedInMessage());
-  const started = await startClaudeSignIn().catch(error => ({ error: error instanceof ClaudeError ? error.message : "Claude sign-in could not start. Try again." }));
-  if (started.error) claudeBack(started.error);
+  const source = planOf(form), plan = PLANS[source];
+  if (fromRemoteDevice(await headers())) planBack(source, connectOnComputer(`${plan.name} sign-in`));
+  if ((await plan.available()).signedIn) planBack(source, await planSignedInMessage(source));
+  const started = await plan.start().catch(error => ({ error: error instanceof SignInError ? error.message : `${plan.name} sign-in could not start. Try again.` }));
+  if (started.error) planBack(source, started.error);
   revalidatePath("/settings");
 }
 
-async function finishClaudeSignIn(form: FormData) {
+async function finishPlanSignIn(form: FormData) {
   "use server";
   await requireWorkspace();
-  try { submitClaudeCode(String(form.get("code") ?? "")); }
-  catch (error) { claudeBack(error instanceof ClaudeError ? error.message : "Claude sign-in failed. Try again."); }
-  for (let waited = 0; waited < 20_000 && claudeSignInState().running; waited += 250) await new Promise(resolve => setTimeout(resolve, 250));
-  claudeBack(await claudeSignedInMessage());
+  const source = planOf(form), plan = PLANS[source];
+  try { plan.submit(String(form.get("code") ?? "")); }
+  catch (error) { planBack(source, error instanceof SignInError ? error.message : `${plan.name} sign-in failed. Try again.`); }
+  for (let waited = 0; waited < 20_000 && plan.state().running; waited += 250) await new Promise(resolve => setTimeout(resolve, 250));
+  planBack(source, await planSignedInMessage(source));
 }
 
-async function checkClaude() {
+async function checkPlan(form: FormData) {
   "use server";
   await requireWorkspace();
-  forgetClaudeAccount();
-  claudeBack(await claudeSignedInMessage());
+  const source = planOf(form);
+  PLANS[source].forget();
+  planBack(source, await planSignedInMessage(source));
 }
 
-async function claudeSignedInMessage() {
-  const failed = claudeSignInState().error;
-  const account = await availableClaudeAccount();
-  if (!account.signedIn) return failed ?? account.problem ?? "Claude sign-in isn't finished yet. Finish it in the browser, or paste the code it shows.";
-  cancelClaudeSignIn();
-  await setClaudeConnected(true);
-  await setAiSource("claude");
+async function planSignedInMessage(source: PlanSource) {
+  const plan = PLANS[source];
+  const failed = plan.state().error;
+  const account = await plan.available();
+  if (!account.signedIn) return failed ?? account.problem ?? `${plan.name} sign-in isn't finished yet. Finish it in the browser, or paste the code it shows.`;
+  plan.cancel();
+  await plan.setConnected(true);
+  await setAiSource(source);
   await sortWithNewAi((await requireWorkspace()).workspace.id);
   return "connected";
 }
 
-async function cancelClaude() {
+async function cancelPlan(form: FormData) {
   "use server";
   await requireWorkspace();
-  cancelClaudeSignIn();
+  PLANS[planOf(form)].cancel();
   revalidatePath("/settings");
 }
 
-async function stopUsingClaude() {
+async function disconnectPlan(form: FormData) {
   "use server";
   await requireWorkspace();
-  await setClaudeConnected(false);
+  const source = planOf(form);
+  await PLANS[source].setConnected(false);
   const status = await chatgptStatus();
-  if (status.source === "claude") await setAiSource(status.signedIn ? "chatgpt" : "api_key");
+  if (status.source === source) await setAiSource(status.signedIn ? "chatgpt" : "api_key");
   revalidatePath("/settings");
 }
 
@@ -95,35 +102,45 @@ function KeyRow({ name, label, detail, status, badge, action, children }: { name
     <span className="flex items-center gap-2">{action}<span className={outlineButton}>{status.source ? "Change" : "Add"}</span></span></summary>{children}</details>;
 }
 
-export function AiAccess({ status, keys, claude, message, claudeMessage }: {
+function PlanRow({ source, account, active, use }: { source: PlanSource; account: PlanAccount; active: boolean; use: React.ReactNode }) {
+  const plan = PLANS[source], signingIn = plan.state();
+  const which = <input type="hidden" name="plan" value={source} />;
+  const inUse = active && <span className="rounded-full bg-lime px-2 py-px text-xs font-medium text-[#14161a]">In use</span>;
+  const detail = account.signedIn ? [account.email ?? "Signed in", account.detail].filter(Boolean).join(" · ") : account.installed ? account.problem ?? plan.offer : plan.installUrl ? "Not installed" : account.problem;
+  return <Row label={<span className="flex items-center gap-2">{plan.label}{inUse}</span>} detail={detail}
+    control={signingIn.running ? <form action={cancelPlan}>{which}<button className={ghostButton}>Cancel</button></form>
+      : account.signedIn ? <><form action={disconnectPlan}>{which}<button aria-label={`Disconnect ${plan.name}`} className={ghostButton}>Disconnect</button></form>{use}</>
+      : account.installed ? <form action={signInWithPlan}>{which}<button aria-label={`Sign in with ${plan.name}`} className={outlineButton}>Sign in</button></form>
+      : plan.installUrl && <a href={plan.installUrl} target="_blank" rel="noreferrer" aria-label={`Install ${plan.name}`} className={outlineButton}>Install</a>}>
+    {signingIn.running && <div className="my-2 flex flex-wrap items-center gap-2">
+      <form action={finishPlanSignIn} className="flex min-w-60 flex-1 gap-2">{which}<input name="code" required autoComplete="off" spellCheck={false} aria-label={`Code from the ${plan.name} sign-in page`} placeholder="Paste the code from the browser" className={`${control} flex-1`} /><button className={outlineButton}>Continue</button></form>
+      <form action={checkPlan}>{which}<button className={primaryButton}>I&apos;ve signed in</button></form>
+      {signingIn.url && <a href={signingIn.url} target="_blank" rel="noreferrer" className={ghostButton}>Open again</a>}</div>}
+    {signingIn.error && !signingIn.running && <p role="alert" className="mt-1 text-sm text-danger">{signingIn.error}</p>}
+  </Row>;
+}
+
+export function AiAccess({ status, keys, plans, message, planMessages }: {
   status: Awaited<ReturnType<typeof chatgptStatus>>;
   keys: Awaited<ReturnType<typeof serviceKeyStatus>>;
-  claude: Awaited<ReturnType<typeof claudeAccount>>;
+  plans: Record<PlanSource, PlanAccount>;
   message?: string;
-  claudeMessage?: string;
+  planMessages: Partial<Record<PlanSource, string>>;
 }) {
-  const signingIn = claudeSignInState();
   const hasKey = Boolean(keys.openai_api_key.source), hasOpenRouter = Boolean(keys.openrouter_api_key.source);
-  const active: AiSource | null = status.source === "claude" ? (claude.signedIn ? "claude" : null)
+  const planSource = isPlanSource(status.source) ? status.source : null;
+  const active: AiSource | null = planSource ? (plans[planSource].signedIn ? planSource : null)
     : status.signedIn && (status.source === "chatgpt" || !hasKey) ? "chatgpt" : hasKey ? "api_key" : null;
   const inUse = <span className="rounded-full bg-lime px-2 py-px text-xs font-medium text-[#14161a]">In use</span>;
   const use = (source: AiSource, label: string) => active !== source && <form action={chooseSource}><input type="hidden" name="source" value={source} /><button aria-label={label} className={primaryButton}>Use</button></form>;
-  const signedInAs = (email?: string | null, extra?: string | null) => [email ?? "Signed in", extra].filter(Boolean).join(" · ");
+  const shown = message ?? PLAN_SOURCES.map(source => planMessages[source]).find(Boolean);
   return <Group id="ai-access" title="AI">
-    {(message || claudeMessage) && <p role="status" className="py-3 text-sm">{message === "connected" || claudeMessage === "connected" ? "Signed in" : message ?? claudeMessage}</p>}
-    {status.source === "claude" && !claude.signedIn && <p role="note" className="py-3 text-sm text-warning">Claude is signed out, so AI is off. Sign in again or pick another.</p>}
-    <Row label={<span className="flex items-center gap-2">ChatGPT plan{active === "chatgpt" && inUse}</span>} detail={status.signedIn ? signedInAs(status.email) : "Go, Plus or Pro"}
+    {shown && <p role="status" className="py-3 text-sm">{shown === "connected" ? "Signed in" : shown}</p>}
+    {planSource && !plans[planSource].signedIn && <p role="note" className="py-3 text-sm text-warning">{PLANS[planSource].name} is signed out, so AI is off. Sign in again or pick another.</p>}
+    <Row label={<span className="flex items-center gap-2">ChatGPT plan{active === "chatgpt" && inUse}</span>} detail={status.signedIn ? status.email ?? "Signed in" : "Go, Plus or Pro"}
       control={status.signedIn ? <><form action={signOutOfChatGPT}><button aria-label="Sign out of ChatGPT" className={ghostButton}>Sign out</button></form>{use("chatgpt", "Use ChatGPT plan")}</> : <form action={signInWithChatGPT}><button aria-label="Sign in with ChatGPT" className={outlineButton}>Sign in</button></form>} />
-    <Row label={<span className="flex items-center gap-2">Claude plan{active === "claude" && inUse}</span>} detail={claude.signedIn ? signedInAs(claude.email, claude.plan) : claude.installed ? "Pro, Max, Team or Enterprise" : claude.problem}
-      control={signingIn.running ? <form action={cancelClaude}><button className={ghostButton}>Cancel</button></form> : claude.signedIn ? <><form action={stopUsingClaude}><button aria-label="Disconnect Claude" className={ghostButton}>Disconnect</button></form>{use("claude", "Use Claude plan")}</>
-        : claude.installed && <form action={signInWithClaude}><button aria-label="Sign in with Claude" className={outlineButton}>Sign in</button></form>}>
-      {signingIn.running && <div className="my-2 flex flex-wrap items-center gap-2">
-        <form action={finishClaudeSignIn} className="flex min-w-60 flex-1 gap-2"><input name="code" required autoComplete="off" spellCheck={false} aria-label="Code from the Claude sign-in page" placeholder="Paste the code from the browser" className={`${control} flex-1`} /><button className={outlineButton}>Continue</button></form>
-        <form action={checkClaude}><button className={primaryButton}>I&apos;ve signed in</button></form>
-        {signingIn.url && <a href={signingIn.url} target="_blank" rel="noreferrer" className={ghostButton}>Open again</a>}</div>}
-      {signingIn.error && !signingIn.running && <p role="alert" className="mt-1 text-sm text-danger">{signingIn.error}</p>}
-    </Row>
-    <KeyRow name="openai-key" label="OpenAI key" detail="Also runs voice" status={keys.openai_api_key} badge={active === "api_key" && inUse} action={hasKey && (status.signedIn || claude.signedIn) && use("api_key", "Use API key")}><AiKeyForm name="openai_api_key" label="OpenAI API key" placeholder="sk-…" status={keys.openai_api_key} link="https://platform.openai.com/api-keys" /></KeyRow>
+    {PLAN_SOURCES.map(source => <PlanRow key={source} source={source} account={plans[source]} active={active === source} use={use(source, `Use ${PLANS[source].label}`)} />)}
+    <KeyRow name="openai-key" label="OpenAI key" detail="Also runs voice" status={keys.openai_api_key} badge={active === "api_key" && inUse} action={hasKey && (status.signedIn || PLAN_SOURCES.some(source => plans[source].signedIn)) && use("api_key", "Use API key")}><AiKeyForm name="openai_api_key" label="OpenAI API key" placeholder="sk-…" status={keys.openai_api_key} link="https://platform.openai.com/api-keys" /></KeyRow>
     <KeyRow name="openrouter-key" label="OpenRouter key" detail="Any other model" status={keys.openrouter_api_key} badge={null}><AiKeyForm name="openrouter_api_key" label="OpenRouter API key" placeholder="sk-or-…" status={keys.openrouter_api_key} link="https://openrouter.ai/keys" /></KeyRow>
     {hasOpenRouter && !hasKey && <p role="note" className="py-3 text-[13px] text-muted-foreground">Voice needs an OpenAI key.</p>}
   </Group>;

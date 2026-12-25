@@ -1339,7 +1339,7 @@ export const aiUsage = pgTable("ai_usage", {
   index("ai_usage_workspace_created").on(table.workspaceId, table.createdAt.desc()),
   check("ai_usage_task_check", sql`${table.task} ~ '^[a-z_]{1,40}$'`),
   check("ai_usage_model_id_check", sql`char_length(${table.modelId}) between 1 and 200`),
-  check("ai_usage_source_check", sql`${table.source} in ('chatgpt','claude','openai','openrouter','local','unknown')`),
+  check("ai_usage_source_check", sql`${table.source} in ('chatgpt','claude','antigravity','openai','openrouter','local','unknown')`),
   check("ai_usage_input_tokens_check", sql`${table.inputTokens} >= 0`),
   check("ai_usage_output_tokens_check", sql`${table.outputTokens} >= 0`),
   check("ai_usage_reasoning_tokens_check", sql`${table.reasoningTokens} >= 0`),
