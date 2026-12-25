@@ -2,7 +2,7 @@
 
 import { ChevronRight, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { control } from "@/components/form-styles";
+import { control, outlineButton } from "@/components/form-styles";
 import { listRow } from "@/components/ui/page";
 
 type Bank = { name: string; country: string; logo: string | null };
@@ -30,7 +30,7 @@ export function BankPicker() {
     return region && COUNTRIES.includes(region) ? region : "DE";
   });
   const [banks, setBanks] = useState<Bank[] | null>(null), [search, setSearch] = useState("");
-  const [error, setError] = useState<string | null>(null), [opening, setOpening] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null), [opening, setOpening] = useState<string | null>(null), [asked, setAsked] = useState(0);
   useEffect(() => {
     let live = true;
     fetch(`/api/bank/aspsps?country=${country}`).then(async response => {
@@ -40,7 +40,7 @@ export function BankPicker() {
       setBanks(body.banks);
     }, () => { if (live) setError("Banks could not be loaded. Check your connection."); });
     return () => { live = false; };
-  }, [country]);
+  }, [country, asked]);
   const wanted = search.trim().toLowerCase(), startsWith = (bank: Bank) => bank.name.toLowerCase().startsWith(wanted);
   const shown = (banks ?? []).filter(bank => bank.name.toLowerCase().includes(wanted)).sort((a, b) => Number(startsWith(b)) - Number(startsWith(a)));
   const open = (name: string) => {
@@ -55,6 +55,7 @@ export function BankPicker() {
         {COUNTRIES.map(code => [code, countryName(code)]).sort((a, b) => a[1].localeCompare(b[1])).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select>
     </div>
     {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
+    {error && !banks && <button type="button" className={`${outlineButton} mt-3`} onClick={() => { setError(null); setAsked(asked + 1); }}>Try again</button>}
     {!banks && !error && <ul aria-label="Loading banks" className="mt-3">{[0, 1, 2, 3, 4].map(item => <li key={item} className="flex min-h-13 items-center gap-3"><span className="size-9 animate-pulse rounded-lg bg-muted" /><span className="h-3.5 w-36 animate-pulse rounded bg-muted" /></li>)}</ul>}
     {banks && <ul aria-label="Banks" className="mt-3">{shown.map(bank => <li key={bank.name}><button type="button" disabled={!!opening} onClick={() => open(bank.name)} className={`${listRow} w-[calc(100%+1.25rem)] text-left disabled:opacity-60`}>
       <BankLogo key={bank.logo} bank={bank} /><span className="min-w-0 flex-1 truncate font-medium">{bank.name}</span>{opening === bank.name ? <span role="status" className="text-xs text-muted-foreground">Opening…</span> : <ChevronRight className="size-4 text-subtle" aria-hidden="true" />}</button></li>)}

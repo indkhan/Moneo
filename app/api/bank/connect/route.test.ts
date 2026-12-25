@@ -36,6 +36,8 @@ it("explains a redirect address Enable Banking does not allow", async () => {
 it("explains rejected credentials and names unknown codes", async () => {
   startAuthorization.mockRejectedValueOnce(new EnableBankingError(401, undefined, "Enable Banking POST /auth failed (401)"));
   expect((await (await connect()).json()).error).toMatch(/rejected the App ID or private key/);
+  startAuthorization.mockRejectedValueOnce(new EnableBankingError(403, "403", "Enable Banking POST /auth failed (403 403)"));
+  expect((await (await connect()).json()).error).toMatch(/not active yet: link one of your accounts/);
   startAuthorization.mockRejectedValueOnce(new EnableBankingError(422, "SOMETHING_NEW", "Enable Banking POST /auth failed (422 SOMETHING_NEW)"));
   expect((await (await connect()).json()).error).toBe("The bank connection could not be started (Enable Banking said SOMETHING_NEW). Try again.");
 });
