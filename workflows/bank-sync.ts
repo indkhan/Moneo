@@ -18,7 +18,7 @@ import { log, logInfo } from "@/lib/log";
 
 type BankImport = { importId: string; rowCount: number; uid: string; lastBookedOn: string };
 type BankObservation = { uid: string; amountMinor: string; balanceType: string; asOf: string };
-type Staged = { imports: BankImport[]; observations: BankObservation[]; fetched: number; failed: number; problem: string | null; ended: boolean; retryAt: string | null };
+type Staged = { imports: BankImport[]; observations: BankObservation[]; fetched: number; transactions: number; failed: number; problem: string | null; ended: boolean; retryAt: string | null };
 
 const FIRST_SYNC_RETRIES = 3;
 const FIRST_SYNC_RETRY_MS = 20 * 60_000;
@@ -102,7 +102,7 @@ async function stageBankImports(connectionId: string, workspaceId: string, lease
   "use step";
   logInfo("sync", "bank.sync_start", "Bank sync started", { connectionId, firstSyncRetry, aligned, fromOwner: psu !== undefined }, { workspaceId });
   const db = serviceDb();
-  const staged: Staged = { imports: [], observations: [], fetched: 0, failed: 0, problem: null, ended: true, retryAt: null };
+  const staged: Staged = { imports: [], observations: [], fetched: 0, transactions: 0, failed: 0, problem: null, ended: true, retryAt: null };
   if (!(await holdBankSync(db, connectionId, leaseToken))) return staged;
   const connection = await db.from("bank_connections").select("status, valid_until, aspsp_name").eq("id", connectionId).eq("workspace_id", workspaceId).single();
   if (connection.error) throw new Error(connection.error.message);
@@ -145,6 +145,7 @@ async function stageBankImports(connectionId: string, workspaceId: string, lease
       if (earlier?.lastBookedOn) await saveAccount({ last_booked_on: earlier.lastBookedOn });
       const observation = bankObservation(await client.balances(uid, psu), account.currency_code, instant, settings.timezone);
       const transactions = await bookedSince(client, uid, booked, today, psu);
+      staged.transactions += transactions.length;
       if (!accountId) {
         const question = await askWhichAccount(db, workspaceId, register, { name: connection.data.aspsp_name, uid, currency: account.currency_code, balanceMinor: observation ? BigInt(observation.amountMinor) : null, asked },
           bankPayments(transactions).map(entry => entry.payment));
@@ -218,8 +219,8 @@ async function stageImport(db: ReturnType<typeof serviceDb>, workspaceId: string
 async function finishBankSync(connectionId: string, workspaceId: string, leaseToken: string, staged: Staged) {
   "use step";
   log({ level: staged.problem ? "warn" : "info", area: "sync", event: "bank.sync_finish", workspaceId,
-    message: staged.problem ? `Bank sync finished with a problem: ${staged.problem}` : `Bank sync fetched ${staged.fetched} transactions`,
-    details: { connectionId, fetched: staged.fetched, failed: staged.failed, imports: staged.imports.length, observations: staged.observations.length, retryAt: staged.retryAt, ended: staged.ended } });
+    message: staged.problem ? `Bank sync finished with a problem: ${staged.problem}` : `Bank sync asked ${staged.fetched} accounts and got ${staged.transactions} transactions`,
+    details: { connectionId, fetched: staged.fetched, transactions: staged.transactions, failed: staged.failed, imports: staged.imports.length, observations: staged.observations.length, retryAt: staged.retryAt, ended: staged.ended } });
   const db = serviceDb();
   if (!(await holdBankSync(db, connectionId, leaseToken))) return;
   for (const item of staged.observations) {

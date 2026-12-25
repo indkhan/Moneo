@@ -70,6 +70,7 @@ function main() {
   function boot(reason: string) {
     booting ??= (async () => {
       log(`Starting services (${reason})`);
+      const started = Date.now();
       failed = false;
       if (!hidden || window) await openStart();
       closeSetup();
@@ -102,10 +103,12 @@ function main() {
         });
         await serverReady;
         if (quitting) return;
+        const servicesMs = Date.now() - started;
         await showApp(!hidden || Boolean(window?.isVisible()));
+        const totalMs = Date.now() - started;
         scheduleBackups();
         await certificate;
-        server?.markBackendReady();
+        server?.markBackendReady({ totalMs, homeMs: totalMs - servicesMs, serverMs: server.readyMs, ...running.startup });
       } catch (error) {
         await stopServices();
         fail("Moneo could not start", error);

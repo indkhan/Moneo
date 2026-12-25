@@ -8,7 +8,7 @@ import { serviceDb } from "@/lib/service-db";
 import { startBankSync } from "@/lib/bank/start-sync";
 import { encryptToken } from "@/lib/bank/token-crypto";
 import { compactIban } from "@/lib/iban";
-import { logError } from "@/lib/log";
+import { logError, logInfo } from "@/lib/log";
 
 const querySchema = z.object({ state: z.string().uuid(), code: z.string().min(1).max(2000).optional(), error: z.string().max(200).optional() });
 
@@ -45,6 +45,7 @@ export async function GET(request: Request) {
     if (activated.error) throw activated.error;
     await db.from("bank_connections").update({ status: "revoked", session_id_encrypted: null }).eq("workspace_id", workspaceId)
       .eq("aspsp_name", pending.data.aspsp_name).in("status", ["active", "expired", "error"]).neq("id", connectionId);
+    logInfo("sync", "bank.connected", `Bank connected with ${session.accounts.length} accounts`, { connectionId, accounts: session.accounts.length }, { workspaceId });
     await startBankSync(connectionId, workspaceId, psu);
     return connectionReturn(request.url, `/money/arrivals/bank/${connectionId}`);
   } catch (error) {
