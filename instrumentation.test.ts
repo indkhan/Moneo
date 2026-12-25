@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
 import { register } from "./instrumentation";
-import { DESKTOP_BACKEND_READY } from "./instrumentation-node";
+import { DESKTOP_BACKEND_READY, DESKTOP_CACHE_FLUSHED, DESKTOP_FLUSH_CACHE } from "./instrumentation-node";
 import { createServer, type AddressInfo } from "node:net";
 import { getAllPorts } from "@workflow/utils/get-port";
 const startWorld = vi.hoisted(() => vi.fn(async () => {}));
@@ -53,7 +53,7 @@ it.each([["1", "1", false], ["1", "0", true], ["0", "1", true]])("suppresses bac
 it("holds background work in the desktop app until its backend is ready, so recovered workflows never meet a half-started database", async () => {
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
   vi.stubEnv("MONEO_DESKTOP", "1");
-  const desktop = new EventEmitter();
+  const desktop = Object.assign(new EventEmitter(), { postMessage: vi.fn() });
   Object.defineProperty(process, "parentPort", { value: desktop, configurable: true });
   try {
     await register();
@@ -69,6 +69,8 @@ it("holds background work in the desktop app until its backend is ready, so reco
     expect(resumeRuns).toHaveBeenCalledTimes(1);
     expect(startWorld).toHaveBeenCalledTimes(1);
     expect(startScheduler).toHaveBeenCalledTimes(1);
+    desktop.emit("message", { data: { type: DESKTOP_FLUSH_CACHE } });
+    expect(desktop.postMessage).toHaveBeenCalledWith({ type: DESKTOP_CACHE_FLUSHED });
   } finally { Reflect.deleteProperty(process, "parentPort"); }
 });
 

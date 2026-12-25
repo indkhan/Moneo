@@ -22,7 +22,7 @@ const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.len
 function memory(pids) {
   if (!pids.length) return { workingSetMb: 0, privateMb: 0, processes: 0, byName: {} };
   const rows = JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-Command",
-    `Get-Process -Id ${pids.join(",")} -ErrorAction SilentlyContinue | Select-Object Id,ProcessName,WorkingSet64,PrivateMemorySize64 | ConvertTo-Json -Compress`], { encoding: "utf8" }) || "[]");
+    `$ids = @(${pids.join(",")}); Get-Process | Where-Object { $ids -contains $_.Id } | Select-Object Id,ProcessName,WorkingSet64,PrivateMemorySize64 | ConvertTo-Json -Compress`], { encoding: "utf8" }) || "[]");
   const list = Array.isArray(rows) ? rows : [rows];
   const byName = {};
   for (const row of list) {

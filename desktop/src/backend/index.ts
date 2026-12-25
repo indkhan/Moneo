@@ -4,7 +4,7 @@ import path from "node:path";
 import { readManifest, restoreDump, writeBackup } from "./backup";
 import { newConfig, readConfig, writeConfig, type Config } from "./config";
 import { applyMigrations, bootstrap, bootstrapFiles, bundledMigrations, connect, createOwner, migrationState, revokeMigrationOwners } from "./migrations";
-import { bundledMajor, checkMajor, copyEmptyCluster, initCluster, isInitialized, recoverStalePid, runningPid, startCluster, stopCluster, stopClusterBeforeWindowsEnds, type Cluster } from "./postgres";
+import { bundledMajor, checkMajor, copyEmptyCluster, initCluster, initializeCopiedCluster, isInitialized, recoverStalePid, runningPid, startCluster, stopCluster, stopClusterBeforeWindowsEnds, type Cluster } from "./postgres";
 import { exe, holdPort, isAlive, openLog, platformKey, preferredPort } from "./processes";
 import { adoptStoredFiles } from "./stored-files";
 
@@ -82,14 +82,15 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
 
   const fresh = !isInitialized(l.data);
   let config = await readConfig(l.configFile);
+  let configDirty = false;
   if (!config) {
     if (!fresh) throw new Error(`${l.data} holds a database but ${l.configFile} is missing; its passwords and keys cannot be recovered. Restore a backup.`);
     config = newConfig();
+    configDirty = true;
   } else if (fresh && config.bootstrapped) {
     throw new Error(`${l.data} is missing although Moneo was set up here before. Restore a backup instead of starting empty.`);
   }
-  if (options.appVersion) config.appVersion = options.appVersion;
-  await writeConfig(l.configFile, config);
+  if (options.appVersion && config.appVersion !== options.appVersion) { config.appVersion = options.appVersion; configDirty = true; }
   const secrets = config.secrets;
 
   const cluster: Cluster = { bin: l.pgBin, data: l.data, logs: path.join(l.logs, "postgres"), port: config.ports.db, password: secrets.POSTGRES_PASSWORD };
@@ -97,8 +98,9 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
   if (!closedCleanly) note("Moneo was not closed cleanly last time; the database repairs itself first");
   if (!fresh) await recoverStalePid(cluster, note);
   const dbPort = await holdPort(config.ports.db);
-  config.ports.db = cluster.port = dbPort.port;
-  await writeConfig(l.configFile, config);
+  if (config.ports.db !== dbPort.port) { config.ports.db = dbPort.port; configDirty = true; }
+  cluster.port = dbPort.port;
+  if (configDirty) { await writeConfig(l.configFile, config); configDirty = false; }
   const env = {
     DATABASE_URL: `postgresql://postgres:${encodeURIComponent(secrets.POSTGRES_PASSWORD)}@127.0.0.1:${cluster.port}/postgres`,
     BANK_TOKEN_ENCRYPTION_KEY: secrets.BANK_TOKEN_ENCRYPTION_KEY,
@@ -127,12 +129,30 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
 
   try {
     const versions = { postgres: bundledPostgres(l) };
+    let copiedSchemaVersion: string | null | undefined;
     const postmaster = await step("database", fresh ? "Creating the database" : "Starting the database", async () => {
-      if (fresh && await copyEmptyCluster(cluster, l.emptyDatabase, note)) {
-        config.bootstrapped = true;
-        await writeConfig(l.configFile, config);
-      } else if (fresh) await initCluster(cluster, paths.home);
-      else await checkMajor(cluster, versions.postgres);
+      if (fresh) {
+        const copied = await copyEmptyCluster(cluster, l.emptyDatabase, note);
+        await dbPort.release();
+        if (copied) {
+          try {
+            const pid = await startCluster(cluster, note);
+            await initializeCopiedCluster(cluster, secrets.MONEO_OWNER_EMAIL);
+            copiedSchemaVersion = copied.schemaVersion;
+            config.bootstrapped = true;
+            config.ownerEmail = secrets.MONEO_OWNER_EMAIL;
+            configDirty = true;
+            return pid;
+          } catch (error) {
+            note(`Copying the empty database failed; creating one instead: ${(error as Error).message}`);
+            await stopCluster(cluster).catch(() => {});
+            await fs.rm(cluster.data, { recursive: true, force: true }).catch(() => {});
+          }
+        }
+        await initCluster(cluster, paths.home);
+        return startCluster(cluster, note);
+      }
+      await checkMajor(cluster, versions.postgres);
       await dbPort.release();
       return startCluster(cluster, note);
     });
@@ -141,34 +161,49 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
     }, 2000);
     monitor.unref();
 
-    const admin = connect(cluster.port, "supabase_admin", secrets.POSTGRES_PASSWORD);
-    const owner = connect(cluster.port, "postgres", secrets.POSTGRES_PASSWORD);
-    dbs.push(admin, owner);
-    if (!config.bootstrapped) {
-      await step("bootstrap", "Setting up database roles", () => bootstrap(admin, l.bootstrap, bootstrapFiles(l.bootstrap), secrets.POSTGRES_PASSWORD));
-      config.bootstrapped = true;
+    const bundled = bundledMigrations(l.migrations);
+    const latestVersion = bundled.at(-1)?.version;
+    const copiedUpToDate = copiedSchemaVersion !== undefined && copiedSchemaVersion === latestVersion;
+    const returningUpToDate = !fresh && config.bootstrapped && config.schemaVersion === latestVersion
+      && JSON.stringify(config.services) === JSON.stringify(versions)
+      && config.ownerEmail === secrets.MONEO_OWNER_EMAIL && !existsSync(l.storage);
+
+    let applied = 0;
+    if (!copiedUpToDate && !returningUpToDate) {
+      const admin = connect(cluster.port, "supabase_admin", secrets.POSTGRES_PASSWORD);
+      const owner = connect(cluster.port, "postgres", secrets.POSTGRES_PASSWORD);
+      dbs.push(admin, owner);
+      if (!config.bootstrapped) {
+        await step("bootstrap", "Setting up database roles", () => bootstrap(admin, l.bootstrap, bootstrapFiles(l.bootstrap), secrets.POSTGRES_PASSWORD));
+        config.bootstrapped = true;
+        configDirty = true;
+        await writeConfig(l.configFile, config);
+        configDirty = false;
+      }
+
+      const [state] = await Promise.all([migrationState(owner, bundled), revokeMigrationOwners(admin)]);
+      if (state.newer.length)
+        throw new Error(`This data was last used by a newer Moneo (database version ${state.newer.at(-1)}; this app knows up to ${latestVersion}). Install the newer Moneo, or restore a backup made with this version.`);
+      const servicesChanged = config.services !== undefined && JSON.stringify(config.services) !== JSON.stringify(versions);
+      if (state.applied.length && (state.pending.length || servicesChanged)) {
+        await step("backup", "Backing up before the update", () => writeBackup({
+          backups: l.backups, files: l.files, storage: l.storage, config, configFile: l.configFile, cluster, reason: "pre-upgrade", automatic: true, postgresVersion: versions.postgres,
+        }));
+      }
+
+      applied = await step("migrate", "Updating the database", () => applyMigrations(admin, owner, l.migrations, state.pending, note));
+      await createOwner(admin, secrets.MONEO_OWNER_EMAIL);
+      if (existsSync(l.storage)) note(`Moved ${await adoptStoredFiles(l.storage, l.files)} stored file(s) to ${l.files}`);
+      await Promise.all(dbs.splice(0).map(db => db.end({ timeout: 5 })));
+      config.ownerEmail = secrets.MONEO_OWNER_EMAIL;
+      configDirty = true;
+    }
+
+    if (config.schemaVersion !== latestVersion || JSON.stringify(config.services) !== JSON.stringify(versions) || configDirty) {
+      config.schemaVersion = latestVersion ?? config.schemaVersion;
+      config.services = versions;
       await writeConfig(l.configFile, config);
     }
-
-    const bundled = bundledMigrations(l.migrations);
-    const [state] = await Promise.all([migrationState(owner, bundled), revokeMigrationOwners(admin)]);
-    if (state.newer.length)
-      throw new Error(`This data was last used by a newer Moneo (database version ${state.newer.at(-1)}; this app knows up to ${bundled.at(-1)?.version}). Install the newer Moneo, or restore a backup made with this version.`);
-    const servicesChanged = config.services !== undefined && JSON.stringify(config.services) !== JSON.stringify(versions);
-    if (state.applied.length && (state.pending.length || servicesChanged)) {
-      await step("backup", "Backing up before the update", () => writeBackup({
-        backups: l.backups, files: l.files, storage: l.storage, config, configFile: l.configFile, cluster, reason: "pre-upgrade", automatic: true, postgresVersion: versions.postgres,
-      }));
-    }
-
-    const applied = await step("migrate", "Updating the database", () => applyMigrations(admin, owner, l.migrations, state.pending, note));
-    await createOwner(admin, secrets.MONEO_OWNER_EMAIL);
-    if (existsSync(l.storage)) note(`Moved ${await adoptStoredFiles(l.storage, l.files)} stored file(s) to ${l.files}`);
-
-    config.schemaVersion = bundled.at(-1)?.version ?? config.schemaVersion;
-    config.services = versions;
-    await writeConfig(l.configFile, config);
-    await Promise.all(dbs.splice(0).map(db => db.end({ timeout: 5 })));
     note(`Backend ready (database port ${cluster.port}); ${applied} migration(s) applied`);
 
     return {
@@ -230,5 +265,5 @@ export async function restore(paths: BackendPaths, folder: string): Promise<void
     const saved = manifest.files[name];
     if (saved && existsSync(path.join(folder, saved))) await fs.cp(path.join(folder, saved), l[name], { recursive: true });
   }
-  await writeConfig(l.configFile, { ...config, bootstrapped: true, schemaVersion: manifest.schemaVersion, services: manifest.services });
+  await writeConfig(l.configFile, { ...config, bootstrapped: true, schemaVersion: manifest.schemaVersion, services: manifest.services, ownerEmail: undefined });
 }

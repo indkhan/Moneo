@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { checkResources, layout } from "./index";
 import { applyMigrations, bootstrap, bootstrapFiles, bundledMigrations, connect, migrationState, revokeMigrationOwners } from "./migrations";
-import { FOLDER_LIST, initCluster, setLoginPasswords, startCluster, stopCluster, type Cluster } from "./postgres";
+import { EMPTY_META, initCluster, startCluster, stopCluster, type Cluster } from "./postgres";
 import { preferredPort } from "./processes";
 
 export async function buildEmptyDatabase(resources: string, scratch: string) {
@@ -15,22 +15,23 @@ export async function buildEmptyDatabase(resources: string, scratch: string) {
   await fs.mkdir(scratch, { recursive: true });
   await initCluster(cluster, scratch);
   await startCluster(cluster, () => {});
+  const bundled = bundledMigrations(l.migrations);
   try {
     const admin = connect(cluster.port, "supabase_admin", password), owner = connect(cluster.port, "postgres", password);
     try {
       await bootstrap(admin, l.bootstrap, bootstrapFiles(l.bootstrap), password);
-      const [state] = await Promise.all([migrationState(owner, bundledMigrations(l.migrations)), revokeMigrationOwners(admin)]);
+      const [state] = await Promise.all([migrationState(owner, bundled), revokeMigrationOwners(admin)]);
       await applyMigrations(admin, owner, l.migrations, state.pending, () => {});
+      await admin.unsafe("alter role supabase_admin with password null; alter role postgres with password null; checkpoint;");
     } finally {
       await Promise.all([admin, owner].map(db => db.end({ timeout: 5 })));
     }
   } finally {
     await stopCluster(cluster);
   }
-  await setLoginPasswords(cluster, null);
-  for (const leftover of ["moneo.conf", "postmaster.opts"]) await fs.rm(path.join(l.emptyDatabase, leftover), { force: true });
+  for (const leftover of ["moneo.conf", "postmaster.opts", "current_logfiles"]) await fs.rm(path.join(l.emptyDatabase, leftover), { force: true });
   const folders = (await fs.readdir(l.emptyDatabase, { recursive: true, withFileTypes: true })).filter(entry => entry.isDirectory())
     .map(entry => path.relative(l.emptyDatabase, path.join(entry.parentPath, entry.name)).replaceAll("\\", "/"));
-  await fs.writeFile(path.join(l.emptyDatabase, FOLDER_LIST), JSON.stringify(folders));
+  await fs.writeFile(path.join(l.emptyDatabase, EMPTY_META), JSON.stringify({ folders, schemaVersion: bundled.at(-1)?.version ?? null }));
   return l.emptyDatabase;
 }
