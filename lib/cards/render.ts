@@ -4,7 +4,7 @@ import type { ReadonlyWorkspace } from "@/lib/auth";
 import { calendarDate } from "@/lib/finance/calendar";
 import { artifactQueriesSchema, checkQueries, runArtifactQueries, type ArtifactQuery, type QueryShared } from "@/lib/ai/artifact-data";
 import { cardParamsSchema, resolveParams, type CardParam, type ParamState } from "./params";
-import { compileCard, runCard, type CardNode } from "./sandbox";
+import { runCard, type CardNode } from "./engine";
 import { cardExport } from "./engine";
 import { CardTreeError, sanitizeTree } from "./tree";
 import { localValues, type LocalRun } from "./local";
@@ -64,6 +64,7 @@ function controls(node: CardNode, found = new Set<string>()): Set<string> {
 export const CHECK_SCOPE = "check";
 
 export async function checkCard(source: string, queries: ArtifactQuery[], params: CardParam[], context: Context) {
+  const { compileCard } = await import("./compile");
   let compiled: string;
   try { compiled = compileCard(source); } catch (cause) { return { errors: [`Syntax: ${cause instanceof Error ? cause.message : String(cause)}`] }; }
   const today = calendarDate(new Date(), context.settings.timezone);

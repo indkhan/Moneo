@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import { serviceDb } from "@/lib/service-db";
 import { readCsv, statementIban } from "@/lib/import/bytes";
-import { inspectRows, mappingSchema, parseExcel, parseLegacyExcel } from "@/lib/import/csv";
+import { inspectRows, mappingSchema } from "@/lib/import/csv";
+import { parseExcel, parseLegacyExcel } from "@/lib/import/excel";
 import { continueAccounts, saveFileFacts } from "@/lib/import/destination";
 import { stableId } from "@/lib/import/row";
 import { connectPayments } from "@/lib/organize/connect";

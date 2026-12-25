@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { compileCard, runCard } from "./sandbox";
+import { compileCard } from "./compile";
+import { runCard } from "./engine";
 import { SIZE_PROP_GONE } from "./engine";
 import { CardTreeError, sanitizeTree, scopeCss } from "./tree";
 import { cardParts, declaredParts } from "./parts";

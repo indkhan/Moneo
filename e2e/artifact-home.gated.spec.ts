@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
 import { randomUUID } from "node:crypto";
-import { compileCard } from "../lib/cards/sandbox";
+import { compileCard } from "../lib/cards/compile";
 import { e2eStorageStatePath, ensureAccount, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();
