@@ -126,6 +126,7 @@ it("asks agy for structured output and returns it as the answer", async () => {
 });
 
 it("finds the JSON when agy answers in prose around it", () => {
+  expect(jsonIn('{"title": "Rent", "vague": false}\n{"title": "Rent", "vague": false}')).toBe('{"title": "Rent", "vague": false}');
   expect(jsonIn('Here you go:\n```json\n{"title":"Rent","vague":false}\n```')).toBe('{"title":"Rent","vague":false}');
 });
 

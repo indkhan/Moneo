@@ -136,7 +136,8 @@ ${system || "You are Moneo, the owner's personal finance assistant."}
 `;
 }
 
-export const jsonIn = (response: string) => response.match(/\{[\s\S]*\}/)?.[0] ?? response;
+const parses = (text: string) => { try { JSON.parse(text); return true; } catch { return false; } };
+export const jsonIn = (response: string) => [...response.matchAll(/\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g)].map(match => match[0]).find(parses) ?? response;
 const osTempCleanerRemovesLeftovers = () => undefined;
 const plain = (value: unknown) => JSON.stringify(value ?? null, (_key, item) => typeof item === "bigint" ? item.toString() : item);
 
