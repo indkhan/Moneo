@@ -184,11 +184,6 @@
       "count": 1
     }
   },
-  "components/pending-call-records.tsx": {
-    "moneo/no-effect": {
-      "count": 1
-    }
-  },
   "components/refresh-page.tsx": {
     "moneo/no-effect": {
       "count": 1
@@ -235,11 +230,6 @@
     }
   },
   "components/ui/scroll-to-current.tsx": {
-    "moneo/no-effect": {
-      "count": 1
-    }
-  },
-  "components/update-pill.tsx": {
     "moneo/no-effect": {
       "count": 1
     }

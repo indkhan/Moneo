@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { CALL_RECORD_EVENT, flushQueue, indexedDbStore, postCallRecord, type CallRecordEventDetail } from "@/lib/ai/voice-record-queue";
 import { useTimeout } from "@/lib/use-timeout";
@@ -29,7 +29,7 @@ export function PendingCallRecords({ workspaceId }: { workspaceId: string }) {
     } finally { flushing.current = false; }
   }, [workspaceId]);
 
-  useEffect(() => { void flush(); }, [flush]);
+  useTimeout(() => void flush(), 2_000, workspaceId);
   useWindowEvent("online", () => { setRetries(0); void flush(); });
   useAppEvent<CallRecordEventDetail>(CALL_RECORD_EVENT, detail => {
     if (detail.kind === "queued") setPending(current => current + 1);

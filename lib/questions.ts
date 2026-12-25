@@ -12,7 +12,7 @@ import { loadMoveCards, readOwnTransferPayload } from "@/lib/finance/own-transfe
 import { undoImport } from "@/lib/import/undo";
 import { MEANING_LABELS, type Meaning, type MeaningAnswer } from "@/lib/organize/meaning-labels";
 import { readMeanings } from "@/lib/organize/meanings";
-import { loadGuesses } from "@/lib/organize/pass";
+import { loadGuesses } from "@/lib/organize/guesses";
 import { serviceDb } from "@/lib/service-db";
 
 type Payment = { id: string; date: string; description: string; amountMinor: string; currency: string };

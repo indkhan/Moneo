@@ -1,18 +1,20 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { createContext, isValidElement, useContext, useMemo, useState } from "react";
 import Link from "next/link";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Plugin } from "unified";
 import type { Root } from "mdast";
-import { ChatChart } from "./chat-chart";
-import { IouCard } from "./iou-card";
-import { DecisionCard } from "./decision-card";
-import { ProposalGroup } from "./proposal-group";
-import { CitationChip } from "./citation-chip";
 import { CITATION_PATTERN, parseCitation, type Citation } from "@/lib/ai/citations";
 import { attachmentId, type ChatAttachment } from "@/lib/ai/chat-attachments";
+
+const ChatChart = dynamic(() => import("./chat-chart").then(module => module.ChatChart), { ssr: false });
+const IouCard = dynamic(() => import("./iou-card").then(module => module.IouCard), { ssr: false });
+const DecisionCard = dynamic(() => import("./decision-card").then(module => module.DecisionCard), { ssr: false });
+const ProposalGroup = dynamic(() => import("./proposal-group").then(module => module.ProposalGroup), { ssr: false });
+const CitationChip = dynamic(() => import("./citation-chip").then(module => module.CitationChip), { ssr: false });
 
 const appLinks: Plugin<[], Root> = () => tree => {
   function visit(parent: { children?: unknown[] }) {

@@ -1,12 +1,9 @@
 import { createHash } from "node:crypto";
-import { start } from "workflow/api";
 import type { WorkspaceContext } from "@/lib/auth";
 import { jsonObject, type Json } from "@/lib/database";
 import { readCsv, statementIban } from "@/lib/import/bytes";
 import { validateImportConfirmation, workbookScopeSchema } from "@/lib/import/csv";
-import { parseExcel } from "@/lib/import/excel";
 import { serviceDb } from "@/lib/service-db";
-import { importFile } from "@/workflows/import-file";
 
 export class ImportScopeConflict extends Error {
   constructor(message: string, readonly importId: string) { super(message); }
@@ -20,7 +17,7 @@ export function readStatement(filename: string, bytes: Buffer, scope: unknown) {
   if (extension === "xlsx" && !scope) throw new Error("Review and confirm the workbook scope before importing");
   if (extension === "csv" && scope) throw new Error("Workbook scope is only valid for XLSX files");
   const workbookScope = extension === "xlsx" ? workbookScopeSchema.parse(scope) : undefined;
-  const read = async () => workbookScope ? parseExcel(new Uint8Array(bytes).buffer, workbookScope) : readCsv(bytes);
+  const read = async () => workbookScope ? (await import("@/lib/import/excel")).parseExcel(new Uint8Array(bytes).buffer, workbookScope) : readCsv(bytes);
   return { extension, workbookScope, read, iban: extension === "csv" ? statementIban(filename, bytes) : null } as const;
 }
 
@@ -51,6 +48,7 @@ export async function confirmImport({ supabase, workspace }: WorkspaceContext, f
   }
   const importId = inserted.data.id;
   try {
+    const [{ start }, { importFile }] = await Promise.all([import("workflow/api"), import("@/workflows/import-file")]);
     await start(importFile, [importId, workspace.id, rows.length, 1]);
   } catch (error) {
     const failed = await serviceDb().rpc("finish_import_run", { p_import_id: importId, p_workspace_id: workspace.id, p_run_version: 1, p_error: String(error) });
