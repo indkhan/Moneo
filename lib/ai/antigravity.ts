@@ -107,12 +107,16 @@ export async function startAntigravitySignIn(spawnProcess: SpawnProcess = spawnC
 const DENIED = ["command(*)", "read_file(*)", "write_file(*)", "read_url(*)", "execute_url(*)"];
 const OWN_SERVER = "moneo";
 
+const UNREADABLE_SERVERS = "Moneo could not read agy's MCP server list, so it won't run Antigravity. Try again.";
 export const serverNamesFrom = (output: string) => {
   const lines = output.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  if (lines.length === 1 && /^No MCP servers/i.test(lines[0])) return [];
-  const names = lines.flatMap(line => line.match(/^[-*•]?\s*([\w.-]+)/)?.[1] ?? []);
-  if (lines.length && !names.length) throw new Error("Moneo could not read agy's MCP server list, so it won't run Antigravity. Try again.");
-  return [...new Set(names)];
+  if (lines.length === 1 && /^No MCP servers configured\.?$/i.test(lines[0])) return [];
+  if (!lines.length) throw new Error(UNREADABLE_SERVERS);
+  return [...new Set(lines.map(line => {
+    const name = line.match(/^(?:[-*•]\s+)?([\w.-]+)(?:$|\t|\s{2,}|:\s|\s+\()/)?.[1];
+    if (!name) throw new Error(UNREADABLE_SERVERS);
+    return name;
+  }))];
 };
 
 export function runSettings(ownTools: boolean, ownerServers: string[]) {
@@ -137,7 +141,19 @@ ${system || "You are Moneo, the owner's personal finance assistant."}
 }
 
 const parses = (text: string) => { try { JSON.parse(text); return true; } catch { return false; } };
-export const jsonIn = (response: string) => [...response.matchAll(/\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g)].map(match => match[0]).find(parses) ?? response;
+function topLevelObjects(text: string) {
+  const found: string[] = [];
+  let depth = 0, start = -1, inString = false, escaped = false;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (inString) { if (escaped) escaped = false; else if (char === "\\") escaped = true; else if (char === '"') inString = false; continue; }
+    if (char === '"' && depth > 0) inString = true;
+    else if (char === "{") { if (depth++ === 0) start = index; }
+    else if (char === "}" && depth > 0 && --depth === 0) found.push(text.slice(start, index + 1));
+  }
+  return found;
+}
+export const jsonIn = (response: string) => topLevelObjects(response).find(parses) ?? response;
 const osTempCleanerRemovesLeftovers = () => undefined;
 const plain = (value: unknown) => JSON.stringify(value ?? null, (_key, item) => typeof item === "bigint" ? item.toString() : item);
 

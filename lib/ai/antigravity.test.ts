@@ -60,6 +60,11 @@ it("counts only a Google sign-in as the owner's plan and reads agy's model list"
 
 it("refuses to run when it cannot tell which MCP servers the owner has", () => {
   expect(serverNamesFrom("No MCP servers configured.")).toEqual([]);
+  expect(() => serverNamesFrom("")).toThrow("won't run Antigravity");
+  expect(() => serverNamesFrom("  \n")).toThrow("won't run Antigravity");
+  expect(() => serverNamesFrom("my server  stdio")).toThrow("won't run Antigravity");
+  expect(() => serverNamesFrom("github  stdio\nmy server")).toThrow("won't run Antigravity");
+  expect(serverNamesFrom("github\tstdio\nnotes: http\n- files (stdio)\nsolo")).toEqual(["github", "notes", "files", "solo"]);
   expect(serverNamesFrom("github  stdio  enabled\n- notes (http)\n")).toEqual(["github", "notes"]);
   expect(() => serverNamesFrom("???\n")).toThrow("won't run Antigravity");
 });
@@ -125,9 +130,14 @@ it("asks agy for structured output and returns it as the answer", async () => {
   expect(result.content.at(-1)).toEqual({ type: "text", text: '{"title":"Rent"}' });
 });
 
-it("finds the JSON when agy answers in prose around it", () => {
+it("finds the first whole JSON object in agy's reply", () => {
+  const deep = '{"a":{"b":{"c":{"d":{"e":1}}}}}';
+  expect(jsonIn(deep)).toBe(deep);
+  expect(jsonIn(`Here: ${deep} done`)).toBe(deep);
+  expect(jsonIn('{"title":"Pay {rent} \\"now\\" }","vague":false}')).toBe('{"title":"Pay {rent} \\"now\\" }","vague":false}');
   expect(jsonIn('{"title": "Rent", "vague": false}\n{"title": "Rent", "vague": false}')).toBe('{"title": "Rent", "vague": false}');
-  expect(jsonIn('Here you go:\n```json\n{"title":"Rent","vague":false}\n```')).toBe('{"title":"Rent","vague":false}');
+  expect(jsonIn('Here you go:\n```json\n{"title":"Rent","vague":false}\n```\nHope that helps {smile}')).toBe('{"title":"Rent","vague":false}');
+  expect(jsonIn("no json")).toBe("no json");
 });
 
 it("says plainly when agy is signed out, out of quota or stops", async () => {
