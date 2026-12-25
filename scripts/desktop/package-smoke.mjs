@@ -103,7 +103,11 @@ try {
   const left = await app.leftRunning();
   check("quit stops every process", left.length === 0, left.map(row => `${row.name}#${row.pid}`).join(", "));
   check("the server port is closed after quit", !(await health(port)));
+  const oldPicture = path.join(app.home, "last-view.png");
+  writeFileSync(oldPicture, "");
   await app.launch();
+  const starting = await app.startPage();
+  check("starting again shows only the Moneo mark, never old numbers", (await starting.locator("body").innerText()).trim() === "m" && await starting.locator("img").count() === 0 && !existsSync(oldPicture));
   page = await app.appPage(120_000);
   check("relaunching in the same home keeps the data", (await transactionsText(page)).includes("Before backup coffee"));
   check("the app keeps its port", Number(new URL(page.url()).port) === port);
