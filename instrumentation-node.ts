@@ -1,9 +1,12 @@
 import { flushCompileCache } from "node:module";
 import { isDesktopPreview, isDesktopRuntime } from "@/lib/env";
+import { logInfo } from "@/lib/log";
 
 type DesktopParent = { on(event: "message", listener: (message: { data: unknown }) => void): void };
 
 export const DESKTOP_BACKEND_READY = "moneo:backend-ready";
+
+type BackendReady = { type?: unknown; startup?: { totalMs: number } };
 
 export async function startNodeRuntime() {
   const startedAt = new Date();
@@ -15,8 +18,10 @@ export async function startNodeRuntime() {
   if (!isDesktopRuntime() || !desktop) return startBackgroundWork();
   let released = false;
   desktop.on("message", message => {
-    if (released || message.data !== DESKTOP_BACKEND_READY) return;
+    const ready = message.data as BackendReady | null;
+    if (released || ready?.type !== DESKTOP_BACKEND_READY) return;
     released = true;
+    if (ready.startup) logInfo("server", "desktop.started", `Moneo started in ${(ready.startup.totalMs / 1000).toFixed(1)} seconds`, ready.startup);
     keepCompiledCode();
     startBackgroundWork(startedAt).catch((error: unknown) => console.error("Background jobs did not start; they start with the next launch", error));
   });

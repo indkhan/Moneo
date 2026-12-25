@@ -10,6 +10,8 @@ export type NextServerOptions = { appDir: string; port: number; env: Record<stri
 const READY_TIMEOUT = 90_000;
 const BACKEND_READY = "moneo:backend-ready";
 
+export type StartupTimes = { totalMs: number; homeMs: number; serverMs: number; closedCleanly: boolean; steps: Record<string, number> };
+
 export class NextServer {
   private child?: UtilityProcess;
   private stopping = false;
@@ -18,6 +20,7 @@ export class NextServer {
   private output = createWriteStream(path.join(logsDir(), "next.log"), { flags: "a" });
   private recent: string[] = [];
   private backendReady = false;
+  readyMs = 0;
 
   constructor(private options: NextServerOptions, private onDown: (error: Error) => void) {}
 
@@ -29,7 +32,7 @@ export class NextServer {
     const startedAt = Date.now();
     const child = this.spawn();
     await this.waitReady(child);
-    if (this.backendReady) child.postMessage(BACKEND_READY);
+    if (this.backendReady) child.postMessage({ type: BACKEND_READY });
     child.once("exit", code => {
       if (this.stopping || this.child !== child) return;
       log(`Next server exited with ${code}`);
@@ -38,9 +41,9 @@ export class NextServer {
     });
   }
 
-  markBackendReady() {
+  markBackendReady(startup: StartupTimes) {
     this.backendReady = true;
-    this.child?.postMessage(BACKEND_READY);
+    this.child?.postMessage({ type: BACKEND_READY, startup });
   }
 
   private spawn() {
@@ -83,7 +86,11 @@ export class NextServer {
       if (exited !== undefined) throw new Error(`The Moneo server stopped while starting (exit ${exited}).\n${this.recent.slice(-8).join("\n")}`);
       try {
         const response = await fetch(`http://127.0.0.1:${this.options.port}/offline.html`, { signal: AbortSignal.timeout(5_000) });
-        if (response.status < 500) { log(`Next server is ready after ${Date.now() - started} ms`); return; }
+        if (response.status < 500) {
+          this.readyMs = Date.now() - started;
+          log(`Next server is ready after ${this.readyMs} ms`);
+          return;
+        }
       } catch {}
       await new Promise(resolve => setTimeout(resolve, 50));
     }

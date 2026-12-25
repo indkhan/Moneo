@@ -12,6 +12,7 @@ export type BackendPaths = { resources: string; home: string };
 type Progress = (step: { id: string; label: string; state: "running" | "done" | "error"; detail?: string }) => void;
 export type RunningBackend = {
   env: Record<string, string>;
+  startup: { closedCleanly: boolean; steps: Record<string, number> };
   stop(): Promise<void>;
   stopBeforeWindowsEnds(): boolean;
   onExit(cb: (service: string, code: number | null) => void): void;
@@ -60,6 +61,7 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
   const backendLog = await openLog(l.logs, "backend");
   const note = (line: string) => backendLog.write(`${new Date().toISOString()} ${line}\n`);
   const progress = options.onStep ?? (() => {});
+  const steps: Record<string, number> = {};
   const step = async <T>(id: string, label: string, work: () => Promise<T>) => {
     progress({ id, label, state: "running" });
     note(`${label}…`);
@@ -67,7 +69,8 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
     try {
       const result = await work();
       progress({ id, label, state: "done" });
-      note(`${label} done in ${Date.now() - started} ms`);
+      steps[id] = Date.now() - started;
+      note(`${label} done in ${steps[id]} ms`);
       return result;
     } catch (error) {
       progress({ id, label, state: "error", detail: (error as Error).message });
@@ -89,6 +92,8 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
   const secrets = config.secrets;
 
   const cluster: Cluster = { bin: l.pgBin, data: l.data, logs: path.join(l.logs, "postgres"), port: config.ports.db, password: secrets.POSTGRES_PASSWORD };
+  const closedCleanly = !existsSync(path.join(l.data, "postmaster.pid"));
+  if (!closedCleanly) note("Moneo was not closed cleanly last time; the database repairs itself first");
   if (!fresh) await recoverStalePid(cluster, note);
   const dbPort = await holdPort(config.ports.db);
   config.ports.db = cluster.port = dbPort.port;
@@ -164,6 +169,7 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
 
     return {
       env,
+      startup: { closedCleanly, steps },
       stop,
       stopBeforeWindowsEnds: () => { stopping = true; return stopClusterBeforeWindowsEnds(l.data); },
       onExit: cb => { listeners.push(cb); },
