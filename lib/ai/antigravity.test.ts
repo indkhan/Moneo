@@ -9,7 +9,7 @@ import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { tool } from "ai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { agentFile, antigravityAccount, antigravityEnv, antigravityModel, forgetAntigravityAccount, modelsFrom, promptText, readableAgyError, runSettings, serverNamesFrom, setAntigravityConnected, statusFrom } from "./antigravity";
+import { agentFile, jsonIn, antigravityAccount, antigravityEnv, antigravityModel, forgetAntigravityAccount, modelsFrom, promptText, readableAgyError, runSettings, serverNamesFrom, setAntigravityConnected, statusFrom } from "./antigravity";
 
 type Fake = { args: string[]; options: SpawnOptions; stdin: string; child: ChildProcess & EventEmitter };
 const runs: Fake[] = [];
@@ -123,6 +123,10 @@ it("asks agy for structured output and returns it as the answer", async () => {
   expect(runs[0].args).not.toContain("--model");
   expect(JSON.parse(runs[0].args[runs[0].args.indexOf("--settings") + 1]).permissions.deny).toContain("mcp(*)");
   expect(result.content.at(-1)).toEqual({ type: "text", text: '{"title":"Rent"}' });
+});
+
+it("finds the JSON when agy answers in prose around it", () => {
+  expect(jsonIn('Here you go:\n```json\n{"title":"Rent","vague":false}\n```')).toBe('{"title":"Rent","vague":false}');
 });
 
 it("says plainly when agy is signed out, out of quota or stops", async () => {

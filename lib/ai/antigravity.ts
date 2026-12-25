@@ -136,6 +136,7 @@ ${system || "You are Moneo, the owner's personal finance assistant."}
 `;
 }
 
+export const jsonIn = (response: string) => response.match(/\{[\s\S]*\}/)?.[0] ?? response;
 const osTempCleanerRemovesLeftovers = () => undefined;
 const plain = (value: unknown) => JSON.stringify(value ?? null, (_key, item) => typeof item === "bigint" ? item.toString() : item);
 
@@ -262,7 +263,7 @@ function run(modelId: string, tools: ToolSet, options: LanguageModelV4CallOption
         let stderr = "";
         running.stderr?.on("data", (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-2000); });
         const exited = new Promise<number | null>(resolve => { running.on("close", code => resolve(code)); running.on("error", () => resolve(null)); });
-        running.stdin?.end(`${JSON.stringify({ event: "user", message: { content: text } })}\n`);
+        running.stdin?.end(`${JSON.stringify({ event: "user", message: { content: schema ? `${text}\n\nReply with only one JSON object that matches this JSON schema, and nothing else:\n${JSON.stringify(schema)}` : text } })}\n`);
         controller.enqueue({ type: "stream-start", warnings: [] });
         let textId: string | null = null, finished = false;
         const endText = () => { if (textId) controller.enqueue({ type: "text-end", id: textId }); textId = null; };
@@ -285,7 +286,7 @@ function run(modelId: string, tools: ToolSet, options: LanguageModelV4CallOption
             if (schema) {
               const id = "json";
               controller.enqueue({ type: "text-start", id });
-              controller.enqueue({ type: "text-delta", id, delta: result.structured_output === undefined ? result.response ?? "" : plain(result.structured_output) });
+              controller.enqueue({ type: "text-delta", id, delta: result.structured_output === undefined ? jsonIn(result.response ?? "") : plain(result.structured_output) });
               controller.enqueue({ type: "text-end", id });
             }
             controller.enqueue({ type: "finish", usage: usageOf(result.usage), finishReason: { unified: "stop", raw: result.status } });
