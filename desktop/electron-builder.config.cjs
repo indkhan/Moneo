@@ -20,7 +20,7 @@ module.exports = {
   extraResources: [{
     from: ".build",
     to: ".",
-    filter: ["app/**/*", "migrations/**/*", "bootstrap/**/*", "backend/${os}-${arch}/**/*"],
+    filter: ["app/**/*", "migrations/**/*", "bootstrap/**/*", "backend/${os}-${arch}/**/*", "empty-database/**/*"],
   }],
   electronFuses: {
     runAsNode: false,

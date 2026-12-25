@@ -45,6 +45,7 @@ try {
   const port = Number(new URL(page.url()).port);
   check("app window loads Home", new URL(page.url()).pathname === "/" && !/could not sign you in/i.test(await page.locator("body").innerText()), page.url());
   check("starting shows one window", (await app.targets()).filter(target => target.type === "page").length === 1);
+  if (process.platform === "win32") check("the first start copies the bundled empty database instead of creating one", /Creating the database done/.test(app.log("backend.log")) && !/creating one instead/.test(app.log("backend.log")));
 
   const external = "https://example.com/moneo-desktop-smoke";
   await page.evaluate(url => { window.location.assign(url); }, external);

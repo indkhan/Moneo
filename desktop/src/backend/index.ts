@@ -4,7 +4,7 @@ import path from "node:path";
 import { readManifest, restoreDump, writeBackup } from "./backup";
 import { newConfig, readConfig, writeConfig, type Config } from "./config";
 import { applyMigrations, bootstrap, bootstrapFiles, bundledMigrations, connect, createOwner, migrationState, revokeMigrationOwners } from "./migrations";
-import { bundledMajor, checkMajor, initCluster, isInitialized, recoverStalePid, runningPid, startCluster, stopCluster, stopClusterBeforeWindowsEnds, type Cluster } from "./postgres";
+import { bundledMajor, checkMajor, copyEmptyCluster, initCluster, isInitialized, recoverStalePid, runningPid, startCluster, stopCluster, stopClusterBeforeWindowsEnds, type Cluster } from "./postgres";
 import { exe, holdPort, isAlive, openLog, platformKey, preferredPort } from "./processes";
 import { adoptStoredFiles } from "./stored-files";
 
@@ -23,13 +23,14 @@ export type StartOptions = {
   onEnv?: (env: Record<string, string>) => void;
 };
 
-function layout(paths: BackendPaths) {
+export function layout(paths: BackendPaths) {
   const backend = path.join(paths.resources, "backend", platformKey());
   return {
     backend,
     pgBin: path.join(backend, "postgres", "bin"),
     pgLib: path.join(backend, "postgres", "lib"),
     migrations: path.join(paths.resources, "migrations"),
+    emptyDatabase: path.join(paths.resources, "empty-database"),
     bootstrap: path.join(paths.resources, "bootstrap"),
     configFile: path.join(paths.home, "config.json"),
     data: path.join(paths.home, "postgres"),
@@ -43,7 +44,7 @@ function layout(paths: BackendPaths) {
 }
 type Layout = ReturnType<typeof layout>;
 
-function checkResources(l: Layout) {
+export function checkResources(l: Layout) {
   const required = [path.join(l.pgBin, `postgres${exe}`), l.migrations, l.bootstrap];
   const missing = required.filter(file => !existsSync(file));
   if (missing.length) throw new Error(`The bundled backend is incomplete (run node scripts/desktop/fetch-backend.mjs): missing ${missing.join(", ")}`);
@@ -127,7 +128,10 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
   try {
     const versions = { postgres: bundledPostgres(l) };
     const postmaster = await step("database", fresh ? "Creating the database" : "Starting the database", async () => {
-      if (fresh) await initCluster(cluster, paths.home);
+      if (fresh && await copyEmptyCluster(cluster, l.emptyDatabase, note)) {
+        config.bootstrapped = true;
+        await writeConfig(l.configFile, config);
+      } else if (fresh) await initCluster(cluster, paths.home);
       else await checkMajor(cluster, versions.postgres);
       await dbPort.release();
       return startCluster(cluster, note);

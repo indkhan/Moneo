@@ -21,9 +21,10 @@ export async function openLog(logs: string, name: string): Promise<WriteStream> 
   return createWriteStream(file, { flags: "a" });
 }
 
-export function runProgram(file: string, args: string[], options: { env?: NodeJS.ProcessEnv; cwd?: string; timeoutMs?: number; log?: WriteStream; waitForClose?: boolean } = {}) {
+export function runProgram(file: string, args: string[], options: { env?: NodeJS.ProcessEnv; cwd?: string; timeoutMs?: number; log?: WriteStream; waitForClose?: boolean; input?: string } = {}) {
   return new Promise<{ code: number | null; output: string }>((resolve, reject) => {
-    const child = spawn(file, args, { env: options.env ?? process.env, cwd: options.cwd, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(file, args, { env: options.env ?? process.env, cwd: options.cwd, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    child.stdin.end(options.input ?? "");
     let output = "";
     const collect = (chunk: Buffer) => { output += chunk.toString(); options.log?.write(chunk); };
     child.stdout.on("data", collect);
@@ -38,6 +39,26 @@ export async function mustRun(file: string, args: string[], options: Parameters<
   const result = await runProgram(file, args, options);
   if (result.code !== 0) throw new Error(`${path.basename(file)} ${args[0] ?? ""} failed (exit ${result.code}):\n${result.output.trim()}`);
   return result.output;
+}
+
+export async function copyFolder(from: string, to: string, parallel = 16) {
+  const files: string[] = [];
+  const walk = async (relative: string) => {
+    await fs.mkdir(path.join(to, relative), { recursive: true });
+    for (const entry of await fs.readdir(path.join(from, relative), { withFileTypes: true })) {
+      const child = path.join(relative, entry.name);
+      if (entry.isDirectory()) await walk(child);
+      else files.push(child);
+    }
+  };
+  await walk("");
+  let next = 0;
+  await Promise.all(Array.from({ length: parallel }, async () => {
+    while (next < files.length) {
+      const file = files[next++]!;
+      await fs.copyFile(path.join(from, file), path.join(to, file));
+    }
+  }));
 }
 
 export function portIsFree(port: number) {
