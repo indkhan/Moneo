@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import ExcelJS from "exceljs";
-import { inspectExcel, inspectRows, mapRows, parseExcel, parseLegacyExcel } from "@/lib/import/csv";
+import { inspectRows, mapRows } from "@/lib/import/csv";
+import { inspectExcel, parseExcel, parseLegacyExcel } from "@/lib/import/excel";
 
 async function workbookFixture() {
   const book = new ExcelJS.Workbook();

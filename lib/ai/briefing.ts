@@ -1,4 +1,4 @@
-import { generateObject, type LanguageModel } from "ai";
+import type { LanguageModel } from "ai";
 import { z } from "zod";
 import type { Insight } from "@/lib/finance/insights";
 
@@ -26,6 +26,7 @@ export function readableDates(text: string, locale = "en-GB") {
 export const plainWording = (finding: Pick<Insight, "title" | "detail">, locale?: string) => readableDates(`${finding.title}: ${finding.detail.split(/(?<=\.)\s/)[0]}`, locale);
 
 export async function rephraseFindings(model: LanguageModel, findings: Pick<Insight, "key" | "type" | "title" | "detail">[]) {
+  const { generateObject } = await import("ai");
   const { object } = await generateObject({
     model, maxRetries: 0, maxOutputTokens: 1500, abortSignal: AbortSignal.timeout(20000),
     schema: z.object({ items: z.array(z.object({ key: z.string(), sentence: z.string().max(400) })) }),

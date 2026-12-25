@@ -1,5 +1,5 @@
 import { canFold, type FoldRow, type ListSizing, type PartSizing } from "./fit";
-import type { CardNode } from "./sandbox";
+import type { CardNode } from "./engine";
 import type { CardPart } from "./parts";
 
 const LIST_ROW = 32, LIST_SUB_ROW = 42, LIST_BAR = 6, EMPTY_NOTE = 20;

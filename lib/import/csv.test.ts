@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
 import { compareReviewEvidence } from "@/lib/finance/review-freshness";
-import { mapRows, parseAmountMinor, provenNumericConvention, parseCsv, parseExcel, parseTransactionStatus, previewImport, validateMapping, validateAiMapping, proposeAccountRoutes, validateImportConfirmation, friendlyAccountName } from "@/lib/import/csv";
+import { mapRows, parseAmountMinor, provenNumericConvention, parseCsv, parseTransactionStatus, previewImport, validateMapping, validateAiMapping, proposeAccountRoutes, validateImportConfirmation, friendlyAccountName } from "@/lib/import/csv";
+import { parseExcel } from "@/lib/import/excel";
 import { detectStatementFormat, proposeKnownStatementMapping } from "@/lib/import/propose";
 
 const mapping = {

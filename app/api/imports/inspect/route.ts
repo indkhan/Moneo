@@ -3,7 +3,8 @@ import { modelForSettings } from "@/lib/ai/provider";
 import { requireAiScope, type WorkspaceSettings } from "@/lib/settings";
 import { requireWorkspace } from "@/lib/auth";
 import { readCsv, statementIban } from "@/lib/import/bytes";
-import { mappingSchema, NO_TRANSACTIONS, inspectExcel, maskAccountNumbers, workbookScopeSchema, previewImport, proposeAccountRoutes, proposeStatementTimezones, validateAiMapping, provenNumericConvention, friendlyAccountName } from "@/lib/import/csv";
+import { mappingSchema, NO_TRANSACTIONS, maskAccountNumbers, workbookScopeSchema, previewImport, proposeAccountRoutes, proposeStatementTimezones, validateAiMapping, provenNumericConvention, friendlyAccountName } from "@/lib/import/csv";
+import { inspectExcel } from "@/lib/import/excel";
 import { fileAccounts } from "@/lib/import/destination";
 import { detectStatementFormat, draftMapping, proposeKnownStatementMapping } from "@/lib/import/propose";
 

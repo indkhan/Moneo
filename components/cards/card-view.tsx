@@ -3,7 +3,7 @@
 import { createContext, createElement, Fragment, useContext, useEffect, useMemo, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { formatCompactMoney, formatMoney } from "@/lib/finance/format";
-import type { CardNode } from "@/lib/cards/sandbox";
+import type { CardNode } from "@/lib/cards/engine";
 import type { LocalControl, ParamState } from "@/lib/cards/params";
 import type { LocalRun } from "@/lib/cards/local";
 import { linkHref, type LinkTarget } from "@/lib/cards/links";

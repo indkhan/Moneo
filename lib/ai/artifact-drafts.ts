@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { CardNode } from "@/lib/cards/sandbox";
+import type { CardNode } from "@/lib/cards/engine";
 import type { ParamState } from "@/lib/cards/params";
 
 type Owner = { workspaceId: string; artifactId: string };

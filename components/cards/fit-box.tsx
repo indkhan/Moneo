@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { CardNode } from "@/lib/cards/sandbox";
+import type { CardNode } from "@/lib/cards/engine";
 import { cardParts, type CardPart } from "@/lib/cards/parts";
 import { COLUMN_GAP, fit, fitColumns, growHint, listHeight, minRows, PART_GAP, smallestHeight, withChoices, type PartSizing, type Placed } from "@/lib/cards/fit";
 import type { WidgetCustom } from "@/lib/widget-custom";

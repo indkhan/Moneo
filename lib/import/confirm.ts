@@ -3,7 +3,8 @@ import { start } from "workflow/api";
 import type { WorkspaceContext } from "@/lib/auth";
 import { jsonObject, type Json } from "@/lib/database";
 import { readCsv, statementIban } from "@/lib/import/bytes";
-import { parseExcel, validateImportConfirmation, workbookScopeSchema } from "@/lib/import/csv";
+import { validateImportConfirmation, workbookScopeSchema } from "@/lib/import/csv";
+import { parseExcel } from "@/lib/import/excel";
 import { serviceDb } from "@/lib/service-db";
 import { importFile } from "@/workflows/import-file";
 
