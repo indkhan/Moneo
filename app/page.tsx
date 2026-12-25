@@ -32,7 +32,8 @@ import { loadWealthItems } from "@/lib/finance/wealth";
 import { loadFirstRun } from "@/lib/first-run";
 import { loadInboxCount, loadOpenPaybacks } from "@/lib/inbox-count";
 import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
-import { loadBalanceEvidence } from "@/lib/finance/balances";
+import { loadBalanceAccounts, loadBalanceEvidence } from "@/lib/finance/balances";
+import { loadLatestScalablePortfolio } from "@/lib/shell-data";
 import { loadSyncProblems } from "@/lib/sync-problems";
 import { FirstSteps } from "./first-steps";
 import { HomeGrid } from "./home-grid";
@@ -66,16 +67,29 @@ export default async function Today({ searchParams }: { searchParams?: Promise<{
 async function TodayBody({ context, today, resetLayout }: { context: Context; today: string; resetLayout: boolean }) {
   const { supabase, workspace } = context;
   const { display_currency: currency, locale } = workspace;
-  const steps = await loadFirstRun(supabase, workspace.id, aiConfigured().catch(() => true));
-  if (!steps.money) return <FirstSteps steps={steps} />;
-  const { document } = await loadCustomization(), ribbonOptions = optionsOf(document, "today", "money");
-
-  const balances = loadBalanceEvidence(supabase, workspace.id, new Date().toISOString()), allWealth = loadWealthItems(supabase, workspace.id, true), people = loadSharedPeopleMovements(supabase, workspace.id);
-  const activeWealth = awaitedLater(allWealth.then(items => items.filter(item => !item.removed_at)));
-  const projection = awaitedLater(evaluatePlanForWorkspace(supabase, workspace, 30, undefined, { balanceEvidence: balances, wealth: activeWealth, sourceMetadata: loadSourceCoverageMetadata(supabase, workspace.id, true), people }));
-  const model = awaitedLater(loadNetWorthEvidence(supabase, workspace, { balances, items: allWealth, events: loadWealthEvents(supabase, workspace.id), people }).then(evidence => ({ evidence, worth: netWorthModel(evidence) })));
+  const stepsPromise = awaitedLater(loadFirstRun(supabase, workspace.id, aiConfigured().catch(() => true)));
+  const cachedAccounts = await loadBalanceAccounts(supabase, workspace.id);
+  const hasActiveAccount = cachedAccounts.some(account => !account.archived_at);
+  if (!hasActiveAccount) {
+    const steps = await stepsPromise;
+    if (!steps.money) return <FirstSteps steps={steps} />;
+  }
   const since = monthEnds(today, 12)[0] ?? today;
-  const converted = awaitedLater(Promise.all([model, loadRates(supabase, workspace.id, currency, { from: since, to: today })]).then(([{ worth }, rates]) => { const book = rateBook(rates, currency); return { book, ...convertedNetWorth(worth, book) }; }));
+  const ratesPromise = awaitedLater(loadRates(supabase, workspace.id, currency, { from: since, to: today }));
+  const balances = awaitedLater(loadBalanceEvidence(supabase, workspace.id, new Date().toISOString()));
+  const allWealth = awaitedLater(loadWealthItems(supabase, workspace.id, true));
+  const people = awaitedLater(loadSharedPeopleMovements(supabase, workspace.id));
+  const activeWealth = awaitedLater(allWealth.then(items => items.filter(item => !item.removed_at)));
+  const sourceMetadata = awaitedLater(loadSourceCoverageMetadata(supabase, workspace.id, true));
+  const projection = awaitedLater(evaluatePlanForWorkspace(supabase, workspace, 30, undefined, { balanceEvidence: balances, wealth: activeWealth, sourceMetadata, people }));
+  const model = awaitedLater(loadNetWorthEvidence(supabase, workspace, { balances, items: allWealth, events: loadWealthEvents(supabase, workspace.id), people }).then(evidence => ({ evidence, worth: netWorthModel(evidence) })));
+  const insightEvidence = awaitedLater(loadInsightEvidence(supabase, workspace.id, currency, today));
+  const spending = awaitedLater(loadHomeSpending(supabase, workspace.id, currency, today));
+  const [steps, { document }] = await Promise.all([stepsPromise, loadCustomization()]);
+  if (!steps.money) return <FirstSteps steps={steps} />;
+  const ribbonOptions = optionsOf(document, "today", "money");
+
+  const converted = awaitedLater(Promise.all([model, ratesPromise]).then(([{ worth }, rates]) => { const book = rateBook(rates, currency); return { book, ...convertedNetWorth(worth, book) }; }));
   const ribbon = awaitedLater(Promise.all([model, converted, projection]).then(([{ evidence, worth }, total, plan]) => buildRibbon({ today, points: worth.points(dayRange(since, today)), book: total.book,
     accountCurrencies: new Map(evidence.balances.accounts.map(account => [account.id, account.currency_code])), worthNowMinor: total.convertedCount ? total.totalMinor : null, worthMonthChangeMinor: worth.monthSplit(total.book)?.changeMinor ?? null, plan: plan.input })));
   const names = awaitedLater(balances.then(evidence => new Map(evidence.accounts.map(account => [account.id, account.name]))));
@@ -97,13 +111,12 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   async function headsUp() {
     const [plan, { missingInputs }, known, wealth] = await Promise.all([projection, converted, names, activeWealth]);
     return <WeeklyBriefing db={supabase} workspaceId={workspace.id} currency={currency} today={today} settings={context.settings} projection={plan} missingInputs={missingInputs} names={known} wealth={wealth}
-      evidence={loadInsightEvidence(supabase, workspace.id, currency, today)} />;
+      evidence={insightEvidence} aiReady={steps.ai === "on"} />;
   }
   async function notices() {
-    const [{ evidence, worth }, syncProblems, imports, portfolios, repayments] = await Promise.all([model, loadSyncProblems(supabase, workspace.id), loadImportStates(supabase, workspace.id),
-      supabase.from("scalable_connections").select("portfolio").eq("workspace_id", workspace.id).in("status", ["active", "expired", "error"]).not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      loadRepaymentLinks(supabase, workspace.id)]);
-    const portfolio = (portfolios.data?.portfolio ?? null) as ScalablePortfolio | null;
+    const [{ evidence, worth }, syncProblems, imports, portfolioData, repayments] = await Promise.all([model, loadSyncProblems(supabase, workspace.id), loadImportStates(supabase, workspace.id),
+      loadLatestScalablePortfolio(supabase, workspace.id), loadRepaymentLinks(supabase, workspace.id)]);
+    const portfolio = (portfolioData ?? null) as ScalablePortfolio | null;
     const checks = checksNotice(netWorthFindings({ accounts: worth.accounts, snapshots: evidence.balances.snapshots, ledger: evidence.balances.ledger, timeZone: workspace.timezone, locale, portfolio, imports, repayments,
       lastCalculated: evidence.scalable.rows.at(-1) ?? null, firstReal: firstRealValue(worth.valuations, evidence.scalable.knownIds, worth.firstReal, portfolio?.currency ?? currency), movedOnBoundaryMinor: worth.movedOnBoundaryMinor }));
     return <HomeNotices notices={[...syncProblems.map(text => ({ text, href: "/money/accounts#connected", action: "Fix" })), ...(checks ? [{ text: checks, href: "/money/wealth", action: "See" }] : [])]} />;
@@ -114,7 +127,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
     <PageSections page="today" context={context} sections={{
       money: awaitedLater(money()),
       waiting: awaitedLater(waiting()),
-      month: <MonthSpending data={awaitedLater(loadHomeSpending(supabase, workspace.id, currency, today))} currency={currency} locale={locale} />,
+      month: <MonthSpending data={spending} currency={currency} locale={locale} />,
       bills: awaitedLater(bills()),
       briefing: awaitedLater(headsUp()),
       latest: <Latest db={supabase} workspaceId={workspace.id} locale={locale} today={today} count={optionsOf(document, "today", "latest").number("rows")} />,

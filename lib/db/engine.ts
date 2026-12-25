@@ -255,10 +255,10 @@ function relate(known: Catalog, parent: string, embed: Embed) {
 
 const isUnique = (known: Catalog, key: ForeignKey) => Boolean(known.relations.get(key.from)?.uniqueKeys.some(names => names.length === key.fromColumns.length && names.every(name => key.fromColumns.includes(name))));
 
-type Built = { fields: string[]; joins: string[]; where: string[] };
+type Built = { fields: string[]; joins: string[]; countJoins: string[]; where: string[] };
 
 function build(known: Catalog, source: Source, relation: string | null, items: Item[], shape: Shape, params: Params, next: () => string): Built {
-  const built: Built = { fields: [], joins: [], where: conditions(source, shape, params) };
+  const built: Built = { fields: [], joins: [], countJoins: [], where: conditions(source, shape, params) };
   for (const item of items) {
     if (item.kind === "column") {
       if (item.name === "*") { built.fields.push(...[...source.columns.keys()].map(name => `${source.alias}.${ident(name)}`)); continue; }
@@ -277,11 +277,17 @@ function build(known: Catalog, source: Source, relation: string | null, items: I
     const on = link.mine.map((column, at) => `${alias}.${ident(link.theirs[at] ?? "")} = ${source.alias}.${ident(column)}`);
     const rows = `select ${inside.fields.join(", ")} from public.${ident(item.target)} ${alias}${inside.joins.join("")}${whereSql([...on, ...inside.where])}`;
     if (link.many) {
-      built.joins.push(` left join lateral (select json_agg(r) as v from (${rows}${orderSql(child, childShape.order)}${pageSql(childShape)}) r) ${joined} on true`);
+      const join = ` left join lateral (select json_agg(r) as v from (${rows}${orderSql(child, childShape.order)}${pageSql(childShape)}) r) ${joined} on true`;
+      built.joins.push(join);
+      if (item.inner) {
+        built.countJoins.push(join);
+        built.where.push(`${joined}.v is not null`);
+      }
       built.fields.push(`coalesce(${joined}.v, '[]') as ${ident(name)}`);
-      if (item.inner) built.where.push(`${joined}.v is not null`);
     } else {
-      built.joins.push(` ${item.inner ? "inner" : "left"} join lateral (${rows}) ${joined} on true`);
+      const join = ` ${item.inner ? "inner" : "left"} join lateral (${rows}) ${joined} on true`;
+      built.joins.push(join);
+      if (item.inner) built.countJoins.push(join);
       built.fields.push(`row_to_json(${joined}.*) as ${ident(name)}`);
     }
   }
@@ -296,10 +302,22 @@ type Plan = { sql: string; params: Params; outcome: "rows" | "none" | "value"; c
 function readPlan(known: Catalog, relation: string, query: URLSearchParams, counted: boolean, headOnly: boolean): Plan {
   const params = new Params(), next = counter(), shape = readShape(query);
   const source: Source = { alias: next(), columns: relationOf(known, relation).columns, label: relation };
-  const { fields, joins, where } = build(known, source, relation, selected(query), shape, params, next);
+  const { fields, joins, countJoins, where } = build(known, source, relation, selected(query), shape, params, next);
   const body = ` from public.${ident(relation)} ${source.alias}${joins.join("")}${whereSql(where)}`;
+  const countBody = ` from public.${ident(relation)} ${source.alias}${countJoins.join("")}${whereSql(where)}`;
+  if (counted && !headOnly && shape.limit !== null) {
+    const limit = Math.max(0, Math.trunc(Number(shape.limit)) || 0);
+    const offset = shape.offset === null ? 0 : Math.max(0, Math.trunc(Number(shape.offset)) || 0);
+    return {
+      sql: `with page as (select ${fields.join(", ")}${body}${orderSql(source, shape.order)}${pageSql(shape)}) `
+        + `select (select coalesce(json_agg(r), '[]')::text from page r) as body, `
+        + `case when (select count(*) from page) < ${limit} and (${offset} = 0 or (select count(*) from page) > 0) `
+        + `then ((select count(*) from page) + ${offset})::text else (select count(*)${countBody})::text end as total`,
+      params, outcome: "rows",
+    };
+  }
   const rows = headOnly ? "null" : `(select coalesce(json_agg(r), '[]')::text from (select ${fields.join(", ")}${body}${orderSql(source, shape.order)}${pageSql(shape)}) r)`;
-  return { sql: `select ${rows} as body, ${counted ? `(select count(*)${body})::text` : "null"} as total`, params, outcome: "rows" };
+  return { sql: `select ${rows} as body, ${counted ? `(select count(*)${countBody})::text` : "null"} as total`, params, outcome: "rows" };
 }
 
 function relationOf(known: Catalog, name: string): Relation {

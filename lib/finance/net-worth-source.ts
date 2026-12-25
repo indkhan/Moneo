@@ -53,9 +53,16 @@ export function netWorthModel(evidence: NetWorthEvidence) {
   const kinds = new Map(items.map(item => [item.id, item.kind]));
   const dated = wealthEvidence(active, today);
   const calculated = { rows: scalable.rows, before: firstReal };
-  const points = (dates: string[]): NetWorthPoint[] => netWorthSeries({ dates: dates.filter(date => date !== today), timeZone, accountIds: new Set(balances.accounts.map(account => account.id)), archivedOn: archiveDates(balances.accounts, timeZone),
-    snapshots: balances.snapshots, ledger: balances.ledger, valuations, calculated, transit: windows, people: peopleMovements }).concat(dates.includes(today) ? [now] : []).sort((a, b) => a.date.localeCompare(b.date));
   const now = currentNetWorth(today, accounts, dated.included.map(valuation => ({ ...valuation, debt: kinds.get(valuation.id) === "debt" })), transitOn(windows, today), peopleMovements);
+  const pointCache = new Map<string, NetWorthPoint>([[today, now]]);
+  const points = (dates: string[]): NetWorthPoint[] => {
+    const missing = [...new Set(dates.filter(date => !pointCache.has(date)))];
+    if (missing.length) {
+      for (const point of netWorthSeries({ dates: missing, timeZone, accountIds: new Set(balances.accounts.map(account => account.id)), archivedOn: archiveDates(balances.accounts, timeZone),
+        snapshots: balances.snapshots, ledger: balances.ledger, valuations, calculated, transit: windows, people: peopleMovements })) pointCache.set(point.date, point);
+    }
+    return [...dates].sort((a, b) => a.localeCompare(b)).flatMap(date => { const point = pointCache.get(date); return point ? [point] : []; });
+  };
   const movedOnBoundaryMinor = transfers.rows.filter(row => row.on_date === firstReal && row.status === "SETTLED" && !row.is_cancellation).reduce((sum, row) => sum + BigInt(row.amount_minor), 0n);
 
   const splitIn = (currency: string, base: string, basePoint: NetWorthPoint, accountPoints: NetWorthPoint[]) => {

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 import { checkedIban } from "@/lib/iban";
 import { allPages } from "@/lib/all-pages";
@@ -277,7 +278,7 @@ export function sharedPeopleMovementsFromRows(rows: SharedEffectivePersonRow[], 
   return movements.sort((a, b) => a.postedOn.localeCompare(b.postedOn) || a.sourceTransactionId.localeCompare(b.sourceTransactionId) || a.personId.localeCompare(b.personId));
 }
 
-export async function loadSharedPeopleMovements(db: ReadonlyDb, workspaceId: string): Promise<SharedPeopleMovement[]> {
+export const loadSharedPeopleMovements = cache(async (db: ReadonlyDb, workspaceId: string): Promise<SharedPeopleMovement[]> => {
   const workspace = workspaceId;
   const [rows, allocations] = await Promise.all([
     allPages<SharedEffectivePersonRow>((start, end, count) => db.from("effective_transactions")
@@ -288,7 +289,7 @@ export async function loadSharedPeopleMovements(db: ReadonlyDb, workspaceId: str
       .eq("workspace_id", workspace).order("id").range(start, end)),
   ]);
   return sharedPeopleMovementsFromRows(rows, allocations.map(row => ({ id: row.id, shareId: row.share_id, settledMinor: row.share_minor, settledCurrency: row.share_currency })));
-}
+});
 
 export function sharedPeopleTotals(movements: SharedPeopleMovement[], asOf: string) {
   z.iso.date().parse(asOf);

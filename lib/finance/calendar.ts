@@ -7,10 +7,17 @@ export function datePart(parts: Intl.DateTimeFormatPart[], type: string): string
 let lastCalendarFormat: { timeZone: string; format: Intl.DateTimeFormat } | undefined;
 
 export function calendarDate(value: string | Date, timeZone: string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (timeZone === "UTC") {
+    const year = date.getUTCFullYear();
+    if (year >= 1000 && year <= 9999) return date.toISOString().slice(0, 10);
+  }
   if (!lastCalendarFormat || lastCalendarFormat.timeZone !== timeZone) {
     lastCalendarFormat = { timeZone, format: new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }) };
   }
-  const parts = lastCalendarFormat.format.formatToParts(new Date(value));
+  const formatted = lastCalendarFormat.format.format(date);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) return formatted;
+  const parts = lastCalendarFormat.format.formatToParts(date);
   return `${datePart(parts, "year")}-${datePart(parts, "month")}-${datePart(parts, "day")}`;
 }
 
