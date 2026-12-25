@@ -11,7 +11,7 @@ import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/compon
 import { awaitedLater } from "@/lib/awaited-later";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
-import { loadBalanceAccounts, resolveBalances } from "@/lib/finance/balances";
+import { resolveBalances } from "@/lib/finance/balances";
 import { calendarDate } from "@/lib/finance/calendar";
 import { accountLiquidity, availableToSpend, forecastDaily, usableForecastInput } from "@/lib/finance/calculations";
 import { evaluatePlanForWorkspace } from "@/lib/finance/model";
@@ -48,32 +48,38 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const requested = z.coerce.number().int().min(1).max(365).safeParse(params.horizon ?? 30);
   const horizon = requested.success ? requested.data : 30;
   const plan = awaitedLater(evaluatePlanForWorkspace(context.supabase, context.workspace, horizon));
+  const accounts = awaitedLater(Promise.resolve(context.supabase.from("accounts").select("id, name, type, currency_code, archived_at").eq("workspace_id", context.workspace.id).order("name")));
   return <Page>
     <PageHeader path="/plan" actions={<><nav aria-label="Forecast length" className={segmentedGroup}>{HORIZONS.map(([days, label]) => <Link key={days} href={planHref(params, { horizon: String(days) })} scroll={false} aria-label={`${days} days`} aria-current={days === horizon ? "page" : undefined} className={segment(days === horizon)}>{label}</Link>)}</nav>
-      <span id="forecast-settings" className="contents"><Settings context={context} plan={plan} /></span></>} />
+      <span id="forecast-settings" className="contents"><Settings context={context} plan={plan} accounts={accounts} /></span></>} />
     {!requested.success && <p role="alert" className="mb-6 text-sm text-warning">A forecast runs from 1 to 365 days. Showing 30.</p>}
-    <Forecast key={`${horizon}:${params.scenario ?? ""}`} context={context} params={params} horizon={horizon} plan={plan} />
+    <Forecast key={`${horizon}:${params.scenario ?? ""}`} context={context} params={params} horizon={horizon} plan={plan} accounts={accounts} />
   </Page>;
 }
 
-async function Settings({ context: { supabase, workspace }, plan: planPromise }: { context: Context; plan: Promise<Plan> }) {
-  const [plan, allAccounts] = await Promise.all([planPromise, loadBalanceAccounts(supabase, workspace.id)]);
-  const accounts = allAccounts.filter(account => !account.archived_at).sort((a, b) => a.name.localeCompare(b.name))
+type PlanAccount = { id: string; name: string; type?: string | null; currency_code: string; archived_at?: string | null };
+type AccountsResult = Promise<{ data: PlanAccount[] | null; error: unknown }>;
+
+async function Settings({ context: { workspace }, plan: planPromise, accounts: accountsPromise }: { context: Context; plan: Promise<Plan>; accounts: AccountsResult }) {
+  const [plan, accountRows] = await Promise.all([planPromise, accountsPromise]);
+  if (accountRows.error) throw accountRows.error;
+  const accounts = (accountRows.data ?? []).filter(account => !account.archived_at)
     .map(account => ({ id: account.id, name: account.name, type: account.type ?? "checking" }));
   return <ForecastPreferenceEditor preferences={plan.preferences} version={plan.preferencesVersion} accounts={accounts} today={calendarDate(new Date(), workspace.timezone)} coverage={plan.sourceCoverage} />;
 }
 
-async function Forecast({ context, params: given, horizon, plan: planPromise }: { context: Context; params: LiquidityParams; horizon: number; plan: Promise<Plan> }) {
+async function Forecast({ context, params: given, horizon, plan: planPromise, accounts: accountsPromise }: { context: Context; params: LiquidityParams; horizon: number; plan: Promise<Plan>; accounts: AccountsResult }) {
   const { supabase, workspace } = context;
-  const [{ document }, realPlan, allAccounts, scenarioRows] = await Promise.all([
+  const [{ document }, realPlan, accountsResult, scenarioRows] = await Promise.all([
     loadCustomization(),
     planPromise,
-    loadBalanceAccounts(supabase, workspace.id),
+    accountsPromise,
     supabase.from("scenarios").select("id, name, description, version").eq("workspace_id", workspace.id).is("removed_at", null).order("created_at", { ascending: false }),
   ]);
   const shown = optionsOf(document, "forecast", "upcoming").number("rows");
+  if (accountsResult.error) throw accountsResult.error;
   if (scenarioRows.error) throw scenarioRows.error;
-  const accountRows = [...allAccounts].sort((a, b) => a.name.localeCompare(b.name));
+  const accountRows = accountsResult.data ?? [];
   const { locale } = workspace, { money, dayMonth, longDate, dateTime } = displayFormat(locale, workspace.timezone), today = calendarDate(new Date(), workspace.timezone);
   const names = new Map(accountRows.map(account => [account.id, account.name])), activeAccounts = accountRows.filter(account => !account.archived_at);
   const scenario = scenarioRows.data.find(item => item.id === given.scenario);

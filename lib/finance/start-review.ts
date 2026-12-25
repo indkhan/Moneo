@@ -2,6 +2,9 @@ import type { Db } from "@/lib/database";
 import { serviceDb } from "@/lib/service-db";
 import type { ReviewRequest } from "./review-request";
 
+let workflowApi: Promise<typeof import("workflow/api")> | undefined;
+const loadWorkflowApi = () => (workflowApi ??= import("workflow/api"));
+
 export async function startFinancialReview(db: Db, workspaceId: string, requestId: string, chatRequestId?: string, specification?: ReviewRequest) {
   const claimed = specification
     ? await db.rpc("start_financial_investigation", {p_request_id: requestId, p_chat_request_id: chatRequestId ?? null, p_specification: specification})
@@ -21,7 +24,7 @@ export async function dispatchFinancialReview(service: Db, jobId: string, worksp
   let job = await readJob();
   if (!["queued", "running"].includes(job.status)) return { jobId, status: job.status };
   if (job.workflow_run_id) {
-    const { getRun } = await import("workflow/api");
+    const { getRun } = await loadWorkflowApi();
     const run = getRun(job.workflow_run_id);
     const exists = await run.exists;
     let runtime = exists ? await run.status : "missing";
@@ -66,7 +69,7 @@ export async function dispatchFinancialReview(service: Db, jobId: string, worksp
       if (receipt.error) throw receipt.error;
       scheduled = Boolean(receipt.data);
     }
-    const [{ start }, { financialReview }] = await Promise.all([import("workflow/api"), import("@/workflows/financial-review")]);
+    const [{ start }, { financialReview }] = await Promise.all([loadWorkflowApi(), import("@/workflows/financial-review")]);
     const run = await start(financialReview, [jobId, workspaceId, scheduled]);
     const receipt = await service.rpc("register_financial_review_run", { p_job_id: jobId, p_workspace_id: workspaceId, p_run_id: run.runId });
     if (receipt.error) throw receipt.error;
