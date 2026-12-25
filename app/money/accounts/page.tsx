@@ -26,7 +26,7 @@ import { AccountPanel, type Resolved } from "./account-panel";
 import { addAccountSafely, undoMoneyMetadataSafely } from "./actions";
 import { AddAccountPanel } from "./add-account-panel";
 import { balanceTrend } from "./history";
-import { LINK_ACCOUNTS } from "@/lib/sync-problems";
+import { LINK_ACCOUNTS, SCALABLE_RESULTS } from "@/lib/sync-problems";
 import { accountTypes, typeLabel } from "./naming";
 import { OwnAccounts } from "./own-accounts";
 import { ScalableLiveToggle } from "./scalable-live-toggle";
@@ -109,7 +109,7 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
       <label className={fieldLabel}>Currency<input name="currency" className={`${control} uppercase`} defaultValue={workspace.display_currency} pattern="[A-Za-z]{3}" maxLength={3} required /></label>
       <button className={`${primaryButton} col-span-2`}>Add</button></SafeForm></AddAccountPanel>} />
     {params.bank === "unlinked" && <p role="alert" className="mb-10 text-sm text-danger">The bank sent no accounts. {LINK_ACCOUNTS} <OpenEnableBanking /></p>}
-    {params.scalable && params.scalable !== "connected" && !scalable && <p role="alert" className="mb-10 text-sm text-danger">Scalable didn’t connect. Try again.</p>}
+    {params.scalable && params.scalable !== "connected" && !scalable && <p role="alert" className="mb-10 text-sm text-danger">{SCALABLE_RESULTS[params.scalable] ?? SCALABLE_RESULTS.error}</p>}
     <PageSections page="accounts" context={context} sections={{
     totals: totals.size > 0 && <><Figures><Figure label="In your accounts" value={formatMoney(together, base, locale)} highlight note={uncounted > 0 ? <a href="#needs-balance" className="text-warning underline-offset-2 hover:underline">{uncounted} without a balance</a> : undefined} />
       {totals.size > 1 && [...totals].map(([currency, amount]) => <Figure key={currency} size="small" label={currency} value={formatMoney(amount, currency, locale)} />)}</Figures>

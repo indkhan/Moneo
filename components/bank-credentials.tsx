@@ -23,7 +23,7 @@ function Copyable({ label, value }: { label: string; value: string }) {
     <Icon className={cn("size-3.5 shrink-0", copied ? "text-success" : "text-subtle group-hover:text-foreground")} aria-hidden="true" /></button></li>;
 }
 
-function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+export function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3"><span className="grid size-6 place-items-center rounded-full bg-muted text-xs font-medium" aria-hidden="true">{number}</span>
     <div className="space-y-3"><p className="pt-0.5 text-sm font-medium">{title}</p>{children}</div></li>;
 }
