@@ -69,6 +69,7 @@ const BANKS = {
     return [{ key: "house", iban: IBAN.harbour, name: "Haushaltskonto", opening: 400, rows }];
   },
   Altbank: () => [{ key: "giro", iban: IBAN.old, name: "Girokonto", opening: 1500, rows: everyday(false) }],
+  Leerbank: () => [],
   Wackelbank: () => {
     const savings = [];
     months(on => savings.push(...on(30, { name: "Wackelbank", amount: "4.20", text: "Zinsen", code: ["MCRD", "INTR"] })));

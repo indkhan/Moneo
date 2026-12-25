@@ -60,6 +60,17 @@ it("forgets a bank whose sign-in was cancelled", async () => {
   expect(deletes).toEqual([[["id", connectionId], ["status", "pending"]]]);
 });
 
+it("keeps nothing of a bank that sends no accounts, and never calls it ready", async () => {
+  const deleteSession = vi.fn().mockRejectedValue(new Error("already gone"));
+  vi.mocked(enableBankingClient).mockResolvedValue({ deleteSession, createSession: async () => ({ session_id: "s1", aspsp: { name: "Commerzbank", country: "DE" }, access: { valid_until: "2027-04-14T00:00:00+00:00" }, accounts: [] }) } as never);
+  expect((await callback(`code=abc&state=${state}`)).headers.get("location")).toBe("http://localhost:3000/money/accounts?bank=unlinked#connected");
+  expect(deleteSession).toHaveBeenCalledWith("s1", expect.anything());
+  expect(updates).toEqual([]);
+  expect(inserts).toEqual([]);
+  expect(deletes).toEqual([[["id", connectionId], ["status", "pending"]]]);
+  expect(start).not.toHaveBeenCalled();
+});
+
 it("stores the session encrypted, links accounts and starts the first sync", async () => {
   const createSession = vi.fn().mockResolvedValue({ session_id: "secret-session", aspsp: { name: "Revolut", country: "DE" },
     access: { valid_until: "2027-04-14T00:00:00+00:00" }, accounts: [{ uid: "u1", currency: "EUR", account_id: { iban: "DE89 3704 0044 0532 0130 00" } }] });

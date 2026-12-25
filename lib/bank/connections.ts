@@ -31,7 +31,7 @@ async function connectionRows(db: Db, workspaceId: string) {
     const started = connection.sync_started_at ? Date.parse(connection.sync_started_at) : Infinity;
     const own = imports.filter(item => Date.parse(item.created_at) >= started && Object.values(jsonObject.safeParse(item.route_accounts).data ?? {}).some(id => fed.has(String(id))));
     const accounts = connection.accounts.map(({ provider_account_uid, account_name, account_id, asks_account_id, currency_code, last_booked_on }) => ({ provider_account_uid, account_name, account_id, asks_account_id, currency_code, last_booked_on }));
-    const problem = syncProblems([{ name: connection.aspsp_name, status: connection.status, last_error: connection.last_error,
+    const problem = syncProblems([{ name: connection.aspsp_name, status: connection.status, last_error: connection.last_error, accountsMissing: !connection.accounts.length,
       historyMissing: connection.accounts.some(account => account.last_error && !account.last_booked_on) }])[0] ?? null;
     return { ...connection, accounts, problem, next_sync_at: connection.status === "active" ? nextBackgroundSync(connection.accounts) : null, sync: { running: syncRunning(connection), imports: own.map(item => ({ id: item.id, status: item.status, total_rows: item.total_rows, new_rows: item.new_rows, matched_rows: item.matched_rows, review_rows: item.review_rows, rejected_rows: item.rejected_rows })) } };
   });

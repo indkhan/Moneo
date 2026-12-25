@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { usePolling } from "@/lib/use-polling";
-import { BankCredentialsForm, type BankCredentials } from "@/components/bank-credentials";
+import { BankCredentialsForm, OpenEnableBanking, type BankCredentials } from "@/components/bank-credentials";
 import { BankPicker, countryName } from "@/components/bank-picker";
 import { ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -176,12 +176,13 @@ export function ConnectedArea({ initial, feeds, scalable, notice = null, openedA
     {data.connections.map(connection => {
       const status = connectionStatus(connection, now), isRunning = running(connection), summary = isRunning ? null : syncSummary(connection);
       const synced = connection.last_synced_at ? `Synced ${ago(connection.last_synced_at, new Date(now).toISOString())}` : "Not synced yet";
-      const signIn = <button type="button" disabled={!!busy || !data.configured} onClick={() => void reconnect(connection)} className={status.tone === "ok" ? outlineButton : primaryButton}>{busy === `connect:${connection.id}` ? "Opening your bank…" : "Sign in again"}</button>;
+      const accountsMissing = status.tone === "ok" && !connection.accounts.length;
+      const signIn = <button type="button" disabled={!!busy || !data.configured} onClick={() => void reconnect(connection)} className={status.tone === "ok" && !accountsMissing ? outlineButton : primaryButton}>{busy === `connect:${connection.id}` ? "Opening your bank…" : "Sign in again"}</button>;
       return <section key={connection.id} id={`bank-${connection.id}`} aria-label={connection.aspsp_name} className="scroll-mt-6">
         <div className="mb-1 flex min-h-9 items-center gap-3"><h2 className="truncate text-[15px] font-semibold tracking-[-0.015em]">{connection.aspsp_name}</h2>
-          <p className={cn("min-w-0 flex-1 truncate text-[13px]", status.tone === "ok" ? connection.problem ? "text-warning" : "text-muted-foreground" : status.tone === "warn" ? "text-warning" : "text-danger")}>{status.tone !== "ok" ? status.label : connection.problem ? "Sync failed" : isRunning ? "Syncing…" : synced}</p>
-          {status.tone !== "ok" && signIn}
-          <button type="button" aria-label={`Sync ${connection.aspsp_name} now`} title="Sync now" disabled={!!busy || !data.configured || !canSync(connection, isRunning, now)} onClick={() => sync(connection, Date.now())} className={cn(iconButton, "disabled:opacity-40")}><RefreshCw className={cn("size-4", isRunning && "animate-spin")} aria-hidden="true" /></button>
+          <p className={cn("min-w-0 flex-1 truncate text-[13px]", status.tone === "ok" ? connection.problem ? "text-warning" : "text-muted-foreground" : status.tone === "warn" ? "text-warning" : "text-danger")}>{status.tone !== "ok" ? status.label : accountsMissing ? "No accounts" : connection.problem ? "Sync failed" : isRunning ? "Syncing…" : synced}</p>
+          {(status.tone !== "ok" || accountsMissing) && signIn}
+          <button type="button" aria-label={`Sync ${connection.aspsp_name} now`} title="Sync now" disabled={!!busy || !data.configured || accountsMissing || !canSync(connection, isRunning, now)} onClick={() => sync(connection, Date.now())} className={cn(iconButton, "disabled:opacity-40")}><RefreshCw className={cn("size-4", isRunning && "animate-spin")} aria-hidden="true" /></button>
           <Drawer title={connection.aspsp_name} trigger={<Ellipsis className="size-4.5" aria-hidden="true" />} triggerLabel={`${connection.aspsp_name} connection`} triggerClassName={`${iconButton} -mr-2`}>
             <dl className="divide-y divide-border text-sm">{[["Last sync", connection.last_synced_at ? dateTime(connection.last_synced_at) : "Never"], ...(connection.next_sync_at && status.tone !== "bad" ? [["Next sync", dateTime(connection.next_sync_at)]] : []), ...(connection.valid_until ? [["Signed in until", date(connection.valid_until)]] : []), ["Country", countryName(connection.aspsp_country, locale)]].map(([label, value]) =>
               <div key={label} className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">{label}</dt><dd>{value}</dd></div>)}</dl>
@@ -192,7 +193,7 @@ export function ConnectedArea({ initial, feeds, scalable, notice = null, openedA
               onConfirm={() => void act(`delete:${connection.id}`, () => fetch(`/api/bank/connections/${connection.id}`, { method: "DELETE" }), `${connection.aspsp_name} disconnected.`)} /></div>
             {data.credentials.source && <div className="mt-8 border-t border-border pt-4"><EnableBankingKey data={data} busy={!!busy} onReplaced={() => { setMessage("Key saved."); void load(); }} onRemove={() => void act("credentials", () => fetch("/api/bank/credentials", { method: "DELETE" }), "Key removed.")} /></div>}
           </Drawer></div>
-        {connection.problem && <p role="alert" className="pb-1 text-[13px] text-warning">{connection.problem}</p>}
+        {connection.problem && <p role="alert" className="pb-1 text-[13px] text-warning">{connection.problem}{accountsMissing && <> <OpenEnableBanking /></>}</p>}
         {isRunning && <SyncProgress connection={connection} now={now} />}
         {feeds[connection.id]}
       </section>;

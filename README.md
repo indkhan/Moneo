@@ -141,7 +141,7 @@ Moneo syncs booked transactions and balances from EU banks (for example Revolut 
    - Privacy policy URL: `https://indkhan.github.io/Moneo/privacy.html`
    - Terms of service URL: `https://indkhan.github.io/Moneo/terms.html`
 3. Let the control panel make the key pair, and keep the downloaded private key file (`<application-id>.pem`).
-4. In the control panel, link your own bank accounts to the application. Only linked accounts can be synced.
+4. In the control panel, link your own bank accounts to the application, for every bank you want to connect. Only linked accounts can be synced; a bank without one sends no accounts, and Moneo says so instead of connecting it.
 5. In Moneo, go to **Accounts → Add account → Connect a bank** (Today's first steps open the same place). The first time, it asks for the Enable Banking app: paste the application ID, paste the private key or upload the `.pem` file, and click **Save and check**.
 6. Choose your country, search for your bank, click it and approve access at your bank. You come back to Accounts, where the bank gets its own card under **Connected** with its accounts and the first sync. To add more banks, click **Connect another bank** there. Some banks (for example in Italy, Sweden and the Baltics) ask you to approve twice: once for access and once for history older than 90 days. Questions about the Enable Banking control panel go to support.api@enablebanking.com, where an assistant answers personal-use applications.
 
