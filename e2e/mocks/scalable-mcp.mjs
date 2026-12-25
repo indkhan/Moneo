@@ -72,11 +72,17 @@ createServer(async (req, res) => {
   let raw = ""; for await (const chunk of req) raw += chunk;
   if (req.url === "/calls") return reply(res, 200, calls);
   if (req.url === "/mode") { access = JSON.parse(raw).access; calls.length = 0; return reply(res, 200, { access }); }
+  if (req.url === "/register") return reply(res, 201, { client_id: "mock-client" });
+  if (req.url.startsWith("/authorize?")) {
+    const asked = new URL(req.url, "http://localhost").searchParams, back = new URL(asked.get("redirect_uri"));
+    back.search = new URLSearchParams({ state: asked.get("state"), ...(access === "denied" ? { error: "access_denied" } : { code: "mock-code" }) }).toString();
+    return res.writeHead(302, { location: back.toString() }).end();
+  }
   if (req.url === "/token") return reply(res, 200, { access_token: "mock-access", refresh_token: "mock-refresh", expires_in: 3600 });
   if (req.url !== "/mcp") return reply(res, 404, { error: "not_found" });
   const message = JSON.parse(raw);
   if (!("id" in message)) return reply(res, 202);
-  const tools = [...READ_TOOLS, ...(access === "full" ? TRADE_TOOLS : [])];
+  const tools = access === "off" ? [] : [...READ_TOOLS, ...(access === "full" ? TRADE_TOOLS : [])];
   const answer = (result) => reply(res, 200, { jsonrpc: "2.0", id: message.id, result });
   if (message.method === "initialize") return answer({ protocolVersion: "2025-06-18", capabilities: {}, serverInfo: { name: "scalable-mock", version: "1" } });
   if (message.method === "tools/list") return answer({ tools: tools.map(name => ({ name, inputSchema: { type: "object" } })) });

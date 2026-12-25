@@ -5,6 +5,7 @@ import { serviceDb } from "@/lib/service-db";
 import { encryptToken } from "@/lib/bank/token-crypto";
 import { authorizeUrl, pkcePair, registerClient } from "@/lib/scalable/client";
 import { scalableConfigured, scalableRedirectUri } from "@/lib/scalable/server";
+import { logError } from "@/lib/log";
 import { connectOnComputer, fromRemoteDevice } from "@/lib/remote-device";
 
 export async function POST(request: Request) {
@@ -21,7 +22,8 @@ export async function POST(request: Request) {
       redirect_uri: redirectUri, pkce_verifier_encrypted: encryptToken(verifier, id) }).select("auth_state").single();
     if (pending.error) throw pending.error;
     return NextResponse.json({ url: authorizeUrl({ clientId, redirectUri, state: pending.data.auth_state, challenge }) });
-  } catch {
+  } catch (error) {
+    logError("sync", "scalable_connect_failed", "Scalable connect failed", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: "The Scalable connection could not be started" }, { status: 502 });
   }
 }

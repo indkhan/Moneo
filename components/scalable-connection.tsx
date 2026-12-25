@@ -1,24 +1,20 @@
 "use client";
 
-import { Ellipsis, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Ellipsis, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { Step } from "@/components/bank-credentials";
 import { outlineButton, primaryButton } from "@/components/form-styles";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Drawer } from "@/components/ui/drawer";
 import { iconButton } from "@/components/ui/inspector";
 import { displayFormat } from "@/lib/display-format";
-import { syncProblems } from "@/lib/sync-problems";
+import { SCALABLE_RESULTS, syncProblems } from "@/lib/sync-problems";
 import { cn } from "@/lib/utils";
 
 type Connection = { id: string; status: "active" | "expired" | "error"; last_synced_at: string | null; last_error: string | null; created_at: string };
 type Data = { configured: boolean; connection: Connection | null; at: string };
 
-const RESULTS: Record<string, string> = {
-  connected: "Connected.",
-  error: "Scalable didn’t connect. Try again.",
-  invalid: "That sign-in expired. Try again.",
-};
 async function fetchStatus(): Promise<Data> {
   const response = await fetch("/api/scalable/connections", { cache: "no-store" });
   if (!response.ok) throw new Error("Scalable status is unavailable");
@@ -35,12 +31,15 @@ async function openScalableLogin() {
 export function ConnectScalable() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  return <div className="space-y-3 text-sm">
-    <p>In Scalable on the web, turn on <b className="font-medium">Profile → Security → Agentic Investing</b>. Read-only is enough.</p>
-    {error && <p role="alert" className="text-danger">{error}</p>}
-    <button type="button" className={primaryButton} disabled={busy} onClick={() => { setBusy(true); setError(null); openScalableLogin().catch(failure => { setBusy(false); setError(failure instanceof Error ? failure.message : "The Scalable login could not be opened"); }); }}>
-      {busy ? "Opening Scalable…" : "Sign in to Scalable"}</button>
-  </div>;
+  return <ol className="space-y-7">
+    <Step number={1} title="Turn on Agentic Investing in Scalable">
+      <p className="text-[13px] text-muted-foreground">Profile → Security → Agentic Investing. Read-only is enough.</p>
+      <a href="https://scalable.capital/" target="_blank" rel="noreferrer" className={outlineButton}>Scalable<ArrowUpRight className="size-3.5" aria-hidden="true" /></a></Step>
+    <Step number={2} title="Sign in">
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <button type="button" className={primaryButton} disabled={busy} onClick={() => { setBusy(true); setError(null); openScalableLogin().catch(failure => { setBusy(false); setError(failure instanceof Error ? failure.message : "The Scalable login could not be opened"); }); }}>
+        {busy ? "Opening Scalable…" : "Sign in to Scalable"}</button></Step>
+  </ol>;
 }
 
 const nextSync = (lastSynced: string | null) => lastSynced && new Date(lastSynced).toDateString() === new Date().toDateString() ? "Tomorrow" : "Within the hour";
@@ -58,7 +57,7 @@ export function ScalableCard({ children, setting, locale, timeZone }: { children
       if (!live) return;
       setData(loaded);
       const result = new URLSearchParams(window.location.search).get("scalable");
-      if (result && RESULTS[result]) setMessage(RESULTS[result]);
+      if (result && SCALABLE_RESULTS[result] && !(result === "connected" && loaded.connection?.last_error)) setMessage(SCALABLE_RESULTS[result]);
     }, () => { if (live) setError("Scalable could not be loaded."); });
     return () => { live = false; };
   }, []);
@@ -76,14 +75,14 @@ export function ScalableCard({ children, setting, locale, timeZone }: { children
     setBusy(false);
   }
   const connection = data?.connection, ok = connection?.status === "active";
-  const problem = connection ? syncProblems([{ name: "Scalable", status: connection.status, last_error: connection.last_error }])[0] : undefined;
+  const problem = connection ? syncProblems([{ name: "Scalable", status: connection.status, last_error: connection.last_error, neverSynced: !connection.last_synced_at }])[0] : undefined;
   const signIn = <button type="button" disabled={busy || !data?.configured} className={ok ? outlineButton : primaryButton}
     onClick={() => { setBusy(true); setError(null); openScalableLogin().catch(failure => { setBusy(false); setError(failure instanceof Error ? failure.message : "Scalable could not be opened"); }); }}>Sign in again</button>;
 
   return <section id="scalable" aria-label="Scalable Capital" className="scroll-mt-6">
     <div className="mb-1 flex min-h-9 items-center gap-3"><h2 className="truncate text-[15px] font-semibold tracking-[-0.015em]">Scalable Capital</h2>
       <p role={error ? "alert" : "status"} className={cn("min-w-0 flex-1 truncate text-[13px]", error ? "text-danger" : problem ? "text-warning" : "text-muted-foreground")}>
-        {error ?? message ?? (connection && data ? busy ? "Syncing…" : !ok ? "Signed out" : problem ? "Sync failed" : connection.last_synced_at ? `Synced ${ago(connection.last_synced_at, data.at)}` : "Not synced yet" : "")}</p>
+        {error ?? message ?? (connection && data ? busy ? "Syncing…" : connection.status === "error" ? "Not connected" : !ok ? "Signed out" : problem ? "Sync failed" : connection.last_synced_at ? `Synced ${ago(connection.last_synced_at, data.at)}` : "Not synced yet" : "")}</p>
       {connection && data && <>{!ok && signIn}
         <button type="button" aria-label="Sync Scalable now" title="Sync now" disabled={busy || !data.configured || !ok} onClick={() => void act(() => fetch(`/api/scalable/connections/${connection.id}/sync`, { method: "POST" }))} className={cn(iconButton, "disabled:opacity-40")}><RefreshCw className={cn("size-4", busy && "animate-spin")} aria-hidden="true" /></button>
         <Drawer title="Scalable Capital" trigger={<Ellipsis className="size-4.5" aria-hidden="true" />} triggerLabel="Scalable connection" triggerClassName={`${iconButton} -mr-2`}>

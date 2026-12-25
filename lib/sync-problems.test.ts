@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { LINK_ACCOUNTS, syncProblems } from "./sync-problems";
+import { AGENTIC_INVESTING, LINK_ACCOUNTS, syncProblems } from "./sync-problems";
 
 it("speaks up about a failed sync or an ended login, and stays quiet otherwise", () => {
   expect(syncProblems([{ name: "Scalable", status: "active", last_error: null }])).toEqual([]);
@@ -9,6 +9,10 @@ it("speaks up about a failed sync or an ended login, and stays quiet otherwise",
 
 it("says what to do about a bank that is connected without any account", () => {
   expect(syncProblems([{ name: "Commerzbank", status: "active", last_error: null, accountsMissing: true }])).toEqual([`Commerzbank sent no accounts. ${LINK_ACCOUNTS}`]);
+});
+
+it("names the setting to check when Scalable never shared a portfolio", () => {
+  expect(syncProblems([{ name: "Scalable", status: "active", last_error: "The Scalable sync failed.", neverSynced: true }])).toEqual([`Scalable has not shared your portfolio yet. ${AGENTIC_INVESTING}, then sync again.`]);
 });
 
 it("forgets an old ended login once the service is connected again", () => {

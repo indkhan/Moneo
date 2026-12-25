@@ -4,9 +4,10 @@ import { requireWorkspace } from "@/lib/auth";
 import { connectionReturn } from "@/lib/desktop-bridge";
 import { serviceDb } from "@/lib/service-db";
 import { decryptToken } from "@/lib/bank/token-crypto";
-import { exchangeCode } from "@/lib/scalable/client";
+import { exchangeCode, ScalableError } from "@/lib/scalable/client";
 import { sealTokens } from "@/lib/scalable/server";
 import { syncScalable } from "@/lib/scalable/sync";
+import { logError } from "@/lib/log";
 
 const syncFailureIsStoredOnTheConnection = () => undefined;
 
@@ -25,7 +26,9 @@ export async function GET(request: Request) {
   if (pending.error || !pending.data?.pkce_verifier_encrypted || Date.now() - Date.parse(pending.data.created_at) > 3_600_000) return back("invalid");
   const connectionId: string = pending.data.id;
   const fail = async (message: string) => {
-    await db.from("scalable_connections").update({ status: "error", last_error: message, pkce_verifier_encrypted: null }).eq("id", connectionId).eq("status", "pending");
+    logError("sync", "scalable_not_connected", message);
+    const forgotten = await db.from("scalable_connections").delete().eq("id", connectionId).eq("status", "pending");
+    if (forgotten.error) logError("sync", "scalable_not_forgotten", "a Scalable login that did not finish is still saved", forgotten.error);
     return back("error");
   };
   if (!query.data.code || query.data.error) return fail(query.data.error ? `Scalable returned ${query.data.error}` : "Scalable did not return a login code");
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
       .in("status", ["active", "expired", "error"]).neq("id", connectionId);
     await syncScalable(connectionId, workspaceId).catch(syncFailureIsStoredOnTheConnection);
     return back("connected");
-  } catch {
-    return fail("The Scalable login could not be completed");
+  } catch (error) {
+    return fail(`The Scalable login could not be completed: ${error instanceof ScalableError ? error.message : error instanceof Error ? error.name : "unknown error"}`);
   }
 }
