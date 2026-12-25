@@ -32,6 +32,7 @@
     "desktop:dev": "node scripts/desktop/build.mjs --main && electron desktop",
     "desktop:dist": "electron-builder --projectDir desktop --config electron-builder.config.cjs",
     "desktop:smoke": "node scripts/desktop/package-smoke.mjs",
+    "desktop:perf": "node scripts/desktop/package-perf.mjs",
     "pretest": "npm run check:privacy",
     "prelint": "node --run check:privacy && node --run check:features"
   },

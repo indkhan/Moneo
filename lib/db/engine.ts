@@ -13,8 +13,8 @@ type Engine = { pools: Map<string, Pool>; catalogs: Map<string, Promise<Catalog>
 const shared = globalThis as typeof globalThis & { __moneoEngine?: Engine };
 const engine = (shared.__moneoEngine ??= { pools: new Map(), catalogs: new Map() });
 
-const POOL_SIZE = 10;
-const IDLE_SECONDS = 60;
+const POOL_SIZE = 4;
+const IDLE_SECONDS = 600;
 const OPEN_IDENTITIES = 4;
 const STATEMENT_TIMEOUT = { authenticated: 8_000, service_role: 60_000 };
 
