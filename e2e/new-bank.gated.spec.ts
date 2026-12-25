@@ -8,7 +8,7 @@ test.use({ storageState: { cookies: [], origins: [] }, locale: "de-DE" });
 
 const FAKE_BANKS = `http://127.0.0.1:${Number(new URL(process.env.E2E_BASE_URL ?? "http://localhost:3100").port) + 44}`;
 const money = (minor: string | bigint) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" }).format(Number(minor) / 100);
-const control = (settings: { bank?: string; broken?: boolean; expired?: boolean; slowMs?: number }) => fetch(`${FAKE_BANKS}/control`, { method: "POST", body: JSON.stringify(settings) });
+const control = (settings: { bank?: string; broken?: boolean; expired?: boolean; slowMs?: number; inactive?: boolean }) => fetch(`${FAKE_BANKS}/control`, { method: "POST", body: JSON.stringify(settings) });
 
 let db: Sql, user: string, workspace: string;
 test.beforeEach(async ({ context, page }) => {
@@ -21,7 +21,7 @@ test.beforeEach(async ({ context, page }) => {
 });
 test.afterEach(async () => {
   for (const bank of ["Wackelbank", "Nordbank"]) await control({ bank, broken: false, expired: false });
-  await control({ slowMs: 0 });
+  await control({ slowMs: 0, inactive: false });
   await deleteDisposableUser(db, user);
   await db.end();
 });
@@ -154,6 +154,15 @@ test("without AI the bank is still ready, with its transfers and refunds matched
   await expectPageToMatchTheLedger(page);
   expect(await paired()).toBe(await booked(-20000));
   await expect(page.getByRole("link", { name: "Let AI sort the rest" })).toBeVisible();
+});
+
+test("an application that is not active yet says so, and its banks load once it is", async ({ page }) => {
+  await control({ inactive: true });
+  await page.goto("/money/accounts?connect=bank");
+  await expect(page.getByRole("alert").filter({ hasText: "not active yet" })).toBeVisible();
+  await control({ inactive: false });
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: "Nordbank" })).toBeVisible();
 });
 
 test("a refused sign-in says so and adds nothing", async ({ page }) => {

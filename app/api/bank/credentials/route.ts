@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     logError("sync", "bank_credentials_check_failed", "bank credentials check failed", error instanceof Error ? error.message : "unknown error");
     const message = !(error instanceof EnableBankingError) ? "Couldn't reach Enable Banking to check the App ID and key. Try again."
       : error.code === "INVALID_PRIVATE_KEY" ? "That private key could not be read. Paste the whole .pem file or upload it."
-      : error.status === 401 || error.status === 403 ? "Enable Banking rejected the App ID or private key. Check that the key belongs to this App ID."
+      : error.status === 401 ? "Enable Banking rejected the App ID or private key. Check that the key belongs to this App ID."
       : enableBankingErrorMessage(error, "Enable Banking couldn't check the App ID and key");
     return NextResponse.json({ error: message }, { status: 400 });
   }

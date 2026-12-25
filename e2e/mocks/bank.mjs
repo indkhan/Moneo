@@ -81,7 +81,7 @@ const banks = new Map(Object.entries(BANKS).map(([bank, build]) => [bank, build(
 }))]));
 
 const sessions = new Map(), broken = new Set(), expired = new Set();
-let slowMs = 0, counter = 0;
+let slowMs = 0, counter = 0, inactive = false;
 
 function statement(account, row) {
   const debit = row.amount.startsWith("-"), side = debit ? "creditor" : "debtor";
@@ -101,6 +101,7 @@ function file(account, until) {
 async function answer(request, url, body) {
   const path = url.pathname, json = (value, status = 200, headers = {}) => ({ status, headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(value) });
   if (path === "/application") return json({ name: "Moneo QA" });
+  if (path === "/aspsps" && inactive) return json({ code: 403, message: "Forbidden" }, 403);
   if (path === "/aspsps") return json({ aspsps: [...banks.keys()].map(name => ({ name, country: "DE", maximum_consent_validity: 180 * 86_400, psu_types: ["personal"] })) });
   if (path === "/auth") return json({ url: `http://127.0.0.1:${PORT}/sign-in?${new URLSearchParams({ bank: body.aspsp.name, state: body.state })}`, authorization_id: "qa" });
   if (path === "/sign-in") {
@@ -123,6 +124,7 @@ async function answer(request, url, body) {
     const list = (set, on) => on === undefined ? undefined : on ? set.add(body.bank) : set.delete(body.bank);
     list(broken, body.broken); list(expired, body.expired);
     if (body.slowMs !== undefined) slowMs = body.slowMs;
+    if (body.inactive !== undefined) inactive = body.inactive;
     return json({ ok: true });
   }
   if (path.startsWith("/files/")) {

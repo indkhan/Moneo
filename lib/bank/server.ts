@@ -9,7 +9,8 @@ import { hasDatabase } from "@/lib/env";
 export function enableBankingErrorMessage(error: unknown, fallback: string) {
   if (!(error instanceof EnableBankingError)) return fallback;
   if (error.code === "REDIRECT_URI_NOT_ALLOWED") return `Enable Banking rejected the return address. Add ${BANK_REDIRECT_URL} as a Redirect URL in your Enable Banking application, then try again.`;
-  if (error.status === 401 || error.status === 403) return "Enable Banking rejected the App ID or private key. Check them under Accounts → Connect, then try again.";
+  if (error.status === 403) return "Enable Banking refused. Your application there is probably not active yet: link one of your accounts to it, then try again.";
+  if (error.status === 401) return "Enable Banking rejected the App ID or private key. Check them under Accounts → Connect, then try again.";
   if (error.rateLimited) return "Enable Banking is limiting requests right now. Try again later.";
   if (error.status >= 500) return "Enable Banking or the bank is not responding. Try again later.";
   return error.code ? `${fallback} (Enable Banking said ${error.code}). Try again.` : fallback;
