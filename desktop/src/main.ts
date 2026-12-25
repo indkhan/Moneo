@@ -92,7 +92,7 @@ function main() {
           appVersion: app.getVersion(),
           onEnv: env => {
             server = new NextServer({ appDir: path.join(paths.resources, "app"), port, env: { ...env, MONEO_DESKTOP_BRIDGE: bridgeUrl, MONEO_DESKTOP_VERSION: app.getVersion() } }, error => fail("The Moneo server keeps stopping", error));
-            serverReady = server.start();
+            serverReady = startShown.then(() => server?.start());
             serverReady.catch(() => {});
           },
         });
