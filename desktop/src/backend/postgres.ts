@@ -1,5 +1,6 @@
-import { existsSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, writeSync } from "node:fs";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { exe, isAlive, isInside, mentions, mustRun, processInfo, runProgram } from "./processes";
 
@@ -78,10 +79,16 @@ async function postmasterPid(data: string) {
   return Number.isInteger(pid) && pid > 0 ? pid : undefined;
 }
 
+const CLOCK_SLACK_MS = 60_000;
+export async function startedBeforeThisBoot(data: string, bootedAt = Date.now() - os.uptime() * 1000) {
+  const startedAt = Number((await fs.readFile(path.join(data, "postmaster.pid"), "utf8").catch(() => "")).split("\n")[2]) * 1000;
+  return startedAt > 0 && startedAt < bootedAt - CLOCK_SLACK_MS;
+}
+
 export async function recoverStalePid(cluster: Cluster, log: (line: string) => void) {
   const pid = await postmasterPid(cluster.data);
   if (!pid) return;
-  const found = (await processInfo([pid])).get(pid);
+  const found = await startedBeforeThisBoot(cluster.data) ? undefined : (await processInfo([pid])).get(pid);
   const postgres = found?.exe !== undefined && path.basename(found.exe).toLowerCase() === `postgres${exe}`;
   if (postgres && (isInside(found.exe, cluster.bin) || mentions(found?.commandLine, cluster.data))) {
     log(`PostgreSQL (pid ${pid}) is still running from an earlier session; stopping it first`);
@@ -112,6 +119,16 @@ export async function stopCluster(cluster: Pick<Cluster, "bin" | "data">) {
   if (!(await postmasterPid(cluster.data))) return;
   const { code, output } = await runProgram(program(cluster, "pg_ctl"), ["stop", "-D", cluster.data, "-m", "fast", "-w", "-t", "60"], { timeoutMs: 90_000 });
   if (code !== 0 && !/does not exist|not running/i.test(output)) throw new Error(`pg_ctl stop failed (exit ${code}): ${output.trim()}`);
+}
+
+const FAST_SHUTDOWN = 2;
+export function stopClusterBeforeWindowsEnds(data: string, waitMs = 4_000) {
+  const pid = Number(readFileSync(path.join(data, "postmaster.pid"), "utf8").split("\n")[0]);
+  const signals = openSync(`\\\\.\\pipe\\pgsignal_${pid}`, "r+");
+  try { writeSync(signals, Buffer.from([FAST_SHUTDOWN])); } finally { closeSync(signals); }
+  const deadline = Date.now() + waitMs, pause = new Int32Array(new SharedArrayBuffer(4));
+  while (isAlive(pid) && Date.now() < deadline) Atomics.wait(pause, 0, 0, 20);
+  return !isAlive(pid);
 }
 
 export async function runningPid(data: string) {

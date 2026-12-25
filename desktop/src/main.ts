@@ -123,8 +123,15 @@ function main() {
           updateSettings({ trayNoticeShown: true });
         }
       },
-      onSessionEnd: () => void quit(),
+      onSessionEnd: windowsEnds,
     });
+  }
+
+  function windowsEnds() {
+    quitting = true;
+    const started = Date.now();
+    try { log(`Windows is shutting down; database ${backend?.stopBeforeWindowsEnds() ? "closed" : "not closed"} in ${Date.now() - started} ms`); }
+    catch (error) { log(`Windows is shutting down; closing the database failed: ${message(error)}`); }
   }
 
   const openStart = () => showStart(appWindow(), !existsSync(path.join(paths.home, "config.json")));

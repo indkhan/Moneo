@@ -4,7 +4,7 @@ import path from "node:path";
 import { readManifest, restoreDump, writeBackup } from "./backup";
 import { newConfig, readConfig, writeConfig, type Config } from "./config";
 import { applyMigrations, bootstrap, bootstrapFiles, bundledMigrations, connect, createOwner, migrationState, revokeMigrationOwners } from "./migrations";
-import { bundledMajor, checkMajor, initCluster, isInitialized, recoverStalePid, runningPid, startCluster, stopCluster, type Cluster } from "./postgres";
+import { bundledMajor, checkMajor, initCluster, isInitialized, recoverStalePid, runningPid, startCluster, stopCluster, stopClusterBeforeWindowsEnds, type Cluster } from "./postgres";
 import { exe, holdPort, isAlive, openLog, platformKey, preferredPort } from "./processes";
 import { adoptStoredFiles } from "./stored-files";
 
@@ -13,6 +13,7 @@ type Progress = (step: { id: string; label: string; state: "running" | "done" | 
 export type RunningBackend = {
   env: Record<string, string>;
   stop(): Promise<void>;
+  stopBeforeWindowsEnds(): boolean;
   onExit(cb: (service: string, code: number | null) => void): void;
 };
 export type StartOptions = {
@@ -164,6 +165,7 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
     return {
       env,
       stop,
+      stopBeforeWindowsEnds: () => { stopping = true; return stopClusterBeforeWindowsEnds(l.data); },
       onExit: cb => { listeners.push(cb); },
     };
   } catch (error) {
