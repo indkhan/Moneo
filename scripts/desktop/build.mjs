@@ -1,8 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { loadBackend } from "./backend-load.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const desktop = path.join(root, "desktop");
@@ -104,6 +106,17 @@ async function buildMain() {
   console.log("desktop build: main process bundled into desktop/dist");
 }
 
+async function buildEmptyDatabase() {
+  if (process.platform !== "win32" || !existsSync(path.join(out, "backend"))) return;
+  const scratch = mkdtempSync(path.join(os.tmpdir(), "moneo-empty-database-"));
+  try {
+    const backend = await loadBackend(scratch, "empty-database.ts");
+    console.log(`desktop build: empty database written to ${path.relative(root, await backend.buildEmptyDatabase(out, scratch))}`);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
 if (!mainOnly) {
   buildNext();
   assemble();
@@ -111,4 +124,5 @@ if (!mainOnly) {
 rmSync(path.join(desktop, "dist"), { recursive: true, force: true });
 await buildMain();
 if (!mainOnly && existsSync(out)) replaceSymlinks(out);
+if (!mainOnly) await buildEmptyDatabase();
 if (!existsSync(path.join(out, "backend"))) console.warn("desktop build: desktop/.build/backend is missing; run scripts/desktop/fetch-backend.mjs before packaging.");

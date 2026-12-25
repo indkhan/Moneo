@@ -2,7 +2,7 @@ import { closeSync, existsSync, openSync, readFileSync, writeSync } from "node:f
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { exe, isAlive, isInside, mentions, mustRun, processInfo, runProgram } from "./processes";
+import { copyFolder, exe, isAlive, isInside, mentions, mustRun, processInfo, runProgram } from "./processes";
 
 export type Cluster = { bin: string; data: string; logs: string; port: number; password: string };
 
@@ -46,6 +46,37 @@ export async function initCluster(cluster: Cluster, home: string) {
     "# TYPE  DATABASE  USER  ADDRESS       METHOD\nhost    all       all   127.0.0.1/32  scram-sha-256\n");
   const conf = path.join(cluster.data, "postgresql.conf");
   await fs.appendFile(conf, "\n# Moneo Desktop settings, rewritten at every start.\ninclude 'moneo.conf'\n");
+}
+
+const LOGIN_ROLES = ["supabase_admin", "postgres"];
+const sqlText = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
+export async function setLoginPasswords(cluster: Cluster, password: string | null) {
+  await writeSettings(cluster);
+  const input = LOGIN_ROLES.map(role => `alter role ${role} with password ${password === null ? "null" : sqlText(password)};\n`).join("");
+  const { code, output } = await runProgram(program(cluster, "postgres"), ["--single", "-D", cluster.data, "postgres"], { input, timeoutMs: 60_000 });
+  if (code !== 0 || /\b(ERROR|FATAL|PANIC):/.test(output)) throw new Error(`postgres --single failed (exit ${code}):\n${(password ? output.replaceAll(password, "***") : output).trim()}`);
+}
+
+export const FOLDER_LIST = "moneo-folders.json";
+
+export async function copyEmptyCluster(cluster: Cluster, empty: string, log: (line: string) => void) {
+  if (!existsSync(path.join(empty, "PG_VERSION"))) return false;
+  const partial = `${cluster.data}.partial`;
+  try {
+    await Promise.all([cluster.data, partial].map(folder => fs.rm(folder, { recursive: true, force: true })));
+    await copyFolder(empty, partial);
+    const folders = JSON.parse(await fs.readFile(path.join(partial, FOLDER_LIST), "utf8")) as string[];
+    await Promise.all(folders.map(folder => fs.mkdir(path.join(partial, folder), { recursive: true })));
+    await fs.rm(path.join(partial, FOLDER_LIST));
+    await setLoginPasswords({ ...cluster, data: partial }, cluster.password);
+    await fs.rename(partial, cluster.data);
+    return true;
+  } catch (error) {
+    log(`Copying the empty database failed; creating one instead: ${(error as Error).message}`);
+    await fs.rm(partial, { recursive: true, force: true }).catch(() => {});
+    return false;
+  }
 }
 
 async function writeSettings(cluster: Cluster) {
