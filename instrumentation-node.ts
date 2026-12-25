@@ -1,6 +1,6 @@
 import { createRequire, flushCompileCache } from "node:module";
 import path from "node:path";
-import { isDesktopPreview, isDesktopRuntime } from "@/lib/env";
+import { appDir, isDesktopPreview, isDesktopRuntime } from "@/lib/env";
 import { logInfo } from "@/lib/log";
 
 type DesktopParent = { on(event: "message", listener: (message: { data: unknown }) => void): void; postMessage?(message: unknown): void };
@@ -25,7 +25,7 @@ export async function startNodeRuntime() {
   desktop.on("message", message => {
     const ready = message.data as BackendReady | null;
     if (ready?.type === DESKTOP_WARM_HOME) {
-      try { createRequire(import.meta.url)(/*turbopackIgnore: true*/ path.join(process.cwd(), ".next-desktop", "server", "app", "page.js")); } catch { firstRequestLoadsHomeNormally(); }
+      try { createRequire(import.meta.url)(/*turbopackIgnore: true*/ path.join(appDir(), ".next-desktop", "server", "app", "page.js")); } catch { firstRequestLoadsHomeNormally(); }
       return;
     }
     if (ready?.type === DESKTOP_FLUSH_CACHE) {

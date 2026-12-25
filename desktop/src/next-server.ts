@@ -62,14 +62,16 @@ export class NextServer {
       HOSTNAME: "127.0.0.1",
       NEXT_PUBLIC_APP_URL: `http://localhost:${this.options.port}`,
       MONEO_DESKTOP: "1",
+      MONEO_APP_DIR: this.options.appDir,
       WORKFLOW_LOCAL_RECOVER_ACTIVE_RUNS: "0",
       ...(process.env.MONEO_DESKTOP_PREVIEW === "1" ? { MONEO_DESKTOP_PREVIEW: "1" } : {}),
       NODE_ENV: "production",
       NEXT_TELEMETRY_DISABLED: "1",
       NODE_COMPILE_CACHE: path.join(home(), "compile-cache"),
     };
+    const cwd = this.options.appDir.endsWith(".asar") ? path.dirname(this.options.appDir) : this.options.appDir;
     const child = utilityProcess.fork(path.join(this.options.appDir, "server.js"), [], {
-      cwd: this.options.appDir, env, stdio: "pipe", serviceName: "Moneo server",
+      cwd, env, stdio: "pipe", serviceName: "Moneo server",
     });
     const record = (chunk: Buffer) => {
       this.output.write(chunk);

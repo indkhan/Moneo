@@ -22,7 +22,9 @@ function claudeExecutable(): string | null {
   let found: string | null = null;
   for (const name of process.platform === "linux" ? glibc ? [base, `${base}-musl`] : [`${base}-musl`, base] : [base]) {
     try {
-      const file = require.resolve(/*turbopackIgnore: true*/ `${name}/claude${process.platform === "win32" ? ".exe" : ""}`);
+      const resolved = require.resolve(/*turbopackIgnore: true*/ `${name}/claude${process.platform === "win32" ? ".exe" : ""}`);
+      const unpacked = resolved.replace(`${path.sep}server.asar${path.sep}`, `${path.sep}server.asar.unpacked${path.sep}`);
+      const file = unpacked !== resolved && existsSync(/*turbopackIgnore: true*/ unpacked) ? unpacked : resolved;
       if (existsSync(/*turbopackIgnore: true*/ file)) { found = file; break; }
     } catch { continue; }
   }

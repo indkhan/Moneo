@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createPackageWithOptions } from "@electron/asar";
 import { build } from "esbuild";
 import { loadBackend } from "./backend-load.mjs";
 
@@ -58,7 +59,7 @@ function checkNoInlinedAddresses(dir) {
   if (hits.length) fail(`local database addresses were built into:\n  ${hits.slice(0, 20).join("\n  ")}`);
 }
 
-function assemble() {
+async function assemble() {
   const built = path.join(root, distDir);
   const standalone = path.join(built, "standalone");
   if (!existsSync(path.join(standalone, "server.js"))) fail(`${distDir}/standalone/server.js is missing; is output: "standalone" on?`);
@@ -75,6 +76,20 @@ function assemble() {
     `node_modules/@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/claude${process.platform === "win32" ? ".exe" : ""}`]) {
     if (!existsSync(path.join(app, file))) fail(`${file} is missing from the standalone server`);
   }
+  const serverJs = path.join(app, "server.js");
+  const serverSource = readFileSync(serverJs, "utf8");
+  if (!serverSource.includes("process.chdir(__dirname)")) fail("server.js format changed; cannot adapt chdir for server.asar");
+  writeFileSync(serverJs, serverSource.replace("process.chdir(__dirname)", "if (!__dirname.endsWith('.asar')) process.chdir(__dirname)"));
+  replaceSymlinks(app);
+  const serverAsar = path.join(out, "server.asar");
+  rmSync(serverAsar, { force: true });
+  rmSync(`${serverAsar}.unpacked`, { recursive: true, force: true });
+  await createPackageWithOptions(app, serverAsar, {
+    unpackDir: "{node_modules/@anthropic-ai/claude-agent-sdk-*,node_modules/@napi-rs/canvas-*,node_modules/@img/sharp-*}",
+    unpack: "*.{exe,node,dll,so,dylib}",
+  });
+  rmSync(app, { recursive: true, force: true });
+  console.log(`desktop build: server archive written to ${path.relative(root, serverAsar)} (${(statSync(serverAsar).size / 1048576).toFixed(1)} MB)`);
   const migrations = path.join(out, "migrations");
   rmSync(migrations, { recursive: true, force: true });
   cpSync(path.join(root, "supabase", "migrations"), migrations, { recursive: true });
@@ -119,7 +134,7 @@ async function buildEmptyDatabase() {
 
 if (!mainOnly) {
   buildNext();
-  assemble();
+  await assemble();
 }
 rmSync(path.join(desktop, "dist"), { recursive: true, force: true });
 await buildMain();
