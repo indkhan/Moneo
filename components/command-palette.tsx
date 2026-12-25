@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { CornerDownLeft, Search, X } from "lucide-react";
+import { Modal } from "@/components/modal";
 import { cn } from "@/lib/utils";
 
 export type Command = { id: string; label: string; group: string; keywords?: string; hint?: string; run: () => void };
@@ -16,20 +17,6 @@ export function filterCommands(commands: Command[], query: string) {
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return <kbd className="inline-flex min-w-5 items-center justify-center rounded border border-border bg-muted px-1 font-sans text-[11px] font-medium text-muted-foreground">{children}</kbd>;
-}
-
-export function Modal({ open, onClose, label, className, children }: { open: boolean; onClose: () => void; label: string; className?: string; children: React.ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-  return <dialog ref={ref} aria-label={label} onClose={onClose} onClick={event => { if (event.target === ref.current) onClose(); }}
-    className={cn("m-0 max-h-none max-w-none bg-transparent p-0 text-foreground backdrop:bg-black/40 open:flex", className)}>
-    {open && children}
-  </dialog>;
 }
 
 export function CommandPalette({ open, onClose, commands, onAsk, onSearch }: { open: boolean; onClose: () => void; commands: Command[]; onAsk?: (question: string) => void; onSearch?: (text: string) => void }) {

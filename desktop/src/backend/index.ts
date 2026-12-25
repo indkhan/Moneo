@@ -58,7 +58,10 @@ function bundledPostgres(l: Layout) {
 export async function startBackend(paths: BackendPaths, options: StartOptions = {}): Promise<RunningBackend> {
   const l = layout(paths);
   checkResources(l);
-  for (const dir of [l.files, l.logs, l.backups, l.workflow, l.appData]) await fs.mkdir(dir, { recursive: true });
+  const [, readInitialConfig] = await Promise.all([
+    Promise.all([l.files, l.logs, l.backups, l.workflow, l.appData].map(dir => fs.mkdir(dir, { recursive: true }))),
+    readConfig(l.configFile),
+  ]);
   const backendLog = await openLog(l.logs, "backend");
   const note = (line: string) => backendLog.write(`${new Date().toISOString()} ${line}\n`);
   const progress = options.onStep ?? (() => {});
@@ -81,7 +84,7 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
   };
 
   const fresh = !isInitialized(l.data);
-  let config = await readConfig(l.configFile);
+  let config = readInitialConfig;
   let configDirty = false;
   if (!config) {
     if (!fresh) throw new Error(`${l.data} holds a database but ${l.configFile} is missing; its passwords and keys cannot be recovered. Restore a backup.`);

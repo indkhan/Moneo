@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { X } from "lucide-react";
-import { Modal } from "@/components/command-palette";
+import { Modal } from "@/components/modal";
 import type { AppUpdate } from "@/lib/app-update";
 import { installAppUpdate } from "@/lib/app-update-actions";
 

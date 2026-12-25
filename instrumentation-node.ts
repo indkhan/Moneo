@@ -1,12 +1,15 @@
-import { flushCompileCache } from "node:module";
+import { createRequire, flushCompileCache } from "node:module";
+import path from "node:path";
 import { isDesktopPreview, isDesktopRuntime } from "@/lib/env";
 import { logInfo } from "@/lib/log";
 
 type DesktopParent = { on(event: "message", listener: (message: { data: unknown }) => void): void; postMessage?(message: unknown): void };
 
 export const DESKTOP_BACKEND_READY = "moneo:backend-ready";
+const DESKTOP_WARM_HOME = "moneo:warm-home";
 export const DESKTOP_FLUSH_CACHE = "moneo:flush-cache";
 export const DESKTOP_CACHE_FLUSHED = "moneo:cache-flushed";
+const firstRequestLoadsHomeNormally = () => undefined;
 
 type BackendReady = { type?: unknown; startup?: { totalMs: number } };
 
@@ -21,6 +24,10 @@ export async function startNodeRuntime() {
   let released = false;
   desktop.on("message", message => {
     const ready = message.data as BackendReady | null;
+    if (ready?.type === DESKTOP_WARM_HOME) {
+      try { createRequire(import.meta.url)(/*turbopackIgnore: true*/ path.join(process.cwd(), ".next-desktop", "server", "app", "page.js")); } catch { firstRequestLoadsHomeNormally(); }
+      return;
+    }
     if (ready?.type === DESKTOP_FLUSH_CACHE) {
       flushCompileCache();
       desktop.postMessage?.({ type: DESKTOP_CACHE_FLUSHED });

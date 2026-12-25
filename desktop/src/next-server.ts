@@ -9,6 +9,7 @@ export type NextServerOptions = { appDir: string; port: number; env: Record<stri
 
 const READY_TIMEOUT = 90_000;
 const BACKEND_READY = "moneo:backend-ready";
+const WARM_HOME = "moneo:warm-home";
 const FLUSH_CACHE = "moneo:flush-cache";
 const CACHE_FLUSHED = "moneo:cache-flushed";
 
@@ -46,6 +47,10 @@ export class NextServer {
   markBackendReady(startup: StartupTimes) {
     this.backendReady = true;
     this.child?.postMessage({ type: BACKEND_READY, startup });
+  }
+
+  warmHome() {
+    this.child?.postMessage({ type: WARM_HOME });
   }
 
   private spawn() {
