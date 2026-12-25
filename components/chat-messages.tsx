@@ -82,42 +82,65 @@ export function ChatMessages({ messages, path = [], onPick, editable = false, mo
   const bubble = `ml-auto w-fit max-w-[85%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px_18px_4px_18px] bg-muted ${compact ? "px-3.5 py-2 text-sm" : "px-4 py-2.5 text-[15px]"}`;
   const files = useMemo(() => [...messages.flatMap(item => item.attachments ?? []), ...(pending?.attachments ?? [])], [messages, pending?.attachments]);
   const [editing, setEditing] = useState<string | null>(null);
+  const pendingAfter = pending?.after;
+  const hasPending = Boolean(pending);
   const results = (tools: (string | ToolStep)[], regenerate: Resend | null = null) => toolResult && tools.map((step, index) => typeof step === "string" ? null : toolResult(step, index, regenerate));
   const assistant = (body: React.ReactNode) => <div className="min-w-0"><p className="sr-only">Moneo</p>{body}</div>;
-  const time = (at: string) => <time className="sr-only" dateTime={at} suppressHydrationWarning>{new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>;
-  const answer = (item: ChatItem, actions: { regenerate?: Resend | null; versions?: Versions; last?: boolean } = {}) => assistant(<>{item.plan && <Plan steps={item.plan} done collapsed />}<AiToolActivity tools={item.tools ?? []} />{results(item.tools ?? [], actions.regenerate ?? null)}<AiMessage content={item.content} files={files} />
-    <MessageActions content={item.content} model={item.model} regenerate={actions.regenerate ?? null} models={models} versions={actions.versions} />{actions.last && !pending && <FollowUps items={item.followUps ?? []} compact={compact} />}</>);
-  const userBubble = (item: ChatItem) => <><MessageFiles files={item.attachments} /><p className={bubble}><Spoken show={item.spoken} />{item.content}</p></>;
-  const shownUntil = pending?.after === undefined ? path.length : pending.after === null ? 0 : path.findIndex(step => step.answer === pending.after) + 1 || path.length;
-  const shown = path.slice(0, shownUntil);
-  const onPath = new Set(shown.flatMap(step => [step.question, step.answer]));
-  const calls = messages.filter(item => item.call && item.requests?.some(id => onPath.has(id)));
-  const canChange = editable && !pending;
-  const blocks: { key: string; at: string; body: React.ReactNode }[] = [
-    ...messages.filter(item => item.call ? !item.requests?.length : !item.request).map(item => ({ key: item.id, at: item.created_at,
-      body: <>{time(item.created_at)}{item.call ? <VoiceCallCard call={item.call} createdAt={item.created_at} /> : item.role === "user" ? userBubble(item) : answer(item, { last: item === messages.at(-1) })}</> })),
-    ...calls.map(item => ({ key: item.id, at: item.created_at, body: item.call && <VoiceCallCard call={item.call} createdAt={item.created_at} /> })),
-    ...shown.flatMap((step, position) => {
-      if (calls.some(call => call.requests?.includes(step.answer))) return [];
-      const question = messages.find(item => item.role === "user" && !item.steer && !item.call && item.request === step.question);
-      const reply = messages.find(item => item.role === "assistant" && !item.call && item.request === step.answer);
-      if (!question && !reply) return [];
-      const steers = messages.filter(item => item.steer && item.request === step.answer);
-      const questionVersions = step.questions.length > 1 ? { index: step.questions.indexOf(step.question), count: step.questions.length, onChange: (next: number) => onPick?.(questionPick(step), step.questions[next]) } : undefined;
-      const answerVersions = { index: step.answers.indexOf(step.answer), count: step.answers.length, onChange: (next: number) => onPick?.(answerPick(step), step.answers[next]) };
-      return [{ key: step.answer, at: question?.created_at ?? reply?.created_at ?? "", body: <div className="space-y-5">
-        {question && (editing === step.question ? <QuestionEditor initial={question.content} onCancel={() => setEditing(null)} onSave={text => { setEditing(null); resend(editOf(step, question, text)); }} />
-          : <div className="group">{time(question.created_at)}<MessageFiles files={question.attachments} />
-            <div className="flex items-center justify-end gap-1 text-muted-foreground">
-              {canChange && <button type="button" aria-label="Edit message" title="Edit" onClick={() => setEditing(step.question)} className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-muted hover:text-foreground lg:size-8 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"><Pencil className="size-3.5" aria-hidden="true" /></button>}
-              <p className={`${bubble} ml-0! text-foreground`}><Spoken show={question.spoken} />{question.content}</p></div>
-            {questionVersions && <div className="mt-1 flex justify-end text-muted-foreground"><VersionPicker label="question" versions={questionVersions} /></div>}
-          </div>)}
-        {steers.map(steer => <p key={steer.id} className={bubble}>{steer.content}</p>)}
-        {reply && answer(reply, { regenerate: canChange && question ? regenerateOf(step, question) : null, last: position === shown.length - 1, versions: answerVersions })}
-      </div> }];
-    }),
-  ].sort((a, b) => a.at.localeCompare(b.at));
+  const blocks = useMemo(() => {
+    const time = (at: string) => <time className="sr-only" dateTime={at} suppressHydrationWarning>{new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>;
+    const answer = (item: ChatItem, actions: { regenerate?: Resend | null; versions?: Versions; last?: boolean } = {}) => <div className="min-w-0"><p className="sr-only">Moneo</p>{item.plan && <Plan steps={item.plan} done collapsed />}<AiToolActivity tools={item.tools ?? []} />{toolResult && (item.tools ?? []).map((step, index) => typeof step === "string" ? null : toolResult(step, index, actions.regenerate ?? null))}<AiMessage content={item.content} files={files} />
+      <MessageActions content={item.content} model={item.model} regenerate={actions.regenerate ?? null} models={models} versions={actions.versions} />{actions.last && !hasPending && <FollowUps items={item.followUps ?? []} compact={compact} />}</div>;
+    const userBubble = (item: ChatItem) => <><MessageFiles files={item.attachments} /><p className={bubble}><Spoken show={item.spoken} />{item.content}</p></>;
+    const shownUntil = pendingAfter === undefined ? path.length : pendingAfter === null ? 0 : path.findIndex(step => step.answer === pendingAfter) + 1 || path.length;
+    const shown = path.slice(0, shownUntil);
+    const onPath = new Set(shown.flatMap(step => [step.question, step.answer]));
+    const calls = messages.filter(item => item.call && item.requests?.some(id => onPath.has(id)));
+    const callRequestIds = new Set(calls.flatMap(call => call.requests ?? []));
+    const questionsByRequest = new Map<string, ChatItem>();
+    const repliesByRequest = new Map<string, ChatItem>();
+    const steersByRequest = new Map<string, ChatItem[]>();
+    const unthreaded: ChatItem[] = [];
+    for (const item of messages) {
+      if (item.call ? !item.requests?.length : !item.request) unthreaded.push(item);
+      if (!item.request || item.call) continue;
+      if (item.steer) {
+        const list = steersByRequest.get(item.request);
+        if (list) list.push(item); else steersByRequest.set(item.request, [item]);
+      } else if (item.role === "user") {
+        if (!questionsByRequest.has(item.request)) questionsByRequest.set(item.request, item);
+      } else if (item.role === "assistant") {
+        if (!repliesByRequest.has(item.request)) repliesByRequest.set(item.request, item);
+      }
+    }
+    const canChange = editable && !hasPending;
+    const lastMessage = messages.at(-1);
+    const list: { key: string; at: string; body: React.ReactNode }[] = [
+      ...unthreaded.map(item => ({ key: item.id, at: item.created_at,
+        body: <>{time(item.created_at)}{item.call ? <VoiceCallCard call={item.call} createdAt={item.created_at} /> : item.role === "user" ? userBubble(item) : answer(item, { last: item === lastMessage })}</> })),
+      ...calls.map(item => ({ key: item.id, at: item.created_at, body: item.call && <VoiceCallCard call={item.call} createdAt={item.created_at} /> })),
+      ...shown.flatMap((step, position) => {
+        if (callRequestIds.has(step.answer)) return [];
+        const question = questionsByRequest.get(step.question);
+        const reply = repliesByRequest.get(step.answer);
+        if (!question && !reply) return [];
+        const steers = steersByRequest.get(step.answer) ?? [];
+        const questionVersions = step.questions.length > 1 ? { index: step.questions.indexOf(step.question), count: step.questions.length, onChange: (next: number) => onPick?.(questionPick(step), step.questions[next]) } : undefined;
+        const answerVersions = { index: step.answers.indexOf(step.answer), count: step.answers.length, onChange: (next: number) => onPick?.(answerPick(step), step.answers[next]) };
+        return [{ key: step.answer, at: question?.created_at ?? reply?.created_at ?? "", body: <div className="space-y-5">
+          {question && (editing === step.question ? <QuestionEditor initial={question.content} onCancel={() => setEditing(null)} onSave={text => { setEditing(null); resend(editOf(step, question, text)); }} />
+            : <div className="group">{time(question.created_at)}<MessageFiles files={question.attachments} />
+              <div className="flex items-center justify-end gap-1 text-muted-foreground">
+                {canChange && <button type="button" aria-label="Edit message" title="Edit" onClick={() => setEditing(step.question)} className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-muted hover:text-foreground lg:size-8 lg:opacity-0 lg:group-focus-within:opacity-100 lg:group-hover:opacity-100"><Pencil className="size-3.5" aria-hidden="true" /></button>}
+                <p className={`${bubble} ml-0! text-foreground`}><Spoken show={question.spoken} />{question.content}</p></div>
+              {questionVersions && <div className="mt-1 flex justify-end text-muted-foreground"><VersionPicker label="question" versions={questionVersions} /></div>}
+            </div>)}
+          {steers.map(steer => <p key={steer.id} className={bubble}>{steer.content}</p>)}
+          {reply && answer(reply, { regenerate: canChange && question ? regenerateOf(step, question) : null, last: position === shown.length - 1, versions: answerVersions })}
+        </div> }];
+      }),
+    ];
+    return list.sort((a, b) => a.at.localeCompare(b.at));
+  }, [messages, path, pendingAfter, hasPending, editable, editing, models, compact, files, onPick, toolResult, bubble]);
   return <div className={`min-w-0 max-w-full ${compact ? "space-y-6" : "space-y-8"}`} aria-live="polite">
     {blocks.map(block => <article key={block.key}>{block.body}</article>)}
     {pending && <article className={compact ? "space-y-6" : "space-y-8"}>

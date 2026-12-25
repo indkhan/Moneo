@@ -83,19 +83,20 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid message" }, { status: 400 });
   const { conversationId, requestId, message, regenerates, parent, edits, model: requestedModel, context: capturedContext, attachments = [] } = parsed.data;
   const { supabase, workspace, settings } = context;
-  const existingPromise = awaitedLater(Promise.resolve(supabase.from("conversations").select("id, deleted_at, artifact_id, title_settled, model").eq("workspace_id", workspace.id).eq("id", conversationId).maybeSingle()));
-  if (!(await aiConfigured())) return Response.json({ error: "No AI is set up yet. Sign in with ChatGPT or Claude, or add an API key under Settings → AI access." }, { status: 503 });
   if (attachments.some(file => !file.path.startsWith(`${workspace.id}/`))) return Response.json({ error: "Invalid attachment" }, { status: 400 });
   const viaCall = capturedContext?.via === "call";
+  const configuredPromise = aiConfigured();
+  const existingPromise = awaitedLater(Promise.resolve(supabase.from("conversations").select("id, deleted_at, artifact_id, title_settled, model").eq("workspace_id", workspace.id).eq("id", conversationId).maybeSingle()));
   const skeletonPromise = awaitedLater(chatSkeleton(supabase, workspace.id, conversationId));
-  const existing = await existingPromise;
+  const scalablePromise = settings.ai_data_scopes.includes("accounts") ? awaitedLater(activeScalableConnection(workspace.id)) : Promise.resolve(null);
+  const briefPromise = awaitedLater(ownerBrief(context).catch(error => { logError("ai", "owner_brief_failed", "owner brief failed", error); return null; }));
+  const [configured, existing] = await Promise.all([configuredPromise, existingPromise]);
+  if (!configured) return Response.json({ error: "No AI is set up yet. Sign in with ChatGPT or Claude, or add an API key under Settings → AI access." }, { status: 503 });
   if (existing.error) throw existing.error;
   if (existing.data?.deleted_at) return Response.json({ error: "Conversation was deleted" }, { status: 404 });
   const chosenModel = viaCall ? undefined : requestedModel ?? existing.data?.model ?? undefined;
   const artifactId = existing.data?.artifact_id ?? null;
   const modelPromise = awaitedLater(chosenModel ? getModel(chosenModel, { workspaceId: workspace.id, task: viaCall ? "voice_call" : artifactId ? "artifacts" : "chat", conversationId }) : modelForSettings(settings, viaCall ? "voice_call" : artifactId ? "artifacts" : "chat", { workspaceId: workspace.id, conversationId }));
-  const scalablePromise = settings.ai_data_scopes.includes("accounts") ? awaitedLater(activeScalableConnection(workspace.id)) : Promise.resolve(null);
-  const briefPromise = ownerBrief(context).catch(error => { logError("ai", "owner_brief_failed", "owner brief failed", error); return null; });
   const artifactModules = artifactId ? awaitedLater(Promise.all([import("@/lib/ai/artifact-agent"), import("@/lib/ai/artifact-preview")])) : null;
   if (!existing.data) {
     const { error } = await supabase.from("conversations").insert({ id: conversationId, workspace_id: workspace.id, title: viaCall ? VOICE_CALL_TITLE : message.slice(0, 80), ...(requestedModel && !viaCall && { model: requestedModel }) });

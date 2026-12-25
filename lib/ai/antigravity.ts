@@ -16,15 +16,25 @@ import { checkedTools } from "./local-agent";
 
 export const ANTIGRAVITY_INSTALL_URL = "https://antigravity.google/docs/cli/";
 
+const EXECUTABLE_TTL_MS = 60_000;
+
 function agyExecutable(): string | null {
   const configured = agyPath();
-  if (configured) return existsSync(/*turbopackIgnore: true*/ configured) ? configured : null;
-  const name = process.platform === "win32" ? "agy.exe" : "agy";
-  for (const dir of [...executableDirs(), path.join(homedir(), ".local", "bin")]) {
-    const file = path.join(dir, name);
-    if (existsSync(/*turbopackIgnore: true*/ file)) return file;
+  if (cache.moneoAgyExecutable && cache.moneoAgyExecutable.configured === configured && Date.now() - cache.moneoAgyExecutable.at < EXECUTABLE_TTL_MS) {
+    return cache.moneoAgyExecutable.value;
   }
-  return null;
+  let found: string | null = null;
+  if (configured) {
+    found = existsSync(/*turbopackIgnore: true*/ configured) ? configured : null;
+  } else {
+    const name = process.platform === "win32" ? "agy.exe" : "agy";
+    for (const dir of [...executableDirs(), path.join(homedir(), ".local", "bin")]) {
+      const file = path.join(dir, name);
+      if (existsSync(/*turbopackIgnore: true*/ file)) { found = file; break; }
+    }
+  }
+  cache.moneoAgyExecutable = { at: Date.now(), configured, value: found };
+  return found;
 }
 
 const PAID_ROUTES = ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION", "AGY_ADC_AUTH"];
@@ -59,7 +69,7 @@ export function statusFrom(code: number | null, output: string): Pick<Antigravit
 
 export const modelsFrom = (output: string) => output.split(/\r?\n/).flatMap(line => line.match(/^([a-z0-9][\w.-]*)\t/i)?.[1] ?? []);
 
-const cache = globalThis as typeof globalThis & { moneoAntigravityAccount?: { at: number; value: Promise<AntigravityAccount> } };
+const cache = globalThis as typeof globalThis & { moneoAntigravityAccount?: { at: number; value: Promise<AntigravityAccount> }; moneoAgyExecutable?: { at: number; configured: string | undefined; value: string | null } };
 const connectionFile = () => path.join(dataDir(), "antigravity-connected");
 
 export async function setAntigravityConnected(connected: boolean) {
@@ -89,7 +99,7 @@ export function availableAntigravityAccount(spawnProcess: SpawnProcess = spawnCh
   cache.moneoAntigravityAccount = { at: Date.now(), value };
   return value;
 }
-export const forgetAntigravityAccount = () => { delete cache.moneoAntigravityAccount; };
+export const forgetAntigravityAccount = () => { delete cache.moneoAntigravityAccount; delete cache.moneoAgyExecutable; };
 
 const antigravityLogin = cliSignIn("moneoAntigravitySignIn", { name: "Antigravity", url: /https:\/\/\S+/, code: /^[\w/#.-]{10,500}$/, onExit: () => forgetAntigravityAccount() });
 export const antigravitySignInState = antigravityLogin.state;

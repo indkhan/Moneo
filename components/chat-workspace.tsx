@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { VoiceKey } from "@/components/voice-key";
 import { useFollowOutput } from "@/lib/use-follow-output";
 import dynamic from "next/dynamic";
@@ -36,6 +36,7 @@ type Loaded = { selected: HistoryThread; messages: ChatItem[]; requests?: ChatNo
 type SearchPage = { threads: HistoryThread[]; threadsCursor: string | null; total: number };
 type ChatWorkspaceInitial = { threads: HistoryThread[]; threadsCursor: string | null; selected: HistoryThread | null; messages: ChatItem[]; requests: ChatNode[]; messagesCursor: string | null; running?: string | null };
 const NO_REQUESTS: ChatNode[] = [];
+const NO_MESSAGES: ChatItem[] = [];
 
 async function json<T>(input: string, init?: RequestInit): Promise<T> {
   const response = await fetch(input, { cache: "no-store", ...init });
@@ -220,6 +221,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
 
   const title = entry?.conversation.title ?? threads.find(thread => thread.id === selectedId)?.title ?? (selectedId ? "" : "New chat");
   const list = results ?? threads;
+  const groups = useMemo(() => results ? [{ label: "", threads: list }] : threadGroups(list, today, timezone, locale), [results, list, today, timezone, locale]);
   const rowAction = "flex min-h-10 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-muted lg:pointer-fine:min-h-8";
   const row = (prefix: string, thread: HistoryThread) => editing === thread.id
     ? <form key={thread.id} onSubmit={event => void rename(event, thread)} className="flex items-center gap-0.5">
@@ -248,7 +250,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
     </div>
     <nav aria-label="Conversations" aria-busy={searching} className={`mt-4 space-y-5 ${searching ? "opacity-60" : ""}`}>
       {!searching && results && !results.length && <p className="px-2.5 text-[13px] text-muted-foreground">No chats found</p>}
-      {(results ? [{ label: "", threads: list }] : threadGroups(list, today, timezone, locale)).map(group => <div key={group.label}>
+      {groups.map(group => <div key={group.label}>
         {group.label && <p className="px-2.5 pb-1 text-xs text-muted-foreground">{group.label}</p>}{group.threads.map(thread => row(prefix, thread))}</div>)}
     </nav>
     {search?.threadsCursor && <button type="button" disabled={busy} onClick={() => void olderMatches()} className={`${quietAction} mt-2`}>More</button>}
@@ -282,7 +284,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
           : selectedId && !entry ? <div className="space-y-6 py-6" role="status" aria-label="Loading conversation">{[0, 1].map(row => <div key={row} className="space-y-3"><div className="ml-auto h-9 w-1/2 animate-pulse rounded-3xl bg-muted" /><div className="h-4 w-5/6 animate-pulse rounded bg-muted" /><div className="h-4 w-2/3 animate-pulse rounded bg-muted" /></div>)}</div>
           : <>
             {entry?.cursor && <button type="button" disabled={busy} onClick={() => void olderMessages()} className={`${quietAction} mt-2 self-center`}>Older messages</button>}
-            {!empty && <div className="py-6 lg:pt-1"><ChatMessages messages={entry?.messages ?? []} path={branch.path} onPick={branch.pick} editable models={access?.models} pending={active ?? (resuming ? RESUMED_RUN : undefined)} /></div>}
+            {!empty && <div className="py-6 lg:pt-1"><ChatMessages messages={entry?.messages ?? NO_MESSAGES} path={branch.path} onPick={branch.pick} editable models={access?.models} pending={active ?? (resuming ? RESUMED_RUN : undefined)} /></div>}
             <ChatForm key={activeId} conversationId={activeId} selectionKey={selectionKey} empty={empty} tools={dataAccess} parent={branch.end} model={entry?.conversation.model} persisted={!!entry} onStart={onStart} onEvent={onEvent} onDone={onDone} />
           </>}
         <div ref={end} />
