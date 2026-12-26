@@ -22,11 +22,11 @@ import { dismissInsight, dismissInsights, muteInsightType } from "./actions";
 import { DetailsMenu } from "@/components/details-menu";
 import { quietAction, Section } from "@/components/ui/page";
 import { buildSourceCoverage, loadSourceCoverageMetadata, sourceCoverageNeedsReview } from "@/lib/finance/source-coverage";
+import { loadEffectiveTransactionsRange, loadWorkspaceCategories, loadWorkspaceGoals } from "@/lib/finance/home-queries";
 import { daysBefore } from "@/lib/finance/calendar";
 
 type Projection = Awaited<ReturnType<typeof evaluatePlanForWorkspace>>;
 type Budget = { id: string; category_id: string; currency_code: string; limit_minor: string; enabled: boolean; rollover: boolean; rollover_from: string };
-type Goal = { id: string; name: string; target_minor: string; recorded_saved_minor: string | null; saved_as_of: string | null; status: string };
 type Recurring = { id: string; label: string; evidence_invalidated: boolean; evidence_baseline: { id: string }[] | null; invalidated_assumption_version: number | null };
 type Wealth = { id: string; name: string; kind: string; amount_minor: string; currency_code: string; as_of: string; removed_at?: string | null };
 
@@ -55,13 +55,17 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
       return pages.flat();
     }
     const recentStart = daysBefore(today, 90);
+    const [year = NaN, month = NaN] = today.split("-").map(Number);
+    const spendingStart = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10);
+    const initialEffectiveStart = spendingStart < recentStart ? spendingStart : recentStart;
     const canonicalColumns = "id,account_id,description,amount_minor::text,currency_code,status,kind,review_reasons,posted_on,category_id,merchant_id";
-    const columns = canonicalColumns.replace("id,", "id,parent_transaction_id,").replace("posted_on", "posted_on:counts_on");
     const loanPayouts = awaitedLater(loadLoanPayoutIds(db, workspaceId));
+    const initialEffective = awaitedLater(loadEffectiveTransactionsRange(db, workspaceId, initialEffectiveStart, today, 10_000));
     const [pref, budgets, categories, goals, recurring, limits, dismissals, canonical, sourceMetadata] = await Promise.all([
       db.from("insight_preferences").select("important_only,minimum_change_minor::text,currency_code,upcoming_days,max_items").eq("workspace_id", workspaceId).maybeSingle(),
-      rows<Budget>("spending_plans", "id,category_id,currency_code,limit_minor::text,enabled,rollover,rollover_from"), rows<{ id: string; name: string }>("categories", "id,name"),
-      rows<Goal>("goals", "id,name,target_minor::text,recorded_saved_minor::text,saved_as_of,status"),
+      rows<Budget>("spending_plans", "id,category_id,currency_code,limit_minor::text,enabled,rollover,rollover_from"),
+      loadWorkspaceCategories(db, workspaceId),
+      loadWorkspaceGoals(db, workspaceId),
       rows<Recurring>("recurring_series", "id,label,evidence_invalidated,evidence_baseline,invalidated_assumption_version"),
       rows<MonthlyLimit & { id: string; plan_id: string }>("spending_plan_limits", "id,plan_id,effective_month,limit_minor::text,enabled,version"),
       rows<{ evidence_key: string }>("insight_dismissals", "evidence_key"),
@@ -74,8 +78,11 @@ export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId:
     const recurringEvidence = new Map(canonical.map(row => [row.id, row]));
     const missingBaselineIds = [...new Set(recurring.flatMap(series => (series.evidence_baseline ?? []).map(row => row.id)))].filter(id => !recurringEvidence.has(id));
     if (missingBaselineIds.length > 10000) throw new Error("Recurring insight evidence exceeds the current bound");
+    const effectivePromise = first < initialEffectiveStart
+      ? loadEffectiveTransactionsRange(db, workspaceId, first, today, 10_000)
+      : initialEffective.then(list => first === initialEffectiveStart ? list : list.filter(row => (row.posted_on ?? (row as unknown as { counts_on?: string }).counts_on ?? "") >= first));
     const [effective, older, loans, rates] = await Promise.all([
-      rows<ReviewTransaction & { account_id: string }>("effective_transactions", columns, first),
+      effectivePromise.catch(() => { throw new Error("Insight evidence exceeds the supported 10,000-row limit"); }) as Promise<(ReviewTransaction & { account_id: string; parent_transaction_id?: string | null })[]>,
       byIds<ReviewTransaction & { account_id: string }>(canonicalColumns, missingBaselineIds),
       loanPayouts,
       loadRates(db, workspaceId, currency, { from: first, to: today }),

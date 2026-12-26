@@ -2,7 +2,7 @@ import { cache } from "react";
 import { z } from "zod";
 import type { WorkspaceContext } from "@/lib/auth";
 import type { ReadonlyDb } from "@/lib/database";
-import { loadBalanceAccounts, loadBalanceEvidence, resolveBalances } from "@/lib/finance/balances";
+import { loadBalanceAccounts, loadBalanceEvidence, requestNow, resolveBalances } from "@/lib/finance/balances";
 import { formatMoney } from "@/lib/finance/format";
 import { loadInboxCount } from "@/lib/inbox-count";
 import { logError } from "@/lib/log";
@@ -40,7 +40,7 @@ export async function loadShellData({ supabase, workspace }: WorkspaceContext): 
 export async function loadShellBalances({ supabase, workspace }: WorkspaceContext): Promise<ShellBalances> {
   try {
     const [evidence, portfolio] = await Promise.all([
-      loadBalanceEvidence(supabase, workspace.id, new Date().toISOString(), "current"),
+      loadBalanceEvidence(supabase, workspace.id, requestNow(), "current"),
       loadLatestScalablePortfolio(supabase, workspace.id),
     ]);
     const accounts = resolveBalances(evidence.accounts, evidence.snapshots, evidence.ledger, evidence.asOf, workspace.timezone)

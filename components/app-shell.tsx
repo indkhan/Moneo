@@ -4,7 +4,7 @@ import { SETTINGS_SECTIONS } from "@/components/settings-sections";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, use, useRef, useState, useSyncExternalStore } from "react";
 import { Menu, Paintbrush, Plus, Search, type LucideIcon } from "lucide-react";
 import { AiPanel } from "@/components/ai-panel";
 import { ASK_EVENT, type AskSeed } from "@/components/ask-about";
@@ -42,7 +42,11 @@ const shortcuts = [
   ...allItems.flatMap(item => item.go ? [{ keys: ["G", item.go.toUpperCase()], label: item.label }] : []),
 ];
 
-function Count({ shell, href, dot, className }: { shell: ShellData; href: string; dot?: boolean; className?: string }) {
+type MaybePromise<T> = T | Promise<T>;
+const isPromise = <T,>(value: MaybePromise<T>): value is Promise<T> =>
+  value !== null && typeof value === "object" && "then" in value && typeof value.then === "function";
+
+function CountBadge({ shell, href, dot, className }: { shell: ShellData; href: string; dot?: boolean; className?: string }) {
   const count = shell?.counts[href] ?? 0;
   if (!count) return null;
   if (dot) return <span className={cn("absolute size-2 rounded-full bg-lime", className)}><span className="sr-only">, {count} waiting</span></span>;
@@ -51,7 +55,16 @@ function Count({ shell, href, dot, className }: { shell: ShellData; href: string
   </span>;
 }
 
-function SideLink({ item, active, shell }: { item: NavLink; active: boolean; shell: ShellData }) {
+function DeferredCount({ shell, ...props }: { shell: Promise<ShellData>; href: string; dot?: boolean; className?: string }) {
+  return <CountBadge shell={use(shell)} {...props} />;
+}
+
+function Count({ shell, href, dot, className }: { shell: MaybePromise<ShellData>; href: string; dot?: boolean; className?: string }) {
+  if (isPromise(shell)) return <Suspense fallback={null}><DeferredCount shell={shell} href={href} dot={dot} className={className} /></Suspense>;
+  return <CountBadge shell={shell} href={href} dot={dot} className={className} />;
+}
+
+function SideLink({ item, active, shell }: { item: NavLink; active: boolean; shell: MaybePromise<ShellData> }) {
   const Icon = item.icon;
   return <IntentLink href={item.href} data-part="nav-item" aria-current={active ? "page" : undefined}
     className={cn("flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] font-medium transition-colors",
@@ -62,17 +75,26 @@ function SideLink({ item, active, shell }: { item: NavLink; active: boolean; she
   </IntentLink>;
 }
 
-function SideBalances({ balances }: { balances: ShellBalances }) {
+function SideBalancesList({ balances }: { balances: ShellBalances }) {
   if (!balances) return null;
   const row = "flex min-h-7.5 items-center justify-between gap-3 rounded-lg px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground";
   return <ul>
-    {balances.accounts.map(account => <li key={account.id}><Link href={`/money/transactions?account=${account.id}`} className={row}>
+    {balances.accounts.map(account => <li key={account.id}><Link href={`/money/transactions?account=${account.id}`} prefetch={false} className={row}>
       <span className="min-w-0 truncate">{account.name}</span><span className="shrink-0 text-foreground">{account.amount ?? "—"}</span></Link></li>)}
-    {balances.investments && <li><Link href="/money/wealth" className={row}><span className="min-w-0 truncate">Investments</span><span className="shrink-0 text-foreground">{balances.investments}</span></Link></li>}
+    {balances.investments && <li><Link href="/money/wealth" prefetch={false} className={row}><span className="min-w-0 truncate">Investments</span><span className="shrink-0 text-foreground">{balances.investments}</span></Link></li>}
   </ul>;
 }
 
-function MenuLink({ item, active, shell, onNavigate }: { item: Pick<NavItem, "href" | "label">; active: boolean; shell: ShellData; onNavigate: () => void }) {
+function DeferredSideBalances({ balances }: { balances: Promise<ShellBalances> }) {
+  return <SideBalancesList balances={use(balances)} />;
+}
+
+function SideBalances({ balances }: { balances: MaybePromise<ShellBalances> }) {
+  if (isPromise(balances)) return <Suspense fallback={null}><DeferredSideBalances balances={balances} /></Suspense>;
+  return <SideBalancesList balances={balances} />;
+}
+
+function MenuLink({ item, active, shell, onNavigate }: { item: Pick<NavItem, "href" | "label">; active: boolean; shell: MaybePromise<ShellData>; onNavigate: () => void }) {
   return <IntentLink href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
     className={cn("flex min-h-12 items-center gap-3 px-4 text-[15px] active:bg-muted", active && "font-semibold")}>
     <span className="mr-auto min-w-0 truncate">{item.label}</span>
@@ -80,7 +102,24 @@ function MenuLink({ item, active, shell, onNavigate }: { item: Pick<NavItem, "hr
   </IntentLink>;
 }
 
-export function AppShell({ children, shell, balances }: { children: React.ReactNode; shell: ShellData; balances: ShellBalances }) {
+function ShellCommandPalette({ shell, baseCommands, open, onClose, onAsk, onSearch, onAccount }: {
+  shell: MaybePromise<ShellData>;
+  baseCommands: Command[];
+  open: boolean;
+  onClose: () => void;
+  onAsk: (question: string) => void;
+  onSearch: (text: string) => void;
+  onAccount: (id: string) => void;
+}) {
+  const resolved = isPromise(shell) ? use(shell) : shell;
+  const commands: Command[] = [
+    ...baseCommands,
+    ...(resolved?.accounts ?? []).map(account => ({ id: `account:${account.id}`, label: account.name, group: "Accounts", keywords: "account transactions", run: () => onAccount(account.id) })),
+  ];
+  return <CommandPalette commands={commands} open={open} onClose={onClose} onAsk={onAsk} onSearch={onSearch} />;
+}
+
+export function AppShell({ children, shell, balances }: { children: React.ReactNode; shell: MaybePromise<ShellData>; balances: MaybePromise<ShellBalances> }) {
   const pathname = usePathname();
   const router = useRouter();
   const [palette, setPalette] = useState(false);
@@ -136,10 +175,10 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
       hint: item.go && `G ${item.go.toUpperCase()}`, run: () => router.push(item.href) })),
     ...SETTINGS_SECTIONS.map(([id, label]) => ({ id: `settings:${id}`, label: `Settings: ${label}`, group: "Settings", keywords: "preferences", run: () => router.push(`/settings#${id}`) })),
     { id: "settings:diagnostics", label: "Diagnostics", group: "Settings", keywords: "ai usage tokens health jobs status", run: () => router.push("/settings/diagnostics") },
-    ...(shell?.accounts ?? []).map(account => ({ id: `account:${account.id}`, label: account.name, group: "Accounts", keywords: "account transactions", run: () => router.push(`/money/transactions?account=${encodeURIComponent(account.id)}`) })),
   ] : [];
   const paletteProps = { open: palette, onClose: () => setPalette(false), onAsk: (question: string) => window.dispatchEvent(new CustomEvent<AskSeed>(ASK_EVENT, { detail: { question } })),
-    onSearch: (text: string) => router.push(`/money/transactions?q=${encodeURIComponent(text)}`) };
+    onSearch: (text: string) => router.push(`/money/transactions?q=${encodeURIComponent(text)}`),
+    onAccount: (id: string) => router.push(`/money/transactions?account=${encodeURIComponent(id)}`) };
 
   const chat = pathname === "/ai";
   const fullHeight = chat || /^\/ai\/library\/[^/]+$/.test(pathname);
@@ -152,7 +191,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
     <div aria-hidden="true" className="drag-window fixed inset-x-0 top-0 z-[26] h-(--titlebar)" />
     <nav aria-label="Main" data-part="sidebar" className="group/nav fixed inset-y-0 left-0 z-30 hidden w-59 flex-col bg-ground px-3 pb-3 pt-[max(1rem,min(env(titlebar-area-x,0px),2.5rem))] lg:flex">
       <div className="drag-window mb-3 flex h-8 items-center gap-1.5 pl-2.5">
-        <Link href="/" aria-label="Moneo home" className="mr-auto flex items-center gap-2 text-[15px] font-bold tracking-[-0.03em]"><span className="grid size-6 place-items-center rounded-[7px] bg-lime text-[14px] font-extrabold leading-none" aria-hidden="true">m</span>Moneo</Link>
+        <Link href="/" prefetch={false} aria-label="Moneo home" className="mr-auto flex items-center gap-2 text-[15px] font-bold tracking-[-0.03em]"><span className="grid size-6 place-items-center rounded-[7px] bg-lime text-[14px] font-extrabold leading-none" aria-hidden="true">m</span>Moneo</Link>
         <span className={cn(chat && "hidden")}><AiPanel /></span>
       </div>
       <button type="button" onClick={() => setPalette(true)} aria-label="Search or ask Moneo" className="mb-3 flex h-8.5 items-center gap-2.5 rounded-lg border border-input/70 px-2.5 text-[13.5px] text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground">
@@ -161,8 +200,8 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
       {editing ? <NavEditor /> : <div className="grid gap-0.5">{visible.map(item => <SideLink key={item.id} item={item} active={lit === item.id} shell={shell} />)}
         {hidden.length > 0 && <details className="group/more"><summary className="flex h-8 cursor-pointer list-none items-center rounded-lg px-2.5 text-[12.5px] text-subtle hover:text-foreground">More</summary>{hidden.map(item => <SideLink key={item.id} item={item} active={lit === item.id} shell={shell} />)}</details>}</div>}
       <div className="mt-5 flex items-center justify-between pl-2.5 pr-1">
-        <Link href="/money/accounts" className="text-xs font-medium text-subtle hover:text-foreground">Accounts</Link>
-        <Link href="/money/accounts#add-account" aria-label="Add an account" className="grid size-6 place-items-center rounded-md text-subtle hover:bg-foreground/5 hover:text-foreground"><Plus className="size-3.5" aria-hidden="true" /></Link>
+        <Link href="/money/accounts" prefetch={false} className="text-xs font-medium text-subtle hover:text-foreground">Accounts</Link>
+        <Link href="/money/accounts#add-account" prefetch={false} aria-label="Add an account" className="grid size-6 place-items-center rounded-md text-subtle hover:bg-foreground/5 hover:text-foreground"><Plus className="size-3.5" aria-hidden="true" /></Link>
       </div>
       <div className="scroll-fade -mb-1 min-h-0 flex-1 overflow-y-auto pb-2 pt-1"><SideBalances balances={balances} /></div>
       {update && <div className="py-2"><UpdatePill update={update} onClick={() => setUpdateOpen(true)} /></div>}
@@ -194,7 +233,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
         {!safe && <button type="button" onClick={() => { setMenu(false); setEditing(true); }} className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-background px-4 text-[15px] active:bg-muted"><Paintbrush className="size-5" strokeWidth={1.8} aria-hidden="true" />Customize</button>}
       </nav>
     </Modal>
-    {palette && <CommandPalette commands={commands} {...paletteProps} />}
+    {palette && <Suspense fallback={null}><ShellCommandPalette shell={shell} baseCommands={commands} {...paletteProps} /></Suspense>}
     {updateOpen && update && UpdateDialog && <UpdateDialog update={update} onUpdate={setUpdate} onClose={() => setUpdateOpen(false)} />}
     {help && <ShortcutHelp open={help} onClose={() => setHelp(false)} shortcuts={shortcuts} />}
   </div>;

@@ -39,7 +39,8 @@ const setupHasNoWorkspaceYet = () => null;
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const stored = hasDatabase();
   const [jar, customization, context] = await Promise.all([cookies(), stored ? loadCustomization() : STOCK_STATE, stored ? requireWorkspace().catch(setupHasNoWorkspaceYet) : null]);
-  const [shell, balances] = context ? await Promise.all([loadShellData(context), loadShellBalances(context)]) : [null, null];
+  const shell = context ? loadShellData(context) : null;
+  const balances = context ? loadShellBalances(context) : null;
   const cookieTheme = jar.get("moneo-theme")?.value;
   const theme: Theme = cookieTheme === "light" || cookieTheme === "dark" ? cookieTheme : "system";
   return (

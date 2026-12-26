@@ -13,11 +13,12 @@ async function loadWorkspace(supabase: Db, userId: string) {
   }
   const { workspace_settings: stored, ...workspace } = data as typeof data & { workspace_settings: unknown };
   const settings = readSettings(stored);
+  const aiSkipped = Boolean(stored && typeof stored === "object" && "ai_setup_skipped_at" in stored && (stored as { ai_setup_skipped_at?: unknown }).ai_setup_skipped_at);
   if (!stored) {
     const saved = await supabase.from("workspace_settings").upsert({ workspace_id: workspace.id, timezone: settings.timezone }, { onConflict: "workspace_id", ignoreDuplicates: true });
     if (saved.error) logWarn("server", "workspace_access_settings_not_saved", "[workspace-access] settings-not-saved", saved.error.code);
   }
-  return { supabase, settings, workspace: { ...workspace, timezone: settings.timezone, locale: settings.locale, settings } };
+  return { supabase, settings, aiSkipped, workspace: { ...workspace, timezone: settings.timezone, locale: settings.locale, settings } };
 }
 
 export const workspaceOf = (ownerId: string) => loadWorkspace(ownerDb(ownerId), ownerId);

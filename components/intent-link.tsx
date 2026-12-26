@@ -14,7 +14,7 @@ export function IntentLink({ children, onPointerEnter, onPointerLeave, onFocus, 
   const current = props["aria-current"] === "page";
   const show = () => { if (!current) setIntent(true); };
   const hide = () => { cancelLater(); setIntent(false); };
-  return <Link {...props} prefetch={intent ? true : null}
+  return <Link {...props} prefetch={intent ? true : false}
     onPointerEnter={event => { onPointerEnter?.(event); later(show, 60); }}
     onPointerLeave={event => { onPointerLeave?.(event); hide(); }}
     onFocus={event => { onFocus?.(event); show(); }}
