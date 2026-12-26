@@ -1,14 +1,14 @@
 import { cache } from "react";
 import { z } from "zod";
 import { checkedIban } from "@/lib/iban";
-import { allPages } from "@/lib/database";
-import { type Db, type ReadonlyDb, jsonObject } from "@/lib/database";
+import { allPages, type Db, type ReadonlyDb, jsonObject } from "@/lib/database";
 import { type ExpensePerson, type LoanRepayment, type PersonLine, type PersonLoan, type SharedExpenseShare, type SharedPaybackAllocation, type SharedPaybackDecision, type SharedPaybackReview, type SharedPaybackSuggestion, type SharedPeopleMovement, linesPaidBack, paybackParts, paybackValue, isLoanLine } from "./paybacks";
 import { absMinor } from "./minor";
 import { daysBetween } from "./calendar";
 import { stableId } from "@/lib/import/propose";
 import { logError } from "@/lib/log";
-import { rateBook } from "./fx";
+import { rateBook, type StoredRate } from "./fx";
+import { loadRates } from "./balances";
 
 const personResult = z.object({ id: z.uuid(), name: z.string() }).strict();
 const minorText = z.string().regex(/^-?(0|[1-9][0-9]*)$/);
@@ -300,7 +300,6 @@ export async function queueSharedPaybackReviews(db: Db, workspaceId: string, sug
   const { error } = await db.rpc("queue_shared_payback_reviews", { p_workspace: parsedWorkspace, p_suggestions: parsed });
   if (error) throw new Error(error.message);
 }
-
 export type IouDirection = "lent" | "borrowed";
 const prefixes = { lent: "Lent to ", borrowed: "Owed to " } as const;
 export const iouCreateSchema = z.object({ direction: z.enum(["lent", "borrowed"]), person: z.string().trim().min(1).max(100),
@@ -369,7 +368,6 @@ export const loadLoanPayoutIds = cache(async (supabase: Db, workspaceId: string)
   if (rows.error) throw new Error(rows.error.message);
   return new Set([...loanPayouts([...loans.values()], rows.data ?? []), ...repaid]);
 });
-
 export type CashPayback = { personId: string; amountMinor: bigint; currencyCode: string; today: string; accountId: string | null; requestId: string };
 async function cashAccountId(db: Db, workspaceId: string, currencyCode: string, chosen: string | null): Promise<string> {
   const { data, error } = await db.from("accounts").select("id").eq("workspace_id", workspaceId).eq("type", "cash").eq("currency_code", currencyCode).is("archived_at", null);
@@ -408,4 +406,8 @@ async function removeUnusedCash(db: Db, workspaceId: string, transactionId: stri
   if (!entry) return;
   const { error } = await db.rpc("undo_manual_transaction", { p_entry_id: entry.id, p_entry_version: entry.version, p_expected_version: 0 });
   if (error) logError("server", "cash_payback_left_a_transaction", "A cash payment stayed in Activity although it paid nothing back", error.message, { workspaceId });
+}
+
+export async function loadPaybackRates(db: ReadonlyDb, workspaceId: string, payment: { currencyCode: string; postedOn: string }, lines: PersonLine[]): Promise<StoredRate[]> {
+  return lines.some(line => line.currencyCode !== payment.currencyCode) ? loadRates(db, workspaceId, payment.currencyCode, { from: payment.postedOn, to: payment.postedOn }) : [];
 }

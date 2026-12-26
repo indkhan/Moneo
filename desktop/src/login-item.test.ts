@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const electron = vi.hoisted(() => ({ isPackaged: true, setLoginItemSettings: vi.fn(), getLoginItemSettings: vi.fn(), getPath: () => process.env.TEST_SHELL_HOME }));
 vi.mock("electron", () => ({ app: electron }));
-import { setStartAtLogin, startAtLoginByDefault, startsAtLogin } from "./login-item";
+import { setStartAtLogin, startAtLoginByDefault, startsAtLogin } from "./next-server";
 
 const platform = process.platform;
 let scratch: string;

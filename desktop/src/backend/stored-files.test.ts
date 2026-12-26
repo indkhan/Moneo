@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect, it } from "vitest";
-import { adoptStoredFiles } from "./stored-files";
+import { adoptStoredFiles } from "./index";
 
 it("keeps every stored file when an older Moneo is updated, using the newest version of each", async () => {
   const home = await fs.mkdtemp(path.join(os.tmpdir(), "moneo-stored-files-"));

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ChatMessages, applyChatEvent } from "./chat-messages";
+import { ChatMessages, applyChatEvent } from "./chat-workspace";
 
 vi.mock("next/dynamic", () => ({ default: () => ({ content }: { content: string }) => <p>{content}</p> }));
 

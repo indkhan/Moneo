@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { readableError } from "@/lib/readable-error";
+import { undoActivity } from "@/lib/mcp/run";
+import { safely, type SafeState } from "@/lib/safe-action";
 
 export async function dismissAttentionItem(kind: "import" | "analysis" | "chat", id: string): Promise<{ error?: string }> {
   const input = z.object({ kind: z.enum(["import", "analysis", "chat"]), id: z.uuid() }).safeParse({ kind, id });
@@ -13,4 +15,11 @@ export async function dismissAttentionItem(kind: "import" | "analysis" | "chat",
   if (error) return { error: readableError(error) };
   revalidatePath("/", "layout");
   return {};
+}
+
+export async function undoAgentChange(_previous: SafeState, form: FormData): Promise<SafeState> {
+  return safely(form, async data => {
+    await undoActivity(await requireWorkspace(), z.uuid().parse(data.get("id")));
+    revalidatePath("/", "layout");
+  });
 }

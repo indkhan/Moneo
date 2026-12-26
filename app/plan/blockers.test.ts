@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { forecastBlockers } from "./blockers";
+import { forecastBlockers } from "./what-if";
 
 vi.mock("next/link", () => ({ default: "a", useLinkStatus: () => ({ pending: false }) }));
 

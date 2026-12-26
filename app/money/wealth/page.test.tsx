@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { renderToReadableStream } from "react-dom/server";
 
 vi.mock("@/lib/customize/store", async () => ({ loadCustomization: async () => (await import("@/lib/customize/layout")).STOCK_STATE }));
-vi.mock("@/components/safe-form", () => ({ SafeForm: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("@/components/app-shell", async original => ({ ...await original<typeof import("@/components/app-shell")>(), SafeForm: ({ children }: { children: React.ReactNode }) => children }));
 const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[], repayments: [] as Record<string, unknown>[] }));
 vi.mock("@/lib/finance/shared-expenses", async original => ({
   ...await original<typeof import("@/lib/finance/shared-expenses")>(),

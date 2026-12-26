@@ -2,9 +2,9 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { checkResources, layout } from "./index";
-import { applyMigrations, bootstrap, bootstrapFiles, bundledMigrations, connect, migrationState, revokeMigrationOwners } from "./migrations";
-import { EMPTY_CATALOG, EMPTY_META, initCluster, startCluster, stopCluster, type Cluster } from "./postgres";
-import { preferredPort } from "./processes";
+import { applyMigrations, bootstrap, bootstrapFiles, bundledMigrations, connect, migrationState, revokeMigrationOwners } from "./index";
+import { EMPTY_CATALOG, EMPTY_META, initCluster, startCluster, stopCluster, type Cluster } from "./index";
+import { preferredPort } from "./index";
 
 export async function buildEmptyDatabase(resources: string, scratch: string, catalogSql?: string) {
   const l = layout({ resources, home: scratch });

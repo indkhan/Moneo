@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { balanceTrend } from "./history";
+import { balanceTrend } from "./account-panel";
 
 const snap = (as_of: string, amount_minor: string, extra: object = {}) => ({ account_id: "a", currency_code: "EUR", provenance: "manual", as_of, amount_minor, ...extra });
 

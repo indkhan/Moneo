@@ -9,14 +9,14 @@ import { loadConversation } from "@/lib/ai/conversation-history";
 import { branchOf, newestOnBranch, versionsOnBranch, visiblePath } from "@/lib/ai/chat-tree";
 import { cardWidgetKey, homeLayout, suggestedCells } from "@/lib/finance/expenditure";
 import { isResized } from "@/lib/cards/render";
-import { CardResizer } from "./card-resizer";
+import { CardResizer } from "./artifact-chat";
 
 import { publishCardSafely, unpublishCardSafely } from "@/app/dashboard-actions";
-import { SafeForm } from "@/components/safe-form";
-import { DeleteArtifactButton } from "../delete-artifact-button";
+import { SafeForm } from "@/components/app-shell";
+import { DeleteArtifactButton } from "@/app/ai/library/artifact-prompt";
 import { ArtifactChat, SendButton } from "./artifact-chat";
-import { BarMenu } from "@/components/details-menu";
-import { ExitFullScreen, PendingSubmit, RenameArtifact } from "./artifact-controls";
+import { BarMenu } from "@/components/app-shell";
+import { ExitFullScreen, PendingSubmit, RenameArtifact } from "./artifact-chat";
 
 const menuItem = "flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left hover:bg-muted aria-[current=true]:font-medium";
 const primary = "inline-flex min-h-8 items-center gap-1 rounded-full bg-primary px-3 py-1 font-medium text-primary-foreground hover:opacity-90";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageWindow } from "./pagination";
+import { pageWindow } from "./drawer";
 
 describe("ledger page numbers", () => {
   it("keeps five numbers around the current page and shifts at the ends", () => {

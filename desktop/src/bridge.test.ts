@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { startBridge } from "./bridge";
-import type { UpdateStatus } from "./updates";
+import { startBridge } from "./next-server";
+import type { UpdateStatus } from "./next-server";
 
 const status: UpdateStatus = { current: "0.1.0", state: "available", latest: "0.2.0", installs: true };
 

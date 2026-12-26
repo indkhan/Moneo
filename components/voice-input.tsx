@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useActionState } from "react";
 import { useNow } from "@/lib/use-polling";
-import { ArrowUp, Check, Mic, X } from "lucide-react";
-import { useAiAccess } from "@/lib/ai/use-ai-access";
+import { ArrowUp, Check, Mic, X, ArrowUpRight } from "lucide-react";
+import { useAiAccess, refreshAiAccess } from "@/lib/ai/use-ai-access";
 import { useVoiceInput } from "@/lib/ai/use-voice-input";
-import { VoiceBars } from "@/components/voice-bars";
+import { control, ghostButton, primaryButton } from "./form-styles";
+import { iconButton } from "@/components/ui/page";
+import { saveAiKey, type AiKeyState } from "@/lib/ai/agent-actions";
+import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/chat-tree";
 
 const clock = (ms: number) => { const seconds = Math.floor(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`; };
-
 export function VoiceInput({ onSend, onDone, disabled = false, compact = false }: {
   onSend: (text: string) => void; onDone: (text: string) => void; disabled?: boolean; compact?: boolean;
 }) {
@@ -52,3 +54,52 @@ export function VoiceInput({ onSend, onDone, disabled = false, compact = false }
     </div>}
   </>;
 }
+
+export function ModelPicker({ agent, value, onChange, problem = "", name, title }: { agent: "chat" | "artifacts"; value: string; onChange: (model: string) => void; problem?: string; name?: string; title: string }) {
+  const access = useAiAccess();
+  if (!access?.models.length && !value) return null;
+  const fallback = agent === "artifacts" ? access?.artifactModel : access?.chatModel;
+  const options = [...new Set([...access?.models ?? [], ...value ? [value] : []])];
+  return <label className="flex min-w-0 items-center" title={problem || title}>
+    <span className="sr-only">{agent === "artifacts" ? "Model for this page" : "Model for this chat"}</span>
+    <select name={name} value={value} onChange={event => onChange(event.target.value)} aria-invalid={!!problem || undefined}
+      className={`h-8 max-w-40 min-w-0 truncate rounded-lg bg-transparent px-1.5 text-xs hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus:outline-none sm:max-w-56 ${problem ? "text-danger" : "text-muted-foreground"}`}>
+      <option value="">{fallback ? `Default · ${fallback}` : "Default model"}</option>
+      {options.map(option => <option key={option} value={option}>{option}</option>)}
+    </select>
+    {problem && <span role="alert" className="sr-only">{problem}</span>}
+  </label>;
+}
+
+const SHAPE = [0.35, 0.6, 0.85, 1, 0.85, 0.6, 0.35];
+function VoiceBars({ level, live }: { level: number; live: boolean }) {
+  return <span aria-hidden="true" className="flex h-6 items-center gap-[3px] pl-1.5">{SHAPE.map((scale, index) =>
+    <span key={index} className={`w-[3px] rounded-full transition-[height] duration-100 ${live ? "bg-foreground" : "bg-subtle"}`} style={{ height: `${4 + Math.round(level * scale * 18)}px` }} />)}</span>;
+}
+
+export function VoiceKey({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null), key = useRef<HTMLInputElement>(null);
+  const [state, save, pending] = useActionState<AiKeyState, FormData>(async (previous, form) => {
+    const result = await saveAiKey(previous, form);
+    if (!result.saved) return result;
+    try { await refreshAiAccess(); } catch { return { error: "The key is saved. Reload the page to start talking." }; }
+    return result;
+  }, {});
+  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); key.current?.focus(); }, []);
+  useEffect(() => { if (state.saved) dialog.current?.close(); }, [state.saved]);
+  return <dialog ref={dialog} aria-label="Add an OpenAI API key" onClose={onClose} onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}
+    className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-border bg-background p-0 text-foreground backdrop:bg-black/25">
+    <form action={save} className="p-6">
+      <div className="flex items-start justify-between gap-3"><h2 className="text-lg font-semibold tracking-[-0.02em]">Talk to Moneo</h2>
+        <button type="button" aria-label="Close" onClick={() => dialog.current?.close()} className={`${iconButton} -mt-1 -mr-2`}><X className="size-4.5" aria-hidden="true" /></button></div>
+      <p className="mt-1 text-sm text-muted-foreground">{VOICE_NEEDS_OPENAI_KEY}</p>
+      <input type="hidden" name="name" value="openai_api_key" />
+      <input ref={key} name="key" type="password" required aria-label="OpenAI API key" autoComplete="off" spellCheck={false} placeholder="sk-…" className={`${control} mt-5 w-full`} />
+      {state.error && <p role="alert" className="mt-2 text-sm text-danger">{state.error}</p>}
+      <div className="mt-4 flex items-center justify-between"><a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer" className={`${ghostButton} -ml-3`}>Get a key<ArrowUpRight className="size-3.5" aria-hidden="true" /></a>
+        <button disabled={pending} className={primaryButton}>{pending ? "Checking…" : "Save"}</button></div>
+    </form>
+  </dialog>;
+}
+
+export const withSpoken = (typed: string, spoken: string) => [typed.trim(), spoken].filter(Boolean).join(" ");

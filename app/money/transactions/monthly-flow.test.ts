@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { rateBook } from "@/lib/finance/fx";
-import { monthlyFlow } from "./monthly-flow";
+import { monthlyFlow } from "./filters";
 
 const book = rateBook([{ id: "r", from_currency: "USD", to_currency: "EUR", rate_text: "0.5", rate_date: "2026-01-01", source: "synthetic" }], "EUR");
 const row = (posted_on: string, amount_minor: string, currency_code = "EUR", kind = "ordinary") => ({ posted_on, amount_minor, currency_code, kind });

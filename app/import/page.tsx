@@ -13,7 +13,7 @@ import { CircleAlert, CirclePause, FileUp, LoaderCircle, Play, Sparkles, Square,
 import { formatMoney } from "@/lib/finance/format";
 import { chip, chipInput, control as input, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
 import { Page, PageHeader, Section, Empty, listRow } from "@/components/ui/page";
-import { iconButton } from "@/components/ui/inspector";
+import { iconButton } from "@/components/ui/page";
 import { useWindowEvent } from "@/lib/use-polling";
 
 type Preview = {
