@@ -14,7 +14,7 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
   const users: string[] = [], workspaces: string[] = [], contexts: BrowserContext[] = [];
   const runId = randomUUID(), recoveryPath = `.qa/isolation-${runId}.json`;
   mkdirSync(".qa", { recursive: true });
-  const account = randomUUID(), transaction = randomUUID(), imported = randomUUID(), source = randomUUID(), job = randomUUID(), savedView = randomUUID();
+  const account = randomUUID(), transaction = randomUUID(), imported = randomUUID(), source = randomUUID(), savedView = randomUUID();
   let storagePath: string | undefined;
   const secret = `Synthetic private ${randomUUID()}`;
   try {
@@ -39,22 +39,18 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
       await tx`insert into public.transactions(id,workspace_id,account_id,posted_on,description,amount_minor,currency_code) values(${transaction},${workspace},${account},'2026-10-01',${secret},-100,'EUR')`;
       await tx`insert into public.imports(id,workspace_id,filename,storage_path,file_hash,status,review_rows) values(${imported},${workspace},'synthetic-private.csv',${storagePath!},${randomUUID()},'completed',1)`;
       await tx`insert into public.source_transactions(id,workspace_id,import_id,row_number,original_row,status) values(${source},${workspace},${imported},2,${tx.json({ description: secret })},'review')`;
-      await tx`insert into public.background_jobs(id,workspace_id,kind) values(${job},${workspace},'financial_review')`;
       await tx`insert into public.transaction_views(id,workspace_id,name) values(${savedView},${workspace},${secret})`;
     });
     const [owner, foreign] = contexts;
     expect((await owner.request.get(`/api/imports/${imported}`)).status()).toBe(200);
-    expect((await owner.request.get(`/api/analysis/${job}`)).status()).toBe(200);
-    for (const path of [`/api/imports/${imported}`, `/api/analysis/${job}`]) expect((await foreign.request.get(path)).status()).toBe(404);
+    expect((await foreign.request.get(`/api/imports/${imported}`)).status()).toBe(404);
     expect((await foreign.request.post(`/api/imports/${imported}/review`, { data: { sourceId: source, action: "reject" } })).status()).toBe(404);
-    expect((await foreign.request.delete(`/api/analysis/${job}`)).status()).toBe(404);
-    expect((await db`select status,cancel_requested from public.background_jobs where id=${job}`)[0]).toMatchObject({ status: "queued", cancel_requested: false });
     expect((await db`select status from public.source_transactions where id=${source}`)[0].status).toBe("review");
     expect((await sessions[0].storage.from("imports").download(storagePath)).error).toBeNull();
     expect((await sessions[1].storage.from("imports").download(storagePath)).error).not.toBeNull();
     const stranger = await foreign.newPage();
-    for (const path of [`/import/${imported}/review`, `/ai/activity/${job}`]) {
-      const response = await stranger.goto(path);
+    {
+      const response = await stranger.goto(`/import/${imported}/review`);
       expect([200, 404]).toContain(response?.status());
       await expect(stranger.getByRole("heading", { name: "Nothing here", exact: true })).toBeVisible();
       await expect(stranger.locator('meta[name="robots"]').first()).toHaveAttribute("content", "noindex");
@@ -103,10 +99,6 @@ test("two real users isolate pages, APIs, files and cancellations; account/view 
     await views.getByRole("button", { name: `Update filters for saved view ${renamedView}`, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`view=${savedView}$`));
     await expect.poll(async () => (await db`select filters from public.transaction_views where id=${savedView}`)[0].filters.q).toBe(secret);
-    const stopped = await owner.request.delete(`/api/analysis/${job}`);
-    expect(stopped.status()).toBe(200);
-    expect(await stopped.json()).toEqual({ status: "cancel_requested" });
-    expect((await db`select status,stage,cancel_requested from public.background_jobs where id=${job}`)[0]).toMatchObject({ status: "queued", stage: "cancel_requested", cancel_requested: true });
     const evidenceKey = "a".repeat(64);
     expect((await sessions[0].from("insight_dismissals").insert({ workspace_id: workspace, evidence_key: evidenceKey, insight_type: "data_quality" })).error).toBeNull();
     await expect.poll(async () => (await db`select evidence_key from public.insight_dismissals where workspace_id=${workspace} and evidence_key=${evidenceKey}`).length).toBe(1);

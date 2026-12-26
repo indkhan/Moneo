@@ -9,7 +9,6 @@ import { defaultForecastPreferences, forecastCases, forecastPreferencesSchema } 
 import { recurringDateTolerance } from "./recurring";
 import { reconcileOccurrence, settlementPosting, type OccurrenceSettlement } from "./recurring-occurrences";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "./source-coverage";
-import { evidenceFingerprint } from "./evidence-receipts";
 import { loadSharedPeopleMovements, sharedPeopleTotals } from "./shared-expenses";
 
 type Scheduled = { account_id: string | null; amount_minor: string; currency_code: string; cadence: string; starts_on: string; ends_on: string | null; enabled?: boolean; source?: string; schedule_anchor_on?: string | null };
@@ -235,7 +234,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
     balances: { accounts: balanceEvidence.accounts, snapshots: balanceEvidence.snapshots, ledger: balanceEvidence.ledger },
     wealth, debts, preferences, preferencesVersion, allocations, assumptions, rates, recurringSeries, settlements, sourceMetadata, scenario: scenarioEvidence, conversions, people };
   return { forecast, available, liquidity: accountLiquidity(input), input, preferences, preferencesVersion, sourceCoverage, asOf: balanceEvidence.asOf, peopleOwed,
-    calculationEvidence, get sourceVersion() { return evidenceFingerprint(calculationEvidence); },
+    calculationEvidence,
     accountLabels: spendable.map(account => ({ id: account.id, name: account.name })),
     resultBasis: "accepted balance evidence and confirmed assumptions; source completeness unknown" };
 }

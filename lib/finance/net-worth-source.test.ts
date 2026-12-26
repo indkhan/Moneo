@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { netWorth } from "@/lib/finance/net-worth";
-import { buildReviewEvidence } from "./review";
 import { resolveBalances } from "./balances";
 import { convertedNetWorth, describeMonthSplit, loadNetWorthEvidence, netWorthModel, readNetWorth } from "./net-worth-source";
 import { rateBook, type StoredRate } from "./fx";
@@ -92,9 +91,7 @@ describe("one source", () => {
     tables.balance_snapshots = copies;
     const accounts = tables.accounts as { id: string; name: string; currency_code: string }[];
     const strict = defined(resolveBalances(accounts, copies as never[], [], `${TODAY}T12:00:00Z`, "UTC")[0]).balance;
-    const review = buildReviewEvidence(accounts, copies as never[], [], TODAY, TODAY, { asOf: `${TODAY}T12:00:00Z`, ledger: [], timeZone: "UTC" });
     expect(strict).toMatchObject({ amount_minor: "100000", status: "stale", conflicts: [] });
-    expect(review.netWorth).toEqual({ EUR: "100000" });
     expect(await headline()).toBe(100000n);
     expect(netWorth(defined((await load()).points(["2026-10-15"])[0])).get("EUR")).toBe(100000n);
   });

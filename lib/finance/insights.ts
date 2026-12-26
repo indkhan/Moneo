@@ -2,13 +2,38 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { INSIGHT_TYPES } from "@/lib/insight-types";
 import { formatMoney } from "./format";
-import { buildReviewInvestigation, type ReviewTransaction } from "./review";
 import { minorDigits } from "./fx";
 import { buildSourceCoverage, sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";
-import { daysAfter, daysBefore } from "./calendar";
+import { dayTime, daysAfter, daysBefore } from "./calendar";
 import { absMinor } from "./minor";
 import { samePlan, shareAWord } from "./twin";
 import type { ForecastEvent } from "./calculations";
+
+export type ReviewTransaction = { id: string; account_id?: string; parent_transaction_id?: string; posted_on: string; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons?: string[]; category_id: string | null; merchant_id: string | null; person_id?: string | null };
+
+function buildReviewInvestigation(rows: ReviewTransaction[], period: { from: string; to: string }, categories: { id: string; name: string }[], merchants: { id: string; name: string }[]) {
+  const first = dayTime(period.from), last = dayTime(period.to);
+  if (!Number.isFinite(first) || !Number.isFinite(last) || first > last) throw new Error("Invalid review period");
+  const days = Math.floor((last - first) / 86400000) + 1;
+  const comparisonPeriod = { from: new Date(first - days * 86400000).toISOString().slice(0, 10), to: new Date(first - 86400000).toISOString().slice(0, 10) };
+  function groups(column: "category_id" | "merchant_id", names: { id: string; name: string }[]) {
+    const labels = new Map(names.map(name => [name.id, name.name]));
+    const result = new Map<string, { id: string | null; name: string; currency: string; current: bigint; previous: bigint; sources: Set<string> }>();
+    for (const row of rows) {
+      if (row.status !== "posted" || row.kind === "transfer" || row.review_reasons?.length || row.posted_on < comparisonPeriod.from || row.posted_on > period.to) continue;
+      const amount = BigInt(row.amount_minor), spending = amount < 0n ? -amount : row.kind === "refund" ? -amount : 0n;
+      if (spending === 0n) continue;
+      const id = row[column], key = JSON.stringify([id, row.currency_code]);
+      const group = result.get(key) ?? { id, name: id ? labels.get(id) ?? "Unknown" : column === "category_id" ? "Uncategorized" : "Unknown merchant", currency: row.currency_code, current: 0n, previous: 0n, sources: new Set<string>() };
+      if (row.posted_on >= period.from) { group.current += spending; if (group.sources.size < 5) group.sources.add(`/money/transactions?transaction=${row.parent_transaction_id ?? row.id}`); }
+      else group.previous += spending;
+      result.set(key, group);
+    }
+    return [...result.values()].sort((a, b) => a.current > b.current ? -1 : a.current < b.current ? 1 : a.name.localeCompare(b.name)).slice(0, 50)
+      .map(group => ({ id: group.id, name: group.name, currency: group.currency, spendingMinor: group.current.toString(), previousSpendingMinor: group.previous.toString(), changeMinor: (group.current - group.previous).toString(), sourceLinks: [...group.sources] }));
+  }
+  return { comparisonPeriod, categories: groups("category_id", categories), merchants: groups("merchant_id", merchants) };
+}
 
 export const insightPreferencesSchema = z.object({ important_only: z.boolean().default(true),
   minimum_change_minor: z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value) <= 9223372036854775807n).default("2000"), currency_code: z.string().refine(value => { try { minorDigits(value); return true; } catch { return false; } }).default("EUR"),

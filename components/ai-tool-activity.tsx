@@ -4,8 +4,6 @@ const labels: Record<string, string> = {
   transactions_search: "Search transactions", analytics_cashflow: "Calculate cashflow",
   accounts_list: "List accounts", accounts_getBalances: "Read dated balances",
   goals_list: "Read goals", forecast_evaluate: "Evaluate forecast", imports_status: "Read import status",
-  reviews_investigate: "Investigate financial evidence", reviews_start: "Start deep review",
-  transactions_previewCategory: "Preview category change",
   transactions_setCategory: "Apply selected category change",
   shared_expenses: "Read shared expenses", shared_split: "Split with people", shared_split_confirm: "Confirm shared split",
   finance_investigate: "Investigate transactions", finance_entities: "Resolve accounts, categories and merchants",

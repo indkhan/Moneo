@@ -132,15 +132,13 @@ export function VoiceSettings({ settings, ready }: { settings: WorkspaceSettings
 }
 
 export function InsightSwitches({ settings, children }: { settings: WorkspaceSettings; children: React.ReactNode }) {
-  const { form, invalid, status } = useSettingsSection("insights");
+  const { form, status } = useSettingsSection("insights");
   const [muted, setMuted] = useState<string[]>(settings.muted_insight_types);
   return <Group id="insights" title="Insights" status={<SaveStatus status={status} />}>
     <form {...form} className="divide-y divide-border">
       {muted.map(type => <input key={type} type="hidden" name="muted_insight_types" value={type} />)}
       <fieldset className="flex flex-wrap gap-1.5 py-3.5"><legend className="sr-only">Watch for</legend>{INSIGHT_TYPES.map(type => { const name = insightLabels[type] ?? type.replaceAll("_", " "), on = !muted.includes(type);
         return <label key={type} className={chip(on)}><input type="checkbox" className={chipInput} aria-label={`Show ${name}`} checked={on} onChange={event => { const next = event.target.checked; setMuted(current => next ? current.filter(item => item !== type) : [...current, type]); }} />{name.charAt(0).toUpperCase() + name.slice(1)}</label>; })}</fieldset>
-      <Row label="Summary" htmlFor="summary_cadence" control={<><input className={`${control} w-28`} type="time" name="summary_time" aria-label="Summary time" defaultValue={settings.summary_time} required {...invalid("summary_time")} />
-        <select id="summary_cadence" className={`${control} w-30`} name="summary_cadence" defaultValue={settings.summary_cadence}><option value="none">Off</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></>} />
     </form>
     {children}
     <SaveError status={status} />

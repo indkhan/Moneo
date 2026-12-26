@@ -1,6 +1,5 @@
 import { expect, it } from "vitest";
 import { budgetProgress, type SpendingPlanTransaction } from "./spending-plans";
-import { buildPlanningReview } from "./review";
 import { buildSourceCoverage } from "./source-coverage";
 const known: SpendingPlanTransaction = { amountMinor: -1000n, currencyCode: "EUR", status: "posted", kind: "ordinary", categoryId: "food", postedOn: "2026-10-01" };
 const unknown = { ...known, amountMinor: -20000n, reviewReasons: ["source_type"] };
@@ -12,10 +11,6 @@ it("keeps accepted spending exact and gates a remainder for unresolved source ov
       [{ import_id: "i", status, posted_on: "2026-10-01", currency_code: "EUR", account_id: "a" }]);
     expect(budgetProgress([known], "food", "EUR", "2026-10", 10000n, undefined, sourceCoverage)).toMatchObject({
       spentMinor: 1000n, remainingMinor: status === "matched" ? 9000n : null, overLimit: status === "matched" ? false : null });
-    expect(buildPlanningReview({ today: "2026-10-07", goals: [], allocations: [], categories: [],
-      budgets: [{ id: "b", category_id: "food", currency_code: "EUR", limit_minor: "10000", enabled: true }],
-      budgetCoverage: { b: sourceCoverage }, transactions: [{ id: "t", amount_minor: "-1000", currency_code: "EUR", status: "posted", kind: "ordinary", posted_on: "2026-10-01", category_id: "food", merchant_id: null }] }).budgets[0]).toMatchObject({
-      sourceCoverage, remainingMinor: status === "matched" ? "9000" : null, remainderBasis: "accepted_records" });
   }
 });
 function progress(rows: SpendingPlanTransaction[], rollover = false) {
@@ -37,14 +32,6 @@ it("uses posting-currency refunds, exact money and does not mutate evidence", ()
   expect(progress(rows)).toMatchObject({ spentMinor: 600n, remainingMinor: 9400n });
   expect(budgetProgress([{ ...known, amountMinor: -9007199254740993n }], "food", "EUR", "2026-10", 9007199254740999n)).toMatchObject({ remainingMinor: 6n });
   expect(rows).toEqual(before);
-});
-it.each([false, true])("native domain and AI review agree after correction and undo (rollover %s)", rollover => {
-  const old = { ...known, postedOn: "2026-09-01", amountMinor: -3000n };
-  for (const rows of [[known, old, unknown], [known, old, { ...unknown, reviewReasons: [] }], [known, old, unknown]]) {
-    const native = progress(rows, rollover);
-    const ai = buildPlanningReview({ today: "2026-10-07", goals: [], allocations: [], categories: [], budgets: [{ id: "budget", category_id: "food", currency_code: "EUR", limit_minor: "10000", enabled: true, rollover, rollover_from: "2026-09-01" }], budgetHistory: [{ plan_id: "budget", effective_month: "2026-09-01", limit_minor: "10000", enabled: true, version: 1 }], transactions: rows.map((row, index) => ({ id: String(index), amount_minor: row.amountMinor.toString(), currency_code: row.currencyCode, status: row.status, kind: row.kind, category_id: row.categoryId, posted_on: row.postedOn, merchant_id: null, review_reasons: row.reviewReasons })) }).budgets[0];
-    expect(ai).toMatchObject({ spentMinor: native.spentMinor.toString(), remainingMinor: native.remainingMinor?.toString() ?? null, overLimit: native.overLimit, partial: native.partial, limitation: native.limitation });
-  }
 });
 it("historical uncertainty restores unknown carry on undo and ignores unrelated categories", () => {
   const old = { ...unknown, postedOn: "2026-09-01" };

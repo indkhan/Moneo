@@ -3,7 +3,7 @@ import { parseUsageWindow } from "@/lib/ai/usage";
 import { logFilterSchema } from "@/lib/logs/store";
 import { SetupChecks } from "../setup-secrets";
 import { AiUsage, UsagePeriod } from "./ai-usage";
-import { AppBuild, BackendStatus, Connections, RecentJobs, ScheduledSummaries } from "./health";
+import { AppBuild, BackendStatus, Connections, RecentJobs } from "./health";
 import { Logs } from "./logs";
 
 export const metadata = { title: "Diagnostics" };
@@ -19,7 +19,6 @@ export default async function DiagnosticsPage({ searchParams }: { searchParams: 
           <BackendStatus><SetupChecks /></BackendStatus>
           <Connections />
           <RecentJobs />
-          <ScheduledSummaries />
         </Columns>
       </Section>
       <Section id="usage" title="AI usage" action={<UsagePeriod window={usageWindow} />}><AiUsage window={usageWindow} /></Section>

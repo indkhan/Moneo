@@ -2,8 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { accountLiquidity, availableToSpend, forecastDaily, serializeAccountLiquidity } from "./calculations";
 import type { FinanceContext } from "./finance-context";
 import { evaluateForecast } from "./tools";
-import { toolResultReceipt } from "./tool-evidence";
-import { defined } from "@/lib/testing";
 const fixture = vi.hoisted(() => ({ spendingAccountId: "checking" as string | null, input: {
   workspaceBufferMinor: 0n, startDate: "2026-10-07", horizonDays: 30, currencyCode: "EUR",
   accounts: [{ id: "checking", currencyCode: "EUR", balanceMinor: 10000n }, { id: "savings", currencyCode: "EUR", balanceMinor: 100000n }],
@@ -20,22 +18,6 @@ beforeEach(() => {
   vi.setSystemTime(new Date("2026-10-07T12:00:00Z"));
 });
 afterEach(() => vi.useRealTimers());
-it.each([false, true])("receipts use each real forecast metric's own limiting date (local cap=%s)", async localCap => {
-  const original = fixture.input;
-  try {
-    fixture.input = { ...original, workspaceBufferMinor: 200n, horizonDays: 3,
-      accounts: [{ id: "checking", currencyCode: "EUR", balanceMinor: localCap ? 100n : 1000n }, { id: "savings", currencyCode: "EUR", balanceMinor: 1000n }],
-      events: [{ date: "2026-10-08", accountId: "savings", expectedMinor: localCap ? -200n : -1500n, name: "Bill" }] };
-    const result = await evaluateForecast({ horizonDays: 3, accountId: "checking" }, context);
-    const receipt = toolResultReceipt("forecast_evaluate", {}, result, { workspaceId: "00000000-0000-4000-8000-000000000001", fetchedAt: "2026-10-07T12:00:00Z", timezone: "UTC" }, ["accounts", "transactions", "planning"]);
-    const metric = (id: string) => defined(receipt.metrics.find(metric => metric.id === id));
-    expect(metric("liquidity.accounts.0.spendableMinor")).toMatchObject({ valueMinor: localCap ? "100" : "300", period: { from: "2026-10-07", to: "2026-10-09" } });
-    expect(metric("liquidity.accounts.0.spendableMinor").calculation).toContain(`Limiting date: ${localCap ? "2026-10-07" : "2026-10-08"}`);
-    expect(metric("liquidity.accounts.0.amountMinor").calculation).toContain("Limiting date: 2026-10-07");
-    expect(metric("availableToSpendMinor").calculation).toContain(`Limiting date: ${localCap ? "2026-10-07" : "2026-10-08"}`);
-    expect(metric("aggregateAvailableMinor").calculation).toContain("Limiting date: 2026-10-08");
-  } finally { fixture.input = original; }
-});
 it("AI exposes the shared account, protection and limiting date without pooling", async () => {
   const expected = serializeAccountLiquidity(accountLiquidity(fixture.input));
   const ai = await evaluateForecast({ horizonDays: 30, accountId: "checking" }, context);
