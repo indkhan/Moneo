@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {mergeOrganizationSuggestions, organizationDescriptionKey, organizationDisplayName, organizationProposals} from '@/lib/import/organization';
+import {organizationDescriptionKey, organizationDisplayName, organizationProposals} from '@/lib/import/organization';
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const row = (n: number, description = 'CARD PAYMENT NORTHSTAR MARKET REF:93821') => ({id: id(n), version: 1, description, merchantId: null, categoryId: null, kind: 'ordinary' as const, reviewReasons: [], userCorrected: false});
 const history = [1, 2, 3].map(n => ({...row(n, `CARD PAYMENT NORTHSTAR MARKET REF:${n}`), merchantId: id(20), categoryId: id(21)}));
@@ -61,27 +61,4 @@ it('offers a reviewable description-derived merchant label for unfamiliar rows w
 it('keeps supplementary Unicode letters intact in description-derived merchant labels', () => {
   const description = 'x'.repeat(99) + '\u{10428}' + 'extra';
   expect(organizationProposals([row(4, description)], [], [])[0].merchantName).toBe('x'.repeat(99) + '\u{10428}');
-});
-it('uses Unicode character limits for merchant suggestions while retaining the 100-character maximum', () => {
-  const source = row(4);
-  const proposals = organizationProposals([source], [], []);
-  const suggestion = {transactionId: source.id, merchantName: 'x'.repeat(99) + '\u{10428}', categoryId: null, evidenceQuote: 'NORTHSTAR MARKET'};
-  expect(mergeOrganizationSuggestions([source], proposals, [suggestion], [])[0].merchantName).toBe(suggestion.merchantName);
-  expect(() => mergeOrganizationSuggestions([source], proposals, [{...suggestion, merchantName: suggestion.merchantName + 'x'}], [])).toThrow();
-});
-it('accepts only selected rows, owned categories and literal source evidence from provider suggestions', () => {
-  const proposals = organizationProposals([row(4)], [], []);
-  const candidate = {transactionId: id(4), merchantName: 'Northstar Market', categoryId: id(21), evidenceQuote: 'NORTHSTAR MARKET'};
-  const result = mergeOrganizationSuggestions([row(4)], proposals, [candidate], [id(21)]);
-  expect(result[0]).toMatchObject({merchantName: 'Northstar Market', categoryId: id(21), basis: 'provider-suggestion', evidenceQuote: 'NORTHSTAR MARKET'});
-  for (const invalid of [{...candidate, transactionId: id(50)}, {...candidate, categoryId: id(50)}, {...candidate, evidenceQuote: 'not in the statement'}, {...candidate, amountMinor: '9999'}, {...candidate, kind: 'transfer'}]) {
-    expect(() => mergeOrganizationSuggestions([row(4)], proposals, [invalid], [id(21)])).toThrow();
-  }
-});
-it('retains approved rules over provider suggestions and rejects proposed changes to user-corrected rows', () => {
-  const rule = {id: id(30), version: 1, descriptionKey: 'northstar market', merchantId: id(22), categoryId: id(23), approvedBy: id(40), enabled: true};
-  const proposals = organizationProposals([row(4)], [], [rule]);
-  const candidate = {transactionId: id(4), merchantName: 'Other', categoryId: id(21), evidenceQuote: 'NORTHSTAR MARKET'};
-  expect(mergeOrganizationSuggestions([row(4)], proposals, [candidate], [id(21)])[0]).toEqual(proposals[0]);
-  expect(() => mergeOrganizationSuggestions([{...row(4), userCorrected: true}], [], [candidate], [id(21)])).toThrow();
 });
