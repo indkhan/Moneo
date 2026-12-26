@@ -8,7 +8,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { Menu, Paintbrush, Plus, Search, type LucideIcon } from "lucide-react";
 import { AiPanel } from "@/components/ai-panel";
 import { ASK_EVENT, type AskSeed } from "@/components/ask-about";
-import { CommandPalette, Modal, ShortcutHelp, type Command } from "@/components/command-palette";
+import type { Command } from "@/components/command-palette";
+import { Modal } from "@/components/modal";
 import { CustomizeNotice } from "@/components/customize/notice";
 import { useCustomize } from "@/components/customize/provider";
 import { IntentLink } from "@/components/intent-link";
@@ -25,6 +26,8 @@ import { useWindowEvent } from "@/lib/use-window-event";
 const noChanges = () => () => {};
 const isApple = () => /mac|iphone|ipad/i.test(navigator.userAgent);
 const NavEditor = dynamic(() => import("@/components/customize/nav-editor").then(module => module.NavEditor), { ssr: false });
+const CommandPalette = dynamic(() => import("@/components/command-palette").then(module => module.CommandPalette), { ssr: false });
+const ShortcutHelp = dynamic(() => import("@/components/command-palette").then(module => module.ShortcutHelp), { ssr: false });
 type NavLink = { id: string; label: string; href: string; icon: LucideIcon };
 const plainPath = (href: string) => href.split("?")[0];
 const subscribeScroll = (onChange: () => void) => { window.addEventListener("scroll", onChange, { passive: true }); return () => window.removeEventListener("scroll", onChange); };
@@ -114,7 +117,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
 
   if (bare) return <div className="min-h-screen bg-background">{children}</div>;
 
-  const commands: Command[] = [
+  const commands: Command[] = palette ? [
     { id: "add-transaction", label: "Add a transaction", group: "Actions", keywords: "new expense income manual", run: () => router.push("/money/transactions?add=1#add-transaction") },
     { id: "import", label: "Import a statement", group: "Actions", keywords: "upload csv xlsx file", run: () => router.push("/import") },
     { id: "add-account", label: "Add an account", group: "Actions", keywords: "new bank wallet cash", run: () => router.push("/money/accounts#add-account") },
@@ -134,7 +137,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
     ...SETTINGS_SECTIONS.map(([id, label]) => ({ id: `settings:${id}`, label: `Settings: ${label}`, group: "Settings", keywords: "preferences", run: () => router.push(`/settings#${id}`) })),
     { id: "settings:diagnostics", label: "Diagnostics", group: "Settings", keywords: "ai usage tokens health jobs status", run: () => router.push("/settings/diagnostics") },
     ...(shell?.accounts ?? []).map(account => ({ id: `account:${account.id}`, label: account.name, group: "Accounts", keywords: "account transactions", run: () => router.push(`/money/transactions?account=${encodeURIComponent(account.id)}`) })),
-  ];
+  ] : [];
   const paletteProps = { open: palette, onClose: () => setPalette(false), onAsk: (question: string) => window.dispatchEvent(new CustomEvent<AskSeed>(ASK_EVENT, { detail: { question } })),
     onSearch: (text: string) => router.push(`/money/transactions?q=${encodeURIComponent(text)}`) };
 
@@ -193,6 +196,6 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
     </Modal>
     {palette && <CommandPalette commands={commands} {...paletteProps} />}
     {updateOpen && update && UpdateDialog && <UpdateDialog update={update} onUpdate={setUpdate} onClose={() => setUpdateOpen(false)} />}
-    <ShortcutHelp open={help} onClose={() => setHelp(false)} shortcuts={shortcuts} />
+    {help && <ShortcutHelp open={help} onClose={() => setHelp(false)} shortcuts={shortcuts} />}
   </div>;
 }

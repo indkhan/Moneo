@@ -39,6 +39,7 @@ function main() {
   let port = 0;
   let backupTimer: NodeJS.Timeout | undefined;
   let backupStartTimer: NodeJS.Timeout | undefined;
+  let readyTimer: NodeJS.Timeout | undefined;
   let bridge: Awaited<ReturnType<typeof startBridge>> | undefined;
   let relaunchPath: string | undefined;
   const updater = createUpdater({
@@ -59,6 +60,7 @@ function main() {
   }
 
   async function stopServices() {
+    clearTimeout(readyTimer);
     clearTimeout(backupStartTimer);
     clearInterval(backupTimer);
     await server?.stop().catch(error => log(`Stopping the server failed: ${message(error)}`));
@@ -75,27 +77,29 @@ function main() {
       const startShown = !hidden || window ? openStart() : Promise.resolve();
       closeSetup();
       try {
-        port = await choosePort();
-        setAppPort(port);
-        bridge ??= await startBridge({
+        const portPromise = choosePort().then(chosen => { port = chosen; setAppPort(chosen); return chosen; });
+        const bridgePromise = bridge ? Promise.resolve(bridge) : startBridge({
           onReturn: async returnPath => {
             if (!window || booting || failed) throw new Error("The app window is not open");
             await showReturn(window, returnPath);
           },
           update: updater,
           render: request => renderPage(port, request),
-        });
-        const bridgeUrl = bridge.url;
+        }).then(startedBridge => { bridge = startedBridge; return startedBridge; });
         const certificate = ensureBankCertificate();
+        let backendDone = false;
         let serverReady: Promise<void> | undefined;
         const running = await startBackend(paths, {
           appVersion: app.getVersion(),
           onEnv: env => {
-            server = new NextServer({ appDir: path.join(paths.resources, "app"), port, env: { ...env, MONEO_DESKTOP_BRIDGE: bridgeUrl, MONEO_DESKTOP_VERSION: app.getVersion() } }, error => fail("The Moneo server keeps stopping", error));
-            serverReady = startShown.then(() => server?.start());
+            serverReady = Promise.all([startShown, portPromise, bridgePromise]).then(([, chosenPort, startedBridge]) => {
+              server = new NextServer({ appDir: path.join(paths.resources, "app"), port: chosenPort, env: { ...env, MONEO_DESKTOP_BRIDGE: startedBridge.url, MONEO_DESKTOP_VERSION: app.getVersion() } }, error => fail("The Moneo server keeps stopping", error));
+              return server.start().then(() => { if (!backendDone) server?.warmHome(); });
+            });
             serverReady.catch(() => {});
           },
         });
+        backendDone = true;
         backend = running;
         running.onExit((service, code) => {
           if (quitting || busy || backend !== running) return;
@@ -108,7 +112,10 @@ function main() {
         const totalMs = Date.now() - started;
         scheduleBackups();
         await certificate;
-        server?.markBackendReady({ totalMs, homeMs: totalMs - servicesMs, serverMs: server.readyMs, ...running.startup });
+        const startup = { totalMs, homeMs: totalMs - servicesMs, serverMs: server?.readyMs ?? 0, ...running.startup };
+        clearTimeout(readyTimer);
+        readyTimer = setTimeout(() => { if (!quitting) server?.markBackendReady(startup); }, 2_500);
+        readyTimer.unref();
       } catch (error) {
         await stopServices();
         fail("Moneo could not start", error);

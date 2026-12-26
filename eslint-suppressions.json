@@ -126,7 +126,7 @@
   },
   "components/command-palette.tsx": {
     "moneo/no-effect": {
-      "count": 2
+      "count": 1
     }
   },
   "components/connected-banks.tsx": {
