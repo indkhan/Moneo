@@ -24,7 +24,7 @@ const cardInput = z.object({
   title: z.string().trim().min(1).max(80), queries: z.array(z.record(z.string(), z.unknown())).min(1).max(8), params: z.array(z.record(z.string(), z.unknown())).max(6).optional(),
   preset: z.string().max(40).optional(), config: z.record(z.string(), z.unknown()).optional(), brief: z.string().trim().min(1).max(4000).optional(),
 }).strict();
-export const customizeChangeInput = z.object({
+const customizeChangeInput = z.object({
   changes: looseChangesSchema.optional().describe("Applied together, in order. page may be left out for the page the owner is on."),
   build_cards: z.array(cardInput).min(1).max(4).optional().describe("Make new cards with live data and put them on a page, which may be one added in the same call. Read topic cards first."),
   undo: z.literal(true).optional().describe("Take back the latest change"),
