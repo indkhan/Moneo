@@ -1,11 +1,11 @@
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
-import type { ChatAttachment } from "@/lib/ai/chat-attachments";
-import { extractDocument, renderPdfPages } from "./extract";
-import { attachmentParts } from "./message";
+import type { ChatAttachment } from "@/lib/ai/chat-tree";
+import { extractDocument, renderPdfPages } from "./read";
+import { attachmentParts } from "./read";
 import { citedSection, documentForModel, readDocument } from "./read";
-import { sniffType } from "./sniff";
+import { sniffType } from "./read";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";

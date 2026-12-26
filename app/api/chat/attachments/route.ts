@@ -1,7 +1,7 @@
 import { requireWorkspace } from "@/lib/auth";
-import { ATTACHMENT_HINT, ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_LABEL } from "@/lib/ai/chat-attachments";
-import { attachmentSchema } from "@/lib/ai/chat-attachment-schema";
-import { sniffType } from "@/lib/ai/documents/sniff";
+import { ATTACHMENT_HINT, ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_LABEL } from "@/lib/ai/chat-tree";
+import { attachmentSchema } from "@/lib/ai/conversation-history";
+import { sniffType } from "@/lib/ai/documents/read";
 
 export async function POST(request: Request) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;

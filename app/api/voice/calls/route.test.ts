@@ -1,14 +1,14 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
 import { requireWorkspace } from "@/lib/auth";
-import { summarizeCall } from "@/lib/ai/voice-call-record";
+import { summarizeCall } from "@/lib/ai/voice-call-controller";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 
 const { after } = vi.hoisted(() => ({ after: vi.fn() }));
 vi.mock("next/server", async original => ({ ...await original<typeof import("next/server")>(), after }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 vi.mock("@/lib/ai/provider", () => ({ modelForSettings: vi.fn(async () => ({ modelId: "chat" })) }));
-vi.mock("@/lib/ai/voice-call-record", async original => ({ ...await original<typeof import("@/lib/ai/voice-call-record")>(), summarizeCall: vi.fn() }));
+vi.mock("@/lib/ai/voice-call-controller", async original => ({ ...await original<typeof import("@/lib/ai/voice-call-controller")>(), summarizeCall: vi.fn() }));
 
 const conversationId = "00000000-0000-4000-8000-000000000002";
 const callId = "00000000-0000-4000-8000-000000000001";

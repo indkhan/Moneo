@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { generateText, streamText, wrapLanguageModel } from "ai";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
-import { usageMiddleware, usageRow, type AiTrace, type AiUsageRow } from "./usage-ledger";
+import { usageMiddleware, usageRow, type AiTrace, type AiUsageRow } from "./usage";
 
 const scope = { workspaceId: "00000000-0000-4000-8000-000000000001", task: "chat" as const, conversationId: "00000000-0000-4000-8000-000000000002" };
 const usage = { inputTokens: { total: 120, noCache: 20, cacheRead: 100, cacheWrite: undefined }, outputTokens: { total: 40, text: 30, reasoning: 10 } };

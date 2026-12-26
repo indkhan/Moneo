@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { undoAnswer } from "./owner";
+import { undoAnswer } from "./load";
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 

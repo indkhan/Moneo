@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { ARTIFACT_LIBRARIES } from "@/lib/ai/artifact-page";
+import { ARTIFACT_LIBRARIES } from "@/lib/ai/artifact-agent";
 import { appDir } from "@/lib/env";
 
 const FILES: Record<keyof typeof ARTIFACT_LIBRARIES, () => Promise<Buffer>> = {

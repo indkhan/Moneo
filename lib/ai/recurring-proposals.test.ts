@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { applyRecurringProposal, listRecurring, proposeRecurring } from "@/lib/ai/recurring-proposals";
+import { applyRecurringProposal, listRecurring, proposeRecurring } from "@/lib/ai/proposals";
 
 type Rows = Record<string, unknown[]>;
 function fakeDb(rows: Rows) {

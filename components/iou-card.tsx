@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useBusy } from "@/components/use-busy";
 import Link from "next/link";
 import { decideAgentProposals, reopenProposal } from "@/lib/ai/agent-actions";
-import { loadIouProposal, type ChatProposal } from "@/lib/ai/iou-actions";
+import { loadIouProposal, type ChatProposal } from "@/lib/ai/agent-actions";
 import { displayFormat } from "@/lib/display-format";
 import { control, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
 import { decisionBody, decisionCard, evidenceLink, evidenceSummary } from "@/components/ui/decision";

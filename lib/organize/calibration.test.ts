@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { calibration, judgeLabel, type AiLabel } from "./calibration";
+import { calibration, judgeLabel, type AiLabel } from "./organizer";
 
 const now = new Date("2026-11-14T12:00:00Z");
 const label = (days: number, extra: Partial<AiLabel> = {}): AiLabel => ({ id: "op", createdAt: new Date(now.getTime() - days * 86_400_000).toISOString(), undoneAt: null, categoryId: "food", merchantId: null, ...extra });

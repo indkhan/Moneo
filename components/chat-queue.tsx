@@ -1,5 +1,5 @@
 import { CornerDownRight, X } from "lucide-react";
-import type { QueuedMessage } from "@/lib/ai/use-chat-queue";
+import type { QueuedMessage } from "@/lib/ai/use-chat-request";
 
 export function ChatQueue({ items, canSteer, onSteer, onRemove }: { items: QueuedMessage[]; canSteer: boolean; onSteer: (item: QueuedMessage) => void; onRemove: (id: string) => void }) {
   if (!items.length) return null;

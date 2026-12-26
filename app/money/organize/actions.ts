@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { safely, type SafeState } from "@/lib/safe-action";
-import { readMeanings } from "@/lib/organize/meanings";
-import { confirmLabels, removeMemory, setMemory, undoAnswer, undoLabels } from "@/lib/organize/owner";
+import { readMeanings } from "@/lib/organize/meaning";
+import { confirmLabels, removeMemory, setMemory, undoAnswer, undoLabels } from "@/lib/organize/load";
 
 const choice = z.union([z.uuid(), z.literal("")]).transform(value => value || null);
 const done = (tab: string, params: Record<string, string | number> = {}): never => {

@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
-import { sortWithNewAi } from "@/lib/organize/start-pass";
+import { sortWithNewAi } from "@/lib/organize/pass";
 import { AI_SOURCES, chatgptStatus, setAiSource, signOut, startSignIn, type AiSource } from "@/lib/ai/chatgpt";
 import { SignInError } from "@/lib/ai/cli-sign-in";
 import { isPlanSource, PLAN_SOURCES, PLANS, type PlanAccount, type PlanSource } from "@/lib/ai/plans";

@@ -1,7 +1,9 @@
 import postcss from "postcss";
 import { z } from "zod";
-import type { CardNode } from "./engine";
-import { isLoose, isPart, topLevel } from "./parts";
+import { isLoose, isPart, topLevel } from "./fit";
+import { newQuickJSWASMModuleFromVariant, shouldInterruptAfterDeadline, type QuickJSWASMModule } from "quickjs-emscripten-core";
+import releaseSync from "@jitl/quickjs-wasmfile-release-sync";
+import type { ParamState } from "./render";
 
 const HTML = ["div", "span", "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "strong", "em", "b", "i", "small", "br", "hr",
   "table", "thead", "tbody", "tfoot", "tr", "th", "td", "section", "header", "footer", "article", "figure", "figcaption", "time", "abbr",
@@ -20,12 +22,10 @@ const ATTRIBUTES = new Set(["className", "style", "title", "role", "id", "colSpa
 const LOCAL_URL = /^url\(#([A-Za-z][\w-]{0,60})\)$/;
 const UNSAFE_VALUE = /\\|\b(?:-webkit-)?(?:url|src|image|image-set|cross-fade|element|expression)\s*\(|@import/i;
 const ID = /^[A-Za-z][\w-]{0,60}$/;
-
 export type TreeContext = { scope: string };
 const value = z.union([z.string().max(20000), z.number().finite()]);
 const style = z.record(z.string().regex(/^(--)?[a-zA-Z][a-zA-Z0-9-]{0,60}$/), value).optional();
 const look = { className: z.string().max(2000).optional(), style };
-
 const ROUTES = ["transactions", "budgets", "recurring", "goals", "accounts", "wealth", "plan", "forecast", "library", "artifacts"] as const;
 export const linkTarget = z.object({
   page: z.enum(ROUTES),
@@ -38,7 +38,6 @@ const currency = z.string().regex(/^[A-Z]{3}$/);
 const amount = { minor: minor.optional(), currency: currency.optional(), value: z.string().max(60).optional() };
 const shown = (item: { minor?: unknown; currency?: unknown; value?: unknown }) => item.minor === undefined ? item.currency === undefined : item.currency !== undefined && item.value === undefined;
 const SHOWN = "give minor with currency, or value as text";
-
 const KIT = {
   Money: z.object({ minor, currency, signed: z.boolean().optional(), compact: z.boolean().optional(), ...look }).strict(),
   Stat: z.object({
@@ -72,9 +71,7 @@ const KIT = {
     .refine(part => part.min === undefined || part.max === undefined || part.max >= part.min, "max must be at least min"),
 };
 type KitName = keyof typeof KIT;
-
 export class CardTreeError extends Error {}
-
 function attribute(name: string, raw: unknown, context: TreeContext): unknown {
   if (name === "style") return sanitizeStyle(raw);
   if (name === "id") {
@@ -95,7 +92,6 @@ function attribute(name: string, raw: unknown, context: TreeContext): unknown {
   }
   return parsed.data;
 }
-
 function sanitizeStyle(raw: unknown) {
   const parsed = style.safeParse(raw);
   if (!parsed.success) throw new CardTreeError("style must be an object of CSS properties");
@@ -103,7 +99,6 @@ function sanitizeStyle(raw: unknown) {
     if (typeof entry === "string" && UNSAFE_VALUE.test(entry) || /^(behavior|MozBinding)$/i.test(property)) throw new CardTreeError(`style.${property} is not allowed`);
   return parsed.data;
 }
-
 export function scopeCss(css: string, scope: string) {
   const root = postcss.parse(css);
   const keyframes = new Map<string, string>();
@@ -122,7 +117,6 @@ export function scopeCss(css: string, scope: string) {
   });
   return root.toString().replace(/</g, "\\3c ");
 }
-
 function sanitizeNode(node: unknown, context: TreeContext): CardNode {
   if (typeof node === "string") return node;
   if (typeof node === "number") return String(node);
@@ -151,13 +145,11 @@ function sanitizeNode(node: unknown, context: TreeContext): CardNode {
   }
   return { type, props: safe, children: kids() };
 }
-
 function everyPart(node: CardNode): number {
   if (typeof node === "string") return 0;
   const tabs = node.type === "kit:Tabs" ? (node.props.tabs as { content: CardNode }[]).map(tab => tab.content) : [];
   return (isPart(node) ? 1 : 0) + [...node.children, ...tabs].reduce((sum, child) => sum + everyPart(child), 0);
 }
-
 function checkParts(tree: CardNode) {
   const top = topLevel(tree), parts = top.filter(isPart);
   if (everyPart(tree) !== parts.length) throw new CardTreeError("Kit.Part must sit at the top of the card, never inside another element or Kit.Part");
@@ -166,7 +158,84 @@ function checkParts(tree: CardNode) {
   if (new Set(ids).size !== ids.length) throw new CardTreeError("Every Kit.Part needs its own id");
   return tree;
 }
-
 export function sanitizeTree(node: unknown, context: TreeContext): CardNode {
   return checkParts(sanitizeNode(node, context));
+}
+
+export type CardNode = string | { type: string; props: Record<string, unknown>; children: CardNode[] };
+const PRELUDE = `
+const Fragment = "#fragment";
+function flat(list, out) {
+  for (const child of list) {
+    if (Array.isArray(child)) flat(child, out);
+    else if (child === null || child === undefined || child === false || child === true) continue;
+    else if (typeof child === "object") out.push(child);
+    else out.push(String(child));
+  }
+  return out;
+}
+function h(type, props, ...children) {
+  const kids = flat(children, []);
+  if (typeof type === "function") return type(Object.assign({}, props, { children: kids }));
+  return { type: String(type), props: props || {}, children: kids };
+}
+const Kit = new Proxy({}, { get: (_, name) => "kit:" + String(name) });
+const exports = {}; const module = { exports };
+function require(name) { throw new Error("Cards cannot import modules (" + name + "); use Kit components."); }
+`;
+let quickjs: Promise<QuickJSWASMModule> | undefined;
+const engine = () => quickjs ??= newQuickJSWASMModuleFromVariant(releaseSync);
+const DEADLINE_MS = 1000;
+const MEMORY_BYTES = 64 * 1024 * 1024;
+export type CardProps = { data: unknown; params: Record<string, string | number | boolean>; size?: string };
+async function evaluate(compiled: string, body: string): Promise<unknown> {
+  const runtime = (await engine()).newRuntime();
+  runtime.setMemoryLimit(MEMORY_BYTES);
+  runtime.setMaxStackSize(1024 * 1024);
+  runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + DEADLINE_MS));
+  const vm = runtime.newContext();
+  try {
+    const result = vm.evalCode(`${PRELUDE}
+${compiled}
+;(function () {
+${body}
+})()`, "card.js");
+    if (result.error) {
+      const error = vm.dump(result.error);
+      result.error.dispose();
+      throw new Error(`Card failed: ${typeof error === "object" && error ? (error.message ?? JSON.stringify(error)) : String(error)}`);
+    }
+    const json = vm.getString(result.value);
+    result.value.dispose();
+    return JSON.parse(json);
+  } finally {
+    vm.dispose();
+    runtime.dispose();
+  }
+}
+export const SIZE_PROP_GONE = "The card reads the size prop, which no longer exists: build the whole widget once with Kit.Part priorities and let Today fit it, and drop every size branch";
+export async function runCard(compiled: string, props: CardProps, { sizeless = false } = {}): Promise<CardNode> {
+  const input = JSON.stringify(JSON.stringify(props));
+  return await evaluate(compiled, `const Card = module.exports.default || exports.default;
+      if (typeof Card !== "function") throw new Error("The card must export a default function");
+      ${sizeless ? `const props = Object.assign(JSON.parse(${input}), { children: [] });
+      Object.defineProperty(props, "size", { enumerable: false, get() { throw new Error(${JSON.stringify(SIZE_PROP_GONE)}); } });
+      return JSON.stringify(Card(props));` : `return JSON.stringify(h(Card, JSON.parse(${input})));`}`) as CardNode;
+}
+export async function cardExport(compiled: string, name: string): Promise<unknown> {
+  return evaluate(compiled, `const value = exports[${JSON.stringify(name)}] ?? module.exports[${JSON.stringify(name)}];
+      return JSON.stringify(value === undefined ? null : value);`);
+}
+
+export type LegacySize = string | null;
+export const cardProps = (props: Omit<CardProps, "size">, legacySize: LegacySize): CardProps => legacySize ? { ...props, size: legacySize } : props;
+
+export type LocalRun = { compiled: string; data: Record<string, unknown>; values: Record<string, string>; legacySize: LegacySize };
+export function localValues(state: ParamState[]): Record<string, number | boolean> {
+  return Object.fromEntries(state.flatMap((param): [string, number | boolean][] => param.control?.kind === "number" ? [[param.name, Number(param.value)]]
+    : param.control?.kind === "toggle" ? [[param.name, param.value === "true"]] : []));
+}
+export async function rerunCard(local: LocalRun, state: ParamState[], scope: string): Promise<CardNode> {
+  const [{ runCard }, { sanitizeTree }] = await Promise.all([import("./tree"), import("./tree")]);
+  return sanitizeTree(await runCard(local.compiled, cardProps({ data: local.data, params: { ...local.values, ...localValues(state) } }, local.legacySize)), { scope });
 }

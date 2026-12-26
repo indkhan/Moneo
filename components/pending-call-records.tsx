@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { CALL_RECORD_EVENT, flushQueue, indexedDbStore, postCallRecord, type CallRecordEventDetail } from "@/lib/ai/voice-record-queue";
+import type { CallRecordEventDetail } from "@/lib/ai/voice-call-controller";
 import { useTimeout } from "@/lib/use-timeout";
 import { useAppEvent, useWindowEvent } from "@/lib/use-window-event";
 
@@ -19,6 +19,7 @@ export function PendingCallRecords({ workspaceId }: { workspaceId: string }) {
     if (flushing.current) return;
     flushing.current = true;
     try {
+      const { flushQueue, indexedDbStore, postCallRecord } = await import("@/lib/ai/voice-call-controller");
       const result = await flushQueue(indexedDbStore, postCallRecord, workspaceId);
       setPending(result.pending);
       if (result.saved) setSaved(true);
@@ -31,7 +32,7 @@ export function PendingCallRecords({ workspaceId }: { workspaceId: string }) {
 
   useTimeout(() => void flush(), 2_000, workspaceId);
   useWindowEvent("online", () => { setRetries(0); void flush(); });
-  useAppEvent<CallRecordEventDetail>(CALL_RECORD_EVENT, detail => {
+  useAppEvent<CallRecordEventDetail>("moneo:call-record", detail => {
     if (detail.kind === "queued") setPending(current => current + 1);
     else setFailures(current => [...current, detail.message]);
   });

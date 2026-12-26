@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChatMessages, type ChatItem } from "./chat-messages";
-import type { ChatAttachment } from "@/lib/ai/chat-attachments";
+import type { ChatAttachment } from "@/lib/ai/chat-tree";
 import { visiblePath, type ChatNode } from "@/lib/ai/chat-tree";
 import { editOf, regenerateOf } from "./message-actions";
 

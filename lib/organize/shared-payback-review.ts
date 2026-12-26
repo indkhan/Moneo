@@ -16,7 +16,7 @@ import { wealthAmount } from "@/lib/finance/wealth";
 import { serviceDb } from "@/lib/service-db";
 import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";
 import { logError } from "@/lib/log";
-import { looksLikePerson, normalizeName, normalizeText } from "./identity";
+import { looksLikePerson, normalizeName, normalizeText } from "./organizer";
 import { containingText } from "@/lib/like-pattern";
 
 type Payment = {

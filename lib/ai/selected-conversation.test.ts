@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { SELECTION_IDLE_SECONDS, selectConversation } from "./selected-conversation";
+import { SELECTION_IDLE_SECONDS, selectConversation } from "./use-chat-request";
 
 it("remembers the open chat only for an idle window, so a later visit starts a new chat", () => {
   const doc = { cookie: "" };

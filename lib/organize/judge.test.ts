@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { judgeMoves, judgeReceived, type Received } from "./judge";
+import { judgeMoves, judgeReceived, type Received } from "./meaning";
 import type { Ask } from "./organizer";
 
 const line = (id: string, amountMinor: bigint, description: string) => ({ id, date: "2026-12-01", amountMinor, currency: "EUR", description });

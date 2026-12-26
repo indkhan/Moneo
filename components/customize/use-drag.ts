@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { dropAt, type Box, type Drop } from "@/lib/customize/layout";
-import type { Place } from "@/lib/customize/document";
+import type { Place } from "@/lib/customize/layout";
 
 const START = 5;
 const SCROLL_EDGE = 90;

@@ -1,5 +1,5 @@
 import { Banknote, BookOpen, CalendarRange, ChartPie, CircleCheck, Coins, Compass, Flag, Gem, GitCompareArrows, Heart, House, Inbox, Landmark, LayoutGrid, Library, LineChart, ListChecks, Plane, ReceiptText, Repeat2, ScrollText, Settings2, Sparkle, Star, Tags, Target, Upload, Wallet, type LucideIcon } from "lucide-react";
-import { ownPageOf, type OwnPage, type PageIcon } from "@/lib/customize/document";
+import { ownPageOf, type OwnPage, type PageIcon } from "@/lib/customize/layout";
 import { NAVIGATION, type NavEntry, type NavGroupId } from "@/lib/navigation";
 
 export type NavItem = NavEntry;

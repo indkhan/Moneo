@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { generateText } from "ai";
-import { MAX_TRANSCRIPT_BYTES, SUMMARY_INPUT_CHARS, boundTranscript, callRecordSchema, parseSummary, summarizeCall, summaryInput } from "./voice-call-record";
+import { MAX_TRANSCRIPT_BYTES, SUMMARY_INPUT_CHARS, boundTranscript, callRecordSchema, parseSummary, summarizeCall, summaryInput } from "./voice-call-controller";
 
 vi.mock("ai", async importOriginal => ({ ...await importOriginal<typeof import("ai")>(), generateText: vi.fn() }));
 

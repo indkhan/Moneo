@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { VoicePlayback } from "./voice-playback";
+import { VoicePlayback } from "./voice-call-controller";
 
 it("ducks noise, stops on words, and releases at the remote quiet boundary", () => {
   const gate = new VoicePlayback();

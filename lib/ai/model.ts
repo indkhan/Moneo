@@ -7,7 +7,7 @@ import { antigravityAccount, antigravityModel } from "./antigravity";
 import { ANTIGRAVITY_PROVIDER, isAntigravityModel } from "./antigravity-ids";
 import { chatgptFetch, usesChatGPT } from "./chatgpt";
 import { claudeAccount, claudeModel, type ClaudeSteering } from "./claude";
-import { usageMiddleware, type UsageScope, type UsageSource } from "./usage-ledger";
+import { usageMiddleware, type UsageScope, type UsageSource } from "./usage";
 
 type SourceModel = Parameters<typeof wrapLanguageModel>[0]["model"];
 
@@ -20,7 +20,7 @@ function recorded(model: SourceModel, scope: UsageScope, source: UsageSource) {
 }
 
 async function sourceModel(modelId: string): Promise<{ model: SourceModel; source: UsageSource }> {
-  if (qaMockAi()) return { model: (await import("./qa-model")).qaModel(modelId), source: "local" };
+  if (qaMockAi()) return { model: (await import("./provider")).qaModel(modelId), source: "local" };
   if (isAntigravityModel(modelId)) {
     const account = await antigravityAccount();
     if (!account.signedIn) throw new Error(account.problem ?? (account.installed ? "Antigravity is signed out. Sign in under Settings → AI." : "Antigravity isn't installed on this computer. Install it, or pick another AI under Settings → AI."));

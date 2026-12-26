@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useNow } from "@/lib/use-now";
 import Link from "next/link";
 import { decideAgentProposals } from "@/lib/ai/agent-actions";
-import type { ChatProposal } from "@/lib/ai/iou-actions";
+import type { ChatProposal } from "@/lib/ai/agent-actions";
 import { useBusy } from "@/components/use-busy";
 import { displayFormat } from "@/lib/display-format";
 import type { TradeReview } from "@/lib/scalable/orders";

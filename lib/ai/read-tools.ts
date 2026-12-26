@@ -6,8 +6,8 @@ import { netWorthInput, readNetWorth } from "@/lib/finance/net-worth-source";
 import { investigationSchema } from "@/lib/finance/investigation";
 import { evaluateInvestigationScenario, investigationDetail, investigationDetailSchema, investigationScenarioSchema, loadInvestigationEntities, runInvestigation } from "@/lib/finance/investigation-reader";
 import { readSharedExpenses, sharedExpensesReadInput } from "@/lib/ai/shared-split";
-import { listRecurring } from "@/lib/ai/recurring-proposals";
-import { organizeReview, organizeReviewSchema } from "@/lib/ai/organize-proposals";
+import { listRecurring } from "@/lib/ai/proposals";
+import { organizeReview, organizeReviewSchema } from "@/lib/ai/proposals";
 import { loadFindings } from "@/lib/ai/findings";
 
 export type ReadTool = {

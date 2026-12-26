@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { cardParamsSchema, resolveParams } from "./params";
+import { cardParamsSchema, resolveParams } from "./render";
 import { compileCard } from "./compile";
-import { localValues, rerunCard } from "./local";
+import { localValues, rerunCard } from "./tree";
 import { checkCard, renderCard, type CardVersion } from "./render";
-import { runCard } from "./engine";
+import { runCard } from "./tree";
 import { sanitizeTree } from "./tree";
 
 const savings = { kind: "number", name: "monthly", label: "Each month", min: 0, max: 100000, step: 5000, default: 20000, format: "money", currency: "EUR" } as const;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { level, pcm16Base64, startVoiceRecording } from "./voice-recorder";
+import { level, pcm16Base64, startVoiceRecording } from "./use-voice-input";
 
 class FakeSocket {
   static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { STOCK_STATE } from "@/lib/customize/document";
+import { STOCK_STATE } from "@/lib/customize/layout";
 import { renderToReadableStream } from "react-dom/server";
 
 vi.mock("./detected", () => ({ DetectedPatterns: () => null }));

@@ -12,7 +12,7 @@ import { iconButton } from "@/components/ui/inspector";
 import { Group, Row, rowControl, Switch } from "./rows";
 import { SaveError, SaveStatus, useSettingsSection } from "./autosave";
 import type { AiSource } from "@/lib/ai/chatgpt";
-import { connectedDefault, modelOptions, type ModelConnections } from "@/lib/ai/model-options";
+import { connectedDefault, modelOptions, type ModelConnections } from "@/lib/ai/chat-tree";
 import { VoiceKey } from "@/components/voice-key";
 
 const select = `${control} ${rowControl}`;

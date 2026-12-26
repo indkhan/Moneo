@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { MAX_REJECTIONS, flushQueue, saveOrQueue, type QueueEntry, type RecordStore, type SendRecord } from "./voice-record-queue";
+import { MAX_REJECTIONS, flushQueue, saveOrQueue, type QueueEntry, type RecordStore, type SendRecord } from "./voice-call-controller";
 
 const record = (id: string, workspaceId = "00000000-0000-4000-8000-0000000000a1") => ({
   id, workspaceId, conversationId: "00000000-0000-4000-8000-000000000002", durationSeconds: 60,

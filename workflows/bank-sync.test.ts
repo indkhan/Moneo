@@ -4,13 +4,13 @@ import { enableBankingClient, EnableBankingError, type BankTransaction, type Psu
 import { serviceDb } from "@/lib/service-db";
 import { claimBankSync } from "@/lib/bank/sync-lease";
 import { importFile } from "@/workflows/import-file";
-import { startPassAfter } from "@/lib/organize/start-pass";
+import { startPassAfter } from "@/lib/organize/pass";
 import { retryFirstBankSync, syncBankConnection } from "./bank-sync";
 
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
 vi.mock("@/workflows/import-file", () => ({ importFile: vi.fn() }));
 vi.mock("@/lib/service-db", () => ({ serviceDb: vi.fn() }));
-vi.mock("@/lib/organize/start-pass", () => ({ startPassAfter: vi.fn() }));
+vi.mock("@/lib/organize/pass", () => ({ startPassAfter: vi.fn() }));
 vi.mock("@/lib/bank/enable-banking", async original => ({ ...await original<typeof import("@/lib/bank/enable-banking")>(), enableBankingClient: vi.fn() }));
 
 type Row = Record<string, unknown>;

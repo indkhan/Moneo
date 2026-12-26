@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { chatFollowUps, planInput } from "./follow-ups";
+import { chatFollowUps, planInput } from "./conversation-history";
 
 it("puts the model's questions first, then deterministic app actions, at most four", () => {
   const items = chatFollowUps("Why did I spend more in September?", ["finance_investigate"], ["Which merchant grew most?"]);

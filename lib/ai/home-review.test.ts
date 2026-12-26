@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadHomeReview } from "@/lib/ai/home-review";
+import { loadHomeReview } from "@/lib/ai/open-proposals";
 
 type Row = Record<string, unknown>;
 
