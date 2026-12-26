@@ -1,12 +1,12 @@
 import { z } from "zod";
 import type { Db } from "@/lib/database";
 import { loadRawContext } from "@/lib/bank/raw-context";
-import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";
+import { loadLoanPayoutIds, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { MAX_ORGANIZATION_RULES, organizationRuleSchema } from "@/lib/import/organization";
-import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
-import { judgeLabel, type AiLabel, type LabelledRow } from "./calibration";
-import { payeeHabits, type HistoryRow, type Identity, type Memory, type OrganizeInput, type OrganizeRow } from "./organizer";
+import { judgeLabel, type AiLabel, type LabelledRow, payeeHabits, type HistoryRow, type Identity, type Memory, type OrganizeInput, type OrganizeRow, identityCandidate } from "./organizer";
 import { deferredPaybackIds } from "./shared-payback-review";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadOwnAccounts } from "@/lib/finance/own-transfers";
 
 type Result<T> = { data: T | null; error: { message: string } | null };
 const checked = <T,>(result: Result<T>): T => { if (result.error) throw new Error(result.error.message); return result.data as T; };
@@ -15,21 +15,18 @@ async function pages<T>(page: (offset: number) => PromiseLike<Result<T[]>>) {
   for (let offset = 0; ; offset += 1000) { const rows = checked(await page(offset)); all.push(...rows); if (rows.length < 1000) return all; }
 }
 const chunks = <T,>(items: T[], size = 200) => Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));
-
 const NOT_AI = "organized_by.is.null,organized_by.neq.ai";
 const COLUMNS = "id, version, description, amount_minor::text, currency_code, posted_on, account_id, identity_id, category_id, merchant_id, kind, review_reasons, organized_by, refund_of_id";
 type Row = { id: string; version: number; description: string; amount_minor: string; currency_code: string; posted_on: string; account_id: string; identity_id: string | null;
   category_id: string | null; merchant_id: string | null; kind: string; review_reasons: string[] | null; organized_by: string | null; refund_of_id: string | null };
 const toHistory = (row: Row): HistoryRow => ({ id: row.id, version: row.version, description: row.description, amountMinor: BigInt(row.amount_minor), currency: row.currency_code,
   date: row.posted_on, identityId: row.identity_id, categoryId: row.category_id, merchantId: row.merchant_id, kind: row.kind, reviewReasons: row.review_reasons ?? [] });
-
 type Correction = { transaction_id: string; before: unknown; after: unknown };
 const labelled = z.object({ category_id: z.string().nullable().optional(), merchant_id: z.string().nullable().optional() });
 const relabelled = ({ before, after }: Correction) => {
   const was = labelled.safeParse(before).data ?? {}, now = labelled.safeParse(after).data ?? {};
   return (["category_id", "merchant_id"] as const).some(field => was[field] !== undefined && now[field] !== undefined && was[field] !== now[field]);
 };
-
 export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<OrganizeInput> {
   const [targets, recent, corrections, rules, memory, categories, merchants, accounts, suppressedOps, questions, loans] = await Promise.all([
     pages<Row>(offset => db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").is("organized_by", null)
@@ -94,7 +91,6 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
     paybackDeferred,
   };
 }
-
 export async function loadJudgedLabels(db: Db, workspaceId: string, now = new Date()) {
   const ops = checked(await db.from("organizer_ops").select("id, created_at, undone_at, category_id, merchant_id, transactions(category_id, merchant_id, organized_by, organize_op_id)")
     .eq("workspace_id", workspaceId).eq("after->>organized_by", "ai").order("created_at", { ascending: false }).limit(1000));
@@ -103,4 +99,57 @@ export async function loadJudgedLabels(db: Db, workspaceId: string, now = new Da
     const row: LabelledRow | null = op.transactions && { categoryId: op.transactions.category_id, merchantId: op.transactions.merchant_id, organizedBy: op.transactions.organized_by, organizeOpId: op.transactions.organize_op_id };
     return judgeLabel(label, row, now);
   }).filter((verdict): verdict is boolean => verdict !== null);
+}
+
+const rpc = async <T,>(db: SupabaseClient, name: string, args: Record<string, unknown>, schema: z.ZodType<T>): Promise<T> => {
+  const { data, error } = await db.rpc(name, args);
+  if (error) throw new Error(error.message);
+  return schema.parse(data);
+};
+const confirmed = z.object({ memoryId: z.uuid(), batchId: z.uuid().nullable(), applied: z.number().int() });
+const nothing = z.unknown();
+export const setMemory = (db: SupabaseClient, input: { identityId: string; categoryId: string | null; merchantId: string | null; purpose?: string | null; applyToExisting: boolean }) =>
+  rpc(db, "confirm_organize_memory", { p_identity: input.identityId, p_category: input.categoryId, p_merchant: input.merchantId, p_apply_to_existing: input.applyToExisting, p_purpose: input.purpose ?? null }, confirmed);
+export const removeMemory = (db: SupabaseClient, memoryId: string) => rpc(db, "remove_organize_memory", { p_memory: memoryId }, nothing);
+const undoResult = z.object({ undone: z.number().int(), skipped: z.number().int() });
+export const undoLabels = (db: SupabaseClient, opIds: string[]) => rpc(db, "undo_ai_organization", { p_op_ids: opIds }, undoResult);
+export const confirmLabels = (db: SupabaseClient, transactionIds: string[]) => rpc(db, "confirm_ai_organization", { p_transaction_ids: transactionIds }, z.number().int());
+export async function undoAnswer(db: SupabaseClient, workspaceId: string, batchId: string) {
+  const batch = await db.from("transaction_batches").select("selection").eq("workspace_id", workspaceId).eq("id", batchId).maybeSingle();
+  if (batch.error || !batch.data) throw new Error("This answer was not found");
+  const ids = z.array(z.object({ id: z.uuid() })).parse(batch.data.selection).map(row => row.id);
+  const current = await db.from("transactions").select("id, version").eq("workspace_id", workspaceId).in("id", ids);
+  if (current.error) throw new Error(current.error.message);
+  if ((current.data ?? []).length !== ids.length) throw new Error("Some of these rows no longer exist, so the answer cannot be undone as a whole");
+  const { error } = await db.rpc("undo_transaction_batch", { p_batch_id: batchId, p_rows: current.data });
+  if (error) throw new Error(error.message);
+}
+
+const resolution = z.object({ resolved: z.number(), created: z.number() });
+const PAGE = 500, MAX_ROWS = 10_000;
+export async function resolveNewIdentities(db: Db, workspaceId: string) {
+  const own = await loadOwnAccounts(db, workspaceId);
+  const ownIbans = new Set([...own.tracked.keys(), ...own.untracked.keys()]);
+  let after = "00000000-0000-0000-0000-000000000000", resolved = 0, created = 0;
+  for (let scanned = 0; scanned < MAX_ROWS; scanned += PAGE) {
+    const { data, error } = await db.from("transactions").select("id, description").eq("workspace_id", workspaceId).is("identity_id", null)
+      .gt("id", after).order("id").limit(PAGE);
+    if (error) throw new Error(error.message);
+    const rows = data ?? [];
+    if (!rows.length) break;
+    after = rows[rows.length - 1].id;
+    const raw = await loadRawContext(db, workspaceId, rows.map(row => row.id));
+    const items = rows.flatMap(row => {
+      const candidate = identityCandidate(row.description, raw.get(row.id), ownIbans);
+      return candidate ? [{ transaction_id: row.id, kind: candidate.kind, display_name: candidate.displayName, aliases: candidate.aliases }] : [];
+    });
+    if (items.length) {
+      const result = await db.rpc("resolve_organize_identities", { p_workspace: workspaceId, p_items: items });
+      if (result.error) throw new Error(result.error.message);
+      const outcome = resolution.parse(result.data);
+      resolved += outcome.resolved; created += outcome.created;
+    }
+    if (rows.length < PAGE) break;
+  }
+  return { resolved, created };
 }

@@ -11,8 +11,8 @@ import { IouCard } from "./iou-card";
 import { DecisionCard } from "./decision-card";
 import { ProposalGroup } from "./proposal-group";
 import { CitationChip } from "./citation-chip";
-import { CITATION_PATTERN, parseCitation, type Citation } from "@/lib/ai/citations";
-import { attachmentId, type ChatAttachment } from "@/lib/ai/chat-attachments";
+import { CITATION_PATTERN, parseCitation, type Citation } from "@/lib/ai/chat-tree";
+import { attachmentId, type ChatAttachment } from "@/lib/ai/chat-tree";
 
 const appLinks: Plugin<[], Root> = () => tree => {
   function visit(parent: { children?: unknown[] }) {

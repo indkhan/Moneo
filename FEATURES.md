@@ -188,7 +188,7 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `wealth_records` | read | Assets, holdings, debts and loans with the version each edit needs | `lib/mcp/areas/wealth.ts` |
 
 ## Voice
-Call code: `lib/ai/use-voice-call.ts`, `lib/ai/use-voice-input.ts`, `lib/ai/voice-access.ts`, `lib/ai/voice-call-audio.ts`, `lib/ai/voice-call-controller.ts`, `lib/ai/voice-call-history.ts`, `lib/ai/voice-call-record.ts`, `lib/ai/voice-call.ts`, `lib/ai/voice-context.ts`, `lib/ai/voice-hints.ts`, `lib/ai/voice-playback.ts`, `lib/ai/voice-record-queue.ts`, `lib/ai/voice-recorder.ts`, `lib/ai/voice-usage-server.ts`, `lib/ai/voice-usage.ts`, `lib/ai/voice-vocabulary.ts`.
+Call code: `lib/ai/use-voice-call.ts`, `lib/ai/use-voice-input.ts`, `lib/ai/voice-call-controller.ts`, `lib/ai/voice-call.ts`.
 
 | Route | Methods | File |
 | --- | --- | --- |
@@ -199,7 +199,7 @@ Call code: `lib/ai/use-voice-call.ts`, `lib/ai/use-voice-input.ts`, `lib/ai/voic
 | `/api/voice/usage` | PATCH | `app/api/voice/usage/route.ts` |
 
 ## Page sections
-The owner can move, resize and hide these, by hand or by asking. Defined in `lib/customize/registry.ts`; AI-built cards can sit on any of these pages as `card:<id>` (`/api/cards/[id]`).
+The owner can move, resize and hide these, by hand or by asking. Defined in `lib/customize/layout.ts`; AI-built cards can sit on any of these pages as `card:<id>` (`/api/cards/[id]`).
 
 | Page | Key | Label |
 | --- | --- | --- |
@@ -301,7 +301,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 
 | Workflow | File | Started by |
 | --- | --- | --- |
-| `helper` | `workflows/helper.ts` | `lib/organize/start-pass.ts` |
+| `helper` | `workflows/helper.ts` | `lib/organize/pass.ts` |
 | `importFile` | `workflows/import-file.ts` | `lib/import/confirm.ts`, `lib/import/control.ts` |
 | `retryFirstBankSync` | `workflows/bank-sync.ts` | `workflows/bank-sync.ts` |
 | `syncBankConnection` | `workflows/bank-sync.ts` | `lib/bank/start-sync.ts` |
@@ -326,7 +326,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `lib/import/undo.ts` | `undoImport` |
 | `lib/mcp/run.ts` | `undoActivity` |
 | `lib/mcp/support.ts` | `undoEvent` |
-| `lib/organize/owner.ts` | `undoAnswer` |
+| `lib/organize/load.ts` | `undoAnswer` |
 | `lib/questions.ts` | `undoAnswer` |
 
 | Route | Methods |

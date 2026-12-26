@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { aiConfigured } from "@/lib/ai/configured";
+import { aiConfigured } from "@/lib/ai/provider";
 import type { WorkspaceContext } from "@/lib/auth";
 import { syncRunning } from "@/lib/bank/sync-state";
 import { checked, jsonObject } from "@/lib/database";

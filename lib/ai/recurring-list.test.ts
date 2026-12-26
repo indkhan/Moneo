@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { listRecurring } from "@/lib/ai/recurring-proposals";
+import { listRecurring } from "@/lib/ai/proposals";
 
 vi.mock("@/lib/finance/recurring", async importOriginal => ({ ...await importOriginal<object>(), loadSuggestions: async () => ({ superseded: [], pending: [{ related: [],
   series: { runAnchorId: "s1", label: "Uni sport", cadence: "monthly", amountMinMinor: -2000n, amountMaxMinor: -1500n, currencyCode: "EUR", occurrences: 3 } }] }) }));

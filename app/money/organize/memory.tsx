@@ -6,7 +6,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { iconButton } from "@/components/ui/inspector";
 import { Empty, Section, listRow } from "@/components/ui/page";
 import { MEANING_LABELS, type Meaning } from "@/lib/organize/meaning-labels";
-import type { MemoryEntry } from "@/lib/organize/surfaces";
+import type { MemoryEntry } from "@/lib/organize/pass";
 import { editMemorySafely, removeMemorySafely } from "./actions";
 import { Action, Pick } from "./parts";
 

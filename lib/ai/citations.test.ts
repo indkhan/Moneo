@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { citations, locationLabel, parseLocation } from "./citations";
+import { citations, locationLabel, parseLocation } from "./chat-tree";
 
 it("reads the locations models write and labels them for chips", () => {
   const label = (text: string) => { const location = parseLocation(text); return location && locationLabel(location); };

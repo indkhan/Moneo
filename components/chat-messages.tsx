@@ -6,10 +6,10 @@ import { answerPick, questionPick, type ChatNode, type PathStep } from "@/lib/ai
 import type { ChatAnswer } from "@/lib/ai/use-chat-request";
 import { AiToolActivity, type ToolStep } from "./ai-tool-activity";
 import type { HistoryMessage } from "@/lib/ai/conversation-history";
-import type { FollowUp } from "@/lib/ai/follow-ups";
+import type { FollowUp } from "@/lib/ai/conversation-history";
 import Link from "next/link";
 import { ChevronRight, FileText, ListChecks, LoaderCircle, Mic, Pencil } from "lucide-react";
-import type { ChatAttachment } from "@/lib/ai/chat-attachments";
+import type { ChatAttachment } from "@/lib/ai/chat-tree";
 import { VoiceCallCard } from "./voice-call-card";
 import { MessageActions, VersionPicker, editOf, regenerateOf, resend, type Resend, type Versions } from "./message-actions";
 

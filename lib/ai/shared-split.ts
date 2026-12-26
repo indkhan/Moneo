@@ -7,20 +7,18 @@ import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-pay
 import { logError } from "@/lib/log";
 import { absMinor } from "@/lib/finance/minor";
 import { exactText } from "@/lib/like-pattern";
+import type { WorkspaceContext } from "@/lib/auth";
+import { decideProposals } from "./agent-apply";
 
 export type SharedSplitContext = { supabase: Db; workspace: { id: string; locale?: string }; chatRequestId?: string };
-
 const NEEDS_ATTENTION_HREF = "/inbox";
 const transactionHref = (id: string) => `/money/transactions?transaction=${id}`;
-
 const minorSigned = z.string().regex(/^-?(0|[1-9]\d{0,18})$/);
 const version = z.number().int().min(0).max(2147483647);
-
 export const sharedExpensesReadInput = z.object({
   personName: z.string().trim().min(1).max(100).optional(),
   transactionId: z.uuid().optional(),
 }).strict();
-
 export const sharedSplitInputSchema = z.object({
   transactionId: z.uuid(),
   shares: z.array(z.object({
@@ -30,9 +28,7 @@ export const sharedSplitInputSchema = z.object({
   }).strict().refine(share => Boolean(share.personId) !== Boolean(share.personName), "Give each person by id or by name")).min(1).max(19),
   ownCategory: z.string().trim().min(1).max(100).optional(),
 }).strict();
-
 export type SharedSplitInput = z.infer<typeof sharedSplitInputSchema>;
-
 const sharedSplitChild = z.object({
   amountMinor: minorSigned,
   categoryId: z.uuid().nullable(),
@@ -42,35 +38,28 @@ const sharedSplitChild = z.object({
 }).strict().refine(child => child.personId || child.personName
   ? child.categoryId === null && Boolean(child.personId) !== Boolean(child.personName)
   : child.personId === null && child.personName === null, "A person share has a person and no category; your share has neither");
-
-export const sharedSplitPayloadSchema = z.object({
+const sharedSplitPayloadSchema = z.object({
   transactionId: z.uuid(),
   transactionVersion: version,
   currencyCode: z.string().regex(/^[A-Z]{3}$/),
   children: z.array(sharedSplitChild).min(2).max(20),
 }).strict().refine(payload => !payload.children[0]?.personId && !payload.children[0]?.personName
   && payload.children.filter(child => child.personId || child.personName).length === payload.children.length - 1, "Your share comes first, then one share per person");
-
 export type SharedSplitPayload = z.infer<typeof sharedSplitPayloadSchema>;
-
 const transactionColumns = "id, description, posted_on, amount_minor::text, currency_code, status, kind, review_reasons, transfer_id, refund_of_id, category_id, version";
-
 type TransactionRow = {
   id: string; description: string; posted_on: string; amount_minor: string; currency_code: string;
   status: string; kind: string; review_reasons: string[] | null; transfer_id: string | null;
   refund_of_id: string | null; category_id: string | null; version: number;
 };
-
 const normalizedName = (value: string) => value.trim().toLowerCase();
 const spokenText = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
 function splittableTransaction(row: TransactionRow) {
   if (row.status !== "posted" || row.kind !== "ordinary" || (row.review_reasons?.length ?? 0) > 0
     || row.transfer_id !== null || row.refund_of_id !== null || !row.amount_minor.startsWith("-") || row.amount_minor === "-0")
     throw new Error("Only a booked, reviewed ordinary payment out can be split with people");
   return row;
 }
-
 async function loadTransaction(supabase: SharedSplitContext["supabase"], workspaceId: string, transactionId: string): Promise<TransactionRow> {
   const { data, error } = await supabase.from("transactions").select(transactionColumns)
     .eq("workspace_id", workspaceId).eq("id", transactionId).maybeSingle();
@@ -78,14 +67,12 @@ async function loadTransaction(supabase: SharedSplitContext["supabase"], workspa
   if (!data) throw new Error("Transaction not found");
   return splittableTransaction(data as TransactionRow);
 }
-
 async function assertNoActiveSplit(supabase: SharedSplitContext["supabase"], workspaceId: string, transactionId: string) {
   const { data, error } = await supabase.from("transaction_split_sets").select("id")
     .eq("workspace_id", workspaceId).eq("transaction_id", transactionId).is("undone_at", null).limit(1);
   if (error) throw new Error(error.message);
   if (data?.length) throw new Error("This transaction is already split; undo the existing split first");
 }
-
 export type ResolvedSharedSplit = {
   payload: SharedSplitPayload;
   transaction: { id: string; description: string; postedOn: string; amountMinor: string; currencyCode: string; version: number };
@@ -93,7 +80,6 @@ export type ResolvedSharedSplit = {
   ownAmountMinor: string;
   allPeopleExisting: boolean;
 };
-
 export async function resolveSharedSplitDraft(context: SharedSplitContext, input: SharedSplitInput): Promise<ResolvedSharedSplit> {
   const parsed = sharedSplitInputSchema.parse(input);
   const { supabase, workspace } = context;
@@ -155,7 +141,6 @@ export async function resolveSharedSplitDraft(context: SharedSplitContext, input
     allPeopleExisting,
   };
 }
-
 export function sharedSplitReadback(draft: ResolvedSharedSplit, locale?: string) {
   const { currencyCode } = draft.transaction;
   const money = (amountMinor: string) => formatMoney(amountMinor, currencyCode, locale);
@@ -178,19 +163,16 @@ export function sharedSplitReadback(draft: ResolvedSharedSplit, locale?: string)
     link: transactionHref(draft.transaction.id),
   };
 }
-
 async function loadProposalByConflictKey(supabase: SharedSplitContext["supabase"], workspaceId: string, conflictKey: string) {
   const { data, error } = await supabase.from("agent_proposals").select("id, payload")
     .eq("workspace_id", workspaceId).eq("conflict_key", conflictKey).maybeSingle();
   if (error) throw new Error(error.message);
   return data;
 }
-
 function samePayload(left: unknown, right: SharedSplitPayload) {
   const parsed = sharedSplitPayloadSchema.safeParse(left);
   return parsed.success && JSON.stringify(parsed.data) === JSON.stringify(right);
 }
-
 export async function createSharedSplitProposal(context: SharedSplitContext, draft: ResolvedSharedSplit, conflictKey?: string) {
   const { supabase, workspace } = context;
   if (conflictKey) {
@@ -240,19 +222,16 @@ export async function createSharedSplitProposal(context: SharedSplitContext, dra
   }
   return { proposalId: inserted.data.id as string, title, replaced: stale.length };
 }
-
 export type SharedSplitProposalRow = {
   id: string; kind: string; status: string; result: unknown; chat_request_id: string | null; payload: unknown;
 };
-
-export async function loadSharedSplitProposal(supabase: SharedSplitContext["supabase"], workspaceId: string, proposalId: string): Promise<SharedSplitProposalRow | null> {
+async function loadSharedSplitProposal(supabase: SharedSplitContext["supabase"], workspaceId: string, proposalId: string): Promise<SharedSplitProposalRow | null> {
   const { data, error } = await supabase.from("agent_proposals").select("id, kind, status, result, chat_request_id, payload")
     .eq("workspace_id", workspaceId).eq("id", proposalId).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data || data.kind !== "shared_split") return null;
   return data as SharedSplitProposalRow;
 }
-
 export async function applySharedSplitProposal(context: { supabase: Db; workspace: { id: string } }, proposalId: string, payloadValue: unknown) {
   const payload = sharedSplitPayloadSchema.parse(payloadValue);
   const { supabase, workspace } = context;
@@ -305,7 +284,6 @@ export async function applySharedSplitProposal(context: { supabase: Db; workspac
     ...(paybackRefreshFailed ? { paybackReviewRefreshFailed: true } : {}),
   };
 }
-
 export function explicitSharedSplitConfirmation(message: string, expected: { currencyCode: string; people: { name: string; amountMinor: string }[] }): boolean {
   const spoken = spokenText(message);
   if (/\b(cancel|stop|dont|do not|never|not|no)\b/.test(spoken)) return false;
@@ -335,7 +313,6 @@ export function explicitSharedSplitConfirmation(message: string, expected: { cur
     return mentioned.length === 1 && mentioned[0]?.amount === person.amount;
   });
 }
-
 export async function readSharedExpenses(db: ReadonlyDb, workspaceId: string, inputValue: z.infer<typeof sharedExpensesReadInput>, locale?: string) {
   const input = sharedExpensesReadInput.parse(inputValue);
   const people = await listSharedExpensePeople(db, workspaceId);
@@ -409,4 +386,95 @@ export async function readSharedExpenses(db: ReadonlyDb, workspaceId: string, in
       needsAttentionHref: NEEDS_ATTENTION_HREF,
     })),
   };
+}
+
+type Context = WorkspaceContext;
+export const sharedSplitConfirmInputSchema = z.object({
+  proposalId: z.uuid(),
+  decision: z.enum(["confirm", "cancel"]).default("confirm"),
+  transactionId: z.uuid().optional(),
+  transactionVersion: z.number().int().min(0).max(2147483647).optional(),
+  ownAmountMinor: minorSigned.optional(),
+  shares: z.array(z.object({
+    personId: z.uuid().nullable().optional(),
+    personName: z.string().trim().min(1).max(100).optional(),
+    amountMinor: minorSigned,
+  }).strict()).min(1).max(19).optional(),
+}).strict().superRefine((input, context) => {
+  if (input.decision !== "confirm") return;
+  if (!input.transactionId || input.transactionVersion === undefined || !input.ownAmountMinor || !input.shares?.length)
+    context.addIssue({ code: "custom", message: "Confirming a split needs its transaction, version, your amount and each person's amount" });
+});
+export type SharedSplitConfirmInput = z.infer<typeof sharedSplitConfirmInputSchema>;
+const appliedResult = z.object({
+  href: z.string().optional(), undo: z.string().optional(), setId: z.string().optional(),
+  paybackReviewRefreshFailed: z.boolean().optional(),
+}).passthrough().nullable().catch(null);
+async function loadResult(context: Context, proposalId: string) {
+  const row = await loadSharedSplitProposal(context.supabase, context.workspace.id, proposalId);
+  return row ? { row, result: appliedResult.parse(row.result) } : null;
+}
+export async function decideSharedSplitProposal(context: Context, proposalId: string) {
+  const [outcome] = await decideProposals(context, [proposalId], "accept");
+  if (outcome?.status === "accepted") {
+    const loaded = await loadResult(context, proposalId);
+    return { proposalId, accepted: true as const, ...(loaded?.result ?? {}) };
+  }
+  if (outcome?.status === "unchanged") {
+    const loaded = await loadResult(context, proposalId);
+    if (loaded?.row.status === "accepted") return { proposalId, accepted: true as const, alreadyApplied: true as const, ...(loaded.result ?? {}) };
+    throw new Error("This split draft is no longer current; ask for the current amounts again");
+  }
+  throw new Error(outcome?.error ?? "This split draft could not be applied");
+}
+export async function confirmSharedSplit(context: Context, inputValue: SharedSplitConfirmInput, meta: { message: string; conversationId: string; requestId: string; answeredRequestIds: string[] }) {
+  const input = sharedSplitConfirmInputSchema.parse(inputValue);
+  const { supabase, workspace } = context;
+  const row = await loadSharedSplitProposal(supabase, workspace.id, input.proposalId);
+  if (!row) throw new Error("Split draft not found");
+  const payload = sharedSplitPayloadSchema.parse(row.payload);
+  if (!row.chat_request_id || !meta.answeredRequestIds.includes(row.chat_request_id))
+    throw new Error("This split was not read back in this call, so it cannot be confirmed here");
+  if (row.chat_request_id === meta.requestId) throw new Error("Read the draft back and wait for confirmation in a later turn");
+  const draftRequest = await supabase.from("chat_requests").select("status").eq("workspace_id", workspace.id)
+    .eq("conversation_id", meta.conversationId).eq("context->>via", "call").eq("id", row.chat_request_id).maybeSingle();
+  if (draftRequest.error) throw new Error(draftRequest.error.message);
+  if (draftRequest.data?.status !== "completed")
+    throw new Error("This split draft is no longer current; ask for the current amounts again");
+  if (input.decision === "cancel") {
+    if (row.status === "accepted") throw new Error("This split was already applied; undo it from the transaction");
+    if (row.status !== "proposed" && row.status !== "failed") return { proposalId: row.id, canceled: true as const, alreadyCanceled: true as const };
+    const [outcome] = await decideProposals(context, [row.id], "reject");
+    if (outcome?.status === "rejected" || outcome?.status === "unchanged") return { proposalId: row.id, canceled: true as const };
+    throw new Error(outcome?.error ?? "This split draft could not be canceled");
+  }
+  if (row.status !== "proposed" && row.status !== "failed" && row.status !== "accepted")
+    throw new Error("This split draft is no longer current; ask for the current amounts again");
+  const expectedPeople = payload.children.slice(1);
+  if (input.transactionId !== payload.transactionId) throw new Error("This confirmation is for a different transaction");
+  if (input.transactionVersion !== payload.transactionVersion) throw new Error("This split is stale; ask for the current amounts again");
+  if (!input.ownAmountMinor || BigInt(input.ownAmountMinor) !== BigInt(payload.children[0]?.amountMinor ?? "0"))
+    throw new Error("Your amount does not match the amount read back");
+  if (!input.shares || input.shares.length !== expectedPeople.length)
+    throw new Error("Each person's amount must match the amount read back");
+  const people = await listSharedExpensePeople(supabase, workspace.id);
+  const nameFor = (child: (typeof expectedPeople)[number]) => child.personName
+    ?? people.find(person => person.id === child.personId)?.name ?? "";
+  for (const [index, expected] of expectedPeople.entries()) {
+    const given = input.shares[index];
+    if (!given || BigInt(given.amountMinor) !== BigInt(expected.amountMinor)) throw new Error("Each person's amount must match the amount read back");
+    if (expected.personId && given.personId !== expected.personId) throw new Error("Each person must match the person read back");
+    if (expected.personName && (given.personId || given.personName?.trim().toLowerCase() !== expected.personName.trim().toLowerCase()))
+      throw new Error("Each person must match the person read back");
+  }
+  const explicit = explicitSharedSplitConfirmation(meta.message, {
+    currencyCode: payload.currencyCode,
+    people: expectedPeople.map(child => ({ name: nameFor(child), amountMinor: child.amountMinor })),
+  });
+  if (!explicit) throw new Error("Say the exact split back to confirm it, with each name and amount; a general yes is not enough");
+  if (row.status === "accepted") {
+    const loaded = await loadResult(context, row.id);
+    return { proposalId: row.id, accepted: true as const, alreadyApplied: true as const, ...(loaded?.result ?? {}) };
+  }
+  return decideSharedSplitProposal(context, row.id);
 }

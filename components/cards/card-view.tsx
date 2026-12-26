@@ -3,15 +3,15 @@
 import { createContext, createElement, Fragment, useContext, useEffect, useMemo, useRef, useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 import { formatCompactMoney, formatMoney } from "@/lib/finance/format";
-import type { CardNode } from "@/lib/cards/sandbox";
-import type { LocalControl, ParamState } from "@/lib/cards/params";
-import type { LocalRun } from "@/lib/cards/local";
-import { linkHref, type LinkTarget } from "@/lib/cards/links";
+import type { CardNode } from "@/lib/cards/render";
+import type { LocalControl, ParamState } from "@/lib/cards/render";
+import type { LocalRun } from "@/lib/cards/render";
+import { linkHref, type LinkTarget } from "@/lib/cards/fit";
 import { minorDigits } from "@/lib/finance/fx";
 import { useHydrated } from "@/lib/use-hydrated";
 import { canFold, foldRows, LIST_FOOTER, type ListMode } from "@/lib/cards/fit";
-import { listRowHeight } from "@/lib/cards/kit-size";
-import { cardParts } from "@/lib/cards/parts";
+import { listRowHeight } from "@/lib/cards/fit";
+import { cardParts } from "@/lib/cards/fit";
 import { ACCENTS, isChartType, type WidgetCustom } from "@/lib/widget-custom";
 import { WidgetFrame, WidgetFullView, WidgetNote } from "@/components/widget-frame";
 import { useWidgetSlot } from "@/components/widget-slot";
@@ -248,7 +248,7 @@ export function CardView({ cardId, title, tree: initialTree, error: initialError
     next.current = { local, params };
     if (rerunning.current) return;
     rerunning.current = true;
-    const { rerunCard } = await import("@/lib/cards/local");
+    const { rerunCard } = await import("@/lib/cards/render");
     const take = () => { const job = next.current; next.current = null; return job; };
     for (let job = take(); job; job = take()) {
       const ticket = request.current;

@@ -1,3 +1,4 @@
+import "server-only";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { defaultSettingsMiddleware, wrapLanguageModel, type LanguageModel, type ToolSet } from "ai";
@@ -5,27 +6,25 @@ import { chatgptFetch, chatgptStatus, usesChatGPT, type AiSource } from "./chatg
 import { claudeAccount, claudeModel, type ClaudeSteering } from "./claude";
 import { serviceKey } from "@/lib/service-keys";
 import { AI_AGENTS, type AiAgent, type WorkspaceSettings } from "@/lib/settings";
-import { connectedDefault } from "./model-options";
-import { usageMiddleware, type UsageScope, type UsageSource, type UsageTask } from "./usage-ledger";
+import { connectedDefault } from "./chat-tree";
+import { usageMiddleware, type UsageScope, type UsageSource, type UsageTask } from "./usage";
 import { qaMockAi } from "@/lib/env";
+import { z } from "zod";
+import { MockLanguageModelV3 } from "ai/test";
 
 export async function modelConnections() {
   const [chatgpt, claude, openai, openrouter] = await Promise.all([chatgptStatus(), claudeAccount(), serviceKey("openai_api_key"), serviceKey("openrouter_api_key")]);
   return { openai: chatgpt.signedIn || Boolean(openai), claude: claude.signedIn, openrouter: Boolean(openrouter) };
 }
-
 type SourceModel = Parameters<typeof wrapLanguageModel>[0]["model"];
-
 const usageScopes = new WeakMap<object, { scope: UsageScope; source: UsageSource }>();
-
 function recorded(model: SourceModel, scope: UsageScope, source: UsageSource) {
   const wrapped = wrapLanguageModel({ model, middleware: usageMiddleware(scope, source) });
   usageScopes.set(wrapped, { scope, source });
   return wrapped;
 }
-
 async function sourceModel(modelId: string): Promise<{ model: SourceModel; source: UsageSource }> {
-  if (qaMockAi()) return { model: (await import("./qa-model")).qaModel(modelId), source: "local" };
+  if (qaMockAi()) return { model: (await import("./provider")).qaModel(modelId), source: "local" };
   if (modelId.includes("/")) {
     const apiKey = await serviceKey("openrouter_api_key");
     if (!apiKey) throw new Error("Model IDs with a / run on OpenRouter. Add an OpenRouter API key under Settings → AI access.");
@@ -46,17 +45,14 @@ async function sourceModel(modelId: string): Promise<{ model: SourceModel; sourc
   if (openRouterKey) return { model: createOpenRouter({ apiKey: openRouterKey }).chat(`openai/${modelId}`), source: "openrouter" };
   throw new Error("No AI is set up. Sign in with ChatGPT or Claude, or add an API key under Settings → AI access.");
 }
-
 export async function getModel(modelId: string, scope: UsageScope) {
   const { model, source } = await sourceModel(modelId);
   return recorded(model, scope, source);
 }
-
 export function modelIdFor(settings: WorkspaceSettings | undefined, agent: AiAgent, source?: AiSource): string {
   if (agent === "voice_call") return settings?.ai_models.voice_call ?? modelIdFor(settings, "chat", source);
   return settings?.ai_models[agent] ?? settings?.ai_models.default ?? (source === "claude" ? AI_AGENTS[agent].claude : AI_AGENTS[agent].model);
 }
-
 export async function currentModelId(settings: WorkspaceSettings | undefined, agent: AiAgent): Promise<string> {
   if (agent === "voice_call" && !settings?.ai_models.voice_call) return currentModelId(settings, "chat");
   const selected = settings?.ai_models[agent] ?? settings?.ai_models.default;
@@ -64,20 +60,16 @@ export async function currentModelId(settings: WorkspaceSettings | undefined, ag
   const [connections, status] = await Promise.all([modelConnections(), chatgptStatus()]);
   return connectedDefault(agent, connections, status.source === "claude");
 }
-
 export type ModelUsageScope = Omit<UsageScope, "task"> & { task?: UsageTask };
-
 export async function modelForSettings(settings: WorkspaceSettings | undefined, agent: AiAgent, scope: ModelUsageScope) {
   return getModel(await currentModelId(settings, agent), { ...scope, task: scope.task ?? agent });
 }
-
 export async function withTools<T extends ToolSet>(model: LanguageModel, tools: T, steering?: ClaudeSteering): Promise<{ model: LanguageModel; tools: T | undefined }> {
   if (typeof model !== "object" || model.provider !== "claude-code") return { model, tools };
   const withMcp = await claudeModel(model.modelId, tools, steering);
   const usage = usageScopes.get(model);
   return { model: usage ? recorded(withMcp, usage.scope, usage.source) : withMcp, tools: undefined };
 }
-
 export const SYSTEM_PROMPT = `You are Moneo, the owner's personal finance assistant. Moneo runs on their own computer, and your tools read and query their real records: accounts, transactions, loans, Wealth, recurring payments, plans and Scalable investments. "About the owner" at the end lists what they have.
 
 # Goal
@@ -123,3 +115,93 @@ Use only these fields, never functions or code. Never show chart JSON as a code 
 
 Attached files arrive as text with locations (or as images), and files from earlier messages are listed by id; reopen them with document_read. When a sentence uses a file, cite it right after the sentence as {{cite ID LOCATION}} with the file's id and the most precise location you read: {{cite a1b2c3d4 p.3}} for a PDF page, slide.2, para.12 for a Word paragraph, Sheet1!B12 or 'My Sheet'!B12:C14 for cells (just B12 for a CSV), or {{cite a1b2c3d4}} for a photo. Add the exact short text you relied on in double quotes when it helps find it: {{cite a1b2c3d4 p.3 "Total due 950.00"}}. Never cite a file or place you did not read.
 `;
+
+export async function aiConfigured() {
+  const [openai, openrouter, chatgpt] = await Promise.all([serviceKey("openai_api_key"), serviceKey("openrouter_api_key"), chatgptStatus()]);
+  return Boolean(openai || openrouter) || chatgpt.signedIn || (chatgpt.source === "claude" && (await claudeAccount()).signedIn);
+}
+export const voiceApiKey = () => serviceKey("openai_api_key");
+
+const CHECKS = {
+  openai_api_key: { provider: "OpenAI", url: "https://api.openai.com/v1/models" },
+  openrouter_api_key: { provider: "OpenRouter", url: "https://openrouter.ai/api/v1/key" },
+} as const;
+export type AiKeyName = keyof typeof CHECKS;
+export const isAiKeyName = (value: unknown): value is AiKeyName => typeof value === "string" && value in CHECKS;
+export async function checkAiKey(name: AiKeyName, key: string, fetcher: typeof fetch = fetch): Promise<string | null> {
+  const { provider, url } = CHECKS[name];
+  const response = await fetcher(url, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (!response) return `Couldn't reach ${provider} to check the key. Check your connection and try again.`;
+  if (response.ok) return null;
+  if (response.status === 401 || response.status === 403) return `${provider} didn't accept that key. Check it and try again.`;
+  return `${provider} couldn't check the key right now (${response.status}). Try again.`;
+}
+
+export const modelIdSchema = z.string().trim().min(1).max(200);
+
+const LABELS: [RegExp, string, number][] = [
+  [/markthalle|biokorb/i, "Groceries", 95], [/trattoria/i, "Dining", 92], [/drogerie/i, "Shopping", 88], [/stadtwerke|glasfaser/i, "Utilities", 93], [/hausverwaltung/i, "Housing", 96],
+  [/gehalt|muster werke/i, "Income", 97], [/streamly/i, "Entertainment", 90], [/kletterhalle/i, "Health", 72], [/versicherung/i, "Insurance", 91], [/versandhaus/i, "Shopping", 90],
+];
+const line = z.object({ text: z.string() }), ref = z.string();
+const sorting = z.object({ categories: z.array(z.object({ ref, name: z.string() })), items: z.array(z.object({ ref, who: z.object({ name: z.string().nullable() }), examples: z.array(z.object({ description: z.string() })) })) });
+const received = z.object({ items: z.array(z.object({ ref, from: z.object({ kind: z.string(), name: z.string().nullable() }), payments: z.array(line) })) });
+const moves = z.object({ items: z.array(z.object({ ref, from: z.string(), payments: z.array(z.object({ left: line, arrived: line })) })) });
+function sorted({ categories, items }: z.infer<typeof sorting>) {
+  return items.map(item => {
+    const text = `${item.who.name ?? ""} ${item.examples.map(example => example.description).join(" ")}`, [, name, confidence] = LABELS.find(([pattern]) => pattern.test(text)) ?? [null, null, 30];
+    const category = categories.find(option => option.name === name) ?? null;
+    return { ref: item.ref, category: category?.ref ?? (name ? null : categories[0]?.ref ?? null), newCategory: category || !name ? null : name, merchant: item.who.name, confidence, reason: "Synthetic QA answer" };
+  });
+}
+const understood = (text: string) => /wohngeld|flohmarkt/i.test(text) ? { meaning: "earned", confidence: 80 } : /auslegen|zurück/i.test(text) ? { meaning: "back", confidence: 85 } : { meaning: "neither", confidence: 30 };
+function qaHelperAnswer(prompt: string) {
+  let asked: unknown;
+  try { asked = JSON.parse(prompt.slice(prompt.indexOf("{"))); } catch { return null; }
+  const sort = sorting.safeParse(asked).data, move = moves.safeParse(asked).data, money = received.safeParse(asked).data;
+  const answers = sort ? sorted(sort)
+    : move ? move.items.map(item => { const own = item.payments.some(({ left, arrived }) => /umbuchung|übertrag|sparen/i.test(`${left.text} ${arrived.text}`)); return { ref: item.ref, same: own, confidence: own ? 92 : 40 }; })
+      : money ? money.items.map(item => ({ ref: item.ref, ...understood(item.payments.map(payment => payment.text).join(" ")), reason: "Synthetic QA answer" })) : null;
+  return answers ? JSON.stringify({ answers }) : null;
+}
+
+type Prompt = { role: string; content: unknown }[];
+const SCRIPTED = /\[\[qa-tool (\w+) (\{[\s\S]*?\})\]\]/;
+function asked(prompt: Prompt) {
+  const last = prompt.at(-1), parts = last?.role === "user" && Array.isArray(last.content) ? last.content as { type?: string; text?: string }[] : [];
+  return parts.map(part => part.text ?? "").join("\n");
+}
+function scriptedCall(prompt: Prompt) {
+  const found = SCRIPTED.exec(asked(prompt));
+  return found?.[1] && found[2] ? { toolName: found[1], input: found[2] } : null;
+}
+export function qaModel(modelId: string) {
+  const text = "Synthetic QA reply.";
+  const finishReason = { unified: "stop", raw: undefined } as const;
+  const usage = {
+    inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 1, text: 1, reasoning: 0 },
+  };
+  return new MockLanguageModelV3({
+    modelId,
+    doGenerate: async ({ prompt }) => ({ content: [{ type: "text", text: qaHelperAnswer(asked(prompt)) ?? text }], finishReason, usage, warnings: [] }),
+    doStream: async ({ prompt }) => {
+      const call = scriptedCall(prompt);
+      return {
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: "stream-start", warnings: [] });
+            if (call) controller.enqueue({ type: "tool-call", toolCallId: crypto.randomUUID(), ...call });
+            else {
+              controller.enqueue({ type: "text-start", id: "answer" });
+              controller.enqueue({ type: "text-delta", id: "answer", delta: text });
+              controller.enqueue({ type: "text-end", id: "answer" });
+            }
+            controller.enqueue({ type: "finish", finishReason: call ? { unified: "tool-calls", raw: undefined } : finishReason, usage });
+            controller.close();
+          },
+        }),
+      };
+    },
+  });
+}

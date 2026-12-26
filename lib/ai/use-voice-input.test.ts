@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createVoiceInput, type VoiceState } from "./use-voice-input";
-import { isSpoken, VOICE_CONTEXT } from "./voice-context";
-import type { VoiceHandlers } from "./voice-recorder";
+import { isSpoken, VOICE_CONTEXT } from "./voice-call-controller";
+import type { VoiceHandlers } from "./use-voice-input";
 
 function harness({ stopWith = "spent 12.40 cash at Netto", maxSeconds = 120 } = {}) {
   const states: VoiceState[] = [];

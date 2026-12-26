@@ -1,7 +1,7 @@
 import { generateObject, type LanguageModel } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { callTurnSchema } from "./voice-call-record";
+import { callTurnSchema } from "./voice-call-controller";
 
 const MAX_TITLE = 80;
 const MAX_INPUT = 2000;

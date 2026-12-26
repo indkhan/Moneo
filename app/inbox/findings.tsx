@@ -7,7 +7,7 @@ import { outlineButton } from "@/components/form-styles";
 import { quietAction, Section } from "@/components/ui/page";
 import { useBusy } from "@/components/use-busy";
 import { decideAgentProposals } from "@/lib/ai/agent-actions";
-import type { HomeFinding } from "@/lib/ai/home-review";
+import type { HomeFinding } from "@/lib/ai/open-proposals";
 import { displayFormat } from "@/lib/display-format";
 
 const DECIDE_BATCH = 100;

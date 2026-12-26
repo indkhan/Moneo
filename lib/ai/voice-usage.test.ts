@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { voiceUsageReporter } from "./voice-usage";
+import { voiceUsageReporter } from "./voice-call-controller";
 
 const id = "00000000-0000-4000-8000-000000000001";
 

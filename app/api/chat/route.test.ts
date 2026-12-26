@@ -18,7 +18,7 @@ vi.mock("ai", () => ({ generateObject, tool: (value: unknown) => value, stepCoun
 const { after } = vi.hoisted(() => ({ after: vi.fn() }));
 vi.mock("next/server", async original => ({ ...await original<typeof import("next/server")>(), after }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
-vi.mock("@/lib/ai/provider", () => ({ SYSTEM_PROMPT: "", modelForSettings: vi.fn(async () => ({ modelId: "free" })), withTools: (model: unknown, tools: unknown) => ({ model, tools }) }));
+vi.mock("@/lib/ai/provider", async original => ({ ...await original<typeof import("@/lib/ai/provider")>(), SYSTEM_PROMPT: "", modelForSettings: vi.fn(async () => ({ modelId: "free" })), withTools: (model: unknown, tools: unknown) => ({ model, tools }) }));
 vi.mock("@/lib/ai/artifact-agent", () => ({ artifactBriefing: async () => null, artifactTools: () => ({}) }));
 vi.mock("@/lib/organize/shared-payback-review", async original => ({ ...await original<typeof import("@/lib/organize/shared-payback-review")>(), refreshSharedPaybacksAfterOwnerChange: vi.fn(async () => undefined) }));
 vi.mock("@/lib/ai/chart-data", async original => ({ ...await original<typeof import("@/lib/ai/chart-data")>(),

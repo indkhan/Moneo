@@ -12,7 +12,7 @@ import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import { claimBankSync, holdBankSync, releasedLease } from "@/lib/bank/sync-lease";
 import { ALIGNED_SPACING_MS, accountDue } from "@/lib/bank/sync-state";
 import { loadWorkspaceSettings } from "@/lib/settings";
-import { startPassAfter } from "@/lib/organize/start-pass";
+import { startPassAfter } from "@/lib/organize/pass";
 import { importFile } from "@/workflows/import-file";
 import { log, logInfo } from "@/lib/log";
 

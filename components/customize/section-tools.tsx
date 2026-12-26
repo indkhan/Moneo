@@ -2,11 +2,11 @@
 
 import { ChevronDown, ChevronUp, EyeOff, GripVertical, Plus, SlidersHorizontal, Square, Columns2, X } from "lucide-react";
 import { useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { cardOfSection, LIMITS, type Split } from "@/lib/customize/document";
+import { cardOfSection, LIMITS, type Split } from "@/lib/customize/layout";
 import { pagePlaces, sectionOption, shownSections, type Placed } from "@/lib/customize/layout";
-import { sectionInfo } from "@/lib/customize/registry";
+import { sectionInfo } from "@/lib/customize/layout";
 import { GRID_GAP, GRID_ROW } from "@/lib/home-pack";
-import type { Change } from "@/lib/customize/patch";
+import type { Change } from "@/lib/customize/store";
 import { cn } from "@/lib/utils";
 import { useCustomize } from "./provider";
 import { useSectionDrag } from "./use-drag";

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { checkAiKey } from "./keys";
+import { checkAiKey } from "./provider";
 
 it("checks an OpenAI key against the models list", async () => {
   const fetcher = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));

@@ -11,7 +11,7 @@ import { PageSections } from "@/components/customize/page-sections";
 import { Questions } from "@/components/questions";
 import { RecurringDetection } from "@/components/recurring-detection";
 import { Page, PageHeader, Section } from "@/components/ui/page";
-import { loadReview, loadWaitingCards } from "@/lib/ai/inbox-cards";
+import { loadReview, loadWaitingCards } from "@/lib/ai/open-proposals";
 import { loadAttention } from "@/lib/attention";
 import { requireWorkspace } from "@/lib/auth";
 import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";

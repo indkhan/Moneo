@@ -10,20 +10,20 @@ import { Check, ChevronLeft, Menu, MoreHorizontal, Pencil, Phone, RefreshCw, Sea
 import { iconButton } from "@/components/ui/inspector";
 import { Empty, PageHeader, quietAction } from "@/components/ui/page";
 import { outlineButton } from "@/components/form-styles";
-import { threadGroups } from "@/lib/ai/thread-groups";
+import { threadGroups } from "@/lib/ai/chat-tree";
 import { DetailsMenu, useDismissDetails } from "@/components/details-menu";
 import { ChatForm } from "@/components/chat-form";
 import { ChatMessages, RESUMED_RUN, applyChatEvent, localExchange, type ChatItem, type PendingExchange } from "./chat-messages";
-import { useChatPath } from "@/lib/ai/use-chat-path";
+import { useChatPath } from "@/lib/ai/use-chat-request";
 import type { ChatNode } from "@/lib/ai/chat-tree";
 import { usePolling } from "@/lib/use-polling";
 import { useDelay } from "@/lib/use-timeout";
-import { ConversationSelection } from "@/lib/ai/selected-conversation";
+import { ConversationSelection } from "@/lib/ai/use-chat-request";
 import { useAiAccess } from "@/lib/ai/use-ai-access";
-import { VOICE_CALL_TITLE } from "@/lib/ai/voice-access";
+import { VOICE_CALL_TITLE } from "@/lib/ai/voice-call-controller";
 import type { HistoryThread } from "@/lib/ai/conversation-history";
 import type { ChatAnswer, ChatStreamEvent } from "@/lib/ai/use-chat-request";
-import type { ChatAttachment } from "@/lib/ai/chat-attachments";
+import type { ChatAttachment } from "@/lib/ai/chat-tree";
 
 const VoiceCall = dynamic(() => import("./voice-call").then(module => module.VoiceCall), { ssr: false });
 

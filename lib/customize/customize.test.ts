@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
-import { sanitizeCss } from "./css";
-import { STOCK, type Customization, type Look } from "./document";
+import { sanitizeCss } from "./look";
+import { STOCK, type Customization, type Look } from "./layout";
 import { bandsOf, resolveNav, resolvePage, shownSections } from "./layout";
 import { buildPalette, compileLook } from "./look";
-import { applyChanges, type Change } from "./patch";
-import { PRESET_IDS, presetOf, withPreset } from "./presets";
-import { changesSchema, readDocument } from "./schema";
+import { applyChanges, type Change } from "./store";
+import { PRESET_IDS, presetOf, withPreset } from "./look";
+import { changesSchema, readDocument } from "./store";
 
 const luminance = (hex: string) => {
   const [red = 0, green = 0, blue = 0] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);

@@ -4,7 +4,7 @@ import type { Db } from "@/lib/database";
 import type { loadPriceChanges } from "@/lib/finance/insights";
 import type { loadHomeSpending } from "@/lib/finance/expenditure";
 import type { Ribbon } from "@/lib/finance/expenditure";
-import type { HomeReview } from "@/lib/ai/home-review";
+import type { HomeReview } from "@/lib/ai/open-proposals";
 import type { OpenProposal } from "@/lib/ai/open-proposals";
 import { displayFormat } from "@/lib/display-format";
 import { Amount } from "@/components/ui/amount";

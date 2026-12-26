@@ -6,7 +6,6 @@ const fixture = vi.hoisted(() => ({ calls: [] as { name: string; args: Record<st
 const csv = () => `Date,Description,Amount\n${Array.from({ length: fixture.exclusions }, () => ",Statement footer,1").join("\n")}`;
 const correctionCsv = "Date,Description,Amount,State,Type,Fee\nbad,Refund,2,unsupported,Card refund,1";
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
-vi.mock("@/workflows/financial-review", () => ({ financialReview: vi.fn() }));
 vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   rpc: async (name: string, args: Record<string, unknown>) => {
     fixture.calls.push({ name, args });

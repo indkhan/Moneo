@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { loadHomeReview } from "@/lib/ai/home-review";
+import { loadHomeReview } from "@/lib/ai/open-proposals";
 import { WAITING_CARDS } from "@/lib/ai/open-proposals";
 import { loadAttention } from "@/lib/attention";
 import type { Db } from "@/lib/database";

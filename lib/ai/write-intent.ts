@@ -1,5 +1,0 @@
-export function parseCategoryCommand(message: string): { transactionId: string; category: string } | null {
-  const match = /^set category of transaction ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) to "([^"\n]{1,100})"\.?$/i.exec(message.trim());
-  if (!match || !match[2].trim()) return null;
-  return { transactionId: match[1].toLowerCase(), category: match[2].trim() };
-}

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ASK_EVENT, type AskSeed } from "./ask-about";
 import { PanelRight } from "lucide-react";
-import { CUSTOMIZED_EVENT } from "@/lib/customize/event";
+import { CUSTOMIZED_EVENT } from "@/lib/customize/look";
 import { cn } from "@/lib/utils";
 import { useAppEvent } from "@/lib/use-window-event";
 

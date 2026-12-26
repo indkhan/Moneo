@@ -1,8 +1,8 @@
 import { after } from "next/server";
 import { requireWorkspace } from "@/lib/auth";
 import { modelForSettings } from "@/lib/ai/provider";
-import { VOICE_CALL_TITLE } from "@/lib/ai/voice-access";
-import { MAX_RECORD_BYTES, callRecordSchema, summarizeCall } from "@/lib/ai/voice-call-record";
+import { VOICE_CALL_TITLE } from "@/lib/ai/voice-call-controller";
+import { MAX_RECORD_BYTES, callRecordSchema, summarizeCall } from "@/lib/ai/voice-call-controller";
 
 export async function POST(request: Request) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;

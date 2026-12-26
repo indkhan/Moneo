@@ -1,5 +1,5 @@
 import { requireWorkspace } from "@/lib/auth";
-import { cardSection } from "@/lib/customize/document";
+import { cardSection } from "@/lib/customize/layout";
 import { latestSummary, listVersions, readStored } from "@/lib/customize/store";
 
 export async function GET(request: Request) {

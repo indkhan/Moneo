@@ -8,7 +8,7 @@ import { groupUncategorized, type UncategorizedRow } from "@/lib/import/uncatego
 
 const groupsStayUnsuggestedWhenHistoryIsUnavailable = () => null;
 const failedGroupKeepsPriorVersions = () => undefined;
-import { undoAnswer } from "@/lib/organize/owner";
+import { undoAnswer } from "@/lib/organize/load";
 import { readableError } from "@/lib/readable-error";
 import { loadGuesses } from "@/lib/organize/pass";
 import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";

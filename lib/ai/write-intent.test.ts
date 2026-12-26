@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCategoryCommand } from "./write-intent";
+import { parseCategoryCommand } from "./conversation-history";
 
 describe("explicit category change command", () => {
   it("authorizes only an exact user-selected transaction and quoted category", () => {

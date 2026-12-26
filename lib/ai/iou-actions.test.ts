@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { requireWorkspace } from "@/lib/auth";
-import { loadIouProposal } from "./iou-actions";
+import { loadIouProposal } from "./agent-actions";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 

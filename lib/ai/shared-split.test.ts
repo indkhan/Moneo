@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
 import { applySharedSplitProposal, createSharedSplitProposal, explicitSharedSplitConfirmation, readSharedExpenses, resolveSharedSplitDraft } from "./shared-split";
-import { confirmSharedSplit } from "./shared-split-confirm";
+import { confirmSharedSplit } from "./shared-split";
 import { defined } from "@/lib/testing";
 
 vi.mock("@/lib/organize/shared-payback-review", () => ({ refreshSharedPaybacksAfterOwnerChange: vi.fn(async () => undefined) }));

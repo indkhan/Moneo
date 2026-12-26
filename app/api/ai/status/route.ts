@@ -1,7 +1,7 @@
 import { requireWorkspace } from "@/lib/auth";
-import { aiConfigured, voiceApiKey } from "@/lib/ai/configured";
+import { aiConfigured, voiceApiKey } from "@/lib/ai/provider";
 import { currentModelId, modelConnections } from "@/lib/ai/provider";
-import { modelOptions } from "@/lib/ai/model-options";
+import { modelOptions } from "@/lib/ai/chat-tree";
 
 export async function GET() {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;

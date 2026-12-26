@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { pageScriptErrors } from "./page-check";
+import { pageScriptErrors } from "./artifact-agent";
 
 it("finds a syntax error in a page's inline script without running it", () => {
   const broken = `<script>const ok = 1;\nconst list = data.filter(s => s && (s.a === "out" || (s.b != null && neg(s.b)) || (typeof s.c === "string")) : [];</script>`;

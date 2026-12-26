@@ -2,9 +2,9 @@ import { Suspense, type ReactNode } from "react";
 import { CardSkeleton, HomeCard } from "@/components/cards/home-card";
 import type { QueryShared } from "@/lib/ai/artifact-data";
 import type { requireWorkspace } from "@/lib/auth";
-import { cardOfSection } from "@/lib/customize/document";
+import { cardOfSection } from "@/lib/customize/layout";
 import { shownSections } from "@/lib/customize/layout";
-import type { PageId, SectionId } from "@/lib/customize/registry";
+import type { PageId, SectionId } from "@/lib/customize/layout";
 import { loadCustomization } from "@/lib/customize/store";
 import { PageCanvas } from "./page-canvas";
 

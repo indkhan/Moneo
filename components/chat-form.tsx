@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChartNoAxesColumn, LayoutDashboard, Paintbrush, PencilLine, ScanSearch, Telescope } from "lucide-react";
-import { selectConversation } from "@/lib/ai/selected-conversation";
+import { selectConversation } from "@/lib/ai/use-chat-request";
 import { useChatRequest, type ChatAnswer, type ChatStreamEvent } from "@/lib/ai/use-chat-request";
-import { useChatQueue } from "@/lib/ai/use-chat-queue";
-import { useChatAttachments } from "@/lib/ai/use-chat-attachments";
-import { ATTACHMENT_ONLY_MESSAGE, type ChatAttachment } from "@/lib/ai/chat-attachments";
+import { useChatQueue } from "@/lib/ai/use-chat-request";
+import { useChatAttachments } from "@/lib/ai/use-chat-request";
+import { ATTACHMENT_ONLY_MESSAGE, type ChatAttachment } from "@/lib/ai/chat-tree";
 import { ChatComposer, withSpoken } from "@/components/chat-composer";
-import { VOICE_CONTEXT } from "@/lib/ai/voice-context";
+import { VOICE_CONTEXT } from "@/lib/ai/voice-call-controller";
 import { ChatQueue } from "@/components/chat-queue";
 import { DRAFT_EVENT } from "@/components/chat-messages";
 import { RESEND_EVENT, type Resend } from "@/components/message-actions";

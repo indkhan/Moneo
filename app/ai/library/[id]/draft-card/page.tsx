@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { findDraft } from "@/lib/ai/artifact-drafts";
+import { findDraft } from "@/lib/ai/artifact-agent";
 import { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, phoneCells } from "@/lib/home-cells";
 import { PREVIEW_COLUMN } from "@/lib/home-pack";
 import { CardCells } from "@/components/cards/card-cells";

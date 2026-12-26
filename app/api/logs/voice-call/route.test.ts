@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { CALL_LOG_HEADER } from "@/lib/ai/voice-call-audio";
+import { CALL_LOG_HEADER } from "@/lib/ai/voice-call-controller";
 import { requireWorkspace } from "@/lib/auth";
 import { logInfo } from "@/lib/log";
 import { POST } from "./route";

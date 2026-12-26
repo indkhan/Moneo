@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { artifactDraftCsp, artifactPage } from "@/lib/ai/artifact-page";
-import { findDraft } from "@/lib/ai/artifact-drafts";
+import { artifactDraftCsp, artifactPage } from "@/lib/ai/artifact-agent";
+import { findDraft } from "@/lib/ai/artifact-agent";
 import { requestOrigin } from "@/lib/remote-device";
 
 const querySchema = z.object({ d: z.string().regex(/^[\w-]{10,60}$/), theme: z.enum(["light", "dark"]) });

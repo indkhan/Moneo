@@ -7,8 +7,7 @@ const state = vi.hoisted(() => ({ sources: new Map<string, Record<string, unknow
   transactions: new Map<string, Record<string, unknown>>(), snapshots: new Map<string, Record<string, unknown>>(), progress: [] as number[], importsWrites: [] as Record<string, unknown>[], timestamped: false, threeDecimal: false, accountArchived: false, importStatus: "queued", runVersion: 1, cancelAt: 0, legacyAccountId: "", total: 27, staged: new Map<string, { accountId: string; row: Record<string, unknown> }[]>() }));
 function syntheticCsv() { return "Date,Description,Amount,Type,Fee,Balance\n" + Array.from({ length: state.total }, (_, i) => `${state.timestamped ? `2026-10-01T10:${String(i).padStart(2,"0")}:00Z` : "2026-09-01"},Row ${i},${state.threeDecimal ? "-0.123" : "-1.00"},${i === 0 ? "Transfer" : "Card Payment"},${state.threeDecimal ? "0.001" : state.timestamped && i === 1 ? "0.10" : "0"},${state.threeDecimal ? "1.234" : state.timestamped ? String(100-i) : ""}`).join("\n"); }
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
-vi.mock("@/workflows/financial-review", () => ({ financialReview: vi.fn() }));
-vi.mock("@/lib/ai/provider", () => ({ getModel: vi.fn() }));
+vi.mock("@/lib/ai/provider", async original => ({ ...await original<typeof import("@/lib/ai/provider")>(), getModel: vi.fn() }));
 vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => ({
   storage: { from: () => ({ download: async () => ({ data: new Blob([syntheticCsv()]), error: null }) }) },
   rpc: async (name: string, args: Record<string, unknown>) => {

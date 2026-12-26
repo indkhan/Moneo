@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextQueued, requeueAfterRun, type QueuedMessage } from "./use-chat-queue";
+import { nextQueued, requeueAfterRun, type QueuedMessage } from "./use-chat-request";
 
 const item = (id: string, conversationId = "a", steering = false): QueuedMessage => ({ id, conversationId, message: id, steering });
 
