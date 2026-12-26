@@ -100,7 +100,7 @@ export async function archiveWithAnswer(_state: { error?: string }, form: FormDa
   redirect(`/money/accounts?saved=account:${accountId}#account-${accountId}`);
 }
 
-async function undoMoneyMetadata(form: FormData) {
+export async function undoMoneyMetadataSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_money_metadata", {
     p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: version.parse(form.get("version")),
@@ -109,7 +109,7 @@ async function undoMoneyMetadata(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect("/money/accounts");
-}
+}); }
 
 export async function updateBalance(_state: { error?: string }, form: FormData): Promise<{ error?: string }> {
   try {
@@ -136,7 +136,7 @@ export async function updateBalance(_state: { error?: string }, form: FormData):
   redirect(`/money/accounts?saved=balance:${String(form.get("accountId"))}#account-${String(form.get("accountId"))}`);
 }
 
-async function undoBalance(form: FormData) {
+export async function undoBalanceSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_manual_balance", {
     p_snapshot_id: z.uuid().parse(form.get("snapshotId")),
@@ -147,9 +147,9 @@ async function undoBalance(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect("/money/accounts");
-}
+}); }
 
-async function addAccount(form: FormData) {
+export async function addAccountSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const currency = z.string().regex(/^[A-Z]{3}$/).parse(String(form.get("currency") ?? "").trim().toUpperCase());
   minorDigits(currency);
@@ -158,14 +158,14 @@ async function addAccount(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect("/money/accounts");
-}
+}); }
 
 function transfersRedirect(result: { linked: number; marked: number; skipped: number }): never {
   revalidatePath("/", "layout");
   redirect(`/money/accounts?${new URLSearchParams({ transfers: `${result.linked}-${result.marked}-${result.skipped}` })}#own-accounts`);
 }
 
-async function addOwnAccount(form: FormData) {
+export async function addOwnAccountSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const iban = normalizeIban(String(form.get("iban") ?? ""));
   if (!iban) throw new Error("Enter a valid IBAN");
@@ -174,33 +174,27 @@ async function addOwnAccount(form: FormData) {
     label: z.string().trim().min(1).max(120).parse(form.get("label")) });
   if (error) throw new Error(error.code === "23505" ? "That IBAN is already saved" : error.message);
   transfersRedirect(await linkOwnTransfers(supabase, workspace.id, transferContext(workspace)));
-}
+}); }
 
-async function removeOwnAccount(form: FormData) {
+export async function removeOwnAccountSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("own_account_identifiers").delete().eq("workspace_id", workspace.id).eq("id", z.uuid().parse(form.get("id")));
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect("/money/accounts#own-accounts");
-}
+}); }
 
 async function findTransfersBetweenOwnAccounts() {
   const { supabase, workspace } = await requireWorkspace();
   transfersRedirect(await linkOwnTransfers(supabase, workspace.id, transferContext(workspace)));
 }
 
-export async function addAccountSafely(_state: SafeState, form: FormData) { return safely(form, addAccount); }
-export async function addOwnAccountSafely(_state: SafeState, form: FormData) { return safely(form, addOwnAccount); }
-export async function undoMoneyMetadataSafely(_state: SafeState, form: FormData) { return safely(form, undoMoneyMetadata); }
-export async function undoBalanceSafely(_state: SafeState, form: FormData) { return safely(form, undoBalance); }
-export async function removeOwnAccountSafely(_state: SafeState, form: FormData) { return safely(form, removeOwnAccount); }
 export async function findTransfersSafely(_state: SafeState, form: FormData) { return safely(form, findTransfersBetweenOwnAccounts); }
 
-async function setScalableArtifactData(form: FormData) {
+export async function setScalableArtifactDataSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace, settings } = await requireWorkspace();
   const preferences = { ...settings, artifact_scalable_data: z.enum(["snapshot", "live"]).parse(form.get("artifact_scalable_data")) };
   const { error } = await supabase.rpc("save_workspace_preferences", { p_workspace_id: workspace.id, p_display_currency: workspace.display_currency, p_preferences: preferences });
   if (error) throw new Error("The setting could not be saved. Try again.");
   revalidatePath("/", "layout");
-}
-export async function setScalableArtifactDataSafely(_state: SafeState, form: FormData) { return safely(form, setScalableArtifactData); }
+}); }

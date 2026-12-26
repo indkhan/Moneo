@@ -9,7 +9,7 @@ import { modelIdSchema } from "@/lib/ai/provider";
 import { saveResizedVersion } from "@/lib/cards/render";
 import { suggestedCellsSchema } from "@/lib/cards/render";
 
-async function createArtifact(form: FormData) {
+export async function createArtifactSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const prompt = z.string().trim().min(1).max(4000).parse(form.get("prompt"));
   const model = modelIdSchema.optional().parse(form.get("model") || undefined);
   const { supabase, workspace } = await requireWorkspace();
@@ -19,7 +19,7 @@ async function createArtifact(form: FormData) {
   const chat = await supabase.from("conversations").insert({ workspace_id: workspace.id, title, artifact_id: artifact.data.id, ...model && { model } });
   if (chat.error) throw new Error("Could not create the page; try again");
   redirect(`/ai/library/${artifact.data.id}`);
-}
+}); }
 
 export async function claimFirstPrompt(id: string) {
   const artifactId = z.uuid().parse(id);
@@ -40,18 +40,14 @@ export async function deleteArtifact(id: string) {
   redirect("/ai/library");
 }
 
-async function renameArtifact(form: FormData) {
+export async function renameArtifactSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { id, title } = z.object({ id: z.uuid(), title: z.string().trim().min(1, "Enter a name").max(120) }).parse({ id: form.get("id"), title: form.get("title") });
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("artifacts").update({ title }).eq("workspace_id", workspace.id).eq("id", id).is("deleted_at", null);
   if (error) throw new Error("Could not rename the page; try again");
   revalidatePath(`/ai/library/${id}`);
   revalidatePath("/ai/library");
-}
-
-export async function renameArtifactSafely(_state: SafeState, form: FormData) { return safely(form, renameArtifact); }
-
-export async function createArtifactSafely(_state: SafeState, form: FormData) { return safely(form, createArtifact); }
+}); }
 
 export async function resizeCardVersion(id: string, source: number, cells: unknown): Promise<{ version: number } | { error: string }> {
   const cardId = z.uuid().parse(id);

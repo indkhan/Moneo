@@ -13,7 +13,7 @@ import { refreshPaybacksAfterLoanChange } from "@/lib/organize/shared-payback-re
 const version = z.coerce.number().int().min(0).max(2147483646);
 const optionalId = (form: FormData, key: string) => form.get(key) ? z.uuid().parse(form.get(key)) : null;
 
-async function saveWealthItem(form: FormData) {
+export async function saveWealthItemSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const kind = z.enum(["holding", "asset", "debt"]).parse(form.get("kind"));
   const currency = z.string().regex(/^[A-Z]{3}$/, "Choose a currency from the list").parse(form.get("currency")); minorDigits(currency);
@@ -35,9 +35,9 @@ async function saveWealthItem(form: FormData) {
   const { error } = await supabase.rpc("edit_wealth_item", { p_id: z.uuid().parse(form.get("id")), p_expected_version: version.parse(form.get("version")), p_record: record, p_remove: false, p_request_id: z.uuid().parse(form.get("requestId")) });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect("/money/wealth");
-}
+}); }
 
-async function saveLoan(form: FormData) {
+export async function saveLoanSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const id = z.uuid().parse(form.get("id")), expected = version.parse(form.get("version"));
   const currency = z.string().regex(/^[A-Z]{3}$/, "Choose a currency from the list").parse(form.get("currency")); minorDigits(currency);
@@ -55,31 +55,25 @@ async function saveLoan(form: FormData) {
   if (error) throw new Error(error.message);
   await refreshPaybacksAfterLoanChange(supabase, workspace.id, id);
   revalidatePath("/", "layout");
-}
+}); }
 
-async function removeWealthItem(form: FormData) {
+export async function removeWealthItemSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("edit_wealth_item", { p_id: z.uuid().parse(form.get("id")), p_expected_version: version.parse(form.get("version")), p_record: {}, p_remove: true, p_request_id: z.uuid().parse(form.get("requestId")) });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect("/money/wealth?removed=1#wealth-history");
-}
+}); }
 
-async function undoWealthEvent(form: FormData) {
+export async function undoWealthEventSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_wealth_event", { p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: version.parse(form.get("version")) });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect("/money/wealth");
-}
+}); }
 
-async function keepRepayment(form: FormData) {
+export async function keepRepaymentSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("confirm_iou_repayment", { p_repayment_id: z.uuid().parse(form.get("repaymentId")) });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
-}
-
-export async function saveLoanSafely(_state: SafeState, form: FormData) { return safely(form, saveLoan); }
-export async function keepRepaymentSafely(_state: SafeState, form: FormData) { return safely(form, keepRepayment); }
-export async function saveWealthItemSafely(_state: SafeState, form: FormData) { return safely(form, saveWealthItem); }
-export async function removeWealthItemSafely(_state: SafeState, form: FormData) { return safely(form, removeWealthItem); }
-export async function undoWealthEventSafely(_state: SafeState, form: FormData) { return safely(form, undoWealthEvent); }
+}); }

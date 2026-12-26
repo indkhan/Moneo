@@ -42,16 +42,16 @@ export async function getMissingRates() {
   return { added };
 }
 
-async function setDailyRates(form: FormData) {
+export async function setDailyRatesSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace, settings } = await requireWorkspace();
   const exchange_rates = z.enum(["daily", "manual"]).parse(form.get("exchange_rates"));
   const { error } = await supabase.rpc("save_workspace_preferences", { p_workspace_id: workspace.id, p_display_currency: workspace.display_currency, p_preferences: { ...settings, exchange_rates } });
   if (error) throw new Error("The setting could not be saved. Try again.");
   await refreshIfDaily({ supabase, workspace, settings: { ...settings, exchange_rates } });
   revalidatePath("/", "layout");
-}
+}); }
 
-async function setDisplayCurrency(form: FormData) {
+export async function setDisplayCurrencySafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace, settings } = await requireWorkspace();
   const currency = parseCurrency(form.get("currency"));
   const { error } = await supabase.from("workspaces").update({ display_currency: currency }).eq("id", workspace.id);
@@ -59,9 +59,9 @@ async function setDisplayCurrency(form: FormData) {
   await refreshIfDaily({ supabase, workspace, settings });
   revalidatePath("/", "layout");
   redirect("/plan/currency?saved=display");
-}
+}); }
 
-async function addFxRate(form: FormData) {
+export async function addFxRateSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const from = parseCurrency(form.get("from"));
   const to = parseCurrency(form.get("to"));
@@ -73,8 +73,4 @@ async function addFxRate(form: FormData) {
   if (!saved) throw new Error(`You already saved a ${from} to ${to} rate for ${rateDate}.`);
   revalidatePath("/", "layout");
   redirect("/plan/currency?saved=rate");
-}
-
-export async function setDailyRatesSafely(_state: SafeState, form: FormData) { return safely(form, setDailyRates); }
-export async function addFxRateSafely(_state: SafeState, form: FormData) { return safely(form, addFxRate); }
-export async function setDisplayCurrencySafely(_state: SafeState, form: FormData) { return safely(form, setDisplayCurrency); }
+}); }

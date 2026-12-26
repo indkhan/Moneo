@@ -314,6 +314,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/import/[id]/review/actions.tsx` | `UndoRowDecision` |
 | `app/inbox/actions.ts` | `undoCategorized` |
 | `app/money/accounts/actions.ts` | `undoBalanceSafely`, `undoMoneyMetadataSafely` |
+| `app/money/organize/actions.ts` | `undoAnswerSafely`, `undoSafely` |
 | `app/money/recurring/actions.ts` | `undoOccurrence` |
 | `app/money/shared-expenses/actions.ts` | `undoLoanRepaymentSafely`, `undoPaybackAllocationSafely` |
 | `app/money/transactions/actions.ts` | `undoBulkEdit`, `undoCorrectionSafely`, `undoManualTransactionSafely`, `undoTransactionBatchSafely`, `undoTransactionSplitsSafely`, `undoVerifiedLinkSafely` |

@@ -10,10 +10,8 @@ export const TRANSACTION_SORTS = ["date-desc", "date-asc", "amount-desc", "amoun
 export type TransactionSort = (typeof TRANSACTION_SORTS)[number];
 export const DEFAULT_SORT: TransactionSort = "date-desc";
 export const SORT_ORDER: Record<TransactionSort, { column: "posted_on" | "amount_minor"; ascending: boolean }> = {
-  "date-desc": { column: "posted_on", ascending: false },
-  "date-asc": { column: "posted_on", ascending: true },
-  "amount-desc": { column: "amount_minor", ascending: false },
-  "amount-asc": { column: "amount_minor", ascending: true },
+  "date-desc": { column: "posted_on", ascending: false }, "date-asc": { column: "posted_on", ascending: true },
+  "amount-desc": { column: "amount_minor", ascending: false }, "amount-asc": { column: "amount_minor", ascending: true },
 };
 const TRANSACTION_GROUPS = ["category", "merchant", "month"] as const;
 export type TransactionGroup = (typeof TRANSACTION_GROUPS)[number];
@@ -21,140 +19,53 @@ const TRANSACTION_KINDS = ["ordinary", "transfer", "refund", "unsure", "neither"
 export type TransactionKind = (typeof TRANSACTION_KINDS)[number];
 export const isTransactionKind = (value: unknown): value is TransactionKind => (TRANSACTION_KINDS as readonly unknown[]).includes(value);
 export type ParsedTransactionParams = {
-  q?: string;
-  from?: string;
-  to?: string;
-  accountId?: string;
-  status?: "posted" | "pending";
-  kind?: TransactionKind;
-  direction?: "income" | "outflow";
-  categoryId?: string;
-  uncategorized?: boolean;
-  merchantId?: string;
-  merchantUnknown?: boolean;
-  tag?: string;
-  eventName?: string;
-  minAmountMinor?: string;
-  maxAmountMinor?: string;
-  sort: TransactionSort;
-  page?: number;
-  transactionId?: string;
-  group?: TransactionGroup;
+  q?: string; from?: string; to?: string; accountId?: string; status?: "posted" | "pending"; kind?: TransactionKind;
+  direction?: "income" | "outflow"; categoryId?: string; uncategorized?: boolean; merchantId?: string; merchantUnknown?: boolean;
+  tag?: string; eventName?: string; minAmountMinor?: string; maxAmountMinor?: string; sort: TransactionSort;
+  page?: number; transactionId?: string; group?: TransactionGroup;
 };
-const UUID_PATTERN = /^[0-9a-f-]{36}$/i;
-const MINOR_PATTERN = /^-?\d+$/;
-const BIGINT_MIN = -(2n ** 63n);
-const BIGINT_MAX = 2n ** 63n - 1n;
-function first(value: string | string[] | undefined): string | undefined {
-  if (Array.isArray(value)) return value[0];
-  return value;
-}
+const UUID = /^[0-9a-f-]{36}$/i, MINOR = /^-?\d+$/, BIGINT_MIN = -(2n ** 63n), BIGINT_MAX = 2n ** 63n - 1n;
+const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
+
 export function parseMinorUnits(raw: string | undefined): string | undefined {
-  if (raw === undefined) return undefined;
-  const trimmed = raw.trim();
-  if (!MINOR_PATTERN.test(trimmed)) return undefined;
-  try {
-    const value = BigInt(trimmed);
-    if (value < BIGINT_MIN || value > BIGINT_MAX) return undefined;
-    return value.toString();
-  } catch {
-    return undefined;
-  }
+  const trimmed = raw?.trim();
+  if (!trimmed || !MINOR.test(trimmed)) return undefined;
+  try { const value = BigInt(trimmed); return value >= BIGINT_MIN && value <= BIGINT_MAX ? value.toString() : undefined; } catch { return undefined; }
 }
-export function normalizeTag(raw: unknown): string | undefined {
-  if (typeof raw !== "string") return undefined;
-  const tag = raw.trim().toLowerCase();
-  if (!tag || tag.length > 40) return undefined;
-  return tag;
-}
-export function normalizeEventName(raw: unknown): string | undefined {
-  if (typeof raw !== "string") return undefined;
-  const eventName = raw.trim();
-  if (!eventName || eventName.length > 120) return undefined;
-  return eventName;
-}
-function parsePage(raw: string | undefined): number | undefined {
-  if (!raw || !/^\d{1,6}$/.test(raw)) return undefined;
-  const page = Number(raw);
-  return page > 1 ? page : undefined;
-}
-export function parseTransactionParams(
-  raw: Record<string, string | string[] | undefined>,
-): ParsedTransactionParams {
+export const normalizeTag = (raw: unknown) => typeof raw === "string" ? (t => t && t.length <= 40 ? t : undefined)(raw.trim().toLowerCase()) : undefined;
+export const normalizeEventName = (raw: unknown) => typeof raw === "string" ? (t => t && t.length <= 120 ? t : undefined)(raw.trim()) : undefined;
+const parsePage = (raw: string | undefined) => raw && /^\d{1,6}$/.test(raw) && Number(raw) > 1 ? Number(raw) : undefined;
+
+export function parseTransactionParams(raw: Record<string, string | string[] | undefined>): ParsedTransactionParams {
   const sortRaw = first(raw.sort);
-  const sort: TransactionSort = (TRANSACTION_SORTS as readonly string[]).includes(sortRaw ?? "")
-    ? (sortRaw as TransactionSort)
-    : DEFAULT_SORT;
-
-  const q = first(raw.q)?.trim().slice(0, 200) || undefined;
-  const from = first(raw.from);
-  const to = first(raw.to);
-  const accountId = first(raw.account);
-  const status = first(raw.status);
-  const kind = first(raw.kind);
-  const direction = first(raw.direction);
-  const category = first(raw.category);
-  const merchant = first(raw.merchant);
-  const tag = normalizeTag(first(raw.tag));
-  const eventName = normalizeEventName(first(raw.event));
-  const group = first(raw.group);
-  const transactionId = first(raw.transaction);
-  const minAmountMinor = parseMinorUnits(first(raw.minAmount));
-  const maxAmountMinor = parseMinorUnits(first(raw.maxAmount));
-  const page = parsePage(first(raw.page));
-
+  const sort: TransactionSort = (TRANSACTION_SORTS as readonly string[]).includes(sortRaw ?? "") ? (sortRaw as TransactionSort) : DEFAULT_SORT;
+  const q = first(raw.q)?.trim().slice(0, 200) || undefined, from = first(raw.from), to = first(raw.to);
+  const accountId = first(raw.account), status = first(raw.status), kind = first(raw.kind), direction = first(raw.direction);
+  const category = first(raw.category), merchant = first(raw.merchant), tag = normalizeTag(first(raw.tag));
+  const eventName = normalizeEventName(first(raw.event)), group = first(raw.group), transactionId = first(raw.transaction);
+  const minAmountMinor = parseMinorUnits(first(raw.minAmount)), maxAmountMinor = parseMinorUnits(first(raw.maxAmount)), page = parsePage(first(raw.page));
   return {
-    ...(q ? { q } : {}),
-    ...(from && isCalendarDate(from) ? { from } : {}),
-    ...(to && isCalendarDate(to) ? { to } : {}),
-    ...(accountId && UUID_PATTERN.test(accountId) ? { accountId } : {}),
-    ...(status === "posted" || status === "pending" ? { status } : {}),
-    ...(isTransactionKind(kind) ? { kind } : {}),
-    ...(direction === "income" || direction === "outflow" ? { direction } : {}),
-    ...(category === "none"
-      ? { uncategorized: true }
-      : category && UUID_PATTERN.test(category)
-        ? { categoryId: category }
-        : {}),
-    ...(merchant === "none"
-      ? { merchantUnknown: true }
-      : merchant && UUID_PATTERN.test(merchant)
-        ? { merchantId: merchant }
-        : {}),
-    ...(tag ? { tag } : {}),
-    ...(eventName ? { eventName } : {}),
-    ...(minAmountMinor === undefined ? {} : { minAmountMinor }),
-    sort,
-    ...(page ? { page } : {}),
-    ...(transactionId && UUID_PATTERN.test(transactionId) ? { transactionId } : {}),
-    ...(maxAmountMinor === undefined ? {} : { maxAmountMinor }),
+    ...(q ? { q } : {}), ...(from && isCalendarDate(from) ? { from } : {}), ...(to && isCalendarDate(to) ? { to } : {}),
+    ...(accountId && UUID.test(accountId) ? { accountId } : {}), ...(status === "posted" || status === "pending" ? { status } : {}),
+    ...(isTransactionKind(kind) ? { kind } : {}), ...(direction === "income" || direction === "outflow" ? { direction } : {}),
+    ...(category === "none" ? { uncategorized: true } : category && UUID.test(category) ? { categoryId: category } : {}),
+    ...(merchant === "none" ? { merchantUnknown: true } : merchant && UUID.test(merchant) ? { merchantId: merchant } : {}),
+    ...(tag ? { tag } : {}), ...(eventName ? { eventName } : {}),
+    ...(minAmountMinor !== undefined ? { minAmountMinor } : {}), ...(maxAmountMinor !== undefined ? { maxAmountMinor } : {}),
+    sort, ...(page ? { page } : {}), ...(transactionId && UUID.test(transactionId) ? { transactionId } : {}),
     ...((TRANSACTION_GROUPS as readonly string[]).includes(group ?? "") ? { group: group as TransactionGroup } : {}),
   };
 }
-export function toQueryParams(
-  filters: ParsedTransactionParams,
-  options: { includePage?: boolean } = {},
-): URLSearchParams {
-  const params = new URLSearchParams();
-  if (filters.q) params.set("q", filters.q);
-  if (filters.from) params.set("from", filters.from);
-  if (filters.to) params.set("to", filters.to);
-  if (filters.accountId) params.set("account", filters.accountId);
-  if (filters.status) params.set("status", filters.status);
-  if (filters.kind) params.set("kind", filters.kind);
-  if (filters.direction) params.set("direction", filters.direction);
-  if (filters.uncategorized) params.set("category", "none");
-  else if (filters.categoryId) params.set("category", filters.categoryId);
-  if (filters.merchantUnknown) params.set("merchant", "none");
-  else if (filters.merchantId) params.set("merchant", filters.merchantId);
-  if (filters.tag) params.set("tag", filters.tag);
-  if (filters.eventName) params.set("event", filters.eventName);
-  if (filters.minAmountMinor !== undefined) params.set("minAmount", filters.minAmountMinor);
-  if (filters.maxAmountMinor !== undefined) params.set("maxAmount", filters.maxAmountMinor);
-  if (filters.sort !== DEFAULT_SORT) params.set("sort", filters.sort);
-  if (filters.group) params.set("group", filters.group);
-  if (options.includePage && filters.page) params.set("page", String(filters.page));
-  return params;
+export function toQueryParams(filters: ParsedTransactionParams, options: { includePage?: boolean } = {}): URLSearchParams {
+  const entries: [string, string | undefined][] = [
+    ["q", filters.q], ["from", filters.from], ["to", filters.to], ["account", filters.accountId], ["status", filters.status],
+    ["kind", filters.kind], ["direction", filters.direction], ["category", filters.uncategorized ? "none" : filters.categoryId],
+    ["merchant", filters.merchantUnknown ? "none" : filters.merchantId], ["tag", filters.tag], ["event", filters.eventName],
+    ["minAmount", filters.minAmountMinor], ["maxAmount", filters.maxAmountMinor],
+    ["sort", filters.sort !== DEFAULT_SORT ? filters.sort : undefined], ["group", filters.group],
+    ["page", options.includePage && filters.page ? String(filters.page) : undefined],
+  ];
+  return new URLSearchParams(entries.filter((pair): pair is [string, string] => pair[1] !== undefined));
 }
 
 type GroupRow = { category_id: string | null; merchant_id: string | null; posted_on: string; amount_minor: string; currency_code: string; kind: string; meaning: string | null };
@@ -171,8 +82,7 @@ export function addConverted(totals: Record<string, string>, row: Pick<GroupRow,
 export function summarizeGroups(rows: GroupRow[], by: TransactionGroup, book: RateBook, all = false): Map<string, GroupSummary> {
   const groups = new Map<string, GroupSummary>();
   for (const row of rows) {
-    const key = groupKey(row, by);
-    const group = groups.get(key) ?? { count: 0, totals: {} };
+    const key = groupKey(row, by), group = groups.get(key) ?? { count: 0, totals: {} };
     group.count += 1;
     if (all || counts(row)) addConverted(group.totals, row, book);
     groups.set(key, group);
@@ -189,24 +99,15 @@ export function orderByGroup<T extends Parameters<typeof groupKey>[0]>(rows: T[]
 type FlowRow = { posted_on: string; amount_minor: string; currency_code: string; kind: string };
 type Sums = { in: bigint; out: bigint };
 const MONTHS = 12;
-const monthsBefore = (month: string, count: number) => {
-  const date = new Date(dayTime(`${month}-01`));
-  date.setUTCMonth(date.getUTCMonth() - count);
-  return date.toISOString().slice(0, 7);
-};
-const lastDay = (month: string) => {
-  const date = new Date(dayTime(`${month}-01`));
-  date.setUTCMonth(date.getUTCMonth() + 1, 0);
-  return date.toISOString().slice(0, 10);
-};
+const monthsBefore = (month: string, count: number) => { const date = new Date(dayTime(`${month}-01`)); date.setUTCMonth(date.getUTCMonth() - count); return date.toISOString().slice(0, 7); };
+const lastDay = (month: string) => { const date = new Date(dayTime(`${month}-01`)); date.setUTCMonth(date.getUTCMonth() + 1, 0); return date.toISOString().slice(0, 10); };
 const add = (sums: Sums, minor: bigint, kind: string) => { if (minor > 0n && kind !== "refund") sums.in += minor; else sums.out -= minor; };
 const shown = (sums: Sums) => ({ in: sums.in.toString(), out: sums.out.toString() });
 export function monthlyFlow(rows: FlowRow[], { today, from, to, book }: { today: string; from?: string; to?: string; book: RateBook }) {
   const thisMonth = today.slice(0, 7), wanted = (to ?? today).slice(0, 7);
   const last = wanted > thisMonth || wanted < monthsBefore(thisMonth, MONTHS - 1) ? wanted : thisMonth;
   const keys = Array.from({ length: MONTHS }, (_, index) => monthsBefore(last, MONTHS - 1 - index));
-  const start = `${keys[0]}-01`, end = lastDay(last);
-  const first = from ?? (to ? undefined : start), final = to ?? (from ? undefined : end);
+  const start = `${keys[0]}-01`, end = lastDay(last), first = from ?? (to ? undefined : start), final = to ?? (from ? undefined : end);
   const months = new Map(keys.map(key => [key, { in: 0n, out: 0n }])), totals: Sums = { in: 0n, out: 0n }, missing = new Set<string>();
   for (const row of rows) {
     const minor = book.total([[row.currency_code, BigInt(row.amount_minor)]], row.posted_on, missing), month = months.get(row.posted_on.slice(0, 7));
@@ -216,33 +117,20 @@ export function monthlyFlow(rows: FlowRow[], { today, from, to, book }: { today:
   }
   const month = from?.slice(0, 7);
   return {
-    readFrom: from || to ? (from && from > start ? start : from) : start,
-    readTo: from || to ? (to && to < end ? end : to) : end,
+    readFrom: from || to ? (from && from > start ? start : from) : start, readTo: from || to ? (to && to < end ? end : to) : end,
     months: [...months].map(([key, sums]) => ({ key, from: `${key}-01`, to: lastDay(key), ...shown(sums) })),
-    totals: shown(totals),
-    missing: [...missing],
-    selected: month && from === `${month}-01` && to === lastDay(month) ? month : null,
+    totals: shown(totals), missing: [...missing], selected: month && from === `${month}-01` && to === lastDay(month) ? month : null,
   };
 }
 
 interface Filterable<Q> {
-  eq(column: string, value: string): Q;
-  neq(column: string, value: string): Q;
-  gt(column: string, value: number | string): Q;
-  gte(column: string, value: string): Q;
-  lt(column: string, value: number | string): Q;
-  lte(column: string, value: string): Q;
-  ilike(column: string, pattern: string): Q;
-  is(column: string, value: null): Q;
-  contains(column: string, value: string): Q;
-  or(filters: string): Q;
+  eq(c: string, v: string): Q; neq(c: string, v: string): Q; gt(c: string, v: number | string): Q; gte(c: string, v: string): Q;
+  lt(c: string, v: number | string): Q; lte(c: string, v: string): Q; ilike(c: string, p: string): Q; is(c: string, v: null): Q;
+  contains(c: string, v: string): Q; or(f: string): Q;
 }
 const KINDS: Record<TransactionKind, string> = {
-  ordinary: "and(kind.eq.ordinary,meaning.is.null),and(kind.eq.ordinary,meaning.eq.earned)",
-  transfer: "kind.eq.transfer",
-  refund: "kind.eq.refund,and(kind.eq.ordinary,meaning.eq.back)",
-  unsure: "and(kind.eq.ordinary,meaning.eq.unsure)",
-  neither: "and(kind.eq.ordinary,meaning.eq.neither)",
+  ordinary: "and(kind.eq.ordinary,meaning.is.null),and(kind.eq.ordinary,meaning.eq.earned)", transfer: "kind.eq.transfer",
+  refund: "kind.eq.refund,and(kind.eq.ordinary,meaning.eq.back)", unsure: "and(kind.eq.ordinary,meaning.eq.unsure)", neither: "and(kind.eq.ordinary,meaning.eq.neither)",
 };
 export const ledgerTable = (filters: ParsedTransactionParams): "transactions" => (filters.categoryId || filters.uncategorized ? "transaction_category_ledger" : "transactions") as "transactions";
 export function scopeLedger<Q extends Filterable<Q>>(query: Q, filters: ParsedTransactionParams, date: "posted_on" | "counts_on" = "posted_on"): Q {

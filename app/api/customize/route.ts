@@ -1,10 +1,8 @@
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { cardSection } from "@/lib/customize/layout";
 import { latestSummary, listVersions, readStored } from "@/lib/customize/store";
 
-export async function GET(request: Request) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const GET = withWorkspace(async (context, request: Request) => {
   const { supabase, workspace } = context, state = await readStored(supabase);
   if (!new URL(request.url).searchParams.has("edit")) return Response.json({ state, summary: await latestSummary(supabase) }, { headers: { "Cache-Control": "no-store" } });
   const [versions, cards, categories] = await Promise.all([listVersions(supabase),
@@ -13,4 +11,4 @@ export async function GET(request: Request) {
   if (cards.error) throw cards.error;
   if (categories.error) throw categories.error;
   return Response.json({ state, versions, cards: cards.data.map(card => ({ section: cardSection(card.id), title: card.title })), categories: categories.data.map(row => row.name) }, { headers: { "Cache-Control": "no-store" } });
-}
+});

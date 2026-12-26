@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { z } from "zod";
 import { jsonBodyOrNull } from "@/lib/database";
 import { serviceDb } from "@/lib/service-db";
@@ -9,9 +9,7 @@ const voiceUsage = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("audio"), id: z.uuid(), seconds: z.number().min(0).max(86_400) }).strict(),
 ]);
 
-export async function PATCH(request: Request) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const PATCH = withWorkspace(async (context, request: Request) => {
   const usage = voiceUsage.safeParse(await jsonBodyOrNull(request));
   if (!usage.success) return Response.json({ error: "Invalid voice usage" }, { status: 400 });
   const data = usage.data;
@@ -26,4 +24,4 @@ export async function PATCH(request: Request) {
     .eq("source", "openai").eq("status", "succeeded").in("task", ["voice_realtime", "voice_transcription"]);
   if (error) throw error;
   return new Response(null, { status: 204 });
-}
+});
