@@ -76,6 +76,7 @@ function main() {
       failed = false;
       const startShown = !hidden || window ? openStart() : Promise.resolve();
       closeSetup();
+      let aborted = false;
       try {
         const portPromise = choosePort().then(chosen => { port = chosen; setAppPort(chosen); return chosen; });
         const bridgePromise = bridge ? Promise.resolve(bridge) : startBridge({
@@ -86,13 +87,13 @@ function main() {
           update: updater,
           render: request => renderPage(port, request),
         }).then(startedBridge => { bridge = startedBridge; return startedBridge; });
-        const certificate = ensureBankCertificate();
         let backendDone = false;
         let serverReady: Promise<void> | undefined;
         const running = await startBackend(paths, {
           appVersion: app.getVersion(),
           onEnv: env => {
             serverReady = Promise.all([startShown, portPromise, bridgePromise]).then(([, chosenPort, startedBridge]) => {
+              if (aborted || quitting) return;
               const serverAsar = path.join(paths.resources, "server.asar");
               const appDir = existsSync(serverAsar) ? serverAsar : path.join(paths.resources, "app");
               server = new NextServer({ appDir, port: chosenPort, env: { ...env, MONEO_DESKTOP_BRIDGE: startedBridge.url, MONEO_DESKTOP_VERSION: app.getVersion() } }, error => fail("The Moneo server keeps stopping", error));
@@ -113,12 +114,13 @@ function main() {
         await showApp(!hidden || Boolean(window?.isVisible()));
         const totalMs = Date.now() - started;
         scheduleBackups();
-        await certificate;
+        void ensureBankCertificate();
         const startup = { totalMs, homeMs: totalMs - servicesMs, serverMs: server?.readyMs ?? 0, ...running.startup };
         clearTimeout(readyTimer);
         readyTimer = setTimeout(() => { if (!quitting) server?.markBackendReady(startup); }, 2_500);
         readyTimer.unref();
       } catch (error) {
+        aborted = true;
         await stopServices();
         fail("Moneo could not start", error);
       }

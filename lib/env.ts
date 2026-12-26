@@ -50,6 +50,8 @@ export const bankTokenKey = () => parse("BANK_TOKEN_ENCRYPTION_KEY", bankTokenKe
 export const cronSecret = (env: Source = process.env) => read("CRON_SECRET", env);
 
 export const ownerEmail = () => read("MONEO_OWNER_EMAIL");
+export const ownerIdEnv = () => read("MONEO_OWNER_ID");
+export const schemaVersion = () => read("MONEO_SCHEMA_VERSION");
 
 export const dataDir = () => read("MONEO_DATA_DIR") ?? `${process.cwd()}/.data`;
 

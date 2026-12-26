@@ -54,9 +54,10 @@ const LOGIN_ROLES = ["supabase_admin", "postgres"];
 const sqlText = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
 export const EMPTY_META = "moneo-folders.json";
+export const EMPTY_CATALOG = "catalog-cache.json";
 type EmptyMeta = { folders: string[]; schemaVersion: string | null };
 
-export async function copyEmptyCluster(cluster: Cluster, empty: string, log: (line: string) => void): Promise<{ schemaVersion: string | null } | null> {
+export async function copyEmptyCluster(cluster: Cluster, empty: string, log: (line: string) => void, catalogDest?: string): Promise<{ schemaVersion: string | null } | null> {
   if (process.platform !== "win32" || !existsSync(path.join(empty, "PG_VERSION"))) return null;
   const partial = `${cluster.data}.partial`;
   try {
@@ -66,6 +67,11 @@ export async function copyEmptyCluster(cluster: Cluster, empty: string, log: (li
     const meta: EmptyMeta = Array.isArray(parsed) ? { folders: parsed, schemaVersion: null } : parsed;
     await Promise.all(meta.folders.map(folder => fs.mkdir(path.join(partial, folder), { recursive: true })));
     await fs.rm(path.join(partial, EMPTY_META));
+    const catalogFile = path.join(partial, EMPTY_CATALOG);
+    if (existsSync(catalogFile)) {
+      if (catalogDest) await fs.rename(catalogFile, catalogDest).catch(() => fs.rm(catalogFile, { force: true }));
+      else await fs.rm(catalogFile, { force: true });
+    }
     const user = os.userInfo().username.replaceAll("\"", "\"\"");
     await Promise.all([
       fs.writeFile(path.join(partial, "pg_hba.conf"), "host all supabase_admin 127.0.0.1/32 sspi map=moneo_init include_realm=0\n"),
@@ -80,25 +86,27 @@ export async function copyEmptyCluster(cluster: Cluster, empty: string, log: (li
   }
 }
 
-export async function initializeCopiedCluster(cluster: Cluster, ownerEmail: string) {
+export async function initializeCopiedCluster(cluster: Cluster, ownerEmail: string, ownerId?: string): Promise<string | undefined> {
   const readyMarker = "MONEO_PASSWORDS_SET";
   const mask = (text: string) => text.replaceAll(cluster.password, "***").trim();
+  const idExpr = ownerId ? `${sqlText(ownerId)}::uuid` : "gen_random_uuid()";
   const setupSql = [
     ...LOGIN_ROLES.map(role => `alter role ${role} with password ${sqlText(cluster.password)};`),
-    `insert into auth.users (id, aud, role, email) select gen_random_uuid(), 'authenticated', 'authenticated', ${sqlText(ownerEmail)} where not exists (select 1 from auth.users where email = ${sqlText(ownerEmail)});`,
+    `insert into auth.users (id, aud, role, email) select ${idExpr}, 'authenticated', 'authenticated', ${sqlText(ownerEmail)} where not exists (select 1 from auth.users where email = ${sqlText(ownerEmail)});`,
+    `select 'MONEO_OWNER_ID:' || id from auth.users where email = ${sqlText(ownerEmail)} limit 1;`,
     `\\echo ${readyMarker}`,
     "",
   ].join("\n");
   try {
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn(program(cluster, "psql"), ["-h", "127.0.0.1", "-p", String(cluster.port), "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-X", "-q", "--no-psqlrc"],
+    const output = await new Promise<string>((resolve, reject) => {
+      const child = spawn(program(cluster, "psql"), ["-h", "127.0.0.1", "-p", String(cluster.port), "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-X", "-q", "-t", "-A", "--no-psqlrc"],
         { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
       let output = "", restored = false, settled = false;
       const done = (error?: Error) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        if (error) reject(error); else resolve();
+        if (error) reject(error); else resolve(output);
       };
       const timer = setTimeout(() => { child.kill(); done(new Error(`psql timed out while initializing passwords\n${mask(output)}`)); }, 60_000);
       child.stdout.on("data", (chunk: Buffer) => {
@@ -120,6 +128,7 @@ export async function initializeCopiedCluster(cluster: Cluster, ownerEmail: stri
       });
       child.stdin.write(setupSql);
     });
+    return output.match(/MONEO_OWNER_ID:([0-9a-f-]{36})/i)?.[1];
   } catch (error) {
     await Promise.all([
       fs.writeFile(path.join(cluster.data, "pg_hba.conf"), HBA_SCRAM).catch(() => {}),
