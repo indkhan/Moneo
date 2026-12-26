@@ -78,7 +78,7 @@ async function credentials(): Promise<EnableBankingCredentials | null> {
 export async function enableBankingConfigured() {
   return hasBankTokenKey() && !!(await credentials());
 }
-export function signJwt(appId: string, privateKeyPem: string, now = Math.floor(Date.now() / 1000)): string {
+function signJwt(appId: string, privateKeyPem: string, now = Math.floor(Date.now() / 1000)): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const body = `${encode({ typ: "JWT", alg: "RS256", kid: appId })}.${encode({ iss: "enablebanking.com", aud: "api.enablebanking.com", iat: now, exp: now + 3600 })}`;
   const key = createPrivateKey(privateKeyPem.replace(/\\n/g, "\n"));

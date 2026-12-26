@@ -104,11 +104,6 @@ export function netWorthModel(evidence: NetWorthEvidence) {
   return { timeZone, today, now, points, monthSplit, accounts, active, dated, kinds, valuations, firstReal, calculated, windows, unresolved, movedOnBoundaryMinor, people };
 }
 export type NetWorthModel = ReturnType<typeof netWorthModel>;
-export function describeMonthSplit(split: NonNullable<ReturnType<NetWorthModel["monthSplit"]>> | null, money: (minor: bigint) => string) {
-  if (!split || (split.changeMinor === 0n && split.newlyAddedMinor === 0n)) return null;
-  const signed = (minor: bigint) => `${minor > 0n ? "+" : ""}${money(minor)}`;
-  return [`${signed(split.moneyMinor)} money in and out`, `${signed(split.investmentsMinor)} investments`, ...(split.ratesMinor !== 0n ? [`${signed(split.ratesMinor)} exchange rates`] : []), ...(split.newlyAddedMinor !== 0n ? [`${signed(split.newlyAddedMinor)} newly added`] : [])].join(" · ");
-}
 export function convertedNetWorth(model: NetWorthModel, book: RateBook) {
   const missingInputs: string[] = [];
   const parts = { cash: 0n, assets: 0n, debts: 0n, transit: 0n, people: 0n };

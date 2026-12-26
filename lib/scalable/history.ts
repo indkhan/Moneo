@@ -44,7 +44,7 @@ const holdingsSchema = z.object({
 });
 const chartSchema = z.object({ currency: z.string().nullish(), dataPoints: z.array(z.object({ midPrice: decimal.nullish(), timestampUtc: z.string() })).default([]) });
 const detailsSchema = z.object({ transaction: z.object({ security: z.object({ isin: z.string() }), securityTrade: z.object({ averagePrice: decimal.nullish() }).nullish() }) });
-export type TradeDetail = { isin: string; price: string | null };
+type TradeDetail = { isin: string; price: string | null };
 export type TradeDetails = { known: Map<string, TradeDetail>; remember: (id: string, detail: TradeDetail) => Promise<void> };
 const settled = (row: { status: string; isCancellation?: boolean | null }) => row.status === "SETTLED" && !row.isCancellation;
 

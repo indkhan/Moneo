@@ -86,7 +86,7 @@ function identifications(value: unknown): Identification[] {
     return [scheme ? { identification, scheme_name: scheme } : { identification }];
   });
 }
-export function normalizeBankTransaction(tx: BankTransaction, ownIbans: ReadonlySet<string> = new Set()): NormalizedBankTransaction {
+function normalizeBankTransaction(tx: BankTransaction, ownIbans: ReadonlySet<string> = new Set()): NormalizedBankTransaction {
   const record = tx as Record<string, unknown>;
   const debit = tx.credit_debit_indicator === "DBIT";
   const [side, own] = debit ? (["creditor", "debtor"] as const) : (["debtor", "creditor"] as const);
@@ -117,7 +117,7 @@ export function normalizeBankTransaction(tx: BankTransaction, ownIbans: Readonly
 const RAW_BYTES = 16_000;
 const KEEP = ["entry_reference", "transaction_id", "transaction_amount", "credit_debit_indicator", "status", "booking_date", "value_date", "transaction_date",
   "creditor", "debtor", "creditor_account", "debtor_account", "creditor_agent", "debtor_agent", "bank_transaction_code", "merchant_category_code", "exchange_rate"];
-export function boundedRaw(tx: BankTransaction): Record<string, unknown> {
+function boundedRaw(tx: BankTransaction): Record<string, unknown> {
   const strip = (_key: string, value: unknown) => typeof value === "string" ? value.replace(/\u0000/g, "") : value;
   const json = JSON.stringify(tx, strip);
   if (Buffer.byteLength(json) <= RAW_BYTES) return JSON.parse(json);

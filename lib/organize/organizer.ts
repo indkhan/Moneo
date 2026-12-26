@@ -31,7 +31,7 @@ export type OrganizeInput = {
 type Source = "ai" | "rule" | "memory" | "system";
 type Label = { kind: "label"; source: Source; categoryId: string | null; newCategory: string | null; merchantId: string | null; merchantName: string | null; confidence: number; reason: string };
 export type Decided = { key: string; identity: Identity | null; rows: OrganizeRow[]; decision: Label };
-export type AskRequest = { system: string; prompt: string; schema: z.ZodType; tools?: ToolSet };
+type AskRequest = { system: string; prompt: string; schema: z.ZodType; tools?: ToolSet };
 export type Ask = (request: AskRequest) => Promise<unknown>;
 export type OrganizeOptions = { byIdentity?: boolean; onPlan?: (batches: number) => Promise<void> | void; onAnswers?: (decided: Decided[]) => Promise<void> | void; batchTokens?: number; batchItems?: number; start?: number; max?: number; backoffMs?: number };
 export type OrganizeResult = { decided: Decided[]; unsure: OrganizeRow[]; left: OrganizeRow[]; failed: { rows: OrganizeRow[]; error: unknown }[]; stopped: unknown; calls: number; batches: number; peak: number };
