@@ -6,7 +6,7 @@ import { SafeForm } from "@/components/safe-form";
 import { Inspector } from "@/components/ui/inspector";
 import { quietAction } from "@/components/ui/page";
 import { displayFormat } from "@/lib/display-format";
-import { closingTargets } from "@/lib/finance/account-closing";
+import { closingTargets } from "@/lib/finance/balances";
 import { balanceReviewRows, shownBalance, type BalanceSnapshot, type loadBalanceEvidence, type resolveBalances } from "@/lib/finance/balances";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatInputAmount } from "@/lib/finance/format";

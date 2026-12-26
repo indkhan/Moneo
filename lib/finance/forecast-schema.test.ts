@@ -1,5 +1,5 @@
 import {expect, it} from "vitest";
-import {forecastInput} from "./forecast-schema";
+import {forecastInput} from "./calculations";
 
 it("rejects invalid external funding text without throwing and keeps exact positive bigint bounds", () => {
   const parse = (amountMinor: unknown) => forecastInput.safeParse({funding: [{date: "2026-10-08", currencyCode: "EUR", fromAccountId: "savings", toAccountId: "checking", amountMinor}]});

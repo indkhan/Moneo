@@ -1,6 +1,6 @@
 import { requireWorkspace } from "@/lib/auth";
 import { PendingHoldEditor, type PendingPosting } from "@/app/money/transactions/pending-hold-editor";
-import { loadPendingResolutions, releasedPendingMinor } from "@/lib/finance/pending-holds";
+import { loadPendingResolutions, releasedPendingMinor } from "@/lib/finance/balances";
 
 export async function PendingSettlement({ importId, sourceId, externalId, accountId, currency }: {
   importId: string; sourceId: string; externalId: string; accountId: string; currency: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SharedExpenseShare, SharedPaybackReview } from "@/lib/finance/shared-expense-types";
+import type { SharedExpenseShare, SharedPaybackReview } from "@/lib/finance/paybacks";
 import { rateBook } from "@/lib/finance/fx";
 import { buildPeopleSplit, dedupePaybackReviews, defaultAllocations, evenShareAmounts, owedTotals, recentCompany, shareState, summarizePeople, type PeopleParticipant } from "./share-view";
 

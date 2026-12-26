@@ -11,7 +11,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { calendarDate } from "@/lib/finance/calendar";
 import { OFFICIAL_RATE_SOURCE, rateBook, supportedCurrencies, type Quote } from "@/lib/finance/fx";
-import { loadRates } from "@/lib/finance/rates";
+import { loadRates } from "@/lib/finance/balances";
 import { addFxRateSafely, setDisplayCurrencySafely } from "./actions";
 import { DailyToggle } from "./daily-toggle";
 import { MissingRates } from "./missing-rates";

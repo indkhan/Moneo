@@ -7,14 +7,14 @@ import {
 } from "@/lib/finance/shared-expenses";
 import { rateBook, type RateBook } from "@/lib/finance/fx";
 import { linesPaidBack } from "@/lib/finance/paybacks";
-import { loadRates } from "@/lib/finance/rates";
-import { isLoanLine, type ExpensePerson, type PersonLine, type SharedPaybackReview, type SharedPaybackSuggestion } from "@/lib/finance/shared-expense-types";
+import { loadRates } from "@/lib/finance/balances";
+import { isLoanLine, type ExpensePerson, type PersonLine, type SharedPaybackReview, type SharedPaybackSuggestion } from "@/lib/finance/paybacks";
 import { loadRawContext, type RawContext } from "@/lib/bank/raw-context";
 import { loadOwnAccounts, sourceIbans } from "@/lib/finance/own-transfers";
 import { normalizeIban } from "@/lib/iban";
 import { wealthAmount } from "@/lib/finance/wealth";
 import { serviceDb } from "@/lib/service-db";
-import { loadLoanPayoutIds } from "@/lib/finance/iou";
+import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";
 import { logError } from "@/lib/log";
 import { looksLikePerson, normalizeName, normalizeText } from "./identity";
 import { containingText } from "@/lib/like-pattern";

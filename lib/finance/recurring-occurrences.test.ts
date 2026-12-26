@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { reconcileOccurrence } from "./recurring-occurrences";
+import { reconcileOccurrence } from "./recurring";
 const item = { id: "a", account_id: "cash", amount_minor: "-10000", currency_code: "EUR" };
 const row = { id: "t", account_id: "cash", amount_minor: "-4000", currency_code: "EUR", posted_on: "2026-10-04", status: "posted", kind: "ordinary", review_reasons: [] };
 const receipt = { account_id: "cash", amount_minor: "-4000", currency_code: "EUR", kind: "ordinary", review_reasons: [] };

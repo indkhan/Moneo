@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brokerShownOn, matchTransfers, transitOn, type BankLeg, type BrokerTransfer } from "./transit";
+import { brokerShownOn, matchTransfers, transitOn, type BankLeg, type BrokerTransfer } from "./net-worth-source";
 import { defined } from "@/lib/testing";
 
 const transfer = (provider_id: string, amount: number, on_date: string, over: Partial<BrokerTransfer> = {}): BrokerTransfer => ({ provider_id, type: amount > 0 ? "DEPOSIT" : "WITHDRAWAL", amount_minor: String(amount), currency_code: "EUR", on_date, occurred_at: `${on_date}T09:00:00Z`, status: "SETTLED", returns_provider_id: null, ...over });

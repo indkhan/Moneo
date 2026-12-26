@@ -1,7 +1,7 @@
 import type { PostgrestQueryBuilder, SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Json, Database as Generated } from "@/lib/database.types";
-import type { SettlementReceipt } from "@/lib/finance/recurring-occurrences";
+import type { SettlementReceipt } from "@/lib/finance/recurring";
 
 export const jsonObject = z.record(z.string(), z.unknown());
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireWorkspace } from "@/lib/auth";
 import { formatMoney } from "@/lib/finance/format";
 import { rateBook } from "@/lib/finance/fx";
-import { loadRates } from "@/lib/finance/rates";
+import { loadRates } from "@/lib/finance/balances";
 import { applyCategoryToSimilarSafely, clearLinkSafely, undoManualTransactionSafely, markOwnAccountTransferSafely, markRefundSafely, undoCorrectionSafely, undoTransactionSplitsSafely, undoVerifiedLinkSafely } from "./actions";
 import { SafeForm } from "@/components/safe-form";
 import { MessageCircleQuestion } from "lucide-react";

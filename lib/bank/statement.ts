@@ -2,7 +2,7 @@ import Papa from "papaparse";
 import { parseAmountMinor, parseCsv, validateImportConfirmation, type ImportMapping } from "@/lib/import/csv";
 import { calendarDate, calendarDayBoundary } from "@/lib/finance/calendar";
 import { compactIban } from "@/lib/iban";
-import { BOOKED_BALANCE_TYPES } from "@/lib/finance/net-worth-checks";
+import { BOOKED_BALANCE_TYPES } from "@/lib/finance/net-worth-source";
 import { wealthAmount } from "@/lib/finance/wealth";
 import { alignPayments, type BankPayment, type KnownPayment } from "./align";
 import type { BankBalance, BankTransaction } from "./enable-banking";

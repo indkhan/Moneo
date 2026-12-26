@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { evaluatePlanForWorkspace } from "./model";
 import type { BalanceSnapshot, BalanceTransaction } from "./balances";
-import type { OccurrenceSettlement } from "./recurring-occurrences";
+import type { OccurrenceSettlement } from "./recurring";
 import { defined } from "@/lib/testing";
 const assumption = { id: "assumption", name: "Monthly", source: "recurring_confirmed", recurring_evidence_eligible: false, account_id: "cash", amount_minor: "100000", currency_code: "EUR", cadence: "monthly", starts_on: "2026-10-06", ends_on: null, enabled: true };
 const posting = { id: "observed", account_id: "cash", amount_minor: "100000", currency_code: "EUR", posted_on: "2026-10-06", posted_at: "2026-10-06T08:00:00Z", status: "posted", source_transaction_ids: ["source"], kind: "ordinary", review_reasons: [] };

@@ -14,7 +14,7 @@ import { calendarDate, dayTime, daysBefore } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
 import { checked } from "@/lib/database";
 import { rateBook } from "@/lib/finance/fx";
-import { loadRates } from "@/lib/finance/rates";
+import { loadRates } from "@/lib/finance/balances";
 import { sharedWith } from "@/lib/finance/shared-expenses";
 import { SavedViewsPanel } from "../views/panel";
 import { invalidStoredViewScope, parseStoredFilters, parseViewId, savedViewToParams } from "../views/validate";

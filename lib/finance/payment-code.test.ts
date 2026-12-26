@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { paymentCode } from "./payment-code";
+import { paymentCode } from "./transaction-input";
 
 it("writes the European payment code line by line, as banking apps read it", () => {
   expect(paymentCode({ name: "Sam Beispiel", iban: "DE89370400440532013000", amountMinor: 4230n, text: "Dinner,\nTaxi" }))

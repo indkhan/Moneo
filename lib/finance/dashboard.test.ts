@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { PREVIEW_COLUMN, spanPixels } from "@/lib/home-pack";
-import { CARD_SMALLEST, HOME_COLUMNS, cardIdFromKey, cardWidgetKey, dashboardItems, dashboardLayoutSchema, homeLayout, phoneCells, setWidget, suggestedCells, widgetCells } from "@/lib/finance/dashboard";
+import { CARD_SMALLEST, HOME_COLUMNS, cardIdFromKey, cardWidgetKey, dashboardItems, dashboardLayoutSchema, homeLayout, phoneCells, setWidget, suggestedCells, widgetCells } from "@/lib/finance/expenditure";
 
 const id = "11111111-1111-4111-8111-111111111111", card = `card:${id}`, other = "card:22222222-2222-4222-8222-222222222222";
 

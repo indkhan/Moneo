@@ -10,7 +10,7 @@ import { displayFormat } from "@/lib/display-format";
 import { formatInputAmount } from "@/lib/finance/format";
 import { rateBook, type StoredRate } from "@/lib/finance/fx";
 import { linesPaidBack, paybackValue, type PaybackPart } from "@/lib/finance/paybacks";
-import { isLoanLine, isLoanRepayment, type ExpensePerson, type LoanRepayment, type PersonLine, type SharedPaybackAllocation, type SharedPaybackReview } from "@/lib/finance/shared-expense-types";
+import { isLoanLine, isLoanRepayment, type ExpensePerson, type LoanRepayment, type PersonLine, type SharedPaybackAllocation, type SharedPaybackReview } from "@/lib/finance/paybacks";
 import { decidePaybackSafely, undoLoanRepaymentSafely, undoPaybackAllocationSafely } from "./actions";
 import { Avatar } from "./people-ui";
 import { chosenAllocations, defaultAllocations, lineHref, paymentOf } from "./share-view";
