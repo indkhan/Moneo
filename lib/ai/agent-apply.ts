@@ -15,11 +15,11 @@ import { refreshPaybacksAfterLoanChange } from "@/lib/organize/shared-payback-re
 import { applySharedSplitProposal } from "@/lib/ai/shared-split";
 
 type Context = WorkspaceContext;
-export type StoredProposal = { id: string; kind: "budget" | "finding" | "iou_create" | "transaction_create" | "balance_set" | "recurring_edit" | "scalable_order" | "scalable_cancel" | "own_transfer" | "cash_withdrawal" | "organize_answer" | "shared_split" | "mcp_action"; payload: unknown };
+type StoredProposal = { id: string; kind: "budget" | "finding" | "iou_create" | "transaction_create" | "balance_set" | "recurring_edit" | "scalable_order" | "scalable_cancel" | "own_transfer" | "cash_withdrawal" | "organize_answer" | "shared_split" | "mcp_action"; payload: unknown };
 export type DecideOptions = { accountId?: string; recurring?: Partial<ScheduleFields> };
 export type Applied = { href: string; undo?: string; [key: string]: unknown };
 
-export async function applyProposal(context: Context, proposal: StoredProposal, options: DecideOptions = {}): Promise<Applied> {
+async function applyProposal(context: Context, proposal: StoredProposal, options: DecideOptions = {}): Promise<Applied> {
   const { supabase, workspace } = context;
   switch (proposal.kind) {
     case "budget": {
