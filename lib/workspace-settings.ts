@@ -21,7 +21,7 @@ export const settingsSchema = z.object({
   exchange_rates: z.enum(["daily", "manual"]).default("daily"),
 });
 export type WorkspaceSettings = z.infer<typeof settingsSchema>;
-export const DEFAULT_SETTINGS = settingsSchema.parse({});
+const DEFAULT_SETTINGS = settingsSchema.parse({});
 
 export function readSettings(stored: unknown): WorkspaceSettings {
   const whole = settingsSchema.safeParse(stored ?? {});
