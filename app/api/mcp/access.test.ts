@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { POST as consent } from "@/app/mcp/authorize/decision/route";
-import { serverOrigin, trustedOrigin } from "@/lib/mcp/address";
-import { allowedRedirect, isPublicAddress, redirectMatches } from "@/lib/mcp/clients";
-import { mayUse } from "@/lib/mcp/registry";
+import { serverOrigin, trustedOrigin } from "@/lib/mcp/server";
+import { allowedRedirect, isPublicAddress, redirectMatches } from "@/lib/mcp/server";
+import { mayUse } from "@/lib/mcp/run";
 import { MCP_TOOLS } from "@/lib/mcp/tools";
 
 describe("addresses an agent may use", () => {

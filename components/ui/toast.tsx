@@ -1,6 +1,6 @@
 "use client";
 
-import { useTimeout } from "@/lib/use-timeout";
+import { useTimeout } from "@/lib/use-polling";
 
 export type ToastMessage = { key: number; text: string; error?: boolean; undo?: () => void };
 

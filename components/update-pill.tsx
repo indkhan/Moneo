@@ -5,7 +5,7 @@ import { ArrowUpCircle } from "lucide-react";
 import type { UpdateDialog } from "@/components/update-dialog";
 import type { AppUpdate } from "@/lib/app-update";
 import { usePolling } from "@/lib/use-polling";
-import { useTimeout } from "@/lib/use-timeout";
+import { useTimeout } from "@/lib/use-polling";
 
 const WHILE_UPDATING_MS = 1_000, OTHERWISE_MS = 60 * 60_000;
 const dialogCannotLoadSoNoPillShows = () => undefined;

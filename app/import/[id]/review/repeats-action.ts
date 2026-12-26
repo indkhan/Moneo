@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/auth";
-import { findWaitingRepeats } from "@/lib/import/repeats";
+import { findWaitingRepeats } from "@/lib/import/propose";
 import { safely, type SafeState } from "@/lib/safe-action";
 
 async function resolveRepeats() {

@@ -3,18 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useHydrated } from "@/lib/use-hydrated";
+import { useHydrated } from "@/lib/use-polling";
 import { usePolling } from "@/lib/use-polling";
 import type { ImportMapping, SourceRow, WorkbookScope } from "@/lib/import/csv";
 import { maskAccountNumber } from "@/lib/iban";
-import type { FileAccount } from "@/lib/import/destination";
+import type { FileAccount } from "@/lib/import/propose";
 import { WorkbookScopeReview, type WorkbookSheet } from "./workbook-scope";
 import { CircleAlert, CirclePause, FileUp, LoaderCircle, Play, Sparkles, Square, Undo2 } from "lucide-react";
 import { formatMoney } from "@/lib/finance/format";
 import { chip, chipInput, control as input, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
 import { Page, PageHeader, Section, Empty, listRow } from "@/components/ui/page";
 import { iconButton } from "@/components/ui/inspector";
-import { useWindowEvent } from "@/lib/use-window-event";
+import { useWindowEvent } from "@/lib/use-polling";
 
 type Preview = {
   accountName: string;

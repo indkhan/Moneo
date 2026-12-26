@@ -8,7 +8,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { AI_AGENT_KEYS, settingsSchema } from "@/lib/settings";
 import { minorDigits } from "@/lib/finance/fx";
 import { UPDATE_CHECKS_COOKIE } from "@/lib/app-update";
-import { revokeBankSessions } from "@/lib/bank/server";
+import { revokeBankSessions } from "@/lib/bank/enable-banking";
 import { LOG_AUDIO_BUCKET } from "@/lib/logs/options";
 import { logError } from "@/lib/log";
 

@@ -13,7 +13,7 @@ import { ChatQueue } from "@/components/chat-queue";
 import { DRAFT_EVENT } from "@/components/chat-messages";
 import { RESEND_EVENT, type Resend } from "@/components/message-actions";
 import { ModelPicker } from "@/components/model-picker";
-import { useAppEvent } from "@/lib/use-window-event";
+import { useAppEvent } from "@/lib/use-polling";
 
 const draftIsNotKeptWhenStorageIsBlocked = () => undefined;
 const suggestions = [

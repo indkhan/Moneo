@@ -3,10 +3,10 @@ import { revalidatePath } from "next/cache";
 import { workspaceOf } from "@/lib/auth";
 import { logError } from "@/lib/log";
 import { ACCESS_SCOPES } from "@/lib/mcp/access";
-import { resourceMetadataUrl, resourceUrl, trustedOrigin } from "@/lib/mcp/address";
-import { refused, WRONG_ADDRESS } from "@/lib/mcp/http";
+import { resourceMetadataUrl, resourceUrl, trustedOrigin } from "@/lib/mcp/server";
+import { refused, WRONG_ADDRESS } from "@/lib/mcp/server";
 import { buildServer } from "@/lib/mcp/server";
-import { bearerToken, verifyToken } from "@/lib/mcp/tokens";
+import { bearerToken, verifyToken } from "@/lib/mcp/server";
 
 export const maxDuration = 300;
 const MAX_BODY = 15 * 1024 * 1024;

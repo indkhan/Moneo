@@ -7,9 +7,9 @@ import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { MEANING_LABELS } from "@/lib/organize/meaning-labels";
 import { answerMeaning, meaningQuestions } from "@/lib/questions";
 import { TRADE_KINDS } from "@/lib/scalable/orders";
-import { listTool, writeTool, type McpArea } from "../registry";
+import { listTool, writeTool, type McpArea } from "@/lib/mcp/run";
 import { undoActivity } from "../run";
-import { done, found, id, listInput, noInput, page } from "../support";
+import { done, found, id, listInput, noInput, page } from "@/lib/mcp/run";
 
 export const inbox: McpArea = {
   inbox_list: listTool({ description: "What waits for the owner: suggested changes, questions about incoming money, what Moneo noticed, paybacks to confirm and failed or unfinished work. Only the owner confirms paybacks and trades, in Moneo", input: noInput, scopes: ["accounts", "transactions", "planning"],

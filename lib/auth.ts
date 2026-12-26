@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { readSettings } from "@/lib/settings";
-import { currentUserId } from "@/lib/session";
+import { currentUserId } from "@/lib/service-db";
 import type { Db, ReadonlyDb } from "@/lib/database";
 import { ownerDb } from "@/lib/service-db";
 import { logWarn } from "@/lib/log";

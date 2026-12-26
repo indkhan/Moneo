@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type KeyboardEvent } from "react";
 import { hue } from "@/components/ui/category";
-import { niceTicks } from "@/lib/chart-scale";
+import { niceTicks } from "@/lib/utils";
 import { displayFormat } from "@/lib/display-format";
 import { formatWholeMoney } from "@/lib/finance/format";
 import { worthOf, type WorthDay } from "@/lib/finance/worth-history";

@@ -302,9 +302,9 @@ Every page with a navigation label in Pages is also a palette command in group P
 | Workflow | File | Started by |
 | --- | --- | --- |
 | `helper` | `workflows/helper.ts` | `lib/organize/pass.ts` |
-| `importFile` | `workflows/import-file.ts` | `lib/import/confirm.ts`, `lib/import/control.ts` |
+| `importFile` | `workflows/import-file.ts` | `lib/import/confirm.ts` |
 | `retryFirstBankSync` | `workflows/bank-sync.ts` | `workflows/bank-sync.ts` |
-| `syncBankConnection` | `workflows/bank-sync.ts` | `lib/bank/start-sync.ts` |
+| `syncBankConnection` | `workflows/bank-sync.ts` | `lib/bank/accounts.ts` |
 
 ## Undo and reverse paths
 | File | Undo functions |
@@ -323,9 +323,8 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/plan/scenario-actions.ts` | `undoScenarioRecordSafely` |
 | `lib/customize/store.ts` | `undoStored` |
 | `lib/finance/shared-expenses.ts` | `undoSharedPayback` |
-| `lib/import/undo.ts` | `undoImport` |
-| `lib/mcp/run.ts` | `undoActivity` |
-| `lib/mcp/support.ts` | `undoEvent` |
+| `lib/import/confirm.ts` | `undoImport` |
+| `lib/mcp/run.ts` | `undoActivity`, `undoEvent` |
 | `lib/organize/load.ts` | `undoAnswer` |
 | `lib/questions.ts` | `undoAnswer` |
 

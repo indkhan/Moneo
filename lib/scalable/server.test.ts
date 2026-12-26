@@ -4,7 +4,7 @@ import { refreshTokens, ScalableError, scalableMcp } from "./client";
 import { withScalable } from "./server";
 
 vi.mock("@/lib/service-db", () => ({ serviceDb: vi.fn() }));
-vi.mock("@/lib/bank/token-crypto", () => ({ decryptToken: (sealed: string) => sealed, encryptToken: (plain: string) => plain }));
+vi.mock("@/lib/bank/enable-banking", () => ({ decryptToken: (sealed: string) => sealed, encryptToken: (plain: string) => plain }));
 vi.mock("./client", async original => ({ ...await original<typeof import("./client")>(), refreshTokens: vi.fn(), scalableMcp: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
 

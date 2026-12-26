@@ -3,7 +3,7 @@ import { useState } from "react";
 import { DeltaText, TONE } from "@/components/delta-text";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import { segment, segmentedGroup } from "@/components/segmented";
-import type { ValueHistoryView } from "@/lib/scalable/value-history";
+import type { ValueHistoryView } from "@/lib/scalable/sync";
 
 export function ValueHistory({ view, label }: { view: ValueHistoryView; label: string }) {
   const [by, setBy] = useState<"days" | "months">("days");

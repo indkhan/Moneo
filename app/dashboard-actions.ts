@@ -4,7 +4,7 @@ import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { cardIdFromKey, cellsSchema, dashboardLayoutSchema, homeCustomSchema, homeLayout, widgetCellsSchema, type Cells } from "@/lib/finance/expenditure";
-import type { HomeCustom } from "@/lib/widget-custom";
+import type { HomeCustom } from "@/lib/home-pack";
 import { safely, type SafeState } from "@/lib/safe-action";
 
 type Workspace = Awaited<ReturnType<typeof requireWorkspace>>;

@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { WidgetSlotContext, type WidgetFit, type WidgetSlot } from "@/components/widget-slot";
-import { CARD_SMALLEST, cellsLabel, type Cells } from "@/lib/home-cells";
+import { CARD_SMALLEST, cellsLabel, type Cells } from "@/lib/home-pack";
 import { cellPixels, spanPixels } from "@/lib/home-pack";
 
 export type CardCellsProps = { label: string; cells: Cells; column: number; defaults?: Cells; smallest?: boolean; onFit?: (fit: WidgetFit) => void; resetSize?: () => void; children: ReactNode };

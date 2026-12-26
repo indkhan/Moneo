@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignPayments, samePayments, type BankPayment, type KnownPayment } from "./align";
+import { alignPayments, samePayments, type BankPayment, type KnownPayment } from "./normalize";
 
 const bank = (id: string, date: string, amountMinor: bigint, description = `Card ${id}`): BankPayment => ({ id, date, amountMinor, description });
 const file = (postedOn: string, amountMinor: bigint, description: string, over: Partial<KnownPayment> = {}): KnownPayment => ({ postedOn, amountMinor, description, bankIds: [], storedIds: [], from: "2026-01-01", to: "2026-12-31", ...over });

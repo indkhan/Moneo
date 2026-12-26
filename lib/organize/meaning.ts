@@ -1,11 +1,11 @@
 import { daysBetween } from "@/lib/finance/calendar";
-import { type RawContext, loadRawContext } from "@/lib/bank/raw-context";
+import { type RawContext, loadRawContext } from "@/lib/bank/normalize";
 import type { Meaning } from "./meaning-labels";
 import { looksLikePerson, normalizeName, normalizeText, type IdentityKind, estimateTokens, modelFailure, runAdaptive, tokenBatches, masked, type Ask } from "./organizer";
 import { z } from "zod";
 import { formatMoney } from "@/lib/finance/format";
 import { randomUUID } from "node:crypto";
-import { allPages } from "@/lib/all-pages";
+import { allPages } from "@/lib/database";
 import type { Db } from "@/lib/database";
 
 export type Payment = { id: string; amountMinor: bigint; currency: string; date: string; description: string; payee: string | null; payeeName: string | null; payeeKind: IdentityKind | null;

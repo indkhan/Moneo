@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { scalableMcpOrigin } from "@/lib/env";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 
 export const scalableMcpUrl = () => `${scalableMcpOrigin()}/mcp`;
 const SCOPE = "openid profile offline_access";

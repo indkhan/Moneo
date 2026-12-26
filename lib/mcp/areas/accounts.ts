@@ -2,8 +2,8 @@ import { z } from "zod";
 import { loadBalanceEvidence, resolveBalances } from "@/lib/finance/balances";
 import { linkOwnTransfers } from "@/lib/finance/own-transfers";
 import { normalizeIban } from "@/lib/iban";
-import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
-import { accountOf, byName, changed, checked, currency, day, done, found, id, insertedOnce, listInput, minor, money, named, notInFuture, page, signedAmount, today, undoEvent, version } from "../support";
+import { listTool, writeTool, type McpArea, type McpContext } from "@/lib/mcp/run";
+import { accountOf, byName, changed, checked, currency, day, done, found, id, insertedOnce, listInput, minor, money, named, notInFuture, page, signedAmount, today, undoEvent, version } from "@/lib/mcp/run";
 
 const type = z.enum(["checking", "savings", "cash", "credit", "investment", "wallet", "other"]);
 const href = "/money/accounts";

@@ -1,4 +1,4 @@
-import { allPages } from "@/lib/all-pages";
+import { allPages } from "@/lib/database";
 import { z } from "zod";
 import { accountLiquidity, availableToSpend, forecastDaily, withInternalFunding, serializeAccountLiquidity, summarizeCashflow, forecastInput } from "./calculations";
 import { evaluatePlanForWorkspace } from "./model";

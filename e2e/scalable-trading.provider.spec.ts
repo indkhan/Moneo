@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import postgres from "postgres";
-import { encryptToken } from "../lib/bank/token-crypto";
+import { encryptToken } from "@/lib/bank/enable-banking";
 import { e2eStorageStatePath, gatedSkipReason, hasTestDatabase } from "./fixtures";
 
 const state = e2eStorageStatePath();

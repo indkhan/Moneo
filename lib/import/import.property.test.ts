@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkProperty, fc } from "@/lib/property-check";
 import { resolveBalances, type BalanceSnapshot, type BalanceTransaction } from "@/lib/finance/balances";
-import { batchDecisions, stageImportRows } from "@/lib/import/batch";
+import { batchDecisions, stageImportRows } from "@/lib/import/propose";
 import type { MappedRow } from "@/lib/import/csv";
 
 const BEYOND_SAFE = BigInt(Number.MAX_SAFE_INTEGER) + 1n;

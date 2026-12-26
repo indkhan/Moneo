@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { EnableBankingError, enableBankingClient, enableBankingConfigured } from "@/lib/bank/enable-banking";
-import { consentValidUntil, enableBankingErrorMessage, psuFrom } from "@/lib/bank/server";
+import { consentValidUntil, enableBankingErrorMessage, psuFrom } from "@/lib/bank/enable-banking";
 import { serviceDb } from "@/lib/service-db";
-import { BANK_REDIRECT_URL } from "@/lib/bank/return-listener";
+import { BANK_REDIRECT_URL } from "@/lib/bank/enable-banking";
 import { connectOnComputer, fromRemoteDevice } from "@/lib/remote-device";
 import { hasDatabase } from "@/lib/env";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 import { logError } from "@/lib/log";
 
 const bodySchema = z.object({ aspspName: z.string().trim().min(1).max(200), country: z.string().regex(/^[A-Z]{2}$/) }).strict();

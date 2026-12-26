@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { defined } from "@/lib/testing";
-import { BANK_REDIRECT_URL, forwardTarget } from "./return-listener";
+import { BANK_REDIRECT_URL, forwardTarget } from "./enable-banking";
 
 it("forwards the bank's reply to Moneo's own callback with its query intact", () => {
   expect(forwardTarget("/api/bank/callback?state=abc&code=xyz", "http://localhost:3000"))

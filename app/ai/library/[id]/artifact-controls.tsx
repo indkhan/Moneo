@@ -7,7 +7,7 @@ import { useFormStatus } from "react-dom";
 import { Minimize2, Pencil } from "lucide-react";
 import { SafeForm } from "@/components/safe-form";
 import { renameArtifactSafely } from "../actions";
-import { useWindowEvent } from "@/lib/use-window-event";
+import { useWindowEvent } from "@/lib/use-polling";
 
 export function ExitFullScreen({ href }: { href: string }) {
   const router = useRouter();

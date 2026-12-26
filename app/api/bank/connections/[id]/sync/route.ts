@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { enableBankingConfigured } from "@/lib/bank/enable-banking";
-import { psuFrom } from "@/lib/bank/server";
-import { startBankSync } from "@/lib/bank/start-sync";
+import { psuFrom } from "@/lib/bank/enable-banking";
+import { startBankSync } from "@/lib/bank/accounts";
 import { hasDatabase } from "@/lib/env";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {

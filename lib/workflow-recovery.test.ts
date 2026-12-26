@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { resumeRunsCreatedBefore } from "./workflow-recovery";
+import { resumeRunsCreatedBefore } from "./service-db";
 
 const startedAt = new Date("2026-12-19T12:00:00Z");
 const run = (runId: string, createdAt: string) => ({ runId, workflowName: "importFile", createdAt: new Date(createdAt) });

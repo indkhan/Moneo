@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { MoreHorizontal, X } from "lucide-react";
-import type { Cells } from "@/lib/home-cells";
+import type { Cells } from "@/lib/home-pack";
 import { cellPixels, GRID_GAP, pixelCells } from "@/lib/home-pack";
 import { widgetCard } from "./widget-style";
 import { WidgetCustomize, type CustomizeOptions } from "./widget-customize";

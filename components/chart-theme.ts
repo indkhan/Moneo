@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { subscribeTheme } from "@/lib/subscribe-theme";
+import { subscribeTheme } from "@/lib/use-polling";
 
 function token(name: string, fallback: string) {
   if (typeof document === "undefined") return fallback;

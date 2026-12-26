@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { requireWorkspace } from "@/lib/auth";
-import { encryptToken } from "@/lib/bank/token-crypto";
+import { encryptToken } from "@/lib/bank/enable-banking";
 import { exchangeCode, ScalableError } from "@/lib/scalable/client";
 import { syncScalable } from "@/lib/scalable/sync";
 import { serviceDb } from "@/lib/service-db";

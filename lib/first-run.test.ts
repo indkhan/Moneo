@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstRun } from "./first-run";
+import { firstRun } from "./service-db";
 
 const empty = { ai: false, aiSkipped: false, money: false };
 

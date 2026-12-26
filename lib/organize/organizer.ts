@@ -1,6 +1,6 @@
 import { tool, type ToolSet, APICallError } from "ai";
 import { z } from "zod";
-import type { RawContext } from "@/lib/bank/raw-context";
+import type { RawContext } from "@/lib/bank/normalize";
 import { formatMoney } from "@/lib/finance/format";
 import { maskAccountNumbers } from "@/lib/import/csv";
 import { organizationDescriptionKey, organizationProposals, type OrganizationRow, type OrganizationRule, organizationDisplayName } from "@/lib/import/organization";
@@ -11,7 +11,7 @@ import { loadWorkspaceSettings } from "@/lib/settings";
 import { readMeanings } from "./meaning";
 import { resolveNewIdentities } from "./load";
 import { refreshPaybacksForOpenPeople, refreshSharedPaybackReviews } from "./shared-payback-review";
-import { properName } from "@/lib/proper-name";
+import { properName } from "@/lib/database";
 import { normalizeIban } from "@/lib/iban";
 
 export type OrganizeRow = { id: string; version: number; description: string; amountMinor: bigint; currency: string; date: string; accountId: string;

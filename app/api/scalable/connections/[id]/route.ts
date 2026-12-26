@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { serviceDb } from "@/lib/service-db";
-import { removeCharts } from "@/lib/scalable/charts";
+import { removeCharts } from "@/lib/scalable/portfolio";
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;

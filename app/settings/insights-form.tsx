@@ -4,8 +4,8 @@ import { saveInsightPreferences, restoreInsights } from "@/app/insights/actions"
 import type { InsightPreferences } from "@/lib/finance/insights";
 import { formatInputAmount } from "@/lib/finance/format";
 import { CurrencySelect } from "@/components/currency-select";
-import { serialSave } from "@/lib/serial-save";
-import { useDelay } from "@/lib/use-timeout";
+import { serialSave } from "@/lib/utils";
+import { useDelay } from "@/lib/use-polling";
 import { amountControl, outlineButton } from "@/components/form-styles";
 import { Row, Switch } from "./rows";
 import { SaveStatus } from "./autosave";

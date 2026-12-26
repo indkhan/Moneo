@@ -7,7 +7,7 @@ import { control, fieldLabel, ghostButton, outlineButton, primaryButton } from "
 import { Drawer } from "@/components/ui/drawer";
 import { Empty } from "@/components/ui/page";
 import { LOG_AREAS, LOG_AREA_LABELS, LOG_LEVELS, type LogLevel } from "@/lib/logs/options";
-import type { LogEntryView } from "@/lib/logs/redact";
+import type { LogEntryView } from "@/lib/logs/store";
 import type { LogFilter } from "@/lib/logs/store";
 import { deleteAllLogsSafely } from "./log-actions";
 

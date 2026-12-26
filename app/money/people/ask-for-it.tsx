@@ -3,7 +3,7 @@
 import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { outlineButton } from "@/components/form-styles";
-import { useTimeout } from "@/lib/use-timeout";
+import { useTimeout } from "@/lib/use-polling";
 
 export function CopyText({ text, label = "Copy" }: { text: string; label?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");

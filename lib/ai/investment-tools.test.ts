@@ -3,7 +3,7 @@ import type { ScalableMcp } from "@/lib/scalable/client";
 
 const calls: string[] = [];
 const mcp = { connect: async () => {}, listTools: async () => [], callTool: vi.fn(async (name: string) => { calls.push(name); return {}; }) } as unknown as ScalableMcp;
-vi.mock("@/lib/scalable/server", () => ({ withScalable: (_: string, __: string, work: (client: ScalableMcp) => Promise<unknown>) => work(mcp) }));
+vi.mock("@/lib/scalable/server", async original => ({ ...await original<typeof import("@/lib/scalable/server")>(), withScalable: (_: string, __: string, work: (client: ScalableMcp) => Promise<unknown>) => work(mcp) }));
 const { investmentTools, TRADE_INTENT } = await import("./investment-tools");
 
 const build = (message: string, priorUserText: string[] = [], tradingAccess: "full" | "read" | null = "full") => investmentTools({ connectionId: "c", tradingAccess, message, priorUserText, onCard: () => {},

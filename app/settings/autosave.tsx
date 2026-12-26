@@ -2,8 +2,8 @@
 
 import { createContext, startTransition, use, useCallback, useEffect, useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
-import { useDelay } from "@/lib/use-timeout";
-import { serialSave } from "@/lib/serial-save";
+import { useDelay } from "@/lib/use-polling";
+import { serialSave } from "@/lib/utils";
 import { saveSettings, type SaveSettingsState } from "./actions";
 
 type Status = { section: string; state: "saving" | "saved" | "failed"; error?: string; field?: string };

@@ -1,7 +1,7 @@
 import { requireWorkspace } from "@/lib/auth";
 import { z } from "zod";
-import { decideImportRow } from "@/lib/import/decide-row";
-import { reviewErrorMessage } from "@/lib/import/review-error";
+import { decideImportRow } from "@/lib/import/confirm";
+import { reviewErrorMessage } from "@/lib/import/propose";
 import { pendingSettlementSchema } from "@/lib/finance/balances";
 
 const reviewSchema = z.object({ sourceId: z.string().min(1), action: z.enum(["accept", "reject", "undo"]),

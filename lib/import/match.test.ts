@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideImportMatch, decideOccurrence } from "@/lib/import/match";
+import { decideImportMatch, decideOccurrence } from "@/lib/import/propose";
 
 describe("rows with no bank id, in a bank's complete answer", () => {
   const posted = (id: string) => ({ id, status: "posted" });

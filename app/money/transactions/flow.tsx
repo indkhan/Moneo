@@ -1,5 +1,5 @@
 import type { Db } from "@/lib/database";
-import { allPages } from "@/lib/all-pages";
+import { allPages } from "@/lib/database";
 import { MonthBars } from "@/components/month-bars";
 import { rateBook } from "@/lib/finance/fx";
 import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";

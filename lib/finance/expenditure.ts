@@ -6,8 +6,8 @@ import { cache } from "react";
 import { loadLoanPayoutIds } from "./shared-expenses";
 import { loadRates } from "./balances";
 import { loadEffectiveTransactionsRange, loadWorkspaceCategories } from "./home-queries";
-import { HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-cells";
-import { ACCENT_NAMES, CHART_TYPES, PART_CHOICES, type HomeCustom, type WidgetCustom } from "@/lib/widget-custom";
+import { HOME_COLUMNS, HOME_ROWS, type Cells } from "@/lib/home-pack";
+import { ACCENT_NAMES, CHART_TYPES, PART_CHOICES, type HomeCustom, type WidgetCustom } from "@/lib/home-pack";
 import { availableToSpend, forecastDaily, openingBalance, usableForecastInput, type ForecastInput } from "./calculations";
 import { monthEndBefore, netWorth, type NetWorthPoint } from "./net-worth";
 
@@ -187,7 +187,7 @@ export const loadHomeSpending = cache(async (db: Db, workspaceId: string, curren
   return { ...summarizeSpending(rows, rates, currencyCode, today), categoryNames: new Map(categories.map(row => [row.id, row.name])) };
 });
 
-export { CARD_SMALLEST, HOME_COLUMNS,  phoneCells, type Cells } from "@/lib/home-cells";
+export { CARD_SMALLEST, HOME_COLUMNS,  phoneCells, type Cells } from "@/lib/home-pack";
 const CARD_KEY = /^card:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const isWidgetKey = (key: string) => CARD_KEY.test(key);
 const RETIRED_KEY = /^(artifact:[0-9a-f-]{36}|overview|insights|upcoming|spending|budgets|accounts|agents|history|recent|planning|goals)$/i;

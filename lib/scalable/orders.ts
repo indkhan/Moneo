@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatMoney } from "@/lib/finance/format";
 import { ScalableError, type ScalableMcp } from "./client";
-import { READ_ONLY_TRADING, readTransactions, toMinor, tradingAccess } from "./live";
+import { READ_ONLY_TRADING, readTransactions, toMinor, tradingAccess } from "./server";
 
 type Context = { supabase: SupabaseClient; workspace: { id: string; locale: string }; chatRequestId?: string; agent?: "chat" | "mcp" };
 type Run = <T>(work: (mcp: ScalableMcp) => Promise<T>) => Promise<T>;

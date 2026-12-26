@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireWorkspace } from "@/lib/auth";
-import { undoImport } from "@/lib/import/undo";
+import { undoImport } from "@/lib/import/confirm";
 
 type UndoPreview = {
   import_id: string;

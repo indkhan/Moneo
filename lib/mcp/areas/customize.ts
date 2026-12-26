@@ -5,7 +5,7 @@ import { applyChanges } from "@/lib/customize/apply";
 import type { Change } from "@/lib/customize/apply";
 import { changesSchema } from "@/lib/customize/apply";
 import { cardNames, changeStored, listVersions, readStored, restoreVersion } from "@/lib/customize/store";
-import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
+import { listTool, writeTool, type McpArea, type McpContext } from "@/lib/mcp/run";
 
 const NO_CARD_BUILDER = "Place an existing card by its section, such as card:<id>. Make a new one with library_save_card; library_card_guide says how.";
 const appearance = (context: McpContext): CustomizeRun => {
