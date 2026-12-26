@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { decryptToken, encryptToken } from "./token-crypto";
+import { decryptToken, encryptToken } from "./enable-banking";
 
 describe("bank token encryption", () => {
   beforeEach(() => vi.stubEnv("BANK_TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64")));

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
-import { niceTicks } from "@/lib/chart-scale";
+import { niceTicks } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { displayFormat } from "@/lib/display-format";
 import { formatWholeMoney } from "@/lib/finance/format";

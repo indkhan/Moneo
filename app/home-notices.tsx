@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useTimeout } from "@/lib/use-timeout";
+import { useTimeout } from "@/lib/use-polling";
 
 export type HomeNotice = { text: string; href: string; action: string };
 

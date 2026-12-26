@@ -1,7 +1,7 @@
 import type { ReadonlyDb } from "@/lib/database";
 import { z } from "zod";
-import { allPages } from "@/lib/all-pages";
-import { perClient } from "@/lib/per-client";
+import { allPages } from "@/lib/database";
+import { perClient } from "@/lib/database";
 import { investigate, investigationIdentity, investigationSpan, investigationSchema, resolveInvestigation, type InvestigationEntities, type InvestigationRow, type InvestigationSpec } from "./investigation";
 import { loadRates } from "./balances";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "./source-coverage";

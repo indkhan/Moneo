@@ -3,10 +3,10 @@ import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { connectionReturn } from "@/lib/desktop-bridge";
 import { EnableBankingError, enableBankingClient } from "@/lib/bank/enable-banking";
-import { bankAccountNames, enableBankingErrorMessage, psuFrom } from "@/lib/bank/server";
+import { bankAccountNames, enableBankingErrorMessage, psuFrom } from "@/lib/bank/enable-banking";
 import { serviceDb } from "@/lib/service-db";
-import { startBankSync } from "@/lib/bank/start-sync";
-import { encryptToken } from "@/lib/bank/token-crypto";
+import { startBankSync } from "@/lib/bank/accounts";
+import { encryptToken } from "@/lib/bank/enable-banking";
 import { compactIban } from "@/lib/iban";
 import { logError } from "@/lib/log";
 

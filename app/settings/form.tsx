@@ -4,9 +4,9 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { ChevronDown, Loader2, Play, Square } from "lucide-react";
 import { CurrencySelect } from "@/components/currency-select";
 import { displayFormat } from "@/lib/display-format";
-import { AI_AGENT_KEYS, AI_AGENTS, AI_DATA_SCOPES, deviceTimeZone, VOICES } from "@/lib/workspace-settings-options";
+import { AI_AGENT_KEYS, AI_AGENTS, AI_DATA_SCOPES, deviceTimeZone, VOICES } from "@/lib/utils";
 import type { WorkspaceSettings } from "@/lib/settings";
-import { INSIGHT_TYPES } from "@/lib/insight-types";
+import { INSIGHT_TYPES } from "@/lib/utils";
 import { chip, chipInput, control, outlineButton } from "@/components/form-styles";
 import { iconButton } from "@/components/ui/inspector";
 import { Group, Row, rowControl, Switch } from "./rows";

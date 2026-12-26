@@ -7,7 +7,7 @@ import { ASK_EVENT, type AskSeed } from "./ask-about";
 import { PanelRight } from "lucide-react";
 import { CUSTOMIZED_EVENT } from "@/lib/customize/look";
 import { cn } from "@/lib/utils";
-import { useAppEvent } from "@/lib/use-window-event";
+import { useAppEvent } from "@/lib/use-polling";
 
 const AiPanelDialog = dynamic(() => import("./ai-panel-dialog").then(module => module.AiPanelDialog), {
   ssr: false,

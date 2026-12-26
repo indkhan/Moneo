@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { choosePart, homeCustom } from "./widget-custom";
+import { choosePart, homeCustom } from "./home-pack";
 
 it("drops pins and hides for parts the published version no longer has, and customizations of widgets no longer on Home", () => {
   const custom = {

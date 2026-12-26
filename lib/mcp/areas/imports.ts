@@ -1,19 +1,19 @@
 import { z } from "zod";
 import { enableBankingConfigured } from "@/lib/bank/enable-banking";
-import { startBankSync } from "@/lib/bank/start-sync";
+import { startBankSync } from "@/lib/bank/accounts";
 import { jsonObject } from "@/lib/database";
 import { confirmImport, readStatement } from "@/lib/import/confirm";
 import { friendlyAccountName, inspectExcel, mappingSchema, NO_TRANSACTIONS, previewImport, proposeAccountRoutes, proposeStatementTimezones, provenNumericConvention, workbookScopeSchema } from "@/lib/import/csv";
-import { fileAccounts } from "@/lib/import/destination";
+import { fileAccounts } from "@/lib/import/propose";
 import { proposeKnownStatementMapping } from "@/lib/import/propose";
-import { controlImport } from "@/lib/import/control";
-import { decideImportRow } from "@/lib/import/decide-row";
-import { findWaitingRepeats } from "@/lib/import/repeats";
-import { undoImport } from "@/lib/import/undo";
+import { controlImport } from "@/lib/import/confirm";
+import { decideImportRow } from "@/lib/import/confirm";
+import { findWaitingRepeats } from "@/lib/import/propose";
+import { undoImport } from "@/lib/import/confirm";
 import { scalableConfigured } from "@/lib/scalable/server";
 import { syncScalable } from "@/lib/scalable/sync";
-import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
-import { byName, checked, done, found, id, listInput, noInput, page } from "../support";
+import { listTool, writeTool, type McpArea, type McpContext } from "@/lib/mcp/run";
+import { byName, checked, done, found, id, listInput, noInput, page } from "@/lib/mcp/run";
 
 const MAX_BYTES = 10_000_000;
 const file = {

@@ -12,7 +12,7 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ supabase: { rpc:
     update: (...args: unknown[]) => ({ eq: async (...filter: unknown[]) => { fixture.update(table, ...args, ...filter); return { error: null }; } }),
     upsert: (...args: unknown[]) => { fixture.upsert(table, ...args); return { select: () => ({ single: async () => ({ data: { id: "00000000-0000-4000-8000-000000000009", name: (args[0] as { name: string }).name }, error: null }) }) }; },
   }) }, workspace: { id: "owned" } }) }));
-vi.mock("@/lib/import/organization-loader", () => ({ loadOrganizationSuggestions: fixture.suggestions }));
+vi.mock("@/lib/import/organization", () => ({ loadOrganizationSuggestions: fixture.suggestions }));
 vi.mock("@/lib/finance/shared-expenses", () => ({ loadLoanPayoutIds: vi.fn() }));
 
 const row = { id: "00000000-0000-4000-8000-000000000001", version: 1 };

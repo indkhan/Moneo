@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useCustomize } from "@/components/customize/provider";
-import { isDraftCardPreview } from "@/lib/draft-preview";
+import { isDraftCardPreview } from "@/lib/utils";
 
 function previewTheme() {
   if (!isDraftCardPreview(location.pathname)) return null;

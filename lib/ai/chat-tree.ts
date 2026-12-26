@@ -1,7 +1,7 @@
 import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import type { HistoryThread } from "./conversation-history";
 import { z } from "zod";
-import { AI_AGENTS, type AiAgent } from "@/lib/workspace-settings-options";
+import { AI_AGENTS, type AiAgent } from "@/lib/utils";
 
 export type ChatNode = { id: string; parent: string | null; regenerates: string | null; created_at: string };
 export type PathStep = { after: string | null; question: string; answer: string; questions: string[]; answers: string[] };

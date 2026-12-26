@@ -4,7 +4,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { VOICE_INSTRUCTIONS, VOICE_MODEL, seedInput } from "@/lib/ai/voice-call";
 import { voiceApiKey } from "@/lib/ai/provider";
 import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-call-controller";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 import { recordVoiceUsage } from "@/lib/ai/voice-call";
 import { outcomeOf, type UsageOutcome } from "@/lib/ai/usage";
 import { logError, logInfo } from "@/lib/log";

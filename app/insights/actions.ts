@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { INSIGHT_TYPES } from "@/lib/insight-types";
+import { INSIGHT_TYPES } from "@/lib/utils";
 import { settingsSchema } from "@/lib/settings";
 import { insightPreferencesSchema } from "@/lib/finance/insights";
 import { parseManualAmount } from "@/lib/finance/transaction-input";

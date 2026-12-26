@@ -4,8 +4,8 @@ import { createSharedExpensePerson, listExpensePersonAccounts, setExpensePersonA
 import { decimalRatio, holdingValue } from "@/lib/finance/wealth";
 import { normalizeIban } from "@/lib/iban";
 import { refreshPaybacksAfterLoanChange, refreshPaybacksAfterPersonChange } from "@/lib/organize/shared-payback-review";
-import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
-import { accountOf, amount, byName, currency, day, done, found, id, listInput, minor, money, named, notInFuture, page, personOf, positive, today, undoEvent, version } from "../support";
+import { listTool, writeTool, type McpArea, type McpContext } from "@/lib/mcp/run";
+import { accountOf, amount, byName, currency, day, done, found, id, listInput, minor, money, named, notInFuture, page, personOf, positive, today, undoEvent, version } from "@/lib/mcp/run";
 
 const RECORD = "kind, name, currency_code, amount_minor::text, quantity_text, unit_price_text, cost_basis_minor::text, as_of, linked_account_id, payment_account_id, annual_rate_text, monthly_payment_minor::text, next_payment_on, payment_assumption_id, payment_transaction_id";
 const decimal = z.string().trim().regex(/^\d{1,24}(\.\d{1,18})?$/);

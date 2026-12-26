@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import type { WealthItem } from "@/lib/finance/wealth";
-import type { PositionChart } from "./charts";
-import { holdingEntries, holdingView, type HoldingEvents } from "./holding-view";
-import { valueHistoryView } from "./value-history";
+import type { PositionChart } from "./portfolio";
+import { holdingEntries, holdingView, type HoldingEvents } from "./portfolio";
+import { valueHistoryView } from "./sync";
 
 const item = { id: "h", kind: "holding", name: "World ETF", currency_code: "EUR", amount_minor: "36000", quantity_text: "3", unit_price_text: "120", cost_basis_minor: "31000",
   as_of: "2026-10-20", linked_account_id: null, removed_at: null } as WealthItem;

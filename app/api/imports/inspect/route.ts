@@ -2,9 +2,9 @@ import { generateObject } from "ai";
 import { modelForSettings } from "@/lib/ai/provider";
 import { requireAiScope, type WorkspaceSettings } from "@/lib/settings";
 import { requireWorkspace } from "@/lib/auth";
-import { readCsv, statementIban } from "@/lib/import/bytes";
+import { readCsv, statementIban } from "@/lib/import/propose";
 import { mappingSchema, NO_TRANSACTIONS, inspectExcel, maskAccountNumbers, workbookScopeSchema, previewImport, proposeAccountRoutes, proposeStatementTimezones, validateAiMapping, provenNumericConvention, friendlyAccountName } from "@/lib/import/csv";
-import { fileAccounts } from "@/lib/import/destination";
+import { fileAccounts } from "@/lib/import/propose";
 import { detectStatementFormat, draftMapping, proposeKnownStatementMapping } from "@/lib/import/propose";
 
 export async function POST(request: Request) {

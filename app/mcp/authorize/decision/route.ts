@@ -2,10 +2,10 @@ import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { logError } from "@/lib/log";
 import { ACCESS_LEVELS } from "@/lib/mcp/access";
-import { trustedOrigin } from "@/lib/mcp/address";
-import { answerTo, authorizeFields, readAuthorization } from "@/lib/mcp/authorize";
-import { NO_STORE, readSmallBody, refused, WRONG_ADDRESS } from "@/lib/mcp/http";
-import { issueCode } from "@/lib/mcp/tokens";
+import { trustedOrigin } from "@/lib/mcp/server";
+import { answerTo, authorizeFields, readAuthorization } from "@/lib/mcp/server";
+import { NO_STORE, readSmallBody, refused, WRONG_ADDRESS } from "@/lib/mcp/server";
+import { issueCode } from "@/lib/mcp/server";
 
 const MAX_BODY = 32_768;
 const decisionSchema = z.object({ decision: z.enum(["allow", "deny"]), access: z.enum(ACCESS_LEVELS), name: z.string().trim().min(1).max(80) });

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { readCsv, statementIban } from "./bytes";
+import { readCsv, statementIban } from "./propose";
 import { friendlyAccountName, inspectRows, provenNumericConvention } from "./csv";
-import { fileRawRows } from "./facts";
+import { fileRawRows } from "./propose";
 import { draftMapping, proposeKnownStatementMapping, routesOf } from "./propose";
 
 const OWN = "DE89370400440532013000", THEIRS = "DE75512108001245126199";

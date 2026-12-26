@@ -6,14 +6,14 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSe
 import { SortableContext, arrayMove, useSortable } from "@dnd-kit/sortable";
 import { GripHorizontal, MoreHorizontal, Plus, X } from "lucide-react";
 import { WidgetSlotContext, type WidgetFit, type WidgetSlot } from "@/components/widget-slot";
-import { HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-cells";
-import { distanceToBox, dropSide, moveWidget, type Point } from "@/lib/home-grid-drop";
+import { HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-pack";
+import { distanceToBox, dropSide, moveWidget, type Point } from "@/lib/home-pack";
 import { GRID_GAP, GRID_ROW, packHome, type Packed } from "@/lib/home-pack";
-import { useTimeout } from "@/lib/use-timeout";
-import { homeCustom, type HomeCustom, type WidgetCustom } from "@/lib/widget-custom";
+import { useTimeout } from "@/lib/use-polling";
+import { homeCustom, type HomeCustom, type WidgetCustom } from "@/lib/home-pack";
 import { saveHomeLayout, setWidgetCells } from "./dashboard-actions";
 import { SectionFallback } from "./section-fallback";
-import { useWindowEvent } from "@/lib/use-window-event";
+import { useWindowEvent } from "@/lib/use-polling";
 
 type Layout = { items: string[]; cells: Record<string, Cells>; custom: HomeCustom };
 type Drag = { id: string; from: string[]; clone: HTMLElement; width: number; height: number; touch: boolean };

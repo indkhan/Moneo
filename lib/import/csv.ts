@@ -5,7 +5,7 @@ import { minorDigits } from "@/lib/finance/fx";
 import { calendarDate, reviewedLocalTimestamp } from "@/lib/finance/calendar";
 import { absMinor } from "@/lib/finance/minor";
 import { maskAccountNumber } from "@/lib/iban";
-import { properName } from "@/lib/proper-name";
+import { properName } from "@/lib/database";
 
 const timezoneSchema = z.string().max(100).refine(value => {
   try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }

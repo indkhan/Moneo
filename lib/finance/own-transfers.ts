@@ -3,13 +3,13 @@ import { checked, type Db, type ReadonlyDb } from "@/lib/database";
 import { z } from "zod";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
-import { loadRawContext, type RawContext } from "@/lib/bank/raw-context";
+import { loadRawContext, type RawContext } from "@/lib/bank/normalize";
 import { normalizeIban } from "@/lib/iban";
 import { wealthAmount } from "./wealth";
 import { closingMovedTo } from "./balances";
 import type { BankLeg } from "./net-worth-source";
 import { absMinor } from "./minor";
-import { stableId } from "@/lib/import/row";
+import { stableId } from "@/lib/import/propose";
 
 const MATCH_DAYS = 3;
 const CLOSING_MATCH_DAYS = 30;

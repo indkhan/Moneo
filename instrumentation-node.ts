@@ -30,11 +30,11 @@ async function startBackgroundWork(requestsServedSince?: Date) {
   const { getWorld } = await import("workflow/runtime");
   await getWorld().start?.();
   if (requestsServedSince) {
-    const { resumeRunsCreatedBefore } = await import("@/lib/workflow-recovery");
+    const { resumeRunsCreatedBefore } = await import("@/lib/service-db");
     await resumeRunsCreatedBefore(getWorld(), requestsServedSince);
   }
   const { startScheduler } = await import("@/lib/scheduler");
   startScheduler();
-  const { startBankReturnListener } = await import("@/lib/bank/return-listener");
+  const { startBankReturnListener } = await import("@/lib/bank/enable-banking");
   startBankReturnListener();
 }

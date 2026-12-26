@@ -9,8 +9,8 @@ import { changeApp, putBackApp, restoreApp, type ActionResult } from "@/lib/cust
 import { ownPageHref, STOCK_STATE, type Customization, type CustomizeState } from "@/lib/customize/layout";
 import { CUSTOMIZED_EVENT } from "@/lib/customize/look";
 import type { Change } from "@/lib/customize/store";
-import { useDelay } from "@/lib/use-timeout";
-import { useAppEvent, useWindowEvent } from "@/lib/use-window-event";
+import { useDelay } from "@/lib/use-polling";
+import { useAppEvent, useWindowEvent } from "@/lib/use-polling";
 
 export type Panel = "look" | "add" | "menu" | "history";
 export type Pointed = { page: string; section: string; label: string };

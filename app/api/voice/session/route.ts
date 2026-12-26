@@ -3,7 +3,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { loadSpeechHints } from "@/lib/ai/voice-call";
 import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-call-controller";
 import { voiceApiKey } from "@/lib/ai/provider";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 import { recordVoiceUsage } from "@/lib/ai/voice-call";
 import { qaMockAi } from "@/lib/env";
 

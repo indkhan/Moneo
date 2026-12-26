@@ -1,5 +1,5 @@
-import { NO_STORE, oauthForm, refused } from "@/lib/mcp/http";
-import { exchangeCode, refreshTokens } from "@/lib/mcp/tokens";
+import { NO_STORE, oauthForm, refused } from "@/lib/mcp/server";
+import { exchangeCode, refreshTokens } from "@/lib/mcp/server";
 
 export const POST = oauthForm("mcp_token_failed", async form => {
   const field = (name: string) => form.get(name) ?? "";

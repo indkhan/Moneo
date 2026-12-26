@@ -8,7 +8,7 @@ import { newQuickJSWASMModuleFromVariant, shouldInterruptAfterDeadline, type Qui
 import releaseSync from "@jitl/quickjs-wasmfile-release-sync";
 import { z } from "zod";
 import { transform } from "sucrase";
-import { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, cellsLabel, type Cells } from "@/lib/home-cells";
+import { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, cellsLabel, type Cells } from "@/lib/home-pack";
 
 type Context = ReadonlyWorkspace;
 export type CardVersion = { id: string; card_id: string; version: number; title: string; kind: "preset" | "code"; preset: string | null; compiled: string; queries: unknown; params: unknown; legacy_size: string | null };

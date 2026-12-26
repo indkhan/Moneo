@@ -2,7 +2,7 @@
 
 import { useEffect, useReducer, useState } from "react";
 import { voiceUsageReporter } from "./voice-call-controller";
-import { awaitedLater } from "@/lib/awaited-later";
+import { awaitedLater } from "@/lib/utils";
 import { readResponse, type ChatAnswer } from "./use-chat-request";
 import { VoiceCallController, type CallAsk } from "./voice-call-controller";
 import { postCallLog, VoiceCallAudio } from "./voice-call-controller";

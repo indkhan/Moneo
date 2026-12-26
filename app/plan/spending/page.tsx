@@ -13,7 +13,7 @@ import { CategoryTile, hue } from "@/components/ui/category";
 import { Drawer } from "@/components/ui/drawer";
 import { iconButton } from "@/components/ui/inspector";
 import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
-import { allPages } from "@/lib/all-pages";
+import { allPages } from "@/lib/database";
 import { requireWorkspace } from "@/lib/auth";
 import { calendarDate, dayTime, daysBefore } from "@/lib/finance/calendar";
 import { formatInputAmount, formatMoney } from "@/lib/finance/format";

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ScalableError, type ScalableMcp } from "./client";
-import { READ_ONLY_TRADING } from "./live";
+import { READ_ONLY_TRADING } from "./server";
 import { applyScalableProposal, OrderOutcomeUnknown, proposeScalableCancel, proposeScalableOrder } from "./orders";
 
 const ISIN = "DE000A0TEST1";

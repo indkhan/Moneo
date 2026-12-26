@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Db } from "@/lib/database";
-import { loadRawContext } from "@/lib/bank/raw-context";
+import { loadRawContext } from "@/lib/bank/normalize";
 import { loadLoanPayoutIds, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { MAX_ORGANIZATION_RULES, organizationRuleSchema } from "@/lib/import/organization";
 import { judgeLabel, type AiLabel, type LabelledRow, payeeHabits, type HistoryRow, type Identity, type Memory, type OrganizeInput, type OrganizeRow, identityCandidate } from "./organizer";

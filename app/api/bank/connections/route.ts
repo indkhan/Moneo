@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireWorkspace } from "@/lib/auth";
-import { loadBankConnections } from "@/lib/bank/connections";
+import { loadBankConnections } from "@/lib/bank/enable-banking";
 
 export async function GET() {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;

@@ -1,5 +1,5 @@
 import "server-only";
-import { decryptToken, encryptToken } from "@/lib/bank/token-crypto";
+import { decryptToken, encryptToken } from "@/lib/bank/enable-banking";
 import { serviceKeyFromEnv, hasDatabase, type ServiceKeyVariable } from "@/lib/env";
 import { logWarn } from "@/lib/log";
 import { serviceDb } from "@/lib/service-db";

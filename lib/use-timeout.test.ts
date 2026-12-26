@@ -6,7 +6,7 @@ vi.mock("react", () => ({
   useCallback: (fn: unknown) => fn,
   useEffect: (effect: () => void | (() => void)) => { host.effects.push(effect); },
 }));
-import { useDelay, useTimeout } from "./use-timeout";
+import { useDelay, useTimeout } from "./use-polling";
 
 beforeEach(() => { vi.useFakeTimers(); host.effects = []; host.refs.clear(); host.slot = 0; });
 afterEach(() => vi.useRealTimers());

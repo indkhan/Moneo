@@ -14,7 +14,7 @@ import { nameList } from "../shared-expenses/name-list";
 import { Avatar } from "../shared-expenses/people-ui";
 import { setTransactionCategory, undoBulkEdit } from "./actions";
 import { counts, kindLabel, kindOf, statusLabel } from "./labels";
-import { useWindowEvent } from "@/lib/use-window-event";
+import { useWindowEvent } from "@/lib/use-polling";
 
 const BulkBar = dynamic(() => import("./bulk-bar").then(module => module.BulkBar), {
   loading: () => <div aria-busy="true" className="sticky bottom-shelf mb-4 h-14 animate-pulse rounded-2xl bg-muted" />,

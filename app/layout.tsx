@@ -13,7 +13,7 @@ import { hasDatabase } from "@/lib/env";
 import { requireWorkspace } from "@/lib/auth";
 import { STOCK_STATE } from "@/lib/customize/layout";
 import { loadCustomization } from "@/lib/customize/store";
-import { loadShellBalances, loadShellData } from "@/lib/shell-data";
+import { loadShellBalances, loadShellData } from "@/lib/attention";
 import { fontVariables } from "./fonts";
 
 export const metadata: Metadata = {

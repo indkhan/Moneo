@@ -1,7 +1,7 @@
 import { type ChatAttachment, type ChatNode, ancestors, ATTACHMENT_TYPES, attachmentId, type AttachmentType } from "./chat-tree";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { awaitedLater } from "@/lib/awaited-later";
+import { awaitedLater } from "@/lib/utils";
 import { isSpoken } from "./voice-call-controller";
 import { callStubs, loadCalls, type CallCard } from "./voice-call";
 import { containingText } from "@/lib/like-pattern";

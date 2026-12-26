@@ -8,7 +8,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useChatQueue } from "@/lib/ai/use-chat-request";
 import { usePolling } from "@/lib/use-polling";
-import { useTimeout } from "@/lib/use-timeout";
+import { useTimeout } from "@/lib/use-polling";
 import { ChatComposer, withSpoken } from "./chat-composer";
 import { VOICE_CONTEXT } from "@/lib/ai/voice-call-controller";
 import { useChatAttachments } from "@/lib/ai/use-chat-request";
@@ -19,7 +19,7 @@ import { useChatPath } from "@/lib/ai/use-chat-request";
 import type { ChatNode } from "@/lib/ai/chat-tree";
 import { selectConversation } from "@/lib/ai/use-chat-request";
 import type { AskSeed } from "./ask-about";
-import { useAppEvent } from "@/lib/use-window-event";
+import { useAppEvent } from "@/lib/use-polling";
 
 export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose: () => void; seed?: (AskSeed & { nonce: number }) | null }) {
   const dialog = useRef<HTMLDialogElement>(null);

@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { useState, type ComponentProps } from "react";
-import { useDelay } from "@/lib/use-timeout";
+import { useDelay } from "@/lib/use-polling";
 
 function Opening() {
   return useLinkStatus().pending ? <span hidden data-opening="" /> : null;

@@ -9,8 +9,8 @@ import type { InvestigationEntities } from "@/lib/finance/investigation";
 import { listRecurring } from "@/lib/ai/proposals";
 import { loadFindings } from "@/lib/ai/findings";
 import { readableToolOutput, type EntityNames } from "@/lib/ai/conversation-history";
-import { securityInput } from "@/lib/scalable/live";
-import { scalableActivity, scalablePortfolio, scalableSecurity, scalableWatchlist } from "@/lib/scalable/artifact";
+import { securityInput } from "@/lib/scalable/server";
+import { scalableActivity, scalablePortfolio, scalableSecurity, scalableWatchlist } from "@/lib/scalable/portfolio";
 import { dayTime, daysAfter } from "@/lib/finance/calendar";
 
 type Context = ReadonlyWorkspace;

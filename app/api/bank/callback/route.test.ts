@@ -4,7 +4,7 @@ import { start } from "workflow/api";
 import { requireWorkspace } from "@/lib/auth";
 import { enableBankingClient } from "@/lib/bank/enable-banking";
 import { serviceDb } from "@/lib/service-db";
-import { decryptToken } from "@/lib/bank/token-crypto";
+import { decryptToken } from "@/lib/bank/enable-banking";
 import { GET } from "./route";
 
 vi.mock("workflow/api", () => ({ start: vi.fn() }));

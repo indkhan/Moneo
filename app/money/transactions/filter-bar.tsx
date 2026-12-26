@@ -10,7 +10,7 @@ import { formatInputAmount } from "@/lib/finance/format";
 import { amountBounds, shownBounds } from "@/lib/finance/minor";
 import { cn } from "@/lib/utils";
 import { compileFilterQuery } from "./nl-filter";
-import { useWindowEvent } from "@/lib/use-window-event";
+import { useWindowEvent } from "@/lib/use-polling";
 
 type Named = { id: string; name: string };
 export type FilterValues = Partial<Record<"q" | "from" | "to" | "account" | "category" | "merchant" | "status" | "kind" | "direction" | "tag" | "event" | "minAmount" | "maxAmount" | "sort" | "group", string>>;

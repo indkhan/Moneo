@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { serviceDb } from "@/lib/service-db";
 import { loadWealthEvents } from "@/lib/finance/net-worth";
 import { loadWealthItems } from "@/lib/finance/wealth";
-import { rebuildScalableHistory } from "./history-job";
+import { rebuildScalableHistory } from "./sync";
 import { calculateHistory, readHistoryInput } from "./history";
 import { withScalable } from "./server";
 

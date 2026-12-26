@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { SYNC_STALE_MS, syncRunning } from "@/lib/bank/sync-state";
+import { SYNC_STALE_MS, syncRunning } from "@/lib/bank/accounts";
 import { canSync, consentState, SyncProgress, syncSteps, syncSummary } from "./connected-banks";
 
 it("shows the reconnect banner from 7 days before consent ends", () => {

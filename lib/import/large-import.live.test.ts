@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { expect, it } from "vitest";
-import { batchDecisions, candidateRowsSchema } from "@/lib/import/batch";
-import { stableId } from "@/lib/import/row";
+import { batchDecisions, candidateRowsSchema } from "@/lib/import/propose";
+import { stableId } from "@/lib/import/propose";
 
 const rows = 2500, batch = 250;
 

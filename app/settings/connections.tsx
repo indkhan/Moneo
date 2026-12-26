@@ -3,7 +3,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { appUrl } from "@/lib/env";
 import type { Access } from "@/lib/mcp/access";
-import { resourceUrl, serverOrigin } from "@/lib/mcp/address";
+import { resourceUrl, serverOrigin } from "@/lib/mcp/server";
 import { ConnectAgent, ConnectionRow } from "./connection-parts";
 import { Group, Row } from "./rows";
 
