@@ -10,14 +10,12 @@ import { evaluateForecast } from "@/lib/finance/tools";
 import { requireWorkspace } from "@/lib/auth";
 import { STOCK_STATE } from "@/lib/customize/layout";
 
-vi.mock("@/components/currency-select", () => ({ CurrencySelect: () => null }));
-vi.mock("@/components/safe-form", () => ({ SafeForm: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("@/components/ui/drawer", async original => ({ ...await original<typeof import("@/components/ui/drawer")>(), CurrencySelect: () => null }));
+vi.mock("@/components/app-shell", async original => ({ ...await original<typeof import("@/components/app-shell")>(), SafeForm: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/lib/finance/model", () => ({ evaluatePlanForWorkspace: vi.fn() }));
 vi.mock("next/link", () => ({ default: "a", useLinkStatus: () => ({ pending: false }) }));
-vi.mock("./history", () => ({ ScenarioHistory: () => null }));
-vi.mock("./what-if", () => ({ ScenarioTabs: () => null, ScenarioChanges: () => null }));
 vi.mock("@/lib/customize/store", () => ({ loadCustomization: async () => STOCK_STATE }));
-vi.mock("./preferences", () => ({ ForecastPreferenceEditor: () => null }));
+vi.mock("./what-if", async original => ({ ...await original<typeof import("./what-if")>(), ScenarioHistory: () => null, ScenarioTabs: () => null, ScenarioChanges: () => null, ForecastPreferenceEditor: () => null }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => {
   const accounts = [{ id: "checking", name: "Checking", currency_code: "EUR" }, { id: "savings", name: "Savings", currency_code: "EUR" }];
   return { workspace: { id: "synthetic", display_currency: "EUR", timezone: "Europe/Berlin", locale: "en" }, settings: { timezone: "Europe/Berlin", ai_data_scopes: ["accounts", "transactions", "planning"] },

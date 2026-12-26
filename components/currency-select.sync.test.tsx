@@ -1,6 +1,6 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { CurrencySelect } from "./currency-select";
+import { CurrencySelect } from "@/components/ui/drawer";
 
 const hooks = vi.hoisted(() => ({ state: [] as unknown[], cursor: 0, dirty: false }));
 vi.mock("react", async importOriginal => ({ ...await importOriginal<typeof import("react")>(), useId: () => "id", useEffect: () => {},

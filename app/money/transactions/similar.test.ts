@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { similarRows } from "./similar";
+import { similarRows } from "./filters";
 
 const rows = [
   { id: "b", version: 1, description: "NETTO Marken-Discount", category_id: null },

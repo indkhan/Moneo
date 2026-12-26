@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn(), useRouter: () => ({ push:
 vi.mock("./actions", () => Object.fromEntries(["applyCategoryToSimilar", "bulkEditTransactions", "clearLink", "createManualTransaction", "createManualTransactionSafely", "quickEditTransactionSafely", "undoCorrectionSafely", "verifiedLinkSafely", "undoVerifiedLinkSafely", "undoManualTransactionSafely", "restoreManualTransactionSafely", "applyCategoryToSimilarSafely", "undoTransactionBatchSafely", "markRefundSafely", "markOwnAccountTransferSafely", "clearLinkSafely", "splitTransactionSafely", "undoTransactionSplitsSafely", "bulkEditTransactionsSafely", "markRefund", "quickEditTransaction", "splitTransaction", "undoCorrection", "undoTransactionSplits", "undoVerifiedLink", "verifiedLink"].map(name => [name, vi.fn()])));
 vi.mock("../views/actions", () => ({ deleteTransactionView: vi.fn(), renameTransactionView: vi.fn(), saveTransactionView: vi.fn(), updateTransactionViewFilters: vi.fn() }));
 vi.mock("@/lib/customize/store", () => ({ loadCustomization: async () => STOCK_STATE }));
-vi.mock("./editing-history", () => ({ EditingHistory: () => null }));
+vi.mock("./drawer", async original => ({ ...await original<typeof import("./drawer")>(), EditingHistory: () => null }));
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const tx = (n: number, category: string | null, amount: string, posted_on = "2026-09-0" + n) => ({ id: id(n), version: 1, posted_on, description: `Row ${n}`, amount_minor: amount, currency_code: "EUR", status: "posted", kind: "ordinary",

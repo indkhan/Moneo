@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { Skeleton } from "@/components/skeleton";
+import { Skeleton } from "@/components/ui/page";
 import { cn } from "@/lib/utils";
 import { subscribeTheme } from "@/lib/use-polling";
 

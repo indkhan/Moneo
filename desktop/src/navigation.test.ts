@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAppUrl, isExternalAllowed } from "./navigation";
+import { isAppUrl, isExternalAllowed } from "./app-window";
 
 describe("desktop navigation rules", () => {
   it("keeps only Moneo's own loopback port in the window", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SharedExpenseShare, SharedPaybackReview } from "@/lib/finance/paybacks";
 import { rateBook } from "@/lib/finance/fx";
-import { buildPeopleSplit, dedupePaybackReviews, defaultAllocations, evenShareAmounts, owedTotals, recentCompany, shareState, summarizePeople, type PeopleParticipant } from "./share-view";
+import { buildPeopleSplit, dedupePaybackReviews, defaultAllocations, evenShareAmounts, owedTotals, recentCompany, shareState, summarizePeople, type PeopleParticipant } from "./people-ui";
 
 const share = (overrides: Partial<SharedExpenseShare> = {}): SharedExpenseShare => ({
   id: "s1", personId: "p1", personName: "Ali", transactionId: "t1", transactionVersion: 2,

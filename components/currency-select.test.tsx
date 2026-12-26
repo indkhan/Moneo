@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { minorDigits } from "@/lib/finance/fx";
-import { CurrencySelect, currencyCode, currencyOptions, matchCurrencies } from "./currency-select";
+import { CurrencySelect, currencyCode, currencyOptions, matchCurrencies } from "@/components/ui/drawer";
 
 const options = currencyOptions("en");
 

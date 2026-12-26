@@ -2,7 +2,7 @@ import type { requireWorkspace } from "@/lib/auth";
 import type { QueryShared } from "@/lib/ai/artifact-data";
 import { cardScope, loadCardVersion, renderCard } from "@/lib/cards/render";
 import { declaredParts } from "@/lib/cards/fit";
-import { Skeleton } from "@/components/skeleton";
+import { Skeleton } from "@/components/ui/page";
 import { CardFrame, CardView } from "./lazy-card";
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;

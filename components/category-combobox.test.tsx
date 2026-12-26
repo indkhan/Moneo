@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CategoryCombobox, listPlacement, matchCategories, resolveCategory } from "./category-combobox";
+import { CategoryCombobox, listPlacement, matchCategories, resolveCategory } from "@/components/ui/drawer";
 
 const options = [{ id: "1", name: "Groceries" }, { id: "2", name: "Utilities" }, { id: "3", name: "Uber rides" }, { id: "4", name: "Eating out" }];
 

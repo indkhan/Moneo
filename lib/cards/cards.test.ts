@@ -8,7 +8,7 @@ import { resolveParams } from "./render";
 import { PRESETS, checkPresetBindings, presetSource } from "./presets";
 import { checkCard } from "./render";
 import { rowGaps } from "./render";
-import { format as chartValue } from "@/components/cards/card-chart";
+import { format as chartValue } from "@/components/cards/card-view";
 
 const render = async (source: string, data: unknown = {}, params: Record<string, string> = {}) =>
   sanitizeTree(await runCard(compileCard(source), { data, params }), { scope: "c1" });

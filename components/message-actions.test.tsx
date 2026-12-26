@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ChatMessages, type ChatItem } from "./chat-messages";
+import { ChatMessages, type ChatItem } from "./chat-workspace";
 import type { ChatAttachment } from "@/lib/ai/chat-tree";
 import { visiblePath, type ChatNode } from "@/lib/ai/chat-tree";
-import { editOf, regenerateOf } from "./message-actions";
+import { editOf, regenerateOf } from "./chat-workspace";
 
 const attachment: ChatAttachment = { name: "statement.pdf", path: "ws/statement.pdf", type: "application/pdf" };
 const at = (second: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();

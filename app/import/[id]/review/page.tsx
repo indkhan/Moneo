@@ -6,7 +6,7 @@ import { ClassificationActions, ReviewActions, UndoRowDecision } from "./actions
 import { formatMoney } from "@/lib/finance/format";
 import { mappingSchema, mapImportReviewRow, type SourceRow } from "@/lib/import/csv";
 import { PendingSettlement } from "./pending-settlement";
-import { ResolveRepeats } from "./repeats";
+import { ResolveRepeats } from "./pending-settlement";
 import { findWaitingRepeats } from "@/lib/import/propose";
 import { displayFormat } from "@/lib/display-format";
 import { outlineButton, quietLink } from "@/components/form-styles";

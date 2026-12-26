@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { scopeLedger } from "./scope";
+import { scopeLedger } from "./filters";
 
 type Chain = Record<"eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "ilike" | "is" | "contains", (column: string, value: never) => Chain> & { or: (filters: string) => Chain };
 

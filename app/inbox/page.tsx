@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DismissAttention } from "@/app/ai/activity/dismiss-button";
 import { PaybackReview } from "@/app/money/shared-expenses/payback-review";
-import { loadPaybackRates } from "@/app/money/shared-expenses/payback-rates";
-import { dedupePaybackReviews } from "@/app/money/shared-expenses/share-view";
+import { loadPaybackRates } from "@/lib/finance/shared-expenses";
+import { dedupePaybackReviews } from "@/app/money/shared-expenses/people-ui";
 import { outlineButton } from "@/components/form-styles";
 import { PageSections } from "@/components/customize/page-sections";
-import { Questions } from "@/components/questions";
-import { RecurringDetection } from "@/components/recurring-detection";
+import { Questions } from "@/components/decision-card";
+import { RecurringDetection } from "@/app/money/recurring/detected";
 import { Page, PageHeader, Section } from "@/components/ui/page";
 import { loadReview, loadWaitingCards } from "@/lib/ai/open-proposals";
 import { loadAttention } from "@/lib/attention";
@@ -18,8 +18,8 @@ import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listShare
 import { loadQuestions } from "@/lib/questions";
 import { loadUncategorizedGroups } from "./actions";
 import { Categorize } from "./categorize";
-import { Findings } from "./findings";
-import { Proposals } from "./proposals";
+import { Findings } from "./categorize";
+import { Proposals } from "./categorize";
 
 export const metadata = { title: "Inbox" };
 

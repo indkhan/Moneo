@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { copyEmptyCluster, EMPTY_META, startedBeforeThisBoot } from "./postgres";
+import { copyEmptyCluster, EMPTY_META, startedBeforeThisBoot } from "./index";
 
 let data: string;
 beforeEach(() => { data = mkdtempSync(path.join(os.tmpdir(), "moneo-postgres-")); });
