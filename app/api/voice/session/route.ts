@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { loadSpeechHints } from "@/lib/ai/voice-call";
 import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-call-controller";
 import { voiceApiKey } from "@/lib/ai/provider";
@@ -11,9 +11,7 @@ const VOICE_MODEL = "gpt-live-transcribe";
 const inputSchema = z.object({}).strict();
 const secretSchema = z.object({ value: z.string().min(1), expires_at: z.number() });
 
-export async function POST(request: Request) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const POST = withWorkspace(async (context, request: Request) => {
   if (!inputSchema.safeParse(await jsonBodyOrNull(request)).success) return Response.json({ error: "Invalid request" }, { status: 400 });
   const { supabase, workspace, settings } = context;
   const apiKey = qaMockAi() ? null : await voiceApiKey();
@@ -36,4 +34,4 @@ export async function POST(request: Request) {
     outcome: failed ? { status: "failed", error: { statusCode: response?.status ?? 0 } } : { status: "succeeded" } });
   if (failed) return Response.json({ error: "Voice input is unavailable. Try again." }, { status: 502 });
   return Response.json({ token: secret.data.value, expiresAt: secret.data.expires_at, usageId, url: "wss://api.openai.com/v1/realtime?intent=transcription" }, { headers: { "Cache-Control": "no-store" } });
-}
+});

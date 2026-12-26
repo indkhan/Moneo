@@ -1,12 +1,10 @@
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { ATTACHMENT_TYPES, type AttachmentType } from "@/lib/ai/chat-tree";
 import { attachmentSchema } from "@/lib/ai/conversation-history";
 import { citedSection } from "@/lib/ai/documents/read";
 import { documentText, isDocument } from "@/lib/ai/documents/read";
 
-export async function GET(request: Request) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const GET = withWorkspace(async (context, request: Request) => {
   const params = new URL(request.url).searchParams;
   const path = params.get("path") ?? "", location = params.get("location") ?? "";
   if (!attachmentSchema.shape.path.safeParse(path).success || !path.startsWith(`${context.workspace.id}/`) || location.length > 140) return Response.json({ error: "Not found" }, { status: 404 });
@@ -15,4 +13,4 @@ export async function GET(request: Request) {
   if (!isDocument(file)) return Response.json({ error: "Not a document" }, { status: 404 });
   try { return Response.json(citedSection(await documentText(context.supabase, file), location), { headers: { "Cache-Control": "private, no-store" } }); }
   catch { return Response.json({ error: "Not found" }, { status: 404 }); }
-}
+});

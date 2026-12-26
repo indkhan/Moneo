@@ -1,221 +1,76 @@
-
 import { DEFAULT_SORT, TRANSACTION_SORTS, normalizeEventName, normalizeTag, isTransactionKind, parseMinorUnits, type ParsedTransactionParams, type TransactionKind, type TransactionSort } from "../transactions/filters";
 import { isCalendarDate } from "@/lib/finance/calendar";
 
-type SavedViewFilters = {
-  q?: string;
-  from?: string;
-  to?: string;
-  accountId?: string;
-  status?: "posted" | "pending";
-  kind?: TransactionKind;
-  direction?: "income" | "outflow";
-  categoryId?: string;
-  uncategorized?: boolean;
-  merchantId?: string;
-  merchantUnknown?: boolean;
-  tag?: string;
-  eventName?: string;
-  minAmountMinor?: string;
-  maxAmountMinor?: string;
-  sort?: TransactionSort;
-};
+type SavedViewFilters = Omit<ParsedTransactionParams, "sort" | "page" | "transactionId" | "group"> & { sort?: TransactionSort };
+export type SaveInput = Partial<Record<"q" | "from" | "to" | "account" | "status" | "kind" | "direction" | "category" | "merchant" | "tag" | "event" | "minAmount" | "maxAmount" | "sort", string>>;
 
-const UUID_PATTERN = /^[0-9a-f-]{36}$/i;
+const UUID = /^[0-9a-f-]{36}$/i;
+const trim = (value: unknown) => typeof value === "string" ? value.trim() || undefined : undefined;
+const check = <T>(value: T | undefined, ok: boolean, message: string): T => { if (!ok || value === undefined) throw new Error(message); return value; };
 
-function cleanText(value: string | undefined | null, max: number): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  const trimmed = value.trim().slice(0, max);
-  return trimmed ? trimmed : undefined;
-}
-
-export function parseViewId(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  return UUID_PATTERN.test(trimmed) ? trimmed : null;
-}
-
-export function parseViewName(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (trimmed.length < 1 || trimmed.length > 80) return null;
-  return trimmed;
-}
-
-export type SaveInput = {
-  q?: string;
-  from?: string;
-  to?: string;
-  account?: string;
-  status?: string;
-  kind?: string;
-  direction?: string;
-  category?: string;
-  merchant?: string;
-  tag?: string;
-  event?: string;
-  minAmount?: string;
-  maxAmount?: string;
-  sort?: string;
-};
+export const parseViewId = (raw: unknown) => { const text = trim(raw); return text && UUID.test(text) ? text : null; };
+export const parseViewName = (raw: unknown) => { const text = trim(raw); return text && text.length <= 80 ? text : null; };
 
 export function savedViewToParams(saved: SavedViewFilters): ParsedTransactionParams {
   const { accountId, categoryId, uncategorized, merchantId, merchantUnknown, sort, ...rest } = saved;
-  return {
-    ...rest,
-    ...(accountId ? { accountId } : {}),
-    ...(uncategorized ? { uncategorized } : categoryId ? { categoryId } : {}),
-    ...(merchantUnknown ? { merchantUnknown } : merchantId ? { merchantId } : {}),
-    sort: sort ?? DEFAULT_SORT,
-  };
-}
-
-function emptyToUndefined(value: string | undefined): string | undefined {
-  if (value === undefined) return undefined;
-  const trimmed = value.trim();
-  return trimmed ? trimmed : undefined;
+  return { ...rest, ...(accountId ? { accountId } : {}), ...(uncategorized ? { uncategorized } : categoryId ? { categoryId } : {}),
+    ...(merchantUnknown ? { merchantUnknown } : merchantId ? { merchantId } : {}), sort: sort ?? DEFAULT_SORT };
 }
 
 export function buildSavedFilters(input: SaveInput): SavedViewFilters {
   const filters: SavedViewFilters = {};
-
-  const q = cleanText(input.q, 200);
+  const q = trim(input.q)?.slice(0, 200);
   if (q) filters.q = q;
-
-  const from = emptyToUndefined(input.from);
-  if (from !== undefined) {
-    if (!isCalendarDate(from)) throw new Error("Invalid from date");
-    filters.from = from;
-  }
-  const to = emptyToUndefined(input.to);
-  if (to !== undefined) {
-    if (!isCalendarDate(to)) throw new Error("Invalid to date");
-    filters.to = to;
-  }
-
-  const account = emptyToUndefined(input.account);
-  if (account !== undefined) {
-    if (!UUID_PATTERN.test(account)) throw new Error("Invalid account");
-    filters.accountId = account;
-  }
-
-  const status = emptyToUndefined(input.status);
-  if (status !== undefined) {
-    if (status !== "posted" && status !== "pending") throw new Error("Invalid status");
-    filters.status = status;
-  }
-  const kind = emptyToUndefined(input.kind);
-  if (kind !== undefined) {
-    if (!isTransactionKind(kind)) throw new Error("Invalid type");
-    filters.kind = kind;
-  }
-  const direction = emptyToUndefined(input.direction);
-  if (direction !== undefined) {
-    if (direction !== "income" && direction !== "outflow") throw new Error("Invalid direction");
-    filters.direction = direction;
-  }
-
-  const category = emptyToUndefined(input.category);
-  if (category !== undefined) {
-    if (category === "none") filters.uncategorized = true;
-    else if (UUID_PATTERN.test(category)) filters.categoryId = category;
-    else throw new Error("Invalid category");
-  }
-
-  const merchant = emptyToUndefined(input.merchant);
-  if (merchant !== undefined) {
-    if (merchant === "none") filters.merchantUnknown = true;
-    else if (UUID_PATTERN.test(merchant)) filters.merchantId = merchant;
-    else throw new Error("Invalid merchant");
-  }
-
-  const tag = emptyToUndefined(input.tag);
-  if (tag !== undefined) {
-    const normalized = normalizeTag(tag);
-    if (normalized === undefined) throw new Error("Invalid tag");
-    filters.tag = normalized;
-  }
-
-  const event = emptyToUndefined(input.event);
-  if (event !== undefined) {
-    const normalized = normalizeEventName(event);
-    if (normalized === undefined) throw new Error("Invalid event");
-    filters.eventName = normalized;
-  }
-
-  const minAmount = emptyToUndefined(input.minAmount);
-  if (minAmount !== undefined) {
-    const parsed = parseMinorUnits(minAmount);
-    if (parsed === undefined) throw new Error("Invalid minimum amount");
-    filters.minAmountMinor = parsed;
-  }
-  const maxAmount = emptyToUndefined(input.maxAmount);
-  if (maxAmount !== undefined) {
-    const parsed = parseMinorUnits(maxAmount);
-    if (parsed === undefined) throw new Error("Invalid maximum amount");
-    filters.maxAmountMinor = parsed;
-  }
-
-  const sort = emptyToUndefined(input.sort);
-  if (sort !== undefined) {
-    if (!(TRANSACTION_SORTS as readonly string[]).includes(sort)) throw new Error("Invalid sort");
-    if (sort !== DEFAULT_SORT) filters.sort = sort as TransactionSort;
-  }
-
+  const from = trim(input.from), to = trim(input.to), account = trim(input.account);
+  if (from) filters.from = check(from, isCalendarDate(from), "Invalid from date");
+  if (to) filters.to = check(to, isCalendarDate(to), "Invalid to date");
+  if (account) filters.accountId = check(account, UUID.test(account), "Invalid account");
+  const status = trim(input.status), kind = trim(input.kind), direction = trim(input.direction);
+  if (status) filters.status = check(status as "posted" | "pending", status === "posted" || status === "pending", "Invalid status");
+  if (kind) filters.kind = check(kind as TransactionKind, isTransactionKind(kind), "Invalid type");
+  if (direction) filters.direction = check(direction as "income" | "outflow", direction === "income" || direction === "outflow", "Invalid direction");
+  const category = trim(input.category), merchant = trim(input.merchant);
+  if (category) { if (category === "none") filters.uncategorized = true; else filters.categoryId = check(category, UUID.test(category), "Invalid category"); }
+  if (merchant) { if (merchant === "none") filters.merchantUnknown = true; else filters.merchantId = check(merchant, UUID.test(merchant), "Invalid merchant"); }
+  const tag = trim(input.tag), event = trim(input.event), minAmount = trim(input.minAmount), maxAmount = trim(input.maxAmount), sort = trim(input.sort);
+  if (tag) filters.tag = check(normalizeTag(tag), true, "Invalid tag");
+  if (event) filters.eventName = check(normalizeEventName(event), true, "Invalid event");
+  if (minAmount) filters.minAmountMinor = check(parseMinorUnits(minAmount), true, "Invalid minimum amount");
+  if (maxAmount) filters.maxAmountMinor = check(parseMinorUnits(maxAmount), true, "Invalid maximum amount");
+  if (sort) { check(sort, (TRANSACTION_SORTS as readonly string[]).includes(sort), "Invalid sort"); if (sort !== DEFAULT_SORT) filters.sort = sort as TransactionSort; }
   return filters;
 }
 
 export function invalidStoredViewScope(raw: unknown): string | null {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return "Saved view filters are invalid, so its results are hidden. Repair or delete this view.";
-  }
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return "Saved view filters are invalid, so its results are hidden. Repair or delete this view.";
   const input = raw as Record<string, unknown>;
-  if ("tag" in input && normalizeTag(input.tag) === undefined) {
-    return "Saved view has an invalid tag filter (1–40 characters), so its results are hidden. Repair or delete this view.";
-  }
-  if ("eventName" in input && normalizeEventName(input.eventName) === undefined) {
-    return "Saved view has an invalid spending-group filter (1–120 characters), so its results are hidden. Repair or delete this view.";
-  }
+  if ("tag" in input && normalizeTag(input.tag) === undefined) return "Saved view has an invalid tag filter (1–40 characters), so its results are hidden. Repair or delete this view.";
+  if ("eventName" in input && normalizeEventName(input.eventName) === undefined) return "Saved view has an invalid spending-group filter (1–120 characters), so its results are hidden. Repair or delete this view.";
   return null;
 }
 
 export function parseStoredFilters(raw: unknown): SavedViewFilters {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
-  const input = raw as Record<string, unknown>;
-  const filters: SavedViewFilters = {};
-
-  if (typeof input.q === "string") {
-    const q = input.q.trim().slice(0, 200);
-    if (q) filters.q = q;
-  }
+  const input = raw as Record<string, unknown>, filters: SavedViewFilters = {};
+  const q = trim(input.q)?.slice(0, 200);
+  if (q) filters.q = q;
   if (typeof input.from === "string" && isCalendarDate(input.from)) filters.from = input.from;
   if (typeof input.to === "string" && isCalendarDate(input.to)) filters.to = input.to;
-  if (typeof input.accountId === "string" && UUID_PATTERN.test(input.accountId)) filters.accountId = input.accountId;
+  if (typeof input.accountId === "string" && UUID.test(input.accountId)) filters.accountId = input.accountId;
   if (input.status === "posted" || input.status === "pending") filters.status = input.status;
   if (isTransactionKind(input.kind)) filters.kind = input.kind;
   if (input.direction === "income" || input.direction === "outflow") filters.direction = input.direction;
-  if (input.uncategorized === true) {
-    filters.uncategorized = true;
-  } else if (typeof input.categoryId === "string" && UUID_PATTERN.test(input.categoryId)) {
-    filters.categoryId = input.categoryId;
-  }
-  if (input.merchantUnknown === true) {
-    filters.merchantUnknown = true;
-  } else if (typeof input.merchantId === "string" && UUID_PATTERN.test(input.merchantId)) {
-    filters.merchantId = input.merchantId;
-  }
-  const storedTag = normalizeTag(input.tag);
-  if (storedTag) filters.tag = storedTag;
-  const storedEvent = normalizeEventName(input.eventName);
-  if (storedEvent) filters.eventName = storedEvent;
-  if (typeof input.minAmountMinor === "string" && parseMinorUnits(input.minAmountMinor) !== undefined) {
-    filters.minAmountMinor = parseMinorUnits(input.minAmountMinor);
-  }
-  if (typeof input.maxAmountMinor === "string" && parseMinorUnits(input.maxAmountMinor) !== undefined) {
-    filters.maxAmountMinor = parseMinorUnits(input.maxAmountMinor);
-  }
-  if (typeof input.sort === "string" && (TRANSACTION_SORTS as readonly string[]).includes(input.sort)) {
-    if (input.sort !== DEFAULT_SORT) filters.sort = input.sort as TransactionSort;
-  }
+  if (input.uncategorized === true) filters.uncategorized = true;
+  else if (typeof input.categoryId === "string" && UUID.test(input.categoryId)) filters.categoryId = input.categoryId;
+  if (input.merchantUnknown === true) filters.merchantUnknown = true;
+  else if (typeof input.merchantId === "string" && UUID.test(input.merchantId)) filters.merchantId = input.merchantId;
+  const tag = normalizeTag(input.tag), event = normalizeEventName(input.eventName);
+  if (tag) filters.tag = tag;
+  if (event) filters.eventName = event;
+  const min = typeof input.minAmountMinor === "string" ? parseMinorUnits(input.minAmountMinor) : undefined;
+  const max = typeof input.maxAmountMinor === "string" ? parseMinorUnits(input.maxAmountMinor) : undefined;
+  if (min !== undefined) filters.minAmountMinor = min;
+  if (max !== undefined) filters.maxAmountMinor = max;
+  if (typeof input.sort === "string" && (TRANSACTION_SORTS as readonly string[]).includes(input.sort) && input.sort !== DEFAULT_SORT) filters.sort = input.sort as TransactionSort;
   return filters;
 }

@@ -1,11 +1,9 @@
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { aiConfigured, voiceApiKey } from "@/lib/ai/provider";
 import { currentModelId, modelConnections } from "@/lib/ai/provider";
 import { modelOptions } from "@/lib/ai/chat-tree";
 
-export async function GET() {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const GET = withWorkspace(async (context) => {
   const [ai, voice, connections, chatModel, artifactModel] = await Promise.all([aiConfigured(), voiceApiKey(), modelConnections(), currentModelId(context.settings, "chat"), currentModelId(context.settings, "artifacts")]);
   return Response.json({ ai, voice: Boolean(voice), models: modelOptions(connections), chatModel, artifactModel }, { headers: { "Cache-Control": "no-store" } });
-}
+});

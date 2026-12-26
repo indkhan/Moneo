@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { CLIENT_LOG_KINDS } from "@/lib/client-log";
 import { jsonBodyOrNull } from "@/lib/database";
 import { log } from "@/lib/log";
@@ -10,13 +10,11 @@ const reportSchema = z.object({
   details: z.record(z.string().max(100), z.unknown()).optional(),
 }).strict();
 
-export async function POST(request: Request) {
-  let workspaceId: string;
-  try { workspaceId = (await requireWorkspace()).workspace.id; } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const POST = withWorkspace(async ({ workspace }, request: Request) => {
   if (Number(request.headers.get("content-length")) > MAX_BYTES) return Response.json({ error: "Report is too large" }, { status: 413 });
   const parsed = reportSchema.safeParse(await jsonBodyOrNull(request));
   if (!parsed.success) return Response.json({ error: "Invalid report" }, { status: 400 });
   const { kind, message, page, details } = parsed.data;
-  log({ level: kind === "fetch" ? "warn" : "error", area: "browser", event: `browser.${kind}`, message, details: { page, ...details }, workspaceId });
+  log({ level: kind === "fetch" ? "warn" : "error", area: "browser", event: `browser.${kind}`, message, details: { page, ...details }, workspaceId: workspace.id });
   return new Response(null, { status: 204 });
-}
+});

@@ -1,9 +1,6 @@
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 
-export async function GET() {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); }
-  catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const GET = withWorkspace(async (context) => {
   try {
     const { supabase, workspace } = context;
     const result = await supabase.from("imports")
@@ -14,4 +11,4 @@ export async function GET() {
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : "Could not load imports" }, { status: 500 });
   }
-}
+});

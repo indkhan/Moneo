@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { VOICES } from "@/lib/settings";
 import { voiceApiKey } from "@/lib/ai/provider";
 import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-call-controller";
@@ -26,15 +26,13 @@ function makeClip(voice: string, apiKey: string, workspaceId: string) {
     }, (error: unknown) => { record(outcomeOf(error)); throw error; });
 }
 
-export async function GET(request: Request) {
-  let workspaceId: string;
-  try { workspaceId = (await requireWorkspace()).workspace.id; } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const GET = withWorkspace(async ({ workspace }, request: Request) => {
   const parsed = querySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!parsed.success) return Response.json({ error: "Unknown voice" }, { status: 400 });
   const apiKey = await voiceApiKey();
   if (!apiKey) return Response.json({ error: VOICE_NEEDS_OPENAI_KEY }, { status: 503 });
   const { voice } = parsed.data;
-  if (!clips.has(voice)) clips.set(voice, makeClip(voice, apiKey, workspaceId));
+  if (!clips.has(voice)) clips.set(voice, makeClip(voice, apiKey, workspace.id));
   try {
     return new Response(await clips.get(voice)!, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" } });
   } catch (error) {
@@ -42,4 +40,4 @@ export async function GET(request: Request) {
     logError("voice", "voice_sample_failed", "voice sample failed", error);
     return Response.json({ error: "Could not play the sample" }, { status: 502 });
   }
-}
+});
