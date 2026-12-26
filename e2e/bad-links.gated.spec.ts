@@ -6,8 +6,6 @@ if (state) test.use({ storageState: state });
 test.skip(!hasTestDatabase() || !state, gatedSkipReason());
 
 for (const [path, text] of [
-  ["/money/organization?review=not-a-uuid", "out of date"],
-  ["/money/organization?cursor=not-a-cursor", "out of date"],
   ["/money/investigations?from=not-a-date&to=2026-13-40", "a real date"],
 ] as const) test(`${path} recovers in place`, async ({ page }) => {
   await page.goto(path);

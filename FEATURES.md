@@ -314,11 +314,9 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/import/[id]/review/actions.tsx` | `UndoRowDecision` |
 | `app/inbox/actions.ts` | `undoCategorized` |
 | `app/money/accounts/actions.ts` | `undoBalanceSafely`, `undoMoneyMetadataSafely` |
-| `app/money/organization/actions.ts` | `undoReview` |
-| `app/money/organization/review-form.tsx` | `UndoReviewForm` |
 | `app/money/recurring/actions.ts` | `undoOccurrence` |
 | `app/money/shared-expenses/actions.ts` | `undoLoanRepaymentSafely`, `undoPaybackAllocation`, `undoPaybackAllocationSafely` |
-| `app/money/transactions/actions.ts` | `undoBulkEdit`, `undoCorrection`, `undoCorrectionSafely`, `undoManualTransactionSafely`, `undoTransactionBatchSafely`, `undoTransactionSplitsSafely`, `undoVerifiedLinkSafely` |
+| `app/money/transactions/actions.ts` | `undoBulkEdit`, `undoCorrectionSafely`, `undoManualTransactionSafely`, `undoTransactionBatchSafely`, `undoTransactionSplitsSafely`, `undoVerifiedLinkSafely` |
 | `app/money/wealth/actions.ts` | `undoWealthEventSafely` |
 | `app/plan/actions.ts` | `undoGoalPlanSafely`, `undoPlanningEventSafely`, `undoReservationSafely` |
 | `app/plan/preference-actions.ts` | `undoForecastPreferencesSafely` |
@@ -384,7 +382,6 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `/api/mcp/register` | POST | `app/api/mcp/register/route.ts` |
 | `/api/mcp/revoke` | POST | `app/api/mcp/revoke/route.ts` |
 | `/api/mcp/token` | POST | `app/api/mcp/token/route.ts` |
-| `/api/money/organization/suggestions` | POST | `app/api/money/organization/suggestions/route.ts` |
 | `/api/pending-holds` | POST | `app/api/pending-holds/route.ts` |
 | `/api/scalable/callback` | GET | `app/api/scalable/callback/route.ts` |
 | `/api/scalable/connect` | POST | `app/api/scalable/connect/route.ts` |
