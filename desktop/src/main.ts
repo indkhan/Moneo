@@ -93,7 +93,9 @@ function main() {
           appVersion: app.getVersion(),
           onEnv: env => {
             serverReady = Promise.all([startShown, portPromise, bridgePromise]).then(([, chosenPort, startedBridge]) => {
-              server = new NextServer({ appDir: path.join(paths.resources, "app"), port: chosenPort, env: { ...env, MONEO_DESKTOP_BRIDGE: startedBridge.url, MONEO_DESKTOP_VERSION: app.getVersion() } }, error => fail("The Moneo server keeps stopping", error));
+              const serverAsar = path.join(paths.resources, "server.asar");
+              const appDir = existsSync(serverAsar) ? serverAsar : path.join(paths.resources, "app");
+              server = new NextServer({ appDir, port: chosenPort, env: { ...env, MONEO_DESKTOP_BRIDGE: startedBridge.url, MONEO_DESKTOP_VERSION: app.getVersion() } }, error => fail("The Moneo server keeps stopping", error));
               return server.start().then(() => { if (!backendDone) server?.warmHome(); });
             });
             serverReady.catch(() => {});

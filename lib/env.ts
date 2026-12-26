@@ -53,6 +53,8 @@ export const ownerEmail = () => read("MONEO_OWNER_EMAIL");
 
 export const dataDir = () => read("MONEO_DATA_DIR") ?? `${process.cwd()}/.data`;
 
+export const appDir = () => read("MONEO_APP_DIR") ?? process.cwd();
+
 export const filesDir = () => read("MONEO_FILES_DIR") ?? `${dataDir()}/files`;
 
 export const moneoVersion = () => clean(process.env.MONEO_VERSION);
