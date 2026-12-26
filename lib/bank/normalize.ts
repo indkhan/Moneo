@@ -251,7 +251,7 @@ export function bankStatement(transactions: BankTransaction[], account: { accoun
   const parsed = parseCsv(csv);
   return { csv, rowCount: parsed.length, sources: entries.map(entry => entry.tx), lastBookedOn, mapping: validateImportConfirmation(parsed, mapping) };
 }
-export function preferredBalance(balances: BankBalance[], currencyCode: string) {
+function preferredBalance(balances: BankBalance[], currencyCode: string) {
   const order = ["CLBD", "ITBD", "XPCD", "CLAV", "ITAV"];
   const usable = balances.filter(balance => balance.balance_amount.currency === currencyCode && order.includes(balance.balance_type));
   return usable.sort((a, b) => order.indexOf(a.balance_type) - order.indexOf(b.balance_type))[0];

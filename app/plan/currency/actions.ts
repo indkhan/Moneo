@@ -61,7 +61,7 @@ async function setDisplayCurrency(form: FormData) {
   redirect("/plan/currency?saved=display");
 }
 
-export async function addFxRate(form: FormData) {
+async function addFxRate(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const from = parseCurrency(form.get("from"));
   const to = parseCurrency(form.get("to"));

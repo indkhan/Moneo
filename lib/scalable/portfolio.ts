@@ -161,7 +161,7 @@ export async function loadHolding(db: SupabaseClient, workspace: Workspace, item
 
 type Format = { money: (minor: bigint | string, currency: string) => string; date: (value: string) => string; dateTime: (value: string) => string };
 type HoldingTrade = PositionChart["trades"][number];
-export type HoldingEvents = Parameters<typeof valuationHistory>[0];
+type HoldingEvents = Parameters<typeof valuationHistory>[0];
 export type HoldingView = {
   name: string; isin: string | null;
   facts: { label: string; value: string; direction?: Direction }[];
@@ -221,7 +221,7 @@ function withTrades(entries: ValueEntry[], trades: HoldingTrade[], timeZone: str
     return { ...entry, trades: trades.filter(trade => { const day = calendarDate(trade.at, timeZone); return since ? day > since && day <= entry.date : day === entry.date; }) };
   });
 }
-export function holdingEntries({ item, events, chart, timeZone }: { item: WealthItem; events: HoldingEvents; chart: PositionChart; timeZone: string }): { entries: ValueEntry[]; note: string | null } {
+function holdingEntries({ item, events, chart, timeZone }: { item: WealthItem; events: HoldingEvents; chart: PositionChart; timeZone: string }): { entries: ValueEntry[]; note: string | null } {
   const recorded = recordedEntries(item, events, timeZone);
   const trades = [...chart.trades].sort(byTime);
   const complete = trades.length > 0 && !!item.quantity_text && tradesAddUp(trades, scaled(item.quantity_text));
@@ -263,7 +263,7 @@ function periodMoves(chart: PositionChart, format: Format): HoldingView["periods
     return [{ label: PERIOD_NAMES[period.timeframe], from: format.date(first.at), then: format.money(then, period.currency), now: format.money(now, period.currency), change: delta(then, now, period.currency, format.money) }];
   });
 }
-export function holdingView({ item, isin, events, chart, portfolioTotalMinor, timeZone, format }: {
+function holdingView({ item, isin, events, chart, portfolioTotalMinor, timeZone, format }: {
   item: WealthItem; isin: string | null; events: HoldingEvents; chart: PositionChart; portfolioTotalMinor: bigint | null; timeZone: string; format: Format;
 }): HoldingView {
   const currency = item.currency_code;
@@ -303,7 +303,7 @@ type ChartTimeframe = (typeof CHART_PERIODS)[number][0];
 type ChartPoint = { at: string; price: string };
 export type ChartRow = { isin: string; timeframe: ChartTimeframe; currency_code: string; points: ChartPoint[]; fetched_at: string };
 export type TradeRow = { provider_id: string; isin: string; side: "BUY" | "SELL"; occurred_at: string; quantity_text: string };
-export type PositionChart = { periods: { timeframe: ChartTimeframe; label: string; currency: string; points: ChartPoint[]; fetchedAt: string }[]; trades: { id?: string; at: string; side: "BUY" | "SELL"; quantity: string; price?: string | null }[] };
+type PositionChart = { periods: { timeframe: ChartTimeframe; label: string; currency: string; points: ChartPoint[]; fetchedAt: string }[]; trades: { id?: string; at: string; side: "BUY" | "SELL"; quantity: string; price?: string | null }[] };
 const MAX_POINTS = 240, CONCURRENCY = 4;
 const decimal = z.union([z.number().finite(), z.string().regex(/^-?\d+(\.\d+)?$/)]);
 const decimalString = /^[0-9]+(\.[0-9]+)?$/;
@@ -312,7 +312,7 @@ const chartSchema = z.object({ currency: z.string().regex(/^[A-Z]{3}$/), dataPoi
 const storedPoints = z.array(z.object({ at: z.string(), price: z.string().regex(decimalString) }));
 const listSchema = z.object({ transactions: z.array(z.object({ id: z.string().min(1), status: z.string(), isCancellation: z.boolean().nullish(), lastEventAt: z.string(),
   security: z.object({ isin: z.string(), side: z.string().nullish(), quantity: decimal.nullish() }).nullish() })).default([]) });
-export function thinned<T>(points: T[], limit = MAX_POINTS): T[] {
+function thinned<T>(points: T[], limit = MAX_POINTS): T[] {
   if (points.length <= limit) return points;
   return Array.from({ length: limit }, (_, index) => points[Math.round(index * (points.length - 1) / (limit - 1))]);
 }
@@ -382,7 +382,7 @@ async function loadPositionChart(db: SupabaseClient, workspaceId: string, isin: 
 type ChartFormat = { money: (minor: bigint | string, currency: string) => string; dateTime: (value: string) => string };
 export type PositionChartView = { key: string; label: string; asOf: string; change: { text: string; direction: "up" | "down" | "flat" } | null;
   points: { date: string; label: string; amount: string; y: number }[]; markers: { index: number; side: "BUY" | "SELL"; label: string }[] }[];
-export function positionChartView(chart: PositionChart, format: ChartFormat): PositionChartView {
+function positionChartView(chart: PositionChart, format: ChartFormat): PositionChartView {
   return chart.periods.map(period => {
     const points = period.points.map(point => ({ date: point.at, label: format.dateTime(point.at), amount: format.money(toMinor(point.price, period.currency), period.currency), y: Number(point.price) }));
     const times = period.points.map(point => Date.parse(point.at)), first = times[0], last = times.at(-1)!;

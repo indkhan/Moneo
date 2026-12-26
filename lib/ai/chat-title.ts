@@ -5,7 +5,7 @@ import { callTurnSchema } from "./voice-call-controller";
 import { AGY_RUN_TIMEOUT_MS, ANTIGRAVITY_PROVIDER } from "./antigravity-ids";
 
 const MAX_TITLE = 80;
-export const titleTimeout = (model: LanguageModel) => typeof model === "object" && model.provider === ANTIGRAVITY_PROVIDER ? AGY_RUN_TIMEOUT_MS : 15_000;
+const titleTimeout = (model: LanguageModel) => typeof model === "object" && model.provider === ANTIGRAVITY_PROVIDER ? AGY_RUN_TIMEOUT_MS : 15_000;
 const MAX_INPUT = 2000;
 const SETTLE_BY_MESSAGE = 3;
 

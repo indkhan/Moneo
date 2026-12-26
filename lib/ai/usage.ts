@@ -88,7 +88,7 @@ export type UsageScope = { workspaceId: string; task: UsageTask; conversationId?
 type UsageTokens = { input: number | undefined; output: number | undefined; reasoning: number | undefined; cachedInput: number | undefined };
 export type UsageOutcome = { status: "succeeded" } | { status: "failed" | "canceled"; error: unknown };
 export type UsageCall = { id?: string; modelId: string; source: UsageSource; durationMs: number | null; tokens: UsageTokens | null; audioSeconds: number | null; outcome: UsageOutcome };
-export type AiUsageRow = TablesInsert<"ai_usage">;
+type AiUsageRow = TablesInsert<"ai_usage">;
 export type UsageWriter = (row: AiUsageRow) => PromiseLike<{ error: unknown }>;
 const count = (value: number | undefined) => value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : null;
 const seconds = (value: number | null) => value !== null && Number.isFinite(value) && value >= 0 ? Math.round(value * 1000) / 1000 : null;
@@ -104,7 +104,7 @@ export function outcomeOf(error: unknown): UsageOutcome {
   const aborted = error instanceof Error && error.name === "AbortError";
   return { status: aborted ? "canceled" : "failed", error };
 }
-export function usageRow(scope: UsageScope, call: UsageCall): AiUsageRow {
+function usageRow(scope: UsageScope, call: UsageCall): AiUsageRow {
   return {
     ...(call.id ? { id: call.id } : {}), workspace_id: scope.workspaceId, task: scope.task, model_id: call.modelId.slice(0, 200), source: call.source,
     input_tokens: count(call.tokens?.input), output_tokens: count(call.tokens?.output),

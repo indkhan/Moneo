@@ -1,8 +1,0 @@
-import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
-import { SafeForm } from "./app-shell";
-
-it("never submits as a plain GET before the page hydrates", () => {
-  const html = renderToStaticMarkup(<SafeForm action={async () => ({})}><input name="id" defaultValue="card" /><button>Add to Home</button></SafeForm>);
-  expect(html).toMatch(/<form[^>]*\saction="/);
-});

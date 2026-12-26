@@ -45,7 +45,7 @@ export function serialSave<T>(read: () => T, save: (value: T) => Promise<unknown
 
 type Connection = { name: string; status: string; last_error: string | null; historyMissing?: boolean; accountsMissing?: boolean; neverSynced?: boolean };
 export const LINK_ACCOUNTS = "Link your accounts to your application in Enable Banking, then sign in again.";
-export const AGENTIC_INVESTING = "Check that Agentic Investing is on in Scalable under Profile → Security";
+const AGENTIC_INVESTING = "Check that Agentic Investing is on in Scalable under Profile → Security";
 export const SCALABLE_RESULTS: Record<string, string> = {
   connected: "Connected.",
   error: `Scalable didn’t connect. ${AGENTIC_INVESTING}, then try again.`,

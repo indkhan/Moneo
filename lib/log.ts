@@ -15,7 +15,7 @@ export type LogStore = (row: TablesInsert<"app_logs">, audio: LogAudio | undefin
 const MAX_STRING = 20_000, MAX_DETAILS = 200_000, MAX_DEPTH = 8;
 const EXTENSIONS: Record<string, string> = { "audio/wav": "wav", "audio/x-wav": "wav", "audio/mpeg": "mp3", "audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/pcm": "pcm" };
 
-export function logDetails(value: unknown, depth = 0): unknown {
+function logDetails(value: unknown, depth = 0): unknown {
   if (value === null || value === undefined) return null;
   if (typeof value === "string") return value.length > MAX_STRING ? `${value.slice(0, MAX_STRING)}… (${value.length - MAX_STRING} more characters)` : value;
   if (typeof value === "number") return Number.isFinite(value) ? value : String(value);
