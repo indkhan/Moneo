@@ -41,22 +41,12 @@ export class NextServer {
     const child = this.spawn();
     await this.waitReady(child);
     if (this.backendReady) child.postMessage({ type: BACKEND_READY });
-    child.once("exit", code => {
-      if (this.stopping || this.child !== child) return;
-      log(`Next server exited with ${code}`);
-      if (Date.now() - startedAt > 60_000) this.restarts = 0;
-      this.scheduleRestart();
-    });
+    child.once("exit", code => { if (this.stopping || this.child !== child) return; log(`Next server exited with ${code}`); if (Date.now() - startedAt > 60_000) this.restarts = 0; this.scheduleRestart(); });
   }
 
-  markBackendReady(startup: StartupTimes) {
-    this.backendReady = true;
-    this.child?.postMessage({ type: BACKEND_READY, startup });
-  }
+  markBackendReady(startup: StartupTimes) { this.backendReady = true; this.child?.postMessage({ type: BACKEND_READY, startup }); }
 
-  warmHome() {
-    this.child?.postMessage({ type: WARM_HOME });
-  }
+  warmHome() { this.child?.postMessage({ type: WARM_HOME }); }
 
   private spawn() {
     const host = Object.fromEntries(HOST_VARS.flatMap(name => process.env[name] ? [[name, process.env[name]!]] : []));
@@ -75,20 +65,11 @@ export class NextServer {
       NODE_COMPILE_CACHE: path.join(home(), "compile-cache"),
     };
     const cwd = this.options.appDir.endsWith(".asar") ? path.dirname(this.options.appDir) : this.options.appDir;
-    const child = utilityProcess.fork(path.join(this.options.appDir, "server.js"), [], {
-      cwd, env, stdio: "pipe", serviceName: "Moneo server",
-    });
-    const record = (chunk: Buffer) => {
-      this.output.write(chunk);
-      this.recent.push(...chunk.toString().split(/\r?\n/).filter(Boolean));
-      this.recent.splice(0, Math.max(0, this.recent.length - 20));
-    };
+    const child = utilityProcess.fork(path.join(this.options.appDir, "server.js"), [], { cwd, env, stdio: "pipe", serviceName: "Moneo server", });
+    const record = (chunk: Buffer) => { this.output.write(chunk); this.recent.push(...chunk.toString().split(/\r?\n/).filter(Boolean)); this.recent.splice(0, Math.max(0, this.recent.length - 20)); };
     child.stdout?.on("data", record);
     child.stderr?.on("data", record);
-    child.once("spawn", () => {
-      log(`Next server process ${child.pid}`);
-      if (this.stopping || this.child !== child) child.kill();
-    });
+    child.once("spawn", () => { log(`Next server process ${child.pid}`); if (this.stopping || this.child !== child) child.kill(); });
     this.child = child;
     log(`Next server starting on port ${this.options.port}`);
     return child;
@@ -111,10 +92,7 @@ export class NextServer {
       };
       const onMessage = (message: { type?: unknown }) => { if (message?.type === SERVER_READY) done(); };
       const onExit = (code: number) => done(new Error(`The Moneo server stopped while starting (exit ${code}).\n${this.recent.slice(-8).join("\n")}`));
-      const timeout = setTimeout(() => {
-        child.kill();
-        done(new Error(`The Moneo server did not answer within ${READY_TIMEOUT / 1000} seconds.\n${this.recent.slice(-8).join("\n")}`));
-      }, READY_TIMEOUT);
+      const timeout = setTimeout(() => { child.kill(); done(new Error(`The Moneo server did not answer within ${READY_TIMEOUT / 1000} seconds.\n${this.recent.slice(-8).join("\n")}`)); }, READY_TIMEOUT);
       const poll = async () => {
         if (settled) return;
         try {
@@ -137,8 +115,7 @@ export class NextServer {
     this.restartTimer = setTimeout(() => {
       this.start().catch(error => {
         log(`Next server restart failed: ${error instanceof Error ? error.message : error}`);
-        if (this.restarts >= 6) this.onDown(error instanceof Error ? error : new Error(String(error)));
-        else this.scheduleRestart();
+        if (this.restarts >= 6) this.onDown(error instanceof Error ? error : new Error(String(error))); else this.scheduleRestart();
       });
     }, delay);
   }
@@ -158,11 +135,7 @@ export class NextServer {
         try { child.postMessage({ type: FLUSH_CACHE }); } catch { done(); }
       });
     }
-    await new Promise<void>(resolve => {
-      const force = setTimeout(resolve, 10_000);
-      child.once("exit", () => { clearTimeout(force); resolve(); });
-      if (!child.kill() && !child.pid) { clearTimeout(force); resolve(); }
-    });
+    await new Promise<void>(resolve => { const force = setTimeout(resolve, 10_000); child.once("exit", () => { clearTimeout(force); resolve(); }); if (!child.kill() && !child.pid) { clearTimeout(force); resolve(); } });
     log("Next server stopped");
   }
 }
@@ -176,10 +149,7 @@ export type BridgeHandlers = {
 const MAX_BODY = 32 * 1024;
 async function readJson(req: http.IncomingMessage) {
   let text = "";
-  for await (const chunk of req) {
-    text += String(chunk);
-    if (text.length > MAX_BODY) return null;
-  }
+  for await (const chunk of req) { text += String(chunk); if (text.length > MAX_BODY) return null; }
   try { return JSON.parse(text) as unknown; } catch { return null; }
 }
 export async function startBridge(handlers: BridgeHandlers) {
@@ -189,26 +159,15 @@ export async function startBridge(handlers: BridgeHandlers) {
     if (!req.url?.startsWith(`/${token}/`) || req.headers.origin) return json(403);
     const route = `${req.method} ${req.url.slice(token.length + 1)}`;
     try {
-      if (route === "POST /return") {
-        const path = req.headers["x-moneo-return"];
-        if (typeof path !== "string" || !RETURN_PATH.test(path)) return json(400);
-        await handlers.onReturn(path);
-        return json(204);
-      }
+      if (route === "POST /return") { const path = req.headers["x-moneo-return"]; if (typeof path !== "string" || !RETURN_PATH.test(path)) return json(400); await handlers.onReturn(path); return json(204); }
       if (route === "GET /update") return json(200, handlers.update.status());
       if (route === "POST /update/check") return json(200, await handlers.update.check());
       if (route === "POST /update/install") return json(200, await handlers.update.install());
-      if (route === "POST /render") {
-        const request = renderRequest(await readJson(req));
-        return request ? json(200, await handlers.render(request)) : json(400);
-      }
+      if (route === "POST /render") { const request = renderRequest(await readJson(req)); return request ? json(200, await handlers.render(request)) : json(400); }
       return json(404);
     } catch { return json(503); }
   });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
+  await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
   return {
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/${token}`,
     close: () => { server.close(); server.closeAllConnections(); },
@@ -219,9 +178,7 @@ const run = promisify(execFile);
 const mkcert = () => path.join(resources(), "backend", platformKey(), process.platform === "win32" ? "mkcert.exe" : "mkcert");
 const caRoot = () => path.join(home(), "mkcert");
 const files = () => ({ key: path.join(dataDir(), "localhost-key.pem"), cert: path.join(dataDir(), "localhost.pem") });
-function env(trustStores: string) {
-  return { ...process.env, CAROOT: caRoot(), TRUST_STORES: trustStores };
-}
+function env(trustStores: string) { return { ...process.env, CAROOT: caRoot(), TRUST_STORES: trustStores }; }
 export async function ensureBankCertificate() {
   const { key, cert } = files();
   if (existsSync(key) && existsSync(cert)) return true;
@@ -232,10 +189,7 @@ export async function ensureBankCertificate() {
     await run(mkcert(), ["-cert-file", cert, "-key-file", key, "localhost", "127.0.0.1", "::1"], { env: env("system"), timeout: 30_000, windowsHide: true });
     log("Bank return certificate created");
     return true;
-  } catch (error) {
-    log(`Could not create the bank return certificate: ${error instanceof Error ? error.message : error}`);
-    return false;
-  }
+  } catch (error) { log(`Could not create the bank return certificate: ${error instanceof Error ? error.message : error}`); return false; }
 }
 export async function trustBankCertificate() {
   const rootCa = path.join(caRoot(), "rootCA.pem");
@@ -244,45 +198,25 @@ export async function trustBankCertificate() {
     if (process.platform === "darwin") {
       const keychain = path.join(process.env.HOME ?? "", "Library", "Keychains", "login.keychain-db");
       await run("/usr/bin/security", ["add-trusted-cert", "-r", "trustRoot", "-k", keychain, rootCa], { timeout: 120_000 });
-    } else {
-      await run(mkcert(), ["-install"], { env: env(process.platform === "win32" ? "system" : "nss"), timeout: 120_000, windowsHide: true });
-    }
+    } else { await run(mkcert(), ["-install"], { env: env(process.platform === "win32" ? "system" : "nss"), timeout: 120_000, windowsHide: true }); }
     log("Bank return certificate trusted");
     return true;
-  } catch (error) {
-    log(`Could not trust the bank return certificate: ${error instanceof Error ? error.message : error}`);
-    return false;
-  }
+  } catch (error) { log(`Could not trust the bank return certificate: ${error instanceof Error ? error.message : error}`); return false; }
 }
 
 const HIDDEN = "--hidden";
 const linuxAutostartFile = () => path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "autostart", "moneo.desktop");
 const linuxExecutable = () => process.env.APPIMAGE || process.execPath;
-export function startsAtLogin() {
-  if (process.platform === "linux") return existsSync(linuxAutostartFile());
-  return app.getLoginItemSettings({ args: [HIDDEN] }).openAtLogin;
-}
+export function startsAtLogin() { if (process.platform === "linux") return existsSync(linuxAutostartFile()); return app.getLoginItemSettings({ args: [HIDDEN] }).openAtLogin; }
 export function setStartAtLogin(on: boolean) {
   if (process.platform !== "linux") return app.setLoginItemSettings({ openAtLogin: on, args: [HIDDEN] });
   const file = linuxAutostartFile();
   if (!on) return rmSync(file, { force: true });
   mkdirSync(path.dirname(file), { recursive: true });
   const executable = linuxExecutable();
-  writeFileSync(file, [
-    "[Desktop Entry]",
-    "Type=Application",
-    "Name=Moneo",
-    `TryExec=${executable}`,
-    `Exec="${executable}" ${HIDDEN}`,
-    "X-GNOME-Autostart-enabled=true",
-    "",
-  ].join("\n"));
+  writeFileSync(file, [ "[Desktop Entry]", "Type=Application", "Name=Moneo", `TryExec=${executable}`, `Exec="${executable}" ${HIDDEN}`, "X-GNOME-Autostart-enabled=true", "", ].join("\n"));
 }
-export function startAtLoginByDefault() {
-  if (!app.isPackaged || customHome() || readSettings().startAtLoginDefaulted) return;
-  setStartAtLogin(true);
-  updateSettings({ startAtLoginDefaulted: true });
-}
+export function startAtLoginByDefault() { if (!app.isPackaged || customHome() || readSettings().startAtLoginDefaulted) return; setStartAtLogin(true); updateSettings({ startAtLoginDefaulted: true }); }
 export const openedAtLogin = () => process.argv.includes(HIDDEN) || app.getLoginItemSettings().wasOpenedAtLogin === true;
 
 export const resources = () => app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), ".build");
@@ -308,33 +242,21 @@ export function log(message: string, file = "main.log") {
 }
 export type ShellSettings = { port?: number; trayNoticeShown?: boolean; lastBackupAt?: string; bankCertificateTrusted?: boolean; startAtLoginDefaulted?: boolean; frame?: { bounds: Electron.Rectangle; maximized: boolean }; background?: string };
 const settingsFile = () => path.join(home(), "shell.json");
-export function readSettings(): ShellSettings {
-  try { return existsSync(settingsFile()) ? JSON.parse(readFileSync(settingsFile(), "utf8")) as ShellSettings : {}; } catch { return {}; }
-}
-export function updateSettings(patch: ShellSettings) {
-  const next = { ...readSettings(), ...patch };
-  writeFileSync(settingsFile(), JSON.stringify(next, null, 2), { mode: 0o600 });
-  return next;
-}
+export function readSettings(): ShellSettings { try { return existsSync(settingsFile()) ? JSON.parse(readFileSync(settingsFile(), "utf8")) as ShellSettings : {}; } catch { return {}; } }
+export function updateSettings(patch: ShellSettings) { const next = { ...readSettings(), ...patch }; writeFileSync(settingsFile(), JSON.stringify(next, null, 2), { mode: 0o600 }); return next; }
 
 const DEFAULT_PORT = 47300;
 function listen(port: number) {
   return new Promise<number | null>(resolve => {
     const server = createServer();
     server.once("error", () => resolve(null));
-    server.listen(port, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => resolve(typeof address === "object" && address ? address.port : null));
-    });
+    server.listen(port, "127.0.0.1", () => { const address = server.address(); server.close(() => resolve(typeof address === "object" && address ? address.port : null)); });
   });
 }
 export async function choosePort() {
   const saved = readSettings().port;
   const wanted = saved ?? DEFAULT_PORT;
-  if (await listen(wanted) === wanted) {
-    if (!saved) updateSettings({ port: wanted });
-    return wanted;
-  }
+  if (await listen(wanted) === wanted) { if (!saved) updateSettings({ port: wanted }); return wanted; }
   const free = await listen(0);
   if (!free) throw new Error("No free local port for Moneo.");
   if (!saved) updateSettings({ port: free });
@@ -356,8 +278,7 @@ function renderRequest(body: unknown): RenderRequest | null {
 const SETTLE_MS = 900;
 const MAX_HEIGHT = 2400;
 export async function renderPage(port: number, request: RenderRequest): Promise<Rendered> {
-  const window = new BrowserWindow({ show: false, width: request.width, height: request.height, useContentSize: true,
-    webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  const window = new BrowserWindow({ show: false, width: request.width, height: request.height, useContentSize: true, webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false } });
   try {
     window.webContents.on("will-navigate", event => event.preventDefault());
     await window.loadURL(`http://localhost:${port}${request.path}`);
@@ -371,9 +292,7 @@ export async function renderPage(port: number, request: RenderRequest): Promise<
     }
     const image = await window.webContents.capturePage({ x: 0, y: 0, width: request.width, height });
     return { png: image.toPNG().toString("base64"), result };
-  } finally {
-    window.destroy();
-  }
+  } finally { window.destroy(); }
 }
 
 export type UpdateStatus = {
@@ -387,12 +306,7 @@ export type UpdateStatus = {
 };
 const RELEASES = "https://github.com/indkhan/Moneo/releases";
 const canInstall = () => process.platform === "win32" || (process.platform === "linux" && Boolean(process.env.APPIMAGE));
-export function createUpdater(options: {
-  log(line: string): void;
-  openExternal(url: string): Promise<void>;
-  relaunchAfterQuit(execPath: string): void;
-  feed?: string;
-}) {
+export function createUpdater(options: { log(line: string): void; openExternal(url: string): Promise<void>; relaunchAfterQuit(execPath: string): void; feed?: string; }) {
   let status: UpdateStatus = { current: app.getVersion(), state: "idle", installs: canInstall() };
   const set = (patch: Partial<UpdateStatus>) => { status = { ...status, ...patch }; return status; };
   const failed = (error: unknown) => {
@@ -418,15 +332,9 @@ export function createUpdater(options: {
       let notes: string | undefined;
       try {
         if (!options.feed) {
-          const response = await fetch("https://api.github.com/repos/indkhan/Moneo/releases?per_page=100", {
-            headers: { Accept: "application/vnd.github+json" },
-            signal: AbortSignal.timeout(15000),
-          });
+          const response = await fetch("https://api.github.com/repos/indkhan/Moneo/releases?per_page=100", { headers: { Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(15000), });
           if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
-          const releases = z.array(z.object({
-            draft: z.boolean(), prerelease: z.boolean(), body: z.string().nullish(),
-            assets: z.array(z.object({ name: z.string(), browser_download_url: z.url() })),
-          })).parse(await response.json());
+          const releases = z.array(z.object({ draft: z.boolean(), prerelease: z.boolean(), body: z.string().nullish(), assets: z.array(z.object({ name: z.string(), browser_download_url: z.url() })), })).parse(await response.json());
           const metadata = process.platform === "win32" ? "latest.yml" : process.platform === "darwin" ? "latest-mac.yml" : "latest-linux.yml";
           const asset = releases.filter(release => !release.draft && !release.prerelease)
             .flatMap(release => release.assets.filter(item => item.name === metadata).map(item => ({ ...item, notes: release.body ?? undefined })))[0];
@@ -447,22 +355,14 @@ export function createUpdater(options: {
   function restartToInstall() {
     set({ state: "installing" });
     options.log(`Installing Moneo ${status.latest}`);
-    setImmediate(() => {
-      if (process.platform === "linux") {
-        options.relaunchAfterQuit(process.env.APPIMAGE!);
-        autoUpdater.quitAndInstall(true, false);
-      } else autoUpdater.quitAndInstall(true, true);
-    });
+    setImmediate(() => { if (process.platform === "linux") { options.relaunchAfterQuit(process.env.APPIMAGE!); autoUpdater.quitAndInstall(true, false); } else autoUpdater.quitAndInstall(true, true); });
     return status;
   }
 
   async function install() {
     if (status.state === "downloaded") return restartToInstall();
     if (status.state !== "available" || !status.latest) return status;
-    if (!status.installs) {
-      await options.openExternal(`${RELEASES}/tag/v${status.latest}`);
-      return status;
-    }
+    if (!status.installs) { await options.openExternal(`${RELEASES}/tag/v${status.latest}`); return status; }
     set({ state: "downloading", percent: 0 });
     void autoUpdater.downloadUpdate().then(() => { set({ state: "downloaded", percent: 100 }); }, failed);
     return status;

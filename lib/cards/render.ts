@@ -15,14 +15,8 @@ export const cardScope = (cardId: string) => `c${cardId.replace(/-/g, "").slice(
 const cache = new Map<string, CardNode>();
 const CACHE_ENTRIES = 500;
 const RENDERER_VERSION = 1;
-function remember(key: string, tree: CardNode) {
-  cache.delete(key);
-  cache.set(key, tree);
-  if (cache.size > CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
-}
-function definition(version: Pick<CardVersion, "queries" | "params">) {
-  return { queries: artifactQueriesSchema.parse(version.queries), params: cardParamsSchema.parse(version.params) };
-}
+function remember(key: string, tree: CardNode) { cache.delete(key); cache.set(key, tree); if (cache.size > CACHE_ENTRIES) cache.delete(cache.keys().next().value!); }
+function definition(version: Pick<CardVersion, "queries" | "params">) { return { queries: artifactQueriesSchema.parse(version.queries), params: cardParamsSchema.parse(version.params) }; }
 export async function renderCard(version: CardVersion, context: Context, { requested = {}, shared }: { requested?: Record<string, string | undefined>; shared?: QueryShared }): Promise<RenderedCard> {
   const today = calendarDate(new Date(), context.settings.timezone);
   let params: ParamState[] = [];
@@ -39,9 +33,7 @@ export async function renderCard(version: CardVersion, context: Context, { reque
     const tree = sanitizeTree(await runCard(version.compiled, input), { scope: cardScope(version.card_id) });
     remember(key, tree);
     return { tree, error: null, params, local };
-  } catch (cause) {
-    return { tree: null, error: `This card could not be shown: ${cause instanceof Error ? cause.message : "unknown error"}`, params };
-  }
+  } catch (cause) { return { tree: null, error: `This card could not be shown: ${cause instanceof Error ? cause.message : "unknown error"}`, params }; }
 }
 function controls(node: CardNode, found = new Set<string>()): Set<string> {
   if (typeof node === "string") return found;
@@ -72,8 +64,7 @@ export async function checkCard(source: string, queries: ArtifactQuery[], params
   try {
     tree = sanitizeTree(await runCard(compiled, { data, params: values }, { sizeless: true }), { scope: CHECK_SCOPE });
     const declared = cardSuggestion(await cardExport(compiled, "suggested"));
-    if (declared.success) suggested = declared.data;
-    else errors.push(declared.error);
+    if (declared.success) suggested = declared.data; else errors.push(declared.error);
     const shown = controls(tree);
     const missing = params.filter(param => !shown.has(param.name)).map(param => param.name);
     if (missing.length) errors.push(`Declared params without a <Kit.Param name="…" /> control: ${missing.join(", ")}`);
@@ -108,10 +99,7 @@ function nameKey(items: Record<string, unknown>[]) {
 function dataLists(data: unknown, path = "", found: DataList[] = []): DataList[] {
   if (Array.isArray(data)) {
     const objects = data.filter((item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item));
-    if (data.length >= 2 && objects.length === data.length) {
-      const key = nameKey(objects);
-      if (key) found.push({ path: path || "data", labels: objects.map(item => String(item[key]).trim()) });
-    }
+    if (data.length >= 2 && objects.length === data.length) { const key = nameKey(objects); if (key) found.push({ path: path || "data", labels: objects.map(item => String(item[key]).trim()) }); }
     objects.slice(0, 1).forEach(item => dataLists(item, `${path}[]`, found));
     return found;
   }
@@ -120,10 +108,7 @@ function dataLists(data: unknown, path = "", found: DataList[] = []): DataList[]
 }
 const strings = (value: unknown): string[] => typeof value === "string" ? [value] : typeof value === "number" ? [String(value)]
   : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === "object" ? Object.values(value).flatMap(strings) : [];
-const hiddenInline = (props: Record<string, unknown>) => {
-  const style = props.style as Record<string, unknown> | undefined;
-  return style?.display === "none" || style?.visibility === "hidden";
-};
+const hiddenInline = (props: Record<string, unknown>) => { const style = props.style as Record<string, unknown> | undefined; return style?.display === "none" || style?.visibility === "hidden"; };
 function visibleText(node: CardNode): string {
   if (typeof node === "string") return node;
   if (hiddenInline(node.props)) return "";
@@ -167,13 +152,11 @@ export const cardParamsSchema = z.array(cardParamSchema).max(6).refine(params =>
 export type CardParam = z.infer<typeof cardParamSchema>;
 export type LocalControl = { kind: "number"; label: string; min: number; max: number; step: number; format: "number" | "money" | "percent"; currency?: string } | { kind: "toggle"; label: string };
 export type ParamState = { name: string; value: string; options: { value: string; label: string }[]; control?: LocalControl };
-const snap = (value: number, { min, max, step }: { min: number; max: number; step: number }) =>
-  Number(Math.min(max, Math.max(min, min + Math.round((value - min) / step) * step)).toPrecision(12));
+const snap = (value: number, { min, max, step }: { min: number; max: number; step: number }) => Number(Math.min(max, Math.max(min, min + Math.round((value - min) / step) * step)).toPrecision(12));
 function periodRange(period: Period, today: string) {
   const from = period === "mtd" ? resolveToken("@month_start", today)
     : period === "ytd" ? resolveToken("@year_start", today)
-    : period.endsWith("m") ? resolveToken(`@month_start:${1 - Number(period.slice(0, -1))}`, today)
-    : resolveToken(`@days_ago:${Number(period.slice(0, -1)) - 1}`, today);
+    : period.endsWith("m") ? resolveToken(`@month_start:${1 - Number(period.slice(0, -1))}`, today) : resolveToken(`@days_ago:${Number(period.slice(0, -1)) - 1}`, today);
   return { from, to: today };
 }
 export function resolveParams(declared: CardParam[], requested: Record<string, string | undefined>, today: string, locale = "en"): { resolved: ResolvedParams; state: ParamState[] } {

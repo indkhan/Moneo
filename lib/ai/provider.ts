@@ -23,9 +23,7 @@ export async function aiAccessStatus(settings: WorkspaceSettings | undefined) {
   const modelFor = (agent: "chat" | "artifacts") => settings?.ai_models[agent] ?? settings?.ai_models.default ?? connectedDefault(agent, connections, chatgpt.source);
   return { ai, voice: Boolean(openai), models: modelOptions(connections), chatModel: modelFor("chat"), artifactModel: modelFor("artifacts") };
 }
-export async function getModel(modelId: string, scope: UsageScope) {
-  return (await import("./model")).buildModel(modelId, scope);
-}
+export async function getModel(modelId: string, scope: UsageScope) { return (await import("./model")).buildModel(modelId, scope); }
 export function modelIdFor(settings: WorkspaceSettings | undefined, agent: AiAgent, source?: AiSource): string {
   if (agent === "voice_call") return settings?.ai_models.voice_call ?? modelIdFor(settings, "chat", source);
   return settings?.ai_models[agent] ?? settings?.ai_models.default ?? (source === "claude" ? AI_AGENTS[agent].claude : source === "antigravity" ? ANTIGRAVITY_PREFIX : AI_AGENTS[agent].model);
@@ -38,9 +36,7 @@ export async function currentModelId(settings: WorkspaceSettings | undefined, ag
   return connectedDefault(agent, connections, chatgpt.source);
 }
 export type ModelUsageScope = Omit<UsageScope, "task"> & { task?: UsageTask };
-export async function modelForSettings(settings: WorkspaceSettings | undefined, agent: AiAgent, scope: ModelUsageScope) {
-  return getModel(await currentModelId(settings, agent), { ...scope, task: scope.task ?? agent });
-}
+export async function modelForSettings(settings: WorkspaceSettings | undefined, agent: AiAgent, scope: ModelUsageScope) { return getModel(await currentModelId(settings, agent), { ...scope, task: scope.task ?? agent }); }
 export const runsItsOwnLoop = (model: LanguageModel) => typeof model === "object" && (model.provider === "claude-code" || model.provider === ANTIGRAVITY_PROVIDER);
 export async function withTools<T extends ToolSet>(model: LanguageModel, tools: T, steering?: ClaudeSteering): Promise<{ model: LanguageModel; tools: T | undefined }> {
   if (typeof model !== "object" || !runsItsOwnLoop(model)) return { model, tools };
@@ -147,17 +143,11 @@ function asked(prompt: Prompt) {
   const last = prompt.at(-1), parts = last?.role === "user" && Array.isArray(last.content) ? last.content as { type?: string; text?: string }[] : [];
   return parts.map(part => part.text ?? "").join("\n");
 }
-function scriptedCall(prompt: Prompt) {
-  const found = SCRIPTED.exec(asked(prompt));
-  return found?.[1] && found[2] ? { toolName: found[1], input: found[2] } : null;
-}
+function scriptedCall(prompt: Prompt) { const found = SCRIPTED.exec(asked(prompt)); return found?.[1] && found[2] ? { toolName: found[1], input: found[2] } : null; }
 export function qaModel(modelId: string) {
   const text = "Synthetic QA reply.";
   const finishReason = { unified: "stop", raw: undefined } as const;
-  const usage = {
-    inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
-    outputTokens: { total: 1, text: 1, reasoning: 0 },
-  };
+  const usage = { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 }, };
   return new MockLanguageModelV3({
     modelId,
     doGenerate: async ({ prompt }) => ({ content: [{ type: "text", text: qaHelperAnswer(asked(prompt)) ?? text }], finishReason, usage, warnings: [] }),
@@ -168,11 +158,7 @@ export function qaModel(modelId: string) {
           start(controller) {
             controller.enqueue({ type: "stream-start", warnings: [] });
             if (call) controller.enqueue({ type: "tool-call", toolCallId: crypto.randomUUID(), ...call });
-            else {
-              controller.enqueue({ type: "text-start", id: "answer" });
-              controller.enqueue({ type: "text-delta", id: "answer", delta: text });
-              controller.enqueue({ type: "text-end", id: "answer" });
-            }
+            else { controller.enqueue({ type: "text-start", id: "answer" }); controller.enqueue({ type: "text-delta", id: "answer", delta: text }); controller.enqueue({ type: "text-end", id: "answer" }); }
             controller.enqueue({ type: "finish", finishReason: call ? { unified: "tool-calls", raw: undefined } : finishReason, usage });
             controller.close();
           },

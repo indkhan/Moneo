@@ -27,10 +27,7 @@ export async function writeTitle(model: () => Promise<LanguageModel>, text: stri
       maxOutputTokens: 400, maxRetries: 0, abortSignal: AbortSignal.timeout(titleTimeout(chosen)), providerOptions: { openai: { reasoningEffort: "low" } } });
     const title = cleanTitle(object.title);
     return title ? { title, vague: object.vague } : null;
-  } catch (error) {
-    console.error("chat title failed", error);
-    return null;
-  }
+  } catch (error) { console.error("chat title failed", error); return null; }
 }
 
 export async function saveTitle(supabase: SupabaseClient, workspaceId: string, conversationId: string, title: string) {

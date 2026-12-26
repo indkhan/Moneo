@@ -10,11 +10,8 @@ export async function GET(request: Request) {
   const key = `moneo-conversation-${context.workspace.id}`;
   const headers = { "Cache-Control": "no-store" };
   try {
-    if (params.get("view") === "threads")
-      return NextResponse.json(await loadThreads(context.supabase, context.workspace.id, params.get("threadsBefore") ?? undefined, params.get("q") ?? undefined), { headers });
+    if (params.get("view") === "threads") return NextResponse.json(await loadThreads(context.supabase, context.workspace.id, params.get("threadsBefore") ?? undefined, params.get("q") ?? undefined), { headers });
     const requested = params.get("conversation") ?? (await cookies()).get(key)?.value;
     return NextResponse.json({ ...await loadConversationHistory(context.supabase, context.workspace.id, requested, params.get("threadsBefore") ?? undefined, params.get("messagesBefore") ?? undefined), selectionKey: key }, { headers });
-  } catch (cause) {
-    return NextResponse.json({ selectionKey: key, error: cause instanceof Error ? cause.message : "Could not load conversation" }, { status: 400 });
-  }
+  } catch (cause) { return NextResponse.json({ selectionKey: key, error: cause instanceof Error ? cause.message : "Could not load conversation" }, { status: 400 }); }
 }

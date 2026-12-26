@@ -9,9 +9,7 @@ async function runCronJobs(baseUrl: string, secret: string, fetcher: typeof fetc
     try {
       const response = await fetcher(new URL(path, baseUrl), { headers: { authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(300_000) });
       log({ level: response.ok || response.status === 503 ? "info" : "warn", area: "jobs", event: "cron.run", message: `Scheduled job ${path} returned ${response.status}`, details: { path, status: response.status } });
-    } catch (error) {
-      logWarn("jobs", "scheduled_job_failed", `Scheduled job ${path} failed`, error instanceof Error ? error.message : error);
-    }
+    } catch (error) { logWarn("jobs", "scheduled_job_failed", `Scheduled job ${path} failed`, error instanceof Error ? error.message : error); }
   }
 }
 
@@ -20,11 +18,7 @@ export function startScheduler(env?: NodeJS.ProcessEnv) {
   if (!secret) return null;
   const baseUrl = loopbackUrl(env);
   let running = false;
-  const tick = async () => {
-    if (running) return;
-    running = true;
-    try { await runCronJobs(baseUrl, secret); } finally { running = false; }
-  };
+  const tick = async () => { if (running) return; running = true; try { await runCronJobs(baseUrl, secret); } finally { running = false; } };
   const first = setTimeout(() => void tick(), FIRST_RUN);
   const hourly = setInterval(() => void tick(), HOUR);
   first.unref(); hourly.unref();

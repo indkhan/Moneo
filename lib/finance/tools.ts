@@ -23,8 +23,7 @@ const searchInput = z.object({
 }).strict();
 export async function listAccounts(context: FinanceContext) {
   const { supabase, workspace } = context;
-  const { data, error } = await supabase.from("accounts").select("id, name, type, currency_code, version")
-    .eq("workspace_id", workspace.id).order("name");
+  const { data, error } = await supabase.from("accounts").select("id, name, type, currency_code, version") .eq("workspace_id", workspace.id).order("name");
   if (error) throw error;
   return data;
 }
@@ -74,8 +73,7 @@ export async function searchTransactions(input: unknown, context: FinanceContext
   const { query, from, to, minAmountMinor, maxAmountMinor, limit } = searchInput.parse(input);
   const { supabase, workspace } = context;
   const filtered = () => {
-    let request = supabase.from("transactions")
-      .select("id, account_id, category_id, merchant_id, posted_on, description, amount_minor::text, currency_code, status, kind, review_reasons, version")
+    let request = supabase.from("transactions") .select("id, account_id, category_id, merchant_id, posted_on, description, amount_minor::text, currency_code, status, kind, review_reasons, version")
       .eq("workspace_id", workspace.id);
     if (from) request = request.gte("posted_on", from);
     if (to) request = request.lte("posted_on", to);
@@ -127,21 +125,14 @@ export async function searchTransactions(input: unknown, context: FinanceContext
 }
 export async function listWealth(context: FinanceContext) {
   const { supabase, workspace } = context;
-  const [items, movements, people] = await Promise.all([
-    loadWealthItems(supabase, workspace.id),
-    loadSharedPeopleMovements(supabase, workspace.id),
-    listSharedExpensePeople(supabase, workspace.id),
-  ]);
+  const [items, movements, people] = await Promise.all([ loadWealthItems(supabase, workspace.id), loadSharedPeopleMovements(supabase, workspace.id), listSharedExpensePeople(supabase, workspace.id), ]);
   const names = new Map(people.map(person => [person.id, person.name]));
-  const totals = sharedPeopleTotals(movements, calendarDate(new Date(), workspace.timezone))
-    .map(total => ({ ...total, personName: names.get(total.personId) ?? "Unknown person" }));
+  const totals = sharedPeopleTotals(movements, calendarDate(new Date(), workspace.timezone)) .map(total => ({ ...total, personName: names.get(total.personId) ?? "Unknown person" }));
   return wealthOverview(items, totals);
 }
 export async function listGoals(context: FinanceContext) {
   const { supabase, workspace } = context;
-  const { data, error } = await supabase.from("goals")
-    .select("id, name, target_minor::text, currency_code, target_date, status, version")
-    .eq("workspace_id", workspace.id).order("created_at", { ascending: false });
+  const { data, error } = await supabase.from("goals") .select("id, name, target_minor::text, currency_code, target_date, status, version") .eq("workspace_id", workspace.id).order("created_at", { ascending: false });
   if (error) throw error;
   return data;
 }
@@ -173,8 +164,4 @@ export async function evaluateForecast(input: unknown, context: FinanceContext) 
 }
 export const financeToolSchemas = { periodInput, searchInput };
 
-export type FinanceContext = {
-  supabase: ReadonlyDb;
-  workspace: { id: string; display_currency: string; timezone: string };
-  settings: Pick<WorkspaceSettings, "timezone" | "ai_data_scopes">;
-};
+export type FinanceContext = { supabase: ReadonlyDb; workspace: { id: string; display_currency: string; timezone: string }; settings: Pick<WorkspaceSettings, "timezone" | "ai_data_scopes">; };

@@ -62,8 +62,7 @@ export function NextBills({ ribbon, locale, priceChanges, count }: { ribbon: Rib
 }
 type LatestRow = { id: string; posted_on: string; description: string | null; amount_minor: string; currency_code: string; status: string; kind: string; categories: { name: string } | null; merchants: { name: string } | null };
 export async function Latest({ db, workspaceId, locale, today, count }: { db: Db; workspaceId: string; locale: string; today: string; count: number }) {
-  const { data, error } = await db.from("transactions").select("id, posted_on, description, amount_minor::text, currency_code, status, kind, categories(name), merchants(name)")
-    .eq("workspace_id", workspaceId).order("posted_on", { ascending: false }).order("id").limit(count);
+  const { data, error } = await db.from("transactions").select("id, posted_on, description, amount_minor::text, currency_code, status, kind, categories(name), merchants(name)") .eq("workspace_id", workspaceId).order("posted_on", { ascending: false }).order("id").limit(count);
   if (error) throw error;
   const rows = data as unknown as LatestRow[], { dayMonth } = displayFormat(locale);
   if (!rows.length) return null;
@@ -77,10 +76,7 @@ export async function Latest({ db, workspaceId, locale, today, count }: { db: Db
   </Section>;
 }
 export async function GoalsList({ db, workspaceId, currency, today, locale }: { db: Db; workspaceId: string; currency: string; today: string; locale: string }) {
-  const activeGoals = (await loadWorkspaceGoals(db, workspaceId))
-    .filter(goal => goal.status === "active")
-    .sort((a, b) => a.priority - b.priority)
-    .slice(0, 6);
+  const activeGoals = (await loadWorkspaceGoals(db, workspaceId)) .filter(goal => goal.status === "active") .sort((a, b) => a.priority - b.priority) .slice(0, 6);
   if (!activeGoals.length) return null;
   const [allocations, rates] = await Promise.all([
     db.from("goal_allocations").select("goal_id, amount_minor::text, accounts(currency_code)").eq("workspace_id", workspaceId),

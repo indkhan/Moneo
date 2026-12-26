@@ -38,6 +38,4 @@ export function PageSections<Page extends PageId>({ page, context, sections }: {
   return <Sections page={page} context={context} nodes={sections} />;
 }
 
-export function OwnPageSections({ id, context }: { id: string; context: Context }) {
-  return <Sections page={`own:${id}`} context={context} nodes={{}} />;
-}
+export function OwnPageSections({ id, context }: { id: string; context: Context }) { return <Sections page={`own:${id}`} context={context} nodes={{}} />; }

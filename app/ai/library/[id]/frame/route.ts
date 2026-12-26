@@ -5,10 +5,7 @@ import { artifactDocument, artifactFrameCsp } from "@/lib/ai/artifact-agent";
 import { calendarDate } from "@/lib/finance/calendar";
 import { requestOrigin } from "@/lib/remote-device";
 
-const querySchema = z.object({
-  v: z.coerce.number().int().min(1).optional(),
-  theme: z.enum(["light", "dark"]).optional(),
-});
+const querySchema = z.object({ v: z.coerce.number().int().min(1).optional(), theme: z.enum(["light", "dark"]).optional(), });
 
 const problem = (message: string, status: number) => new Response(`<!doctype html><meta charset="utf-8"><body style="font:14px system-ui;padding:24px;color:#555">${message}</body>`, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
 

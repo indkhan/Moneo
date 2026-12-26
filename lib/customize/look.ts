@@ -91,8 +91,7 @@ export type CompiledLook = { css: string; notes: string[] };
 export function compileLook(look: Look): CompiledLook {
   const root: string[] = [], rules: string[] = [], notes: string[] = [];
   const light = buildPalette(look, "light"), dark = buildPalette(look, "dark");
-  if (light.changed || dark.changed) for (const role of Object.keys(TOKENS) as (keyof Palette)[])
-    for (const token of TOKENS[role]) root.push(`--color-${token}:light-dark(${light.palette[role]},${dark.palette[role]})`);
+  if (light.changed || dark.changed) for (const role of Object.keys(TOKENS) as (keyof Palette)[]) for (const token of TOKENS[role]) root.push(`--color-${token}:light-dark(${light.palette[role]},${dark.palette[role]})`);
   const fixed = [...new Set([...light.fixed, ...dark.fixed])];
   if (fixed.length) notes.push(`Adjusted ${fixed.map(role => ROLE_NAMES[role] ?? role).join(", ")} to stay readable`);
   for (const [name, color] of Object.entries(look.categories ?? {})) root.push(`--cat-${categorySlug(name)}:${Math.round(toOklch(color).h)}`);
@@ -133,10 +132,7 @@ export function toHex(color: Oklch): string {
   return `#${rgb.map(value => Math.round(toGamma(Math.max(0, Math.min(1, value))) * 255).toString(16).padStart(2, "0")).join("")}`;
 }
 const luminance = (hex: string) => { const [r, g, b] = channels(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-function contrast(a: string, b: string) {
-  const first = luminance(a), second = luminance(b);
-  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
-}
+function contrast(a: string, b: string) { const first = luminance(a), second = luminance(b); return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05); }
 const leastContrast = (color: string, surfaces: readonly string[]) => Math.min(...surfaces.map(surface => contrast(color, surface)));
 function readableOn(color: string, surfaces: readonly string[], ratio: number): string {
   if (leastContrast(color, surfaces) >= ratio) return color;
@@ -175,8 +171,7 @@ const size = (value: string) => {
 };
 const lengths = (value: string) => value.split(/\s+/).every(part => /^\d*\.?\d+(px|rem|em)?$/.test(part)) ? null : "use lengths of 0 or more";
 function decorated(value: string) {
-  const left = value.replace(COLOR, " ").replace(/var\(--color-([a-z-]+)\)/g, (whole, name: string) => DECOR_TOKENS.includes(name) ? " " : whole)
-    .replace(NUMBER, " ").replace(/\b(solid|dashed|dotted|double|none|inset|transparent|0)\b/g, " ").replace(/[\s,/]/g, "");
+  const left = value.replace(COLOR, " ").replace(/var\(--color-([a-z-]+)\)/g, (whole, name: string) => DECOR_TOKENS.includes(name) ? " " : whole) .replace(NUMBER, " ").replace(/\b(solid|dashed|dotted|double|none|inset|transparent|0)\b/g, " ").replace(/[\s,/]/g, "");
   return left ? "use lengths, line styles and colors only" : null;
 }
 function surface(value: string) {

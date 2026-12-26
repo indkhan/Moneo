@@ -32,16 +32,13 @@ export async function editAccount(_state: { error?: string }, form: FormData): P
     if (account && BigInt(account.balance.amount_minor ?? "0") !== 0n) throw new Error("This account still holds money. Say what happens to it first.");
   }
   const patch = form.get("operation") === "archive" ? { archived: true }
-    : form.get("operation") === "restore" ? { archived: false }
-    : { name: z.string().trim().min(1).max(120).parse(form.get("name")), type: accountType.parse(form.get("type")) };
+    : form.get("operation") === "restore" ? { archived: false } : { name: z.string().trim().min(1).max(120).parse(form.get("name")), type: accountType.parse(form.get("type")) };
   const { error } = await supabase.rpc("edit_money_metadata", {
     p_entity_type: "account", p_id: z.uuid().parse(form.get("accountId")),
     p_expected_version: version.parse(form.get("version")), p_patch: patch, p_request_id: z.uuid().parse(form.get("requestId")),
   });
   if (error) throw new Error(error.message);
-  } catch (error) {
-    return { error: error instanceof z.ZodError ? "Enter a name of 1 to 120 characters" : error instanceof Error ? error.message : "Could not update account" };
-  }
+  } catch (error) { return { error: error instanceof z.ZodError ? "Enter a name of 1 to 120 characters" : error instanceof Error ? error.message : "Could not update account" }; }
   revalidatePath("/", "layout");
   redirect(`/money/accounts?saved=account:${String(form.get("accountId"))}#account-${String(form.get("accountId"))}`);
 }
@@ -93,9 +90,7 @@ export async function archiveWithAnswer(_state: { error?: string }, form: FormDa
     if (fresh.error) throw new Error(fresh.error.message);
     const { error } = await supabase.rpc("edit_money_metadata", { p_entity_type: "account", p_id: accountId, p_expected_version: fresh.data.version, p_patch: { archived: true }, p_request_id: stableId(`${requestId}:archive`) });
     if (error) throw new Error(error.message);
-  } catch (error) {
-    return { error: error instanceof z.ZodError ? "Choose what happened to the money" : error instanceof Error ? error.message : "Could not archive this account" };
-  }
+  } catch (error) { return { error: error instanceof z.ZodError ? "Choose what happened to the money" : error instanceof Error ? error.message : "Could not archive this account" }; }
   revalidatePath("/", "layout");
   redirect(`/money/accounts?saved=account:${accountId}#account-${accountId}`);
 }
@@ -129,9 +124,7 @@ export async function updateBalance(_state: { error?: string }, form: FormData):
       p_request_id: z.uuid().parse(form.get("requestId")),
     });
     if (error) throw new Error(error.message);
-  } catch (error) {
-    return { error: error instanceof z.ZodError ? "Check the amount and date" : error instanceof Error ? error.message : "Could not update balance" };
-  }
+  } catch (error) { return { error: error instanceof z.ZodError ? "Check the amount and date" : error instanceof Error ? error.message : "Could not update balance" }; }
   revalidatePath("/", "layout");
   redirect(`/money/accounts?saved=balance:${String(form.get("accountId"))}#account-${String(form.get("accountId"))}`);
 }
@@ -170,8 +163,7 @@ export async function addOwnAccountSafely(_: SafeState, form: FormData) { return
   const iban = normalizeIban(String(form.get("iban") ?? ""));
   if (!iban) throw new Error("Enter a valid IBAN");
   const accountId = z.union([z.uuid(), z.literal("")]).parse(form.get("accountId") ?? "") || null;
-  const { error } = await supabase.from("own_account_identifiers").insert({ workspace_id: workspace.id, iban, account_id: accountId,
-    label: z.string().trim().min(1).max(120).parse(form.get("label")) });
+  const { error } = await supabase.from("own_account_identifiers").insert({ workspace_id: workspace.id, iban, account_id: accountId, label: z.string().trim().min(1).max(120).parse(form.get("label")) });
   if (error) throw new Error(error.code === "23505" ? "That IBAN is already saved" : error.message);
   transfersRedirect(await linkOwnTransfers(supabase, workspace.id, transferContext(workspace)));
 }); }
@@ -184,10 +176,7 @@ export async function removeOwnAccountSafely(_: SafeState, form: FormData) { ret
   redirect("/money/accounts#own-accounts");
 }); }
 
-async function findTransfersBetweenOwnAccounts() {
-  const { supabase, workspace } = await requireWorkspace();
-  transfersRedirect(await linkOwnTransfers(supabase, workspace.id, transferContext(workspace)));
-}
+async function findTransfersBetweenOwnAccounts() { const { supabase, workspace } = await requireWorkspace(); transfersRedirect(await linkOwnTransfers(supabase, workspace.id, transferContext(workspace))); }
 
 export async function findTransfersSafely(_state: SafeState, form: FormData) { return safely(form, findTransfersBetweenOwnAccounts); }
 

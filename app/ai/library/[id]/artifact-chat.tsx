@@ -40,11 +40,7 @@ export function ArtifactChat({ conversationId, initial, requests: initialRequest
     for (const [name, value] of Object.entries(changes)) if (value === null) params.delete(name); else params.set(name, value);
     router.replace(`?${params}`, { scroll: false });
   };
-  useEffect(() => {
-    if (!branch.end || branch.end === shownEnd.current) return;
-    shownEnd.current = branch.end;
-    show({ branch: branch.end, v: null, cv: null });
-  });
+  useEffect(() => { if (!branch.end || branch.end === shownEnd.current) return; shownEnd.current = branch.end; show({ branch: branch.end, v: null, cv: null }); });
   const access = useAiAccess();
   const [older, setOlder] = useState(messagesCursor);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -59,10 +55,7 @@ export function ArtifactChat({ conversationId, initial, requests: initialRequest
   const [claimFailed, setClaimFailed] = useState(false);
   const [claimAttempt, setClaimAttempt] = useState(0);
   useAppEvent<string>(SEND_EVENT, setRequest);
-  useEffect(() => {
-    if (!artifactId) return;
-    claimFirstPrompt(artifactId).then(prompt => { setClaimFailed(false); if (prompt) setRequest(prompt); else router.refresh(); }, () => setClaimFailed(true));
-  }, [artifactId, claimAttempt, router]);
+  useEffect(() => { if (!artifactId) return; claimFirstPrompt(artifactId).then(prompt => { setClaimFailed(false); if (prompt) setRequest(prompt); else router.refresh(); }, () => setClaimFailed(true)); }, [artifactId, claimAttempt, router]);
 
   const resuming = running && !pending;
   const [unreachable, setUnreachable] = useState(false);
@@ -94,9 +87,7 @@ export function ArtifactChat({ conversationId, initial, requests: initialRequest
     setPending(live.current);
     if (event.type !== "tool" || event.state !== "done") return;
     const saved = savedVersion({ name: event.name, state: event.state, output: event.output, input: event.input });
-    if (saved?.kind === "page") show({ v: String(saved.version) });
-    else if (saved?.kind === "card") show({ card: saved.cardId, cv: String(saved.version) });
-    else if (event.name === "remove_card") router.refresh();
+    if (saved?.kind === "page") show({ v: String(saved.version) }); else if (saved?.kind === "card") show({ card: saved.cardId, cv: String(saved.version) }); else if (event.name === "remove_card") router.refresh();
   }
   function onDone(_id: string, question: string, result: (ChatAnswer & { requestId: string }) | null, attachments: ChatAttachment[]) {
     const finished = live.current ?? undefined;
@@ -224,11 +215,7 @@ export function CardResizer({ cardId, version, label, suggested, original, home,
     if (pending) return;
     setHeld({ w: clamp(shown.w + step[0], least.w, HOME_COLUMNS), h: clamp(shown.h + step[1], least.h, Math.max(least.h, HOME_ROWS)) });
   }
-  function commitHeld() {
-    if (!held) return;
-    setHeld(null);
-    save(held);
-  }
+  function commitHeld() { if (!held) return; setHeld(null); save(held); }
 
   const reset = same(suggested, original) ? undefined : () => save(original);
   const guides = { width: spanPixels(HOME_COLUMNS, column), minHeight: cellPixels(shown.h + 2),
@@ -263,10 +250,7 @@ const field = (output: string, name: string, pattern: string) => output.match(ne
 function savedVersion(step: ToolStep): Saved | null {
   if (step.state !== "done" || !step.output || !field(step.output, "saved", "(true)")) return null;
   const model = field(step.output, "model", '"([^"]+)"');
-  if (step.name === "write_page") {
-    const version = Number(field(step.output, "pageVersion", "(\\d+)"));
-    return version ? { kind: "page", version, model } : null;
-  }
+  if (step.name === "write_page") { const version = Number(field(step.output, "pageVersion", "(\\d+)")); return version ? { kind: "page", version, model } : null; }
   if (step.name !== "write_card" && step.name !== "card_preset" && step.name !== "resize_card") return null;
   const cardId = field(step.output, "cardId", '"([0-9a-f-]{36})"');
   const version = Number(field(step.output, "version", "(\\d+)"));

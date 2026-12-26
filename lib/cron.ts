@@ -11,9 +11,7 @@ function authorized(request: Request) {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-export function cronRoute(run: (request: Request) => Promise<Response>) {
-  return async (request: Request) => authorized(request) ? run(request) : Response.json({ error: "Unauthorized" }, { status: 401 });
-}
+export function cronRoute(run: (request: Request) => Promise<Response>) { return async (request: Request) => authorized(request) ? run(request) : Response.json({ error: "Unauthorized" }, { status: 401 }); }
 
 export function withWorkspace<A extends unknown[]>(run: (context: AuthedWorkspace, ...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {

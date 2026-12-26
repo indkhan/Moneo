@@ -13,10 +13,7 @@ export class ScalableError extends Error {
 
 const base64url = (bytes: Buffer) => bytes.toString("base64url");
 
-export function pkcePair() {
-  const verifier = base64url(randomBytes(32));
-  return { verifier, challenge: base64url(createHash("sha256").update(verifier).digest()) };
-}
+export function pkcePair() { const verifier = base64url(randomBytes(32)); return { verifier, challenge: base64url(createHash("sha256").update(verifier).digest()) }; }
 
 async function json<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
   const body = await jsonBodyOrNull(response);
@@ -30,8 +27,7 @@ async function json<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
 export async function registerClient(redirectUri: string, fetcher: typeof fetch = fetch) {
   const response = await fetcher(`${scalableMcpOrigin()}/register`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ client_name: "Moneo", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"],
-      response_types: ["code"], token_endpoint_auth_method: "none", scope: SCOPE }),
+    body: JSON.stringify({ client_name: "Moneo", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none", scope: SCOPE }),
   });
   return (await json(response, z.object({ client_id: z.string().min(1).max(200) }))).client_id;
 }
@@ -73,10 +69,7 @@ function rpcMessage(text: string, contentType: string, id: number) {
   return message.result;
 }
 
-const toolResultSchema = z.object({
-  content: z.array(z.object({ type: z.string(), text: z.string().optional() })).default([]),
-  structuredContent: z.unknown().optional(), isError: z.boolean().optional(),
-});
+const toolResultSchema = z.object({ content: z.array(z.object({ type: z.string(), text: z.string().optional() })).default([]), structuredContent: z.unknown().optional(), isError: z.boolean().optional(), });
 
 export function scalableMcp(accessToken: string, fetcher: typeof fetch = fetch) {
   let sessionId: string | null = null, protocol = PROTOCOL_VERSION, nextId = 0;

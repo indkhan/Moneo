@@ -51,10 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {stored && <ClientErrorReporter />}
         {context && <PendingCallRecords workspaceId={context.workspace.id} />}
         <ServiceWorker />
-        <CustomizeProvider initial={customization}>
-          <ThemePreference preference={context?.settings.theme ?? theme} />
-          <AppShell shell={shell} balances={balances}>{children}</AppShell>
-        </CustomizeProvider>
+        <CustomizeProvider initial={customization}> <ThemePreference preference={context?.settings.theme ?? theme} /> <AppShell shell={shell} balances={balances}>{children}</AppShell> </CustomizeProvider>
       </body>
     </html>
   );

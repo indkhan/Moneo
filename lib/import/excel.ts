@@ -39,18 +39,13 @@ function workbookRows(workbook: ExcelJS.Workbook, input?: WorkbookScope, legacy 
     for (let rowNumber = table.headerRow + 1; rowNumber <= table.endRow; rowNumber++) {
       const row = table.sheet.getRow(rowNumber);
       if (!row.hasValues) continue;
-      const values: SourceRow = Object.fromEntries(headers.map((name, index) => {
-        return [name, cellText(row.getCell(index + 1), !!input)];
-      }));
+      const values: SourceRow = Object.fromEntries(headers.map((name, index) => { return [name, cellText(row.getCell(index + 1), !!input)]; }));
       if (input && row.cellCount > headers.length) {
         const extra = Array.from({length: row.cellCount - headers.length}, (_, index) => {
           const cell = row.getCell(headers.length + index + 1);
           return {columnNumber: headers.length + index + 1, type: cell.type, value: cell.value, numberFormat: cell.numFmt};
         });
-        if (extra.some(cell => cell.value !== null && cell.value !== "")) {
-          values[csvIssueColumn] = "TooManyFields";
-          values[csvExtraColumn] = JSON.stringify(extra);
-        }
+        if (extra.some(cell => cell.value !== null && cell.value !== "")) { values[csvIssueColumn] = "TooManyFields"; values[csvExtraColumn] = JSON.stringify(extra); }
       }
       if (input) values.__moneo_csv_xlsx_source = JSON.stringify({ version: "xlsx-scope-v1", sheetId: table.sheet.id, sheetName: table.sheet.name, sheetState: table.sheet.state, headerRow: table.headerRow, rowNumber,
         cells: Object.fromEntries(headers.map((name, index) => { const cell = row.getCell(index + 1); return [name, { type: cell.type, value: cell.value, numberFormat: cell.numFmt }]; })) });
@@ -75,10 +70,6 @@ export async function inspectExcel(file: ArrayBuffer, scope?: WorkbookScope) {
   return { inventory, rows: scope ? workbookRows(workbook, scope) : null };
 }
 
-export async function parseLegacyExcel(file: ArrayBuffer): Promise<SourceRow[]> {
-  return workbookRows(await loadWorkbook(file), undefined, true);
-}
+export async function parseLegacyExcel(file: ArrayBuffer): Promise<SourceRow[]> { return workbookRows(await loadWorkbook(file), undefined, true); }
 
-export async function parseExcel(file: ArrayBuffer, scope?: WorkbookScope): Promise<SourceRow[]> {
-  return workbookRows(await loadWorkbook(file), scope);
-}
+export async function parseExcel(file: ArrayBuffer, scope?: WorkbookScope): Promise<SourceRow[]> { return workbookRows(await loadWorkbook(file), scope); }

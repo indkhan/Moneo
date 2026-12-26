@@ -16,9 +16,7 @@ const ISO_DAY = /(\d{4})-(\d{2})-(\d{2})/.source;
 function readableDates(text: string, locale = "en-GB") {
   const at = (year: string, month: string, date = "01") => new Date(Date.UTC(+year, +month - 1, +date));
   const short = (value: Date) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(value);
-  return text
-    .replace(new RegExp(`${ISO_DAY}\\s*[–-]\\s*${ISO_DAY}`, "g"), (_, y1, m1, d1, y2, m2, d2) =>
-      y1 === y2 && m1 === m2 ? `${+d1}–${short(at(y2, m2, d2))}` : `${short(at(y1, m1, d1))}–${short(at(y2, m2, d2))}`)
+  return text .replace(new RegExp(`${ISO_DAY}\\s*[–-]\\s*${ISO_DAY}`, "g"), (_, y1, m1, d1, y2, m2, d2) => y1 === y2 && m1 === m2 ? `${+d1}–${short(at(y2, m2, d2))}` : `${short(at(y1, m1, d1))}–${short(at(y2, m2, d2))}`)
     .replace(new RegExp(ISO_DAY, "g"), (_, year, month, date) => short(at(year, month, date)))
     .replace(/\b(\d{4})-(\d{2})\b/g, (_, year, month) => new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" }).format(at(year, month)));
 }

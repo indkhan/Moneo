@@ -14,8 +14,7 @@ export const POST = withWorkspace(async (context, request: Request, { params }: 
   try {
     const { sourceId, action, decisionId, expectedRouteId, accountId, expectedAccountVersion, settlement } = reviewSchema.parse(await request.json());
     const { supabase, workspace } = context;
-    const { data: source, error: sourceError } = await supabase.from("source_transactions")
-      .select("id, row_number, original_row, status, normalized_row").eq("id", sourceId).eq("import_id", id)
+    const { data: source, error: sourceError } = await supabase.from("source_transactions") .select("id, row_number, original_row, status, normalized_row").eq("id", sourceId).eq("import_id", id)
       .eq("workspace_id", workspace.id).maybeSingle();
     if (sourceError) throw sourceError;
     if (!source) return Response.json({ error: "Review row not found" }, { status: 404 });
@@ -30,7 +29,5 @@ export const POST = withWorkspace(async (context, request: Request, { params }: 
     const result = await decideImportRow(context, id, source, { sourceId, action, expectedRouteId, accountId, expectedAccountVersion, settlement });
     if (result.error) return Response.json({ error: reviewErrorMessage(result.error.message) }, { status: result.error.code === "PT409" ? 409 : 400 });
     return Response.json({ status: result.data.status });
-  } catch (error) {
-    return Response.json({ error: reviewErrorMessage(error instanceof Error ? error.message : "") }, { status: 400 });
-  }
+  } catch (error) { return Response.json({ error: reviewErrorMessage(error instanceof Error ? error.message : "") }, { status: 400 }); }
 });

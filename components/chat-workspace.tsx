@@ -64,10 +64,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
   const [calling, setCalling] = useState(autoCall);
   const access = useAiAccess();
   const callBlocked = calling && access?.voice === false;
-  useEffect(() => {
-    if (!autoCall) return;
-    const url = new URL(window.location.href); url.searchParams.delete("call"); window.history.replaceState(null, "", url);
-  }, [autoCall]);
+  useEffect(() => { if (!autoCall) return; const url = new URL(window.location.href); url.searchParams.delete("call"); window.history.replaceState(null, "", url); }, [autoCall]);
   const selectedId = param === "new" ? null : param ?? initial.selected?.id ?? null;
   const activeId = selectedId ?? draftId;
   const entry = entries[activeId];
@@ -77,8 +74,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
   function load(id: string) {
     if (entries[id] || errors[id] || loading.current.has(id)) return;
     loading.current.add(id);
-    json<Loaded>(`/api/conversations/${id}`)
-      .then(data => { setEntries(current => current[id] ? current : { ...current, [id]: loaded(data) }); setErrors(current => omit(current, id)); })
+    json<Loaded>(`/api/conversations/${id}`) .then(data => { setEntries(current => current[id] ? current : { ...current, [id]: loaded(data) }); setErrors(current => omit(current, id)); })
       .catch(cause => setErrors(current => ({ ...current, [id]: cause.message })))
       .finally(() => loading.current.delete(id));
   }
@@ -99,8 +95,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
     const q = query.trim();
     if (!q) return;
     const controller = new AbortController();
-    later(() => json<SearchPage>(`/api/conversations?${new URLSearchParams({ view: "threads", q })}`, { signal: controller.signal })
-      .then(data => { setSearch(data); setSearching(false); }).catch(cause => { if (!controller.signal.aborted) { setSearch(null); setSearching(false); setNotice(cause.message); } }), 250);
+    later(() => json<SearchPage>(`/api/conversations?${new URLSearchParams({ view: "threads", q })}`, { signal: controller.signal }) .then(data => { setSearch(data); setSearching(false); }).catch(cause => { if (!controller.signal.aborted) { setSearch(null); setSearching(false); setNotice(cause.message); } }), 250);
     return () => { cancelLater(); controller.abort(); };
   }, [query, later, cancelLater]);
 
@@ -158,8 +153,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
     catch (cause) { retitle(thread.id, thread.title); setNotice((cause as Error).message); }
   }
   async function regenerate(thread: HistoryThread) {
-    try { retitle(thread.id, (await json<{ title: string }>(`/api/conversations/${thread.id}/title`, { method: "POST" })).title); }
-    catch (cause) { setNotice((cause as Error).message); }
+    try { retitle(thread.id, (await json<{ title: string }>(`/api/conversations/${thread.id}/title`, { method: "POST" })).title); } catch (cause) { setNotice((cause as Error).message); }
   }
   async function remove(thread: HistoryThread) {
     if (!window.confirm(`Delete “${thread.title}”? Changes it made stay.`)) return;
@@ -236,8 +230,7 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
     </div>
     <nav aria-label="Conversations" aria-busy={searching} className={`mt-4 space-y-5 ${searching ? "opacity-60" : ""}`}>
       {!searching && results && !results.length && <p className="px-2.5 text-[13px] text-muted-foreground">No chats found</p>}
-      {groups.map(group => <div key={group.label}>
-        {group.label && <p className="px-2.5 pb-1 text-xs text-muted-foreground">{group.label}</p>}{group.threads.map(thread => row(prefix, thread))}</div>)}
+      {groups.map(group => <div key={group.label}> {group.label && <p className="px-2.5 pb-1 text-xs text-muted-foreground">{group.label}</p>}{group.threads.map(thread => row(prefix, thread))}</div>)}
     </nav>
     {search?.threadsCursor && <button type="button" disabled={busy} onClick={() => void olderMatches()} className={`${quietAction} mt-2`}>More</button>}
     {!results && threadsCursor && <button type="button" disabled={busy} onClick={() => void olderThreads()} className={`${quietAction} mt-2`}>Older</button>}
@@ -301,8 +294,7 @@ function toolSummary(input: unknown): string {
   const walk = (value: unknown) => {
     if (values.length >= 4 || value === null || value === undefined) return;
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") { const text = String(value); if (text && text.length <= 40) values.push(text); }
-    else if (Array.isArray(value)) value.forEach(walk);
-    else if (typeof value === "object") Object.values(value).forEach(walk);
+    else if (Array.isArray(value)) value.forEach(walk); else if (typeof value === "object") Object.values(value).forEach(walk);
   };
   walk(input);
   return values.join(" · ");
@@ -438,32 +430,20 @@ export function ChatForm({ conversationId, selectionKey, empty = false, tools, p
     const result = await send({ conversationId, message, ...(branch?.regenerates && { regenerates: branch.regenerates }), ...(branch?.edits && { edits: branch.edits }),
       ...(!branch && !queued && parent && { parent }), ...(requestModel && { model: requestModel }),
       ...(spoken && { context: VOICE_CONTEXT }), ...(attachments.length && { attachments }) }, streamed => onEvent?.(conversationId, withSteers(streamed)));
-    if (result) {
-      selectConversation(selectionKey, conversationId);
-    } else if (!queued) { setMessage(current => current || typed); files.restore(attachments); }
+    if (result) { selectConversation(selectionKey, conversationId); } else if (!queued) { setMessage(current => current || typed); files.restore(attachments); }
     onDone?.(conversationId, message, result, attachments);
   }
 
-  function startQueued(next: string) {
-    if (busy) return false;
-    void sendMessage(next, true);
-    return true;
-  }
+  function startQueued(next: string) { if (busy) return false; void sendMessage(next, true); return true; }
   const { queue, enqueue, remove, steer, withSteers, canSteer } = useChatQueue(chat, conversationId, startQueued);
 
   const autoSent = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!autoSend) { autoSent.current = undefined; return; }
-    if (autoSent.current === autoSend) return;
-    autoSent.current = autoSend;
-    void sendMessage(autoSend);
-  });
+  useEffect(() => { if (!autoSend) { autoSent.current = undefined; return; } if (autoSent.current === autoSend) return; autoSent.current = autoSend; void sendMessage(autoSend); });
   useAppEvent<Resend>(RESEND_EVENT, detail => { void sendMessage(detail.message, true, detail.attachments, detail.spoken, detail); });
 
   const composer = <><ChatQueue items={queue} canSteer={canSteer} onSteer={item => void steer(item)} onRemove={remove} /><ChatComposer id="question" label="Ask about your finances" value={message} onChange={setMessage} onSubmit={submit} onStop={() => void cancel()} busy={busy} placeholder={placeholder} busyText="" attachments={files} voice={{ onSend: sendSpoken }}
     tools={<>{tools}<ModelSelect conversationId={conversationId} agent={agent} saved={!!model} persisted={persisted} value={chosen} onChange={setChosen} /></>} /></>;
-  const notices = <>{error && <p role="alert" className="mt-2 px-3 text-sm text-danger">{error}</p>}
-    {status === "canceled" && <p role="status" className="mt-2 px-3 text-sm text-muted-foreground">Stopped</p>}</>;
+  const notices = <>{error && <p role="alert" className="mt-2 px-3 text-sm text-danger">{error}</p>} {status === "canceled" && <p role="status" className="mt-2 px-3 text-sm text-muted-foreground">Stopped</p>}</>;
 
   if (empty) return <div className="flex flex-1 flex-col justify-center pb-[12vh] max-lg:pb-0 max-lg:pt-6">
     <h2 className="text-balance px-1 text-3xl font-semibold tracking-[-0.035em] max-lg:mt-auto max-lg:text-2xl">Ask about your money</h2>
@@ -499,9 +479,7 @@ function MessageFiles({ files }: { files?: ChatAttachment[] }) {
     </a></li>;
   })}</ul>;
 }
-const AiMessage = dynamic(() => import("./ai-message").then(module => module.AiMessage), {
-  loading: () => <div className="h-5 w-2/3 animate-pulse rounded bg-muted" aria-hidden="true" />,
-});
+const AiMessage = dynamic(() => import("./ai-message").then(module => module.AiMessage), { loading: () => <div className="h-5 w-2/3 animate-pulse rounded bg-muted" aria-hidden="true" />, });
 export type ChatItem = Omit<HistoryMessage, "tools"> & { tools?: (string | ToolStep)[]; plan?: string[]; followUps?: FollowUp[] };
 export const RESUMED_RUN: PendingExchange = { question: "", tools: [] };
 export type PendingExchange = { question: string; spoken?: boolean; attachments?: ChatAttachment[]; tools: ToolStep[]; answer?: string; streaming?: boolean; plan?: string[]; steers?: string[]; after?: string | null };
@@ -529,9 +507,7 @@ function QuestionEditor({ initial, onSave, onCancel }: { initial: string; onSave
     </span>
   </form>;
 }
-function Spoken({ show }: { show?: boolean }) {
-  return show ? <><Mic className="mr-1.5 inline size-3.5 align-[-2px] text-muted-foreground" aria-hidden="true" /><span className="sr-only">Spoken: </span></> : null;
-}
+function Spoken({ show }: { show?: boolean }) { return show ? <><Mic className="mr-1.5 inline size-3.5 align-[-2px] text-muted-foreground" aria-hidden="true" /><span className="sr-only">Spoken: </span></> : null; }
 export function ChatMessages({ messages, path = [], onPick, editable = false, models, pending, compact = false, toolResult }: { messages: ChatItem[]; path?: PathStep[]; onPick?: (key: string, id: string) => void; editable?: boolean; models?: string[]; pending?: PendingExchange | null; compact?: boolean; toolResult?: (step: ToolStep, key: number, regenerate: Resend | null) => React.ReactNode }) {
   const bubble = `ml-auto w-fit max-w-[85%] whitespace-pre-wrap [overflow-wrap:anywhere] rounded-[18px_18px_4px_18px] bg-muted ${compact ? "px-3.5 py-2 text-sm" : "px-4 py-2.5 text-[15px]"}`;
   const files = useMemo(() => [...messages.flatMap(item => item.attachments ?? []), ...(pending?.attachments ?? [])], [messages, pending?.attachments]);
@@ -557,14 +533,7 @@ export function ChatMessages({ messages, path = [], onPick, editable = false, mo
     for (const item of messages) {
       if (item.call ? !item.requests?.length : !item.request) unthreaded.push(item);
       if (!item.request || item.call) continue;
-      if (item.steer) {
-        const list = steersByRequest.get(item.request);
-        if (list) list.push(item); else steersByRequest.set(item.request, [item]);
-      } else if (item.role === "user") {
-        if (!questionsByRequest.has(item.request)) questionsByRequest.set(item.request, item);
-      } else if (item.role === "assistant") {
-        if (!repliesByRequest.has(item.request)) repliesByRequest.set(item.request, item);
-      }
+      if (item.steer) { const list = steersByRequest.get(item.request); if (list) list.push(item); else steersByRequest.set(item.request, [item]); } else if (item.role === "user") { if (!questionsByRequest.has(item.request)) questionsByRequest.set(item.request, item); } else if (item.role === "assistant") { if (!repliesByRequest.has(item.request)) repliesByRequest.set(item.request, item); }
     }
     const canChange = editable && !hasPending;
     const lastMessage = messages.at(-1);
@@ -633,10 +602,8 @@ export function ChatQueue({ items, canSteer, onSteer, onRemove }: { items: Queue
 const RESEND_EVENT = "moneo-chat-resend";
 export type Resend = { message: string; attachments: ChatAttachment[]; spoken: boolean; after: string | null; regenerates?: string; edits?: string; model?: string };
 export type Versions = { index: number; count: number; onChange: (index: number) => void };
-const regenerateOf = (step: PathStep, question: ChatItem): Resend =>
-  ({ message: question.content, attachments: question.attachments ?? [], spoken: !!question.spoken, after: step.after, regenerates: step.question });
-const editOf = (step: PathStep, question: ChatItem, message: string): Resend =>
-  ({ message, attachments: question.attachments ?? [], spoken: false, after: step.after, edits: step.question });
+const regenerateOf = (step: PathStep, question: ChatItem): Resend => ({ message: question.content, attachments: question.attachments ?? [], spoken: !!question.spoken, after: step.after, regenerates: step.question });
+const editOf = (step: PathStep, question: ChatItem, message: string): Resend => ({ message, attachments: question.attachments ?? [], spoken: false, after: step.after, edits: step.question });
 const resend = (detail: Resend) => window.dispatchEvent(new CustomEvent(RESEND_EVENT, { detail }));
 const button = "flex size-11 items-center justify-center rounded-lg hover:bg-muted hover:text-foreground lg:size-8";
 function VersionPicker({ versions, label }: { versions?: Versions; label: string }) {
@@ -665,9 +632,7 @@ function MessageActions({ content, model, regenerate, models = [], versions }: {
   const [copied, setCopied] = useState(false);
   return <div className="group/actions -ml-2 mt-1.5 flex items-center text-muted-foreground">
     <VersionPicker versions={versions} label="answer" />
-    <button type="button" aria-label="Copy message" title="Copy" className={button} onClick={async () => {
-      try { await navigator.clipboard.writeText(content); setCopied(true); } catch { setCopied(false); }
-    }}>{copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}</button>
+    <button type="button" aria-label="Copy message" title="Copy" className={button} onClick={async () => { try { await navigator.clipboard.writeText(content); setCopied(true); } catch { setCopied(false); } }}>{copied ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}</button>
     {regenerate && <RegenerateButtons regenerate={regenerate} models={models} label="Regenerate" />}
     {model && <span className="ml-1.5 min-w-0 truncate text-xs transition-opacity lg:opacity-0 lg:group-focus-within/actions:opacity-100 lg:group-hover/actions:opacity-100"><span className="sr-only">Model: </span>{model}</span>}
   </div>;

@@ -11,7 +11,6 @@ import { logError } from "@/lib/log";
 import { CHAT_MAX_STEPS, checkedTools } from "./local-agent";
 import { cliSignIn, SignInError, type SpawnProcess } from "./cli-sign-in";
 
-
 const EXECUTABLE_TTL_MS = 60_000;
 
 function claudeExecutable(): string | null {
@@ -33,9 +32,7 @@ function claudeExecutable(): string | null {
 }
 
 const PAID_ROUTES = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"];
-function claudeEnv(env: Record<string, string | undefined> = childProcessEnv()) {
-  return { ...env, ...Object.fromEntries(PAID_ROUTES.map(key => [key, undefined])) } as NodeJS.ProcessEnv;
-}
+function claudeEnv(env: Record<string, string | undefined> = childProcessEnv()) { return { ...env, ...Object.fromEntries(PAID_ROUTES.map(key => [key, undefined])) } as NodeJS.ProcessEnv; }
 
 const statusSchema = z.object({ loggedIn: z.boolean(), authMethod: z.string().nullish(), email: z.string().nullish(), subscriptionType: z.string().nullish() });
 export type ClaudeAccount = { installed: boolean; signedIn: boolean; email: string | null; plan: string | null; problem: string | null };
@@ -52,16 +49,10 @@ function accountFrom(output: string): ClaudeAccount {
 const cache = globalThis as typeof globalThis & { moneoClaudeAccount?: { at: number; value: Promise<ClaudeAccount> }; moneoClaudeExecutable?: { at: number; value: string | null } };
 const connectionFile = () => path.join(dataDir(), "claude-connected");
 
-export async function setClaudeConnected(connected: boolean) {
-  await mkdir(path.dirname(connectionFile()), { recursive: true });
-  await writeFile(connectionFile(), connected ? "true" : "false", { mode: 0o600 });
-}
+export async function setClaudeConnected(connected: boolean) { await mkdir(path.dirname(connectionFile()), { recursive: true }); await writeFile(connectionFile(), connected ? "true" : "false", { mode: 0o600 }); }
 
 export async function claudeAccount(): Promise<ClaudeAccount> {
-  const connected = await readFile(connectionFile(), "utf8").catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") return "false";
-    throw error;
-  });
+  const connected = await readFile(connectionFile(), "utf8").catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return "false"; throw error; });
   if (connected !== "true") {
     const installed = Boolean(claudeExecutable());
     return { installed, signedIn: false, email: null, plan: null, problem: installed ? null : "Claude Code is missing from this install. Run npm ci, then restart Moneo." };
@@ -99,13 +90,7 @@ function steerClaudeRun(injector: MessageInjector, steering: ClaudeSteering, pol
   const poll = async () => {
     if (ended || polling) return;
     polling = true;
-    try {
-      const taken = await steering.take();
-      for (const steer of taken) {
-        if (ended) break;
-        injector.inject(steer.content, delivered => { if (delivered) steering.delivered([steer]); });
-      }
-    } catch (error) { logError("ai", "steering_claude_failed", "Steering Claude failed", error); }
+    try { const taken = await steering.take(); for (const steer of taken) { if (ended) break; injector.inject(steer.content, delivered => { if (delivered) steering.delivered([steer]); }); } } catch (error) { logError("ai", "steering_claude_failed", "Steering Claude failed", error); }
     finally { polling = false; }
   };
   const timer = setInterval(() => void poll(), pollMs);
@@ -148,10 +133,7 @@ export async function claudeModel(modelId: string, tools: ToolSet = {}, steering
     doGenerate: async (options: Options) => { const call = await forCall(options); return call.model.doGenerate(call.options); },
     doStream: async (options: Options) => {
       const call = await forCall(options);
-      try {
-        const result = await call.model.doStream(call.options);
-        return steering ? { ...result, stream: steered(result.stream, call.end) as typeof result.stream } : result;
-      } catch (error) { call.end(); throw error; }
+      try { const result = await call.model.doStream(call.options); return steering ? { ...result, stream: steered(result.stream, call.end) as typeof result.stream } : result; } catch (error) { call.end(); throw error; }
     },
   });
 }

@@ -20,17 +20,12 @@ const INCOME_CATEGORY = /\b(income|salary|wages?|pension|dividends?|interest|geh
 const EARNED_CODES = new Set(["SALA", "PENS", "BENE", "DVID", "INTR", "GOVT", "SSBE"]);
 const LOOK_BACK_DAYS = 400, BOUNCE_DAYS = 14, RECENT_DAYS = 45, PARTIAL_DAYS = 120, REGULAR_MONTHS = 3;
 const NAME_LENGTH = 4;
-function isIncomeCategory(name: string | null) {
-  return !!name && INCOME_CATEGORY.test(normalizeText(name));
-}
+function isIncomeCategory(name: string | null) { return !!name && INCOME_CATEGORY.test(normalizeText(name)); }
 function regular(dates: string[]) {
   const months = [...new Set(dates.map(date => date.slice(0, 7)))].sort();
   const index = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5));
   let run = 1;
-  for (let position = 1; position < months.length; position++) {
-    run = index(months[position] ?? "") - index(months[position - 1] ?? "") === 1 ? run + 1 : 1;
-    if (run >= REGULAR_MONTHS) return true;
-  }
+  for (let position = 1; position < months.length; position++) { run = index(months[position] ?? "") - index(months[position - 1] ?? "") === 1 ? run + 1 : 1; if (run >= REGULAR_MONTHS) return true; }
   return false;
 }
 function readPayments(payments: Payment[], answers: ReadonlyMap<string, Meaning>): Reading[] {
@@ -40,10 +35,7 @@ function readPayments(payments: Payment[], answers: ReadonlyMap<string, Meaning>
   const remaining = (payment: Payment) => left.get(payment.id) ?? 0n;
   const paidTo = Map.groupBy(out.filter(payment => payment.payee), payment => payment.payee ?? "");
   const names = new Map<string, string>();
-  for (const payment of out) {
-    const name = payment.payeeName && payment.payeeKind !== "person" ? normalizeName(payment.payeeName) : "";
-    if (payment.payee && name.length >= NAME_LENGTH) names.set(name, payment.payee);
-  }
+  for (const payment of out) { const name = payment.payeeName && payment.payeeKind !== "person" ? normalizeName(payment.payeeName) : ""; if (payment.payee && name.length >= NAME_LENGTH) names.set(name, payment.payee); }
   const longestFirst = [...names].sort((a, b) => b[0].length - a[0].length);
   const receivedFrom = Map.groupBy(incoming.filter(payment => payment.payee), payment => payment.payee ?? "");
   const returnedBy = new Map<string, bigint>();
@@ -163,10 +155,7 @@ export async function readMeanings(db: Db, workspaceId: string) {
   const open = rows.filter(row => row.kind === "ordinary" && BigInt(row.amount_minor) > 0n && row.meaning_by !== "owner");
   const facts = await loadRawContext(db, workspaceId, open.map(row => row.id));
   const answers = new Map<string, Meaning>();
-  for (const row of rows) {
-    const payee = payeeOf(row), answer = row.identity_id ? answered.get(row.identity_id) : undefined;
-    if (payee && answer) answers.set(payee, answer);
-  }
+  for (const row of rows) { const payee = payeeOf(row), answer = row.identity_id ? answered.get(row.identity_id) : undefined; if (payee && answer) answers.set(payee, answer); }
   const readable = new Set(open.map(row => row.id));
   const payments = rows.filter(row => readable.has(row.id) || (row.kind === "ordinary" && BigInt(row.amount_minor) < 0n)).map((row): Payment => ({
     id: row.id, amountMinor: BigInt(row.amount_minor), currency: row.currency_code, date: row.posted_on, description: row.description, payee: payeeOf(row),

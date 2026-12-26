@@ -15,21 +15,12 @@ import type { SharedPaybackDecision } from "@/lib/finance/paybacks";
 const version = z.coerce.number().int().min(0).max(2147483647);
 const optionalPerson = (value: FormDataEntryValue | null) => value ? z.uuid().parse(value) : undefined;
 const positive = z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value) > 0n && BigInt(value) <= 9223372036854775807n, "Enter an amount above zero");
-const shares = z.array(z.object({
-  shareId: z.uuid(),
-  transactionVersion: version,
-  amountMinor: positive,
-  shareMinor: positive.optional(),
-}).strict()).max(50);
+const shares = z.array(z.object({ shareId: z.uuid(), transactionVersion: version, amountMinor: positive, shareMinor: positive.optional(), }).strict()).max(50);
 const loans = z.array(z.object({ itemId: z.uuid(), amountMinor: positive }).strict()).max(50);
 
 export async function decidePaybackSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
-  const base = {
-    paymentId: z.uuid().parse(form.get("paymentId")),
-    paymentVersion: version.parse(form.get("paymentVersion")),
-    requestId: z.uuid().parse(form.get("requestId")),
-  };
+  const base = { paymentId: z.uuid().parse(form.get("paymentId")), paymentVersion: version.parse(form.get("paymentVersion")), requestId: z.uuid().parse(form.get("requestId")), };
   const kind = z.enum(["confirm", "unrelated"]).parse(form.get("kind"));
   const decision: SharedPaybackDecision = kind === "confirm"
     ? { ...base, kind, shares: shares.parse(JSON.parse(z.string().max(20000).parse(form.get("shares")))),
@@ -42,12 +33,7 @@ export async function decidePaybackSafely(_: SafeState, form: FormData) { return
 
 export async function undoPaybackAllocationSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
-  await undoSharedPayback(
-    supabase,
-    z.uuid().parse(form.get("allocationId")),
-    version.parse(form.get("paymentVersion")),
-    z.uuid().parse(form.get("requestId")),
-  );
+  await undoSharedPayback( supabase, z.uuid().parse(form.get("allocationId")), version.parse(form.get("paymentVersion")), z.uuid().parse(form.get("requestId")), );
   revalidatePath("/", "layout");
 }); }
 

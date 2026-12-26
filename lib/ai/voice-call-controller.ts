@@ -81,11 +81,7 @@ export class VoiceCallController {
   private readonly schedule: (run: () => void, ms: number) => unknown;
   private readonly newId: () => string;
 
-  constructor(private readonly deps: Deps) {
-    this.now = deps.now ?? (() => Date.now());
-    this.schedule = deps.schedule ?? ((run, ms) => setTimeout(run, ms));
-    this.newId = deps.newId ?? (() => crypto.randomUUID());
-  }
+  constructor(private readonly deps: Deps) { this.now = deps.now ?? (() => Date.now()); this.schedule = deps.schedule ?? ((run, ms) => setTimeout(run, ms)); this.newId = deps.newId ?? (() => crypto.randomUUID()); }
 
   get running() { return this.tasks.filter(task => task.status === "running"); }
   get cards() { return this.tasks.flatMap(task => task.cards); }
@@ -95,10 +91,7 @@ export class VoiceCallController {
     const last = by === "user" ? this.lastUserSpeech : by === "moneo" ? this.lastMoneo : Math.max(this.lastUserSpeech, this.lastMoneo);
     return this.now() - last < SPEAKING_HOLD_MS;
   }
-  get answering() {
-    if (this.speaking("moneo") || this.outbox.length) return true;
-    return !!this.current && this.lastMoneo <= this.current.at && this.now() - this.current.at < RESULT_TURN_MS;
-  }
+  get answering() { if (this.speaking("moneo") || this.outbox.length) return true; return !!this.current && this.lastMoneo <= this.current.at && this.now() - this.current.at < RESULT_TURN_MS; }
   heardMoneo() { this.metered = true; this.lastAudible = this.now(); }
   heardUser() { this.micMetered = true; this.lastMic = this.now(); }
 
@@ -133,31 +126,18 @@ export class VoiceCallController {
         this.reply += event.delta ?? "";
         if (!this.takenOn && TAKES_ON.test(this.reply.slice(0, 80))) { this.takenOn = true; this.schedule(() => this.claimTakenOn(), TAKEN_ON_MS); }
         break;
-      case "session.delegation.created": {
-        const id = event.delegation?.id;
-        if (!id) break;
-        this.lastDelegation = id;
-        this.claim(id, event.offset_ms ?? Infinity);
-        break;
-      }
-      case "error":
-        this.error = event.error?.message ?? event.message ?? "The call had a problem";
-        this.deps.onChange();
-        break;
+      case "session.delegation.created": { const id = event.delegation?.id; if (!id) break; this.lastDelegation = id; this.claim(id, event.offset_ms ?? Infinity); break; }
+      case "error": this.error = event.error?.message ?? event.message ?? "The call had a problem"; this.deps.onChange(); break;
     }
   }
 
   private claim(delegationId: string, offset: number, wait = true) {
-    if (this.now() - this.lastUserSpeech < TRANSCRIPT_SETTLE_MS && !this.heard.some(piece => piece.start > offset)) {
-      this.schedule(() => this.claim(delegationId, offset, wait), 100);
-      return;
-    }
+    if (this.now() - this.lastUserSpeech < TRANSCRIPT_SETTLE_MS && !this.heard.some(piece => piece.start > offset)) { this.schedule(() => this.claim(delegationId, offset, wait), 100); return; }
     const claimed = this.heard.filter(piece => piece.start <= offset);
     this.heard = this.heard.filter(piece => piece.start > offset);
     const words = plain(claimed.map(piece => piece.text).join(""));
     if (words && !isSkip(words)) this.start(words, delegationId);
-    else if (!words && wait) this.schedule(() => this.claim(delegationId, offset, false), LATE_WORDS_MS);
-    else this.deps.log?.(`hand-off with nothing to start: ${words}`);
+    else if (!words && wait) this.schedule(() => this.claim(delegationId, offset, false), LATE_WORDS_MS); else this.deps.log?.(`hand-off with nothing to start: ${words}`);
   }
 
   private claimTakenOn() {
@@ -169,13 +149,7 @@ export class VoiceCallController {
     this.start(text, this.lastDelegation);
   }
 
-  typed(text: string) {
-    const message = text.trim();
-    if (!message) return;
-    this.captionId++;
-    this.captions = [...this.captions, { id: this.captionId, role: "user", text: message }];
-    this.start(message, null);
-  }
+  typed(text: string) { const message = text.trim(); if (!message) return; this.captionId++; this.captions = [...this.captions, { id: this.captionId, role: "user", text: message }]; this.start(message, null); }
 
   private caption(role: CallCaption["role"], words: string) {
     let delta = (this.openTag[role] + words).replace(/\[[^\]]*\]/g, "");
@@ -184,25 +158,18 @@ export class VoiceCallController {
     if (open >= 0) delta = delta.slice(0, open);
     if (!delta) return;
     const last = this.captions.at(-1);
-    if (last?.role === role) this.captions = [...this.captions.slice(0, -1), { ...last, text: last.text + delta }];
-    else this.captions = [...this.captions, { id: ++this.captionId, role, text: delta.trimStart() }];
+    if (last?.role === role) this.captions = [...this.captions.slice(0, -1), { ...last, text: last.text + delta }]; else this.captions = [...this.captions, { id: ++this.captionId, role, text: delta.trimStart() }];
     this.deps.onChange();
   }
 
-  private update(requestId: string, change: Partial<CallTask>) {
-    this.tasks = this.tasks.map(task => task.requestId === requestId ? { ...task, ...change } : task);
-    this.deps.onChange();
-  }
+  private update(requestId: string, change: Partial<CallTask>) { this.tasks = this.tasks.map(task => task.requestId === requestId ? { ...task, ...change } : task); this.deps.onChange(); }
 
   private brief() {
     return {
       via: "call", input: "voice",
       runningTasks: this.running.slice(-5).map(task => ({ requestId: task.requestId, text: task.text.slice(0, 300) })),
       recentTurns: this.captions.slice(-6).map(caption => ({ role: caption.role, text: caption.text.slice(-300) })),
-      answered: this.tasks.flatMap(task => {
-        const answer = this.answers.get(task.requestId);
-        return answer ? [{ requestId: task.requestId, text: task.text.slice(0, 150), answer: answer.slice(0, 300) }] : [];
-      }).slice(-4),
+      answered: this.tasks.flatMap(task => { const answer = this.answers.get(task.requestId); return answer ? [{ requestId: task.requestId, text: task.text.slice(0, 150), answer: answer.slice(0, 300) }] : []; }).slice(-4),
     };
   }
 
@@ -263,10 +230,7 @@ export class VoiceCallController {
       content: `Still working on ${names}. Say so in a few words${tasks.some(task => task.delegationId) ? "" : ", in the language of their quoted words"}.` });
   }
 
-  private deliver(requestId: string, delegationId: string | null, content: string) {
-    this.outbox.push({ requestId, delegationId, content });
-    this.flush();
-  }
+  private deliver(requestId: string, delegationId: string | null, content: string) { this.outbox.push({ requestId, delegationId, content }); this.flush(); }
 
   private replaced(requestId: unknown) {
     const task = this.tasks.find(item => item.requestId === requestId);
@@ -277,8 +241,7 @@ export class VoiceCallController {
   private mayBeReplaced(requestId?: string) {
     if (this.takenOn && this.lastDelegation && plain(this.heard.map(piece => piece.text).join("")).split(/\s+/).length >= 3) return true;
     const index = this.tasks.findIndex(task => task.requestId === requestId);
-    return index >= 0 && this.tasks.slice(index + 1).some(task => task.status === "running" && task.step === "starting"
-      && this.now() - (this.startedAt.get(task.requestId) ?? -Infinity) < REPLACE_WAIT_MS);
+    return index >= 0 && this.tasks.slice(index + 1).some(task => task.status === "running" && task.step === "starting" && this.now() - (this.startedAt.get(task.requestId) ?? -Infinity) < REPLACE_WAIT_MS);
   }
 
   private flush() {
@@ -300,8 +263,7 @@ export class VoiceCallController {
     this.schedule(() => {
       const cut = this.cut;
       if (!cut) return;
-      if (this.speaking() || this.now() - this.lastUserSpeech < USER_PAUSE_MS
-        || (this.lastMoneo <= this.lastUserSpeech && this.now() - this.lastUserSpeech < RESUME_AFTER_MS)) return this.resume();
+      if (this.speaking() || this.now() - this.lastUserSpeech < USER_PAUSE_MS || (this.lastMoneo <= this.lastUserSpeech && this.now() - this.lastUserSpeech < RESUME_AFTER_MS)) return this.resume();
       this.cut = null;
       const resume = cut.words.trim().split(/\s+/).length >= 3 && !isSkip(cut.words);
       this.deps.log?.(resume ? "resuming the cut-off result" : "not resuming the cut-off result");
@@ -324,13 +286,10 @@ export class VoicePlayback {
   private duckUntil = 0;
   private stopped = false;
   private quietSince = 0;
-  transcript(text: string) {
-    if (this.duckUntil && /\p{L}/u.test(text) && !/^(mm[ -]?hm|mhm|yeah|okay)[.!?,\s]*$/i.test(text.trim())) this.stopped = true;
-  }
+  transcript(text: string) { if (this.duckUntil && /\p{L}/u.test(text) && !/^(mm[ -]?hm|mhm|yeah|okay)[.!?,\s]*$/i.test(text.trim())) this.stopped = true; }
   volume(now: number, mic: boolean, remote: boolean) {
     if (mic && remote) this.duckUntil = now + 1000;
-    if (remote) this.quietSince = 0;
-    else this.quietSince ||= now;
+    if (remote) this.quietSince = 0; else this.quietSince ||= now;
     if (this.quietSince && now - this.quietSince >= 500) { this.stopped = false; this.duckUntil = 0; }
     return this.stopped ? 0 : now < this.duckUntil ? 0.2 : 1;
   }
@@ -346,13 +305,9 @@ export class VoiceCallAudio {
   private size = 0;
   private finished: Promise<Blob | undefined> | undefined;
 
-  constructor(private readonly context: AudioContext) {
-    this.mix = context.createMediaStreamDestination();
-  }
+  constructor(private readonly context: AudioContext) { this.mix = context.createMediaStreamDestination(); }
 
-  add(stream: MediaStream) {
-    this.context.createMediaStreamSource(stream).connect(this.mix);
-  }
+  add(stream: MediaStream) { this.context.createMediaStreamSource(stream).connect(this.mix); }
 
   start() {
     if (this.recorder || typeof MediaRecorder === "undefined") return;
@@ -363,10 +318,7 @@ export class VoiceCallAudio {
     this.finished = new Promise(resolve => {
       recorder.addEventListener("dataavailable", ({ data }) => {
         if (!data.size) return;
-        if (this.size + data.size > MAX_CALL_AUDIO_BYTES) {
-          if (recorder.state !== "inactive") recorder.stop();
-          return;
-        }
+        if (this.size + data.size > MAX_CALL_AUDIO_BYTES) { if (recorder.state !== "inactive") recorder.stop(); return; }
         this.chunks.push(data);
         this.size += data.size;
       });
@@ -376,10 +328,7 @@ export class VoiceCallAudio {
     recorder.start(1000);
   }
 
-  stop() {
-    if (this.recorder && this.recorder.state !== "inactive") this.recorder.stop();
-    return this.finished;
-  }
+  stop() { if (this.recorder && this.recorder.state !== "inactive") this.recorder.stop(); return this.finished; }
 }
 export async function postCallLog(record: Omit<CallRecordInput, "tasks">, audio?: Blob) {
   const body = new FormData();
@@ -393,9 +342,7 @@ const MAX_TRANSCRIPT_BYTES = 40_000;
 export const MAX_RECORD_BYTES = 64_000;
 const SUMMARY_INPUT_CHARS = 12_000;
 export const callTurnSchema = z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1).max(4000) }).strict();
-export const callTaskSchema = z.object({
-  requestId: z.uuid(), text: z.string().max(300), title: z.string().max(120).optional(), status: z.enum(["running", "done", "failed", "canceled"]),
-}).strict();
+export const callTaskSchema = z.object({ requestId: z.uuid(), text: z.string().max(300), title: z.string().max(120).optional(), status: z.enum(["running", "done", "failed", "canceled"]), }).strict();
 export type CallTurn = z.infer<typeof callTurnSchema>;
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 const callTranscriptSchema = z.array(callTurnSchema).max(400);
@@ -407,10 +354,7 @@ export const callLogSchema = z.object({
   durationSeconds: z.number().int().min(0).max(86_400),
   transcript: callTranscriptSchema.refine(transcriptWithinLimit, "Transcript is too large"),
 }).strict();
-export const callRecordSchema = callLogSchema.extend({
-  transcript: callTranscriptSchema.min(1).refine(transcriptWithinLimit, "Transcript is too large"),
-  tasks: z.array(callTaskSchema).max(30),
-}).strict();
+export const callRecordSchema = callLogSchema.extend({ transcript: callTranscriptSchema.min(1).refine(transcriptWithinLimit, "Transcript is too large"), tasks: z.array(callTaskSchema).max(30), }).strict();
 export type CallRecordInput = z.infer<typeof callRecordSchema>;
 export function boundTranscript(turns: { role: "user" | "assistant"; text: string }[]): CallTurn[] {
   const kept = turns.flatMap(turn => turn.text.trim() ? [{ role: turn.role, text: turn.text.trim().slice(0, 4000) }] : []).slice(-400);
@@ -427,14 +371,10 @@ function summaryInput(transcript: CallTurn[], limit = SUMMARY_INPUT_CHARS) {
   return text.length <= limit ? text : `${text.slice(0, limit / 2)}\n[…]\n${text.slice(-limit / 2)}`;
 }
 function parseSummary(text: string) {
-  const bullets = text.split("\n").map(line => line.trim()).filter(line => /^[-•*]\s+\S/.test(line))
-    .map(line => `- ${line.replace(/^[-•*]\s+/, "").slice(0, 300)}`).slice(0, 4);
+  const bullets = text.split("\n").map(line => line.trim()).filter(line => /^[-•*]\s+\S/.test(line)) .map(line => `- ${line.replace(/^[-•*]\s+/, "").slice(0, 300)}`).slice(0, 4);
   return bullets.length ? bullets.join("\n") : null;
 }
-function parseCallTitle(text: string) {
-  const line = text.split("\n").map(item => item.trim()).find(item => /^title:/i.test(item));
-  return line ? cleanTitle(line.replace(/^title:\s*/i, "")) : null;
-}
+function parseCallTitle(text: string) { const line = text.split("\n").map(item => item.trim()).find(item => /^title:/i.test(item)); return line ? cleanTitle(line.replace(/^title:\s*/i, "")) : null; }
 export async function summarizeCall(supabase: SupabaseClient, { workspaceId, callId, conversationId, transcript, model }: { workspaceId: string; callId: string; conversationId: string; transcript: CallTurn[]; model: () => Promise<LanguageModel> }) {
   let summary: string | null = null;
   try {
@@ -443,9 +383,7 @@ export async function summarizeCall(supabase: SupabaseClient, { workspaceId, cal
     summary = parseSummary(text);
     const title = parseCallTitle(text);
     if (title) await saveTitle(supabase, workspaceId, conversationId, title);
-  } catch (error) {
-    console.error("call summary failed", error);
-  }
+  } catch (error) { console.error("call summary failed", error); }
   const { error } = await supabase.from("voice_calls").update({ summary, summary_status: summary ? "done" : "failed" }).eq("workspace_id", workspaceId).eq("id", callId);
   if (error) console.error("call summary not saved", error);
 }
@@ -454,11 +392,7 @@ const MAX_REJECTIONS = 3;
 const CALL_RECORD_EVENT = "moneo:call-record";
 export type QueuedCallRecord = CallRecordInput;
 type QueueEntry = { record: QueuedCallRecord; rejections: number };
-export type RecordStore = {
-  list(): Promise<QueueEntry[]>;
-  put(entry: QueueEntry): Promise<void>;
-  remove(id: string): Promise<void>;
-};
+export type RecordStore = { list(): Promise<QueueEntry[]>; put(entry: QueueEntry): Promise<void>; remove(id: string): Promise<void>; };
 export type SendRecord = (record: QueuedCallRecord) => Promise<Response>;
 export type SaveResult = { kind: "saved" } | { kind: "queued" } | { kind: "failed"; message: string };
 export type FlushResult = { saved: number; pending: number; offline: boolean; failures: string[] };
@@ -477,12 +411,7 @@ export async function saveOrQueue(store: RecordStore, send: SendRecord, record: 
   const result = await attempt(send, record);
   if (result.kind === "saved") return result;
   if (result.kind === "rejected") return { kind: "failed", message: result.message };
-  try {
-    await store.put({ record, rejections: 0 });
-    return { kind: "queued" };
-  } catch {
-    return { kind: "failed", message: "Moneo couldn't save the call record because you're offline and this browser wouldn't keep it for later." };
-  }
+  try { await store.put({ record, rejections: 0 }); return { kind: "queued" }; } catch { return { kind: "failed", message: "Moneo couldn't save the call record because you're offline and this browser wouldn't keep it for later." }; }
 }
 export async function flushQueue(store: RecordStore, send: SendRecord, workspaceId: string): Promise<FlushResult> {
   const entries = (await store.list().catch(nothingWasQueuedWhenStorageIsBlocked)).filter(entry => entry.record.workspaceId === workspaceId);
@@ -492,14 +421,7 @@ export async function flushQueue(store: RecordStore, send: SendRecord, workspace
     if (outcome.kind === "offline") { result.offline = true; break; }
     if (outcome.kind === "saved") { await store.remove(entry.record.id); result.saved++; result.pending--; continue; }
     const rejections = entry.rejections + 1;
-    if (rejections >= MAX_REJECTIONS) {
-      await store.remove(entry.record.id);
-      result.pending--;
-      result.failures.push(`${outcome.message} Moneo gave up on this call record.`);
-    } else {
-      await store.put({ record: entry.record, rejections });
-      result.failures.push(outcome.message);
-    }
+    if (rejections >= MAX_REJECTIONS) { await store.remove(entry.record.id); result.pending--; result.failures.push(`${outcome.message} Moneo gave up on this call record.`); } else { await store.put({ record: entry.record, rejections }); result.failures.push(outcome.message); }
   }
   return result;
 }
@@ -532,6 +454,4 @@ export const indexedDbStore: RecordStore = {
   remove: async id => { await inStore("readwrite", store => store.delete(id)); },
 };
 export type CallRecordEventDetail = { kind: "queued" } | { kind: "failed"; message: string };
-export function announceCallRecord(detail: CallRecordEventDetail) {
-  window.dispatchEvent(new CustomEvent<CallRecordEventDetail>(CALL_RECORD_EVENT, { detail }));
-}
+export function announceCallRecord(detail: CallRecordEventDetail) { window.dispatchEvent(new CustomEvent<CallRecordEventDetail>(CALL_RECORD_EVENT, { detail })); }

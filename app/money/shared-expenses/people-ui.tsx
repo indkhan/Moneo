@@ -12,11 +12,7 @@ const TONES = [
   { avatar: "bg-success-soft text-success", bar: "bg-brand" },
 ] as const;
 export const ME_BAR = "bg-foreground";
-export function personTone(key: string) {
-  let hash = 0;
-  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return TONES[hash % TONES.length] ?? TONES[0];
-}
+export function personTone(key: string) { let hash = 0; for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0; return TONES[hash % TONES.length] ?? TONES[0]; }
 export function Avatar({ name, size = "md" }: { name: string; size?: "xs" | "sm" | "md" | "lg" }) {
   const initial = [...name.trim()][0]?.toUpperCase() ?? "?";
   return <span aria-hidden="true" className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${size === "xs" ? "size-5 text-[10px]" : size === "sm" ? "size-6 text-[11px]" : size === "lg" ? "size-11 text-base" : "size-9 text-sm"} ${personTone(name.trim().toLowerCase()).avatar}`}>{initial}</span>;
@@ -31,13 +27,7 @@ export function ShareBar({ parts, label }: { parts: { key: string; minor: bigint
     {parts.filter(part => part.minor > 0n).map(part => <span key={part.key} className={`h-full min-w-1 ${part.className}`} style={{ flexGrow: Number(part.minor), flexBasis: 0 }} />)}
   </div>;
 }
-const PILL = {
-  owed: "bg-warning-soft text-warning",
-  partial: "bg-warning-soft text-warning",
-  paid: "bg-success-soft text-success",
-  owe: "bg-ai-soft text-ai",
-  quiet: "bg-muted text-muted-foreground",
-} as const;
+const PILL = { owed: "bg-warning-soft text-warning", partial: "bg-warning-soft text-warning", paid: "bg-success-soft text-success", owe: "bg-ai-soft text-ai", quiet: "bg-muted text-muted-foreground", } as const;
 export function Pill({ tone, children }: { tone: keyof typeof PILL; children: ReactNode }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${PILL[tone]}`}>{children}</span>;
 }
@@ -159,11 +149,7 @@ export function chosenAllocations(review: SharedPaybackReview, chosen: PersonLin
 export function dedupePaybackReviews(reviews: SharedPaybackReview[]): SharedPaybackReview[] {
   const seen = new Set<string>();
   const result: SharedPaybackReview[] = [];
-  for (const review of reviews) {
-    if (seen.has(review.paymentId)) continue;
-    seen.add(review.paymentId);
-    result.push(review);
-  }
+  for (const review of reviews) { if (seen.has(review.paymentId)) continue; seen.add(review.paymentId); result.push(review); }
   return result;
 }
 export type PersonSummary = { personId: string; personName: string; lines: PersonLine[]; open: { currencyCode: string; minor: bigint }[]; totalMinor: bigint; missingRates: string[] };

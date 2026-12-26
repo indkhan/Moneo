@@ -5,10 +5,7 @@ import { jsonBodyOrNull } from "@/lib/database";
 import { log } from "@/lib/log";
 
 const MAX_BYTES = 32_000;
-const reportSchema = z.object({
-  kind: z.enum(CLIENT_LOG_KINDS), message: z.string().trim().min(1).max(2000), page: z.string().max(500).optional(),
-  details: z.record(z.string().max(100), z.unknown()).optional(),
-}).strict();
+const reportSchema = z.object({ kind: z.enum(CLIENT_LOG_KINDS), message: z.string().trim().min(1).max(2000), page: z.string().max(500).optional(), details: z.record(z.string().max(100), z.unknown()).optional(), }).strict();
 
 export async function POST(request: Request) {
   let workspaceId: string;

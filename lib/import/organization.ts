@@ -16,9 +16,7 @@ export type OrganizationProposal = {transactionId: string; version: number; desc
   merchantName: string | null; basis: 'approved-rule' | 'consistent-history' | 'review-required'; financialReviewRequired: boolean; evidence: {id: string; version: number}[];
   rule?: {id: string; version: number}};
 export function organizationDescriptionKey(description: string) {
-  const words = description.normalize('NFKC')
-    .replace(/\b[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\s+[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b/gu, ' ')
-    .toLocaleLowerCase('en')
+  const words = description.normalize('NFKC') .replace(/\b[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\s+[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b/gu, ' ') .toLocaleLowerCase('en')
     .replace(/(?:end-to-end-ref|kundenreferenz|mandatsref|gläubiger-id|sepa-basislastschrift|\d{4}-\d{2}-\d{2}t\d).*$/su, ' ')
     .replace(/\b(?:ref(?:erence)?|invoice|order|receipt|terminal)\b\s*[:#-]?\s*[a-z0-9-]*\d[a-z0-9-]*\b/gu, ' ')
     .replace(/^\s*(?:(?:card payment|pos purchase|card purchase)\s+)+/u, '')

@@ -63,8 +63,7 @@ type AccountsResult = Promise<{ data: PlanAccount[] | null; error: unknown }>;
 async function Settings({ context: { workspace }, plan: planPromise, accounts: accountsPromise }: { context: Context; plan: Promise<Plan>; accounts: AccountsResult }) {
   const [plan, accountRows] = await Promise.all([planPromise, accountsPromise]);
   if (accountRows.error) throw accountRows.error;
-  const accounts = (accountRows.data ?? []).filter(account => !account.archived_at)
-    .map(account => ({ id: account.id, name: account.name, type: account.type ?? "checking" }));
+  const accounts = (accountRows.data ?? []).filter(account => !account.archived_at) .map(account => ({ id: account.id, name: account.name, type: account.type ?? "checking" }));
   return <ForecastPreferenceEditor preferences={plan.preferences} version={plan.preferencesVersion} accounts={accounts} today={calendarDate(new Date(), workspace.timezone)} coverage={plan.sourceCoverage} />;
 }
 

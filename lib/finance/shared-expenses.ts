@@ -13,17 +13,12 @@ import { loadRates } from "./balances";
 const personResult = z.object({ id: z.uuid(), name: z.string() }).strict();
 const minorText = z.string().regex(/^-?(0|[1-9][0-9]*)$/);
 const positiveMinor = z.string().regex(/^[0-9]{1,19}$/).refine(value => BigInt(value) > 0n && BigInt(value) <= 9223372036854775807n, "Amount must be positive");
-const decisionInput = z.object({
-  paymentId: z.uuid(),
-  paymentVersion: z.number().int().min(0).max(2147483647),
-  requestId: z.uuid(),
-}).and(z.discriminatedUnion("kind", [
+const decisionInput = z.object({ paymentId: z.uuid(), paymentVersion: z.number().int().min(0).max(2147483647), requestId: z.uuid(), }).and(z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("confirm"),
     shares: z.array(z.object({ shareId: z.uuid(), transactionVersion: z.number().int().min(0).max(2147483647), amountMinor: positiveMinor, shareMinor: positiveMinor.optional() }).strict()).max(50)
       .refine(rows => new Set(rows.map(row => row.shareId)).size === rows.length, "Add each share once"),
-    loans: z.array(z.object({ itemId: z.uuid(), amountMinor: positiveMinor }).strict()).max(50).default([])
-      .refine(rows => new Set(rows.map(row => row.itemId)).size === rows.length, "Add each loan once"),
+    loans: z.array(z.object({ itemId: z.uuid(), amountMinor: positiveMinor }).strict()).max(50).default([]) .refine(rows => new Set(rows.map(row => row.itemId)).size === rows.length, "Add each loan once"),
     payerPersonId: z.uuid().optional(),
     rememberSenderAs: z.uuid().optional(),
   }).strict().refine(decision => decision.shares.length + decision.loans.length > 0, "Pick what this pays back"),
@@ -36,11 +31,7 @@ const suggestionInput = z.object({
   candidatePersonIds: z.array(z.uuid()).max(50),
   suggestedShareIds: z.array(z.uuid()).max(50),
 }).strict();
-async function rows<T>(query: PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const { data, error } = await query;
-  if (error) throw new Error(error.message);
-  return data ?? [];
-}
+async function rows<T>(query: PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> { const { data, error } = await query; if (error) throw new Error(error.message); return data ?? []; }
 export async function listSharedExpensePeople(db: ReadonlyDb, workspaceId: string): Promise<ExpensePerson[]> {
   const data = await rows(db.from("expense_people").select("id, name").eq("workspace_id", workspaceId).order("name").limit(5000));
   return data.map(row => ({ id: row.id, name: row.name }));
@@ -48,13 +39,9 @@ export async function listSharedExpensePeople(db: ReadonlyDb, workspaceId: strin
 export async function listExpensePersonAccounts(db: ReadonlyDb, workspaceId: string): Promise<Record<string, string>> {
   const identities = await rows(db.from("organize_identities").select("id, person_id").eq("workspace_id", workspaceId).not("person_id", "is", null).limit(5000));
   if (!identities.length) return {};
-  const aliases = await rows(db.from("organize_identity_aliases").select("identity_id, value").eq("workspace_id", workspaceId).eq("alias_type", "iban")
-    .in("identity_id", identities.map(identity => identity.id)).order("created_at").limit(5000));
+  const aliases = await rows(db.from("organize_identity_aliases").select("identity_id, value").eq("workspace_id", workspaceId).eq("alias_type", "iban") .in("identity_id", identities.map(identity => identity.id)).order("created_at").limit(5000));
   const personByIdentity = new Map(identities.map(identity => [identity.id, identity.person_id]));
-  return Object.fromEntries(aliases.flatMap(alias => {
-    const personId = personByIdentity.get(alias.identity_id);
-    return personId ? [[personId, `••${alias.value.slice(-4)}`]] : [];
-  }));
+  return Object.fromEntries(aliases.flatMap(alias => { const personId = personByIdentity.get(alias.identity_id); return personId ? [[personId, `••${alias.value.slice(-4)}`]] : []; }));
 }
 export async function expensePersonIban(db: ReadonlyDb, workspaceId: string, personId: string): Promise<string | null> {
   const identities = await rows(db.from("organize_identities").select("id").eq("workspace_id", workspaceId).eq("person_id", personId).limit(100));
@@ -69,8 +56,7 @@ export async function setExpensePersonAccount(db: Db, personId: string, iban: st
   if (error) throw new Error(error.message);
 }
 export async function listSharedExpenseShares(db: ReadonlyDb, workspaceId: string, filter?: { personId?: string; transactionId?: string }): Promise<SharedExpenseShare[]> {
-  let query = db.from("shared_expense_shares")
-    .select("id, person_id, person_name, transaction_id, transaction_version, description, posted_on, currency_code, original_minor::text, open_minor::text")
+  let query = db.from("shared_expense_shares") .select("id, person_id, person_name, transaction_id, transaction_version, description, posted_on, currency_code, original_minor::text, open_minor::text")
     .eq("workspace_id", workspaceId);
   if (filter?.personId) query = query.eq("person_id", z.uuid().parse(filter.personId));
   if (filter?.transactionId) query = query.eq("transaction_id", z.uuid().parse(filter.transactionId));
@@ -118,9 +104,7 @@ export async function listLoanRepayments(db: ReadonlyDb, workspaceId: string, fi
   }] : []);
 }
 async function listPersonLoans(db: ReadonlyDb, workspaceId: string, filter?: { personIds?: string[]; openOnly?: boolean }): Promise<PersonLoan[]> {
-  let query = db.from("wealth_items")
-    .select("id, version, person_id, amount_minor::text, currency_code, as_of, removed_at, expense_people!inner(name)")
-    .eq("workspace_id", workspaceId).not("person_id", "is", null).is("linked_account_id", null);
+  let query = db.from("wealth_items") .select("id, version, person_id, amount_minor::text, currency_code, as_of, removed_at, expense_people!inner(name)") .eq("workspace_id", workspaceId).not("person_id", "is", null).is("linked_account_id", null);
   if (filter?.personIds) query = query.in("person_id", filter.personIds);
   if (filter?.openOnly) query = query.is("removed_at", null);
   const items = await rows(query.order("as_of").order("id").limit(5000));
@@ -153,9 +137,7 @@ async function listPersonLoans(db: ReadonlyDb, workspaceId: string, filter?: { p
     }];
   });
 }
-export async function listPersonLines(db: ReadonlyDb, workspaceId: string): Promise<PersonLine[]> {
-  return (await Promise.all([listSharedExpenseShares(db, workspaceId), listPersonLoans(db, workspaceId)])).flat();
-}
+export async function listPersonLines(db: ReadonlyDb, workspaceId: string): Promise<PersonLine[]> { return (await Promise.all([listSharedExpenseShares(db, workspaceId), listPersonLoans(db, workspaceId)])).flat(); }
 export async function listSharedPaybackReviews(db: ReadonlyDb, workspaceId: string, filter?: { paymentId?: string; openOnly?: boolean }): Promise<SharedPaybackReview[]> {
   let query = db.from("shared_payback_review_rows")
     .select("payment_id, payment_version, person_id, candidate_person_ids, suggested_share_ids, description, posted_on, currency_code, amount_minor::text, remaining_minor::text, status")
@@ -178,8 +160,7 @@ export async function listSharedPaybackReviews(db: ReadonlyDb, workspaceId: stri
   }));
 }
 export async function listSharedPaybackAllocations(db: ReadonlyDb, workspaceId: string, filter?: { paymentId?: string; shareIds?: string[] }): Promise<SharedPaybackAllocation[]> {
-  let query = db.from("shared_payback_allocation_rows")
-    .select("id, payment_id, payment_version, share_id, amount_minor::text, currency_code, share_minor::text, share_currency, description, posted_on")
+  let query = db.from("shared_payback_allocation_rows") .select("id, payment_id, payment_version, share_id, amount_minor::text, currency_code, share_minor::text, share_currency, description, posted_on")
     .eq("workspace_id", workspaceId);
   if (filter?.paymentId) query = query.eq("payment_id", z.uuid().parse(filter.paymentId));
   if (filter?.shareIds?.length) query = query.in("share_id", filter.shareIds.map(id => z.uuid().parse(id)));
@@ -214,12 +195,7 @@ export async function decideSharedPayback(db: Db, input: SharedPaybackDecision):
         ...(parsed.rememberSenderAs ? { rememberSenderAs: parsed.rememberSenderAs } : {}),
       }
     : { kind: "unrelated" as const };
-  const { error } = await db.rpc("decide_shared_payback", {
-    p_payment_id: parsed.paymentId,
-    p_expected_version: parsed.paymentVersion,
-    p_request_id: parsed.requestId,
-    p_decision: decision,
-  });
+  const { error } = await db.rpc("decide_shared_payback", { p_payment_id: parsed.paymentId, p_expected_version: parsed.paymentVersion, p_request_id: parsed.requestId, p_decision: decision, });
   if (error) throw new Error(error.message);
 }
 export async function undoSharedPayback(db: Db, allocationId: string, paymentVersion: number, requestId: string): Promise<void> {
@@ -230,15 +206,7 @@ export async function undoSharedPayback(db: Db, allocationId: string, paymentVer
   });
   if (error) throw new Error(error.message);
 }
-export type SharedEffectivePersonRow = {
-  id: string;
-  parent_transaction_id: string;
-  person_id: string | null;
-  amount_minor: string;
-  currency_code: string;
-  posted_on: string;
-  refund_of_id: string | null;
-};
+export type SharedEffectivePersonRow = { id: string; parent_transaction_id: string; person_id: string | null; amount_minor: string; currency_code: string; posted_on: string; refund_of_id: string | null; };
 type SettledShare = Pick<SharedPaybackAllocation, "id" | "shareId" | "settledMinor" | "settledCurrency">;
 export function sharedPeopleMovementsFromRows(rows: SharedEffectivePersonRow[], allocations: SettledShare[]): SharedPeopleMovement[] {
   const byId = new Map(allocations.map(allocation => [allocation.id, allocation]));
@@ -282,20 +250,13 @@ export function sharedPeopleTotals(movements: SharedPeopleMovement[], asOf: stri
     total.netMinor += BigInt(movement.deltaMinor);
     totals.set(key, total);
   }
-  return [...totals.values()].filter(total => total.netMinor !== 0n)
-    .sort((a, b) => a.personId.localeCompare(b.personId) || a.currencyCode.localeCompare(b.currencyCode))
+  return [...totals.values()].filter(total => total.netMinor !== 0n) .sort((a, b) => a.personId.localeCompare(b.personId) || a.currencyCode.localeCompare(b.currencyCode))
     .map(total => ({ personId: total.personId, currencyCode: total.currencyCode, netMinor: total.netMinor.toString() }));
 }
 export async function queueSharedPaybackReviews(db: Db, workspaceId: string, suggestions: SharedPaybackSuggestion[]): Promise<void> {
   const parsedWorkspace = z.uuid().parse(workspaceId);
   const parsed = z.array(suggestionInput).max(500).parse(suggestions)
-    .map(row => ({
-      paymentId: row.paymentId,
-      paymentVersion: row.paymentVersion,
-      personId: row.personId,
-      candidatePersonIds: [...new Set(row.candidatePersonIds)],
-      suggestedShareIds: [...new Set(row.suggestedShareIds)],
-    }));
+    .map(row => ({ paymentId: row.paymentId, paymentVersion: row.paymentVersion, personId: row.personId, candidatePersonIds: [...new Set(row.candidatePersonIds)], suggestedShareIds: [...new Set(row.suggestedShareIds)], }));
   if (!parsed.length) return;
   const { error } = await db.rpc("queue_shared_payback_reviews", { p_workspace: parsedWorkspace, p_suggestions: parsed });
   if (error) throw new Error(error.message);
@@ -328,8 +289,7 @@ function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) {
   for (const loan of loans) {
     const signed = loan.direction === "lent" ? -loan.amountMinor : loan.amountMinor;
     const first = loan.person.trim().split(/\s+/)[0] ?? "";
-    const match = transactions.find(row => !ids.has(row.id) && row.currency_code === loan.currencyCode && BigInt(row.amount_minor) === signed
-      && daysBetween(row.posted_on, loan.date) <= 10 && (mentions(row.description, loan.person) || mentions(row.description, first)));
+    const match = transactions.find(row => !ids.has(row.id) && row.currency_code === loan.currencyCode && BigInt(row.amount_minor) === signed && daysBetween(row.posted_on, loan.date) <= 10 && (mentions(row.description, loan.person) || mentions(row.description, first)));
     if (match) ids.add(match.id);
   }
   return ids;
@@ -352,8 +312,7 @@ export const loadLoanPayoutIds = cache(async (supabase: Db, workspaceId: string)
   if (settled.error) throw new Error(settled.error.message);
   if (links.error) throw new Error(links.error.message);
   const linkedRequests = new Set((links.data ?? []).map(row => row.request_id));
-  const repaidBeforeLinks = (settled.data ?? []).filter(row => !linkedRequests.has(row.id))
-    .map(row => jsonObject.safeParse(row.payload).data?.transactionId).filter((id): id is string => typeof id === "string");
+  const repaidBeforeLinks = (settled.data ?? []).filter(row => !linkedRequests.has(row.id)) .map(row => jsonObject.safeParse(row.payload).data?.transactionId).filter((id): id is string => typeof id === "string");
   const applied = new Map<string, { minor: bigint; received: bigint }>();
   for (const row of links.data ?? []) {
     if (!row.transaction_id || row.undone_at) continue;
@@ -395,10 +354,7 @@ export async function settleInCash(db: Db, workspaceId: string, { personId, amou
     await decideSharedPayback(db, { paymentId: transactionId, paymentVersion: 0, requestId: stableId(`${requestId}:payback`), kind: "confirm", payerPersonId: personId,
       shares: parts.flatMap(({ share, amountMinor: minor }) => isLoanLine(share) ? [] : [{ shareId: share.id, transactionVersion: share.transactionVersion, amountMinor: minor.toString() }]),
       loans: parts.flatMap(({ share, amountMinor: minor }) => isLoanLine(share) ? [{ itemId: share.id, amountMinor: minor.toString() }] : []) });
-  } catch (cause) {
-    await removeUnusedCash(db, workspaceId, transactionId);
-    throw cause;
-  }
+  } catch (cause) { await removeUnusedCash(db, workspaceId, transactionId); throw cause; }
   return { transactionId };
 }
 async function removeUnusedCash(db: Db, workspaceId: string, transactionId: string): Promise<void> {

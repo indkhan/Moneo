@@ -19,11 +19,7 @@ const receipt = z.object({id: uuid, version: z.number().int().min(0).max(2147483
 const receiptPayload = z.string().max(128000).refine(value => Buffer.byteLength(value,"utf8") <= 128000,"Evidence payload too large");
 
 async function run(work: () => Promise<unknown>, deferRefresh = false): Promise<ActionState> {
-  try { await work(); }
-  catch (cause) {
-    if (cause instanceof z.ZodError) return { error: cause.issues[0]?.message ?? "Check the form" };
-    return { error: readableError(cause) };
-  }
+  try { await work(); } catch (cause) { if (cause instanceof z.ZodError) return { error: cause.issues[0]?.message ?? "Check the form" }; return { error: readableError(cause) }; }
   if (!deferRefresh) revalidatePath("/", "layout");
   return { done: Date.now() };
 }
@@ -55,14 +51,9 @@ function changesFrom(form: FormData, currencyCode: string): Partial<ScheduleFiel
 }
 
 export async function confirmSeries(_: ActionState, form: FormData) {
-  return run(async () => {
-    const series = seriesFrom(form);
-    await decideCurrentSeries(await requireWorkspace(), series, "confirmed", form.has("amount") ? changesFrom(form, series.currencyCode) : {});
-  });
+  return run(async () => { const series = seriesFrom(form); await decideCurrentSeries(await requireWorkspace(), series, "confirmed", form.has("amount") ? changesFrom(form, series.currencyCode) : {}); });
 }
-export async function declineSeries(_: ActionState, form: FormData) {
-  return run(async () => { await decideCurrentSeries(await requireWorkspace(), seriesFrom(form), "dismissed"); });
-}
+export async function declineSeries(_: ActionState, form: FormData) { return run(async () => { await decideCurrentSeries(await requireWorkspace(), seriesFrom(form), "dismissed"); }); }
 
 export async function loadRecurringCards(ids: string[]) {
   const parsed = z.array(uuid).min(1).max(100).parse(ids);
@@ -83,10 +74,7 @@ export async function confirmRecurringCard(_: ActionState, form: FormData) {
   }, form.get("deferRefresh") === "1");
 }
 
-const versionedId = z.string().transform(value => {
-  const [id, version] = value.split(":");
-  return { id: uuid.parse(id), version: z.coerce.number().int().min(0).parse(version) };
-});
+const versionedId = z.string().transform(value => { const [id, version] = value.split(":"); return { id: uuid.parse(id), version: z.coerce.number().int().min(0).parse(version) }; });
 export async function associateOccurrence(_: ActionState, form: FormData) {
   return run(async () => {
     const assumption = versionedId.parse(form.get("assumption"));

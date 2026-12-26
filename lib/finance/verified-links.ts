@@ -11,8 +11,7 @@ export function comparisonMinor(amount: bigint, from: string, to: string, rate: 
   if(rn<=0n) throw new Error("Positive FX evidence required");
   let numerator: bigint, denominator: bigint;
   if(rate.from_currency===from && rate.to_currency===to) { numerator=amount*rn*toScale; denominator=rd*fromScale; }
-  else if(rate.from_currency===to && rate.to_currency===from) { numerator=amount*rd*toScale; denominator=rn*fromScale; }
-  else throw new Error("FX currencies do not match the postings");
+  else if(rate.from_currency===to && rate.to_currency===from) { numerator=amount*rd*toScale; denominator=rn*fromScale; } else throw new Error("FX currencies do not match the postings");
   return (2n*numerator+denominator)/(2n*denominator);
 }
 export function transferPrincipal(amount: bigint, fee: bigint, treatment: "included"|"additional") {

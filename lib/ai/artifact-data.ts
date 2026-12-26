@@ -50,8 +50,7 @@ const ARTIFACT_SOURCES = {
     run: (_: unknown, context: Context) => scalablePortfolio(context) },
   scalable_activity: { description: "Recent Scalable buys, sells, deposits, withdrawals and dividends, newest first (the latest 8 at the last sync, or 20 live).", input: empty, scopes: ["accounts"],
     run: (_: unknown, context: Context) => scalableActivity(context) },
-  scalable_watchlist: { description: "The Scalable watchlist with prices and the day's move in %.", input: empty, scopes: ["accounts"],
-    run: (_: unknown, context: Context) => scalableWatchlist(context) },
+  scalable_watchlist: { description: "The Scalable watchlist with prices and the day's move in %.", input: empty, scopes: ["accounts"], run: (_: unknown, context: Context) => scalableWatchlist(context) },
   scalable_security: { description: "Any security on Scalable, live: search by name/ticker/ISIN, its quote, its price chart over a timeframe, or a news summary.", input: securityInput, scopes: ["accounts"],
     run: (input: unknown, context: Context) => scalableSecurity(input as Parameters<typeof scalableSecurity>[0], context) },
 } satisfies Record<string, { description: string; input: z.ZodType; scopes: AiDataScope[]; run: (input: unknown, context: Context, shared: QueryShared) => Promise<unknown> }>;
@@ -75,11 +74,7 @@ export const artifactQueriesSchema = queriesSchema(SOURCE_KEYS);
 export const offeredQueriesSchema = (scalable: ScalableArtifactAccess) => queriesSchema(offeredSources(scalable));
 export type ArtifactQuery = z.infer<typeof artifactQueriesSchema>[number];
 
-function monthStart(date: string, offset = 0) {
-  const at = new Date(dayTime(`${date.slice(0, 7)}-01`));
-  at.setUTCMonth(at.getUTCMonth() + offset);
-  return at.toISOString().slice(0, 10);
-}
+function monthStart(date: string, offset = 0) { const at = new Date(dayTime(`${date.slice(0, 7)}-01`)); at.setUTCMonth(at.getUTCMonth() + offset); return at.toISOString().slice(0, 10); }
 const monthEnd = (date: string, offset = 0) => daysAfter(monthStart(date, offset + 1), -1);
 const yearStart = (date: string, offset = 0) => `${Number(date.slice(0, 4)) + offset}-01-01`;
 const weekStart = (date: string) => daysAfter(date, -((new Date(dayTime(date)).getUTCDay() + 6) % 7));

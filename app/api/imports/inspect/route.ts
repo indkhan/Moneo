@@ -13,19 +13,11 @@ export async function POST(request: Request) {
   let workspaceId: string;
   let settings: WorkspaceSettings | undefined;
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try {
-    context = await requireWorkspace();
-    workspaceCurrency = context.workspace.display_currency;
-    workspaceId = context.workspace.id;
-    settings = context.settings;
-  } catch {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  try { context = await requireWorkspace(); workspaceCurrency = context.workspace.display_currency; workspaceId = context.workspace.id; settings = context.settings; } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
 
   const form = await request.formData();
   const file = form.get("file");
-  if (!(file instanceof File) || !/\.(csv|xlsx)$/i.test(file.name) || file.size > 10_000_000)
-    return Response.json({ error: "Choose a CSV or XLSX file under 10 MB" }, { status: 400 });
+  if (!(file instanceof File) || !/\.(csv|xlsx)$/i.test(file.name) || file.size > 10_000_000) return Response.json({ error: "Choose a CSV or XLSX file under 10 MB" }, { status: 400 });
 
   try {
     const supplied = form.get("mapping");
@@ -48,11 +40,7 @@ export async function POST(request: Request) {
     let preview;
     let previewError: string | undefined;
     let aiError: string | undefined;
-    if (typeof supplied === "string") {
-      mapping = proposeStatementTimezones(rows, proposeAccountRoutes(rows, suppliedMapping), settings?.timezone);
-    } else if (knownMapping) {
-      mapping = proposeStatementTimezones(rows, { ...knownMapping, timestampTimezoneConfirmed: true }, settings?.timezone);
-    } else {
+    if (typeof supplied === "string") { mapping = proposeStatementTimezones(rows, proposeAccountRoutes(rows, suppliedMapping), settings?.timezone); } else if (knownMapping) { mapping = proposeStatementTimezones(rows, { ...knownMapping, timestampTimezoneConfirmed: true }, settings?.timezone); } else {
       try {
         requireAiScope(settings, "imports");
         const result = await generateObject({
@@ -64,10 +52,7 @@ export async function POST(request: Request) {
           prompt: `Return one JSON object with exactly these required keys: accountName (use ${JSON.stringify(suggestedAccountName)}), currencyCode (three uppercase letters), dateColumn, descriptionColumn, dateFormat (exactly "iso", "dmy", or "mdy"), and amountSign (exactly "signed" or "outflow-positive"). Optional keys are amountColumn, debitColumn, creditColumn, currencyColumn, balanceColumn, merchantColumn, categoryColumn, externalIdColumn, and statusColumn. Omit unused optional keys. Do not use keys such as "currency" or date formats such as "yyyy-MM-dd". Propose a financial statement column mapping. Return only values justified by headers and sample rows. Sign convention: positive means money entering the account; negative means money leaving it. Use amountSign "outflow-positive" only if positive amounts represent expenses. For separate debit/credit columns, include both and omit amountColumn. For a single amount column, include amountColumn and omit debitColumn/creditColumn. dateFormat must match the data. Currency is a three-letter code; when the file has no currency column, use workspace display currency ${workspaceCurrency} as a provisional default. Include merchantColumn only when a header clearly holds merchant/counterparty names, and categoryColumn only when a header clearly holds categories; otherwise omit them. Include statusColumn only when a header clearly holds an explicit posted/pending indicator (values like posted, pending, or COMPLETED); include accountColumn/productColumn for explicit account/product headers. Account routes will be proposed deterministically from all rows for user review; omit accountRoutes. Otherwise omit statusColumn and all rows default to posted. Do not invent columns.\nHeaders: ${JSON.stringify(headers)}\nSample rows: ${maskAccountNumbers(JSON.stringify(rows.slice(0, 8)))}`,
         });
         mapping = proposeStatementTimezones(rows, { ...validateAiMapping(result.object, rows, workspaceCurrency), timestampTimezoneConfirmed: false }, settings?.timezone);
-      } catch (error) {
-        aiError = error instanceof Error ? error.message : "AI mapping unavailable";
-        mapping = undefined;
-      }
+      } catch (error) { aiError = error instanceof Error ? error.message : "AI mapping unavailable"; mapping = undefined; }
     }
     if (mapping && !workbook && typeof supplied !== "string" && !mapping.numericConvention) mapping = { ...mapping, numericConvention: provenNumericConvention(rows, mapping) };
     if (mapping && workbookScope) mapping = { ...mapping, workbookScope };
@@ -94,7 +79,5 @@ export async function POST(request: Request) {
       ...(previewError ? { previewError } : {}),
       ...(aiError ? { aiError } : {}),
     }, (_key, value) => typeof value === "bigint" ? value.toString() : value), { headers: { "Content-Type": "application/json" } });
-  } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Could not inspect file" }, { status: 400 });
-  }
+  } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Could not inspect file" }, { status: 400 }); }
 }

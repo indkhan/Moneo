@@ -110,8 +110,7 @@ export function PeoplePicker({ company, chosen, onChange, most = 19, children }:
     setDraft("");
   };
   const toggle = (person: ExpensePerson) => {
-    if (chosen.some(same(person))) onChange(chosen.filter(item => !same(person)(item)));
-    else if (chosen.length < most) onChange([...chosen, { name: person.name, personId: person.id }]);
+    if (chosen.some(same(person))) onChange(chosen.filter(item => !same(person)(item))); else if (chosen.length < most) onChange([...chosen, { name: person.name, personId: person.id }]);
     setDraft("");
   };
   return <div role="group" aria-label="With" className="flex flex-wrap items-center gap-1.5">
@@ -199,8 +198,7 @@ export function SplitTogether({ payments, company, requestId, locale, choose = f
   return <SafeForm action={splitPaymentsSafely} className="flex flex-col gap-5">
     <input type="hidden" name="rows" value={JSON.stringify(chosen.map(({ id, version }) => ({ id, version })))} /><input type="hidden" name="people" value={JSON.stringify(people.map(({ personId, name }) => ({ personId, personName: name })))} />
     <input type="hidden" name="withMe" value={String(withMe)} /><input type="hidden" name="requestId" value={requestId} />
-    <PeoplePicker company={company} chosen={people} onChange={setPeople}>
-      <button type="button" aria-label="Me" aria-pressed={withMe} onClick={() => setWithMe(!withMe)} className={chip(withMe)}>Me</button></PeoplePicker>
+    <PeoplePicker company={company} chosen={people} onChange={setPeople}> <button type="button" aria-label="Me" aria-pressed={withMe} onClick={() => setWithMe(!withMe)} className={chip(withMe)}>Me</button></PeoplePicker>
     <ul>{payments.map(payment => <li key={payment.id}><label className={`${listRow} cursor-pointer`}>
       {choose && <input type="checkbox" checked={picked.includes(payment.id)} onChange={event => setPicked(event.target.checked ? [...picked, payment.id] : picked.filter(id => id !== payment.id))} className="size-4 shrink-0 accent-[var(--color-brand)]" />}
       <span className="min-w-0 flex-1"><span className="block truncate font-medium">{payment.description}</span>{payment.day && <span className="block text-xs text-muted-foreground">{payment.day}</span>}</span>

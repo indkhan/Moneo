@@ -225,11 +225,7 @@ const PAGES = {
     ended: { label: "Paused and ended", place: "right" },
     edits: { label: "Bill changes" },
   } },
-  goals: { label: "Goals", href: "/plan/goals", sections: {
-    active: { label: "Goals" },
-    inactive: { label: "Not active" },
-    edits: { label: "Goal changes" },
-  } },
+  goals: { label: "Goals", href: "/plan/goals", sections: { active: { label: "Goals" }, inactive: { label: "Not active" }, edits: { label: "Goal changes" }, } },
   wealth: { label: "Wealth", href: "/money/wealth", sections: {
     worth: { label: "Net worth" },
     problems: { label: "What is missing", keep: true, close: true },
@@ -252,20 +248,14 @@ const PAGES = {
     people: { label: "People", keep: true, place: "left" },
     shared: { label: "You paid", place: "right" },
   } },
-  currency: { label: "Currency", href: "/plan/currency", sections: {
-    shown: { label: "Shown in" },
-    rates: { label: "Rates" },
-  } },
+  currency: { label: "Currency", href: "/plan/currency", sections: { shown: { label: "Shown in" }, rates: { label: "Rates" }, } },
 } as const satisfies Record<string, PageInfo>;
 export type PageId = keyof typeof PAGES;
 export type SectionId<Page extends PageId> = keyof (typeof PAGES)[Page]["sections"] & string;
 const pages: Record<string, PageInfo> = PAGES;
 export const pageInfo = (page: string): PageInfo | undefined => Object.hasOwn(pages, page) ? pages[page] : undefined;
 export const pageIds = Object.keys(pages);
-export const sectionInfo = (page: string, section: string): SectionInfo | undefined => {
-  const sections = pageInfo(page)?.sections;
-  return sections && Object.hasOwn(sections, section) ? sections[section] : undefined;
-};
+export const sectionInfo = (page: string, section: string): SectionInfo | undefined => { const sections = pageInfo(page)?.sections; return sections && Object.hasOwn(sections, section) ? sections[section] : undefined; };
 export function pageOfPath(path: string): string | null {
   const pathname = path.split(/[?#]/)[0] || "/";
   const own = /^\/p\/([a-z0-9-]+)$/.exec(pathname)?.[1];

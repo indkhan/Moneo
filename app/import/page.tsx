@@ -46,11 +46,7 @@ const MORE_COLUMNS: [string, keyof ImportMapping][] = [
   ["Transaction ID", "externalIdColumn"], ["Status", "statusColumn"],
 ];
 
-function formatMinor(value: string, currency: string, locale?: string) {
-  const amount = BigInt(value);
-  return `${amount >= 0n ? "+" : ""}${formatMoney(amount, currency, locale)}`;
-}
-
+function formatMinor(value: string, currency: string, locale?: string) { const amount = BigInt(value); return `${amount >= 0n ? "+" : ""}${formatMoney(amount, currency, locale)}`; }
 
 function SourceFields({ row }: { row: SourceRow }) {
   return <dl className="grid gap-x-4 gap-y-1 text-xs sm:grid-cols-[max-content_1fr]">{Object.entries(row).filter(([column]) => !column.startsWith("__moneo_csv_")).map(([column, value]) =>
@@ -65,10 +61,7 @@ function SourceRowReview({ row, nextRow, mapping, onDecision }: { row: { rowNumb
   const changes = Object.fromEntries(Object.entries(values).filter(([column, value]) => value !== row.sourceRow[column]));
   const parserReview = Boolean(row.sourceRow.__moneo_csv_issue);
   const mappedColumns = Object.entries(mapping).filter(([key, value]) => key.endsWith("Column") && typeof value === "string").map(([, value]) => value as string);
-  for (const name of ["type", "fee"]) {
-    const column = Object.keys(row.sourceRow).find(key => key.trim().toLowerCase() === name);
-    if (column) mappedColumns.push(column);
-  }
+  for (const name of ["type", "fee"]) { const column = Object.keys(row.sourceRow).find(key => key.trim().toLowerCase() === name); if (column) mappedColumns.push(column); }
   const correction = parserReview ? { ...changes, ...Object.fromEntries(mappedColumns.map(column => [column, values[column] ?? ""])) } : changes;
   return <article id={`flagged-row-${row.rowNumber}`} tabIndex={-1} className="scroll-mt-20 border-t border-border py-4 text-sm outline-none">
     <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="font-medium">Row {row.rowNumber} <span className="ml-1 font-normal text-muted-foreground">{row.message.replace(/^Row \d+: /, "")}</span></h3>
@@ -149,11 +142,8 @@ export default function ImportPage() {
         const stage = (status: string) => ["pending", "queued", "running"].indexOf(status);
         const previousStage = previous ? stage(previous.status) : -1;
         const nextStage = stage(update.status);
-        const regresses = previous && (previousStage < 0
-          ? update.status !== previous.status && !(previous.status === "completed" && update.status === "undone")
-          : nextStage >= 0 && nextStage < previousStage);
-        if (previous && (update.run_version < previous.run_version || (sameRun &&
-          (regresses || (update.status === previous.status && requestOrder < (historyApplied.current.get(update.id) ?? 0)))))) continue;
+        const regresses = previous && (previousStage < 0 ? update.status !== previous.status && !(previous.status === "completed" && update.status === "undone") : nextStage >= 0 && nextStage < previousStage);
+        if (previous && (update.run_version < previous.run_version || (sameRun && (regresses || (update.status === previous.status && requestOrder < (historyApplied.current.get(update.id) ?? 0)))))) continue;
         if (!previous && !update.filename) continue;
         byId.set(update.id, { ...previous, ...update } as ImportStatus);
         historyApplied.current.set(update.id, Math.max(requestOrder, historyApplied.current.get(update.id) ?? 0));
@@ -219,21 +209,12 @@ export default function ImportPage() {
       const needsEditor = !result.mapping || !result.preview || (!corrected && result.mapping.amountSign === "outflow-positive");
       setEditorOpen(needsEditor);
       setStale(needsEditor);
-    } catch (cause) {
-      if (inspectionRequest.current !== controller) return;
-      setError(cause instanceof Error ? cause.message : "Inspection failed");
-    } finally {
-      if (inspectionRequest.current === controller) { inspectionRequest.current = null; setBusy(false); setInterpreting(false); }
-    }
+    } catch (cause) { if (inspectionRequest.current !== controller) return; setError(cause instanceof Error ? cause.message : "Inspection failed"); } finally { if (inspectionRequest.current === controller) { inspectionRequest.current = null; setBusy(false); setInterpreting(false); } }
   }
 
   const discardConfirmed = () => !edited || window.confirm("Discard your changes to this statement?");
 
-  function skipFile() {
-    if (!discardConfirmed()) return;
-    setEdited(false); setInspection(null); setMapping(null); setIndex(index + 1);
-    void inspect(files[index + 1]);
-  }
+  function skipFile() { if (!discardConfirmed()) return; setEdited(false); setInspection(null); setMapping(null); setIndex(index + 1); void inspect(files[index + 1]); }
 
   function clearFiles() {
     inspectionRequest.current?.abort();
@@ -244,9 +225,7 @@ export default function ImportPage() {
   async function run(fallback: string, action: () => Promise<void>, onError?: () => void) {
     setBusy(true);
     setError("");
-    try { await action(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : fallback); onError?.(); }
-    finally { setBusy(false); }
+    try { await action(); } catch (cause) { setError(cause instanceof Error ? cause.message : fallback); onError?.(); } finally { setBusy(false); }
   }
 
   async function confirm() {
@@ -263,13 +242,7 @@ export default function ImportPage() {
       setEdited(false);
       setInspection(null);
       setMapping(null);
-      if (index + 1 < files.length) {
-        setIndex(index + 1);
-        await inspect(files[index + 1]);
-      } else {
-        setFiles([]);
-        setIndex(0);
-      }
+      if (index + 1 < files.length) { setIndex(index + 1); await inspect(files[index + 1]); } else { setFiles([]); setIndex(0); }
     });
   }
 
@@ -278,17 +251,13 @@ export default function ImportPage() {
     setStale(true); setRowsReviewed(false); setEdited(true);
   }
 
-  function edit(change: Partial<ImportMapping>) {
-    setMapping(current => current && ({ ...current, ...change }));
-    setStale(true); setEdited(true);
-  }
+  function edit(change: Partial<ImportMapping>) { setMapping(current => current && ({ ...current, ...change })); setStale(true); setEdited(true); }
 
   async function control(item: ImportStatus, action: "cancel" | "resume") {
     await run("Retry failed", async () => {
       const key = `${item.id}:${item.run_version}:${action}`;
       if (!controlRequests.current.has(key)) controlRequests.current.set(key, crypto.randomUUID());
-      const response = await fetch(`/api/imports/${item.id}/control`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, requestId: controlRequests.current.get(key) }) });
+      const response = await fetch(`/api/imports/${item.id}/control`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, requestId: controlRequests.current.get(key) }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Retry failed");
       mergeHistory([{ id: item.id, status: result.status, run_version: result.runVersion, total_rows: result.totalRows, error: null }], ++historyRequest.current);
@@ -329,8 +298,7 @@ export default function ImportPage() {
     <label className={fieldLabel} key={key}>
       {label}
       <select className={input} value={String(mapping?.[key] ?? "")}
-        onChange={(event) => edit({ [key]: event.target.value || undefined,
-          ...(["accountColumn", "productColumn", "currencyColumn"].includes(key) ? { accountRoutes: undefined } : {}) })}>
+        onChange={(event) => edit({ [key]: event.target.value || undefined, ...(["accountColumn", "productColumn", "currencyColumn"].includes(key) ? { accountRoutes: undefined } : {}) })}>
         <option value="">{optional ? "None" : "Select column"}</option>
         {inspection?.headers.map((header) => <option key={header} value={header}>{header}</option>)}
       </select>

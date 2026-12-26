@@ -80,9 +80,7 @@ function VoiceCallView({ call, onClose }: { call: ReturnType<typeof useVoiceCall
           {(task.status === "running" || call.unsaid.has(task.requestId)) && <button type="button" onClick={() => void call.cancel(task.requestId)} aria-label={`Stop “${task.title ?? task.text}”`} className={iconButton}><X className="size-4" aria-hidden="true" /></button>}
         </li>)}
       </ul>}
-      {call.cards.length > 0 && <div aria-label="Cards to review" role="region" className="mt-5">
-        {call.cards.map(id => <IouCard key={id} id={id} />)}
-      </div>}
+      {call.cards.length > 0 && <div aria-label="Cards to review" role="region" className="mt-5"> {call.cards.map(id => <IouCard key={id} id={id} />)} </div>}
       <div className="h-4 shrink-0" />
     </div>
     <footer className="mx-auto flex w-full max-w-[640px] flex-wrap items-center justify-center gap-x-8 gap-y-5 px-5 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom))] sm:px-8 lg:flex-nowrap lg:gap-3 lg:pb-8">
@@ -105,13 +103,8 @@ function TaskIcon({ status }: { status: string }) {
   return <Ban className={`${icon} text-subtle`} aria-label="Stopped" />;
 }
 
-const AiMessage = dynamic(() => import("./ai-message").then(module => module.AiMessage), {
-  loading: () => <div className="h-5 w-2/3 animate-pulse rounded bg-muted" aria-hidden="true" />,
-});
-function callDuration(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  return minutes ? `${minutes} min${seconds % 60 ? ` ${seconds % 60} s` : ""}` : `${seconds} s`;
-}
+const AiMessage = dynamic(() => import("./ai-message").then(module => module.AiMessage), { loading: () => <div className="h-5 w-2/3 animate-pulse rounded bg-muted" aria-hidden="true" />, });
+function callDuration(seconds: number) { const minutes = Math.floor(seconds / 60); return minutes ? `${minutes} min${seconds % 60 ? ` ${seconds % 60} s` : ""}` : `${seconds} s`; }
 const STATUS = { running: "still running", completed: "finished afterwards", failed: "failed", canceled: "stopped" } as const;
 const fold = "group text-sm";
 const foldTitle = "flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden";

@@ -36,8 +36,7 @@ async function accountQuestions({ supabase, workspace }: WorkspaceContext, conne
 
 type Unsure = { id: string; posted_on: string; description: string; amount_minor: string; currency_code: string; identity_id: string | null; merchants: { name: string } | null; organize_identities: { display_name: string } | null };
 export async function meaningQuestions({ supabase, workspace }: { supabase: Db; workspace: { id: string; locale: string } }, accounts?: string[]): Promise<Weighed[]> {
-  let query = supabase.from("transactions").select("id, posted_on, description, amount_minor::text, currency_code, identity_id, merchants(name), organize_identities(display_name)")
-    .eq("workspace_id", workspace.id).eq("status", "posted").eq("kind", "ordinary").eq("meaning", "unsure");
+  let query = supabase.from("transactions").select("id, posted_on, description, amount_minor::text, currency_code, identity_id, merchants(name), organize_identities(display_name)") .eq("workspace_id", workspace.id).eq("status", "posted").eq("kind", "ordinary").eq("meaning", "unsure");
   if (accounts) query = query.in("account_id", accounts);
   const unsure = checked(await query.order("posted_on", { ascending: false }).limit(1000).overrideTypes<Unsure[], { merge: false }>());
   if (!unsure.length) return [];
@@ -100,9 +99,7 @@ async function undoAccount(context: WorkspaceContext, { connection, uid, asks, m
     }
     const { error } = await supabase.rpc("unsettle_bank_account", { p_connection_id: connection, p_provider_account_uid: uid, p_asks: asks, p_matches: matches });
     if (error) throw new Error(error.message);
-  } finally {
-    await service.from("bank_connections").update({ ...releasedLease, sync_started_at: null }).eq("id", connection).eq("sync_lease_token", token);
-  }
+  } finally { await service.from("bank_connections").update({ ...releasedLease, sync_started_at: null }).eq("id", connection).eq("sync_lease_token", token); }
 }
 
 async function answerPayment({ supabase, workspace }: WorkspaceContext, id: string, value: MeaningAnswer) {
@@ -153,9 +150,6 @@ export async function undoAnswer(context: WorkspaceContext, input: unknown) {
   if (undo.kind === "account") await undoAccount(context, undo);
   else if (undo.kind === "move") await undoMove(context, undo.card);
   else if (undo.kind === "payee") { const { error } = await supabase.rpc("undo_payee_answer", { p_answer: undo.answer }); if (error) throw new Error(error.message); }
-  else {
-    const { error } = await supabase.rpc("undo_transaction_correction", { p_event_id: undo.event, p_expected_version: undo.version });
-    if (error) throw new Error(error.message);
-  }
+  else { const { error } = await supabase.rpc("undo_transaction_correction", { p_event_id: undo.event, p_expected_version: undo.version }); if (error) throw new Error(error.message); }
   await readMeanings(supabase, workspace.id);
 }

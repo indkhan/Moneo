@@ -45,10 +45,7 @@ function ModelPicker({ name, initial, placeholder, options, invalid, onChange }:
         onChange={event => { setValue(event.target.value); setOpen(true); setActive(-1); }}
         onKeyDown={event => {
           if (event.key === "Escape") { event.preventDefault(); setOpen(false); }
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault(); setOpen(true);
-            setActive(index => Math.max(0, Math.min(shown.length - 1, index + (event.key === "ArrowDown" ? 1 : -1))));
-          }
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); setActive(index => Math.max(0, Math.min(shown.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))); }
           if (event.key === "Enter" && open && shown[active]) { event.preventDefault(); choose(shown[active]); }
         }} />
       <button type="button" aria-label={`Show suggestions for ${name}`} aria-expanded={open} aria-controls={id}
@@ -74,13 +71,7 @@ function VoicePicker({ value, onChange }: { value: WorkspaceSettings["voice"]; o
     if (state === "playing") return stop();
     audio.current?.pause();
     setState("loading");
-    try {
-      const clip = new Audio(`/api/voice/sample?${new URLSearchParams({ voice })}`);
-      audio.current = clip;
-      clip.onended = () => setState("idle");
-      await clip.play();
-      setState("playing");
-    } catch { setState("failed"); }
+    try { const clip = new Audio(`/api/voice/sample?${new URLSearchParams({ voice })}`); audio.current = clip; clip.onended = () => setState("idle"); await clip.play(); setState("playing"); } catch { setState("failed"); }
   }
   return <Row label="Speaks as" htmlFor={selectId} control={<>
     <button type="button" onClick={() => void play()} disabled={state === "loading"} aria-label={state === "playing" ? "Stop sample" : "Play sample"} title={state === "playing" ? "Stop" : "Listen"} className={iconButton}>
@@ -164,11 +155,7 @@ type Autosave = { register: (form: HTMLFormElement | null) => void; changed: (se
 const TYPING_DELAY_MS = 700;
 const AutosaveContext = createContext<Autosave | null>(null);
 const typed = (target: EventTarget) => target instanceof HTMLInputElement && ["text", "time", "number", "search", ""].includes(target.type);
-function collect(forms: Set<HTMLFormElement>) {
-  const data = new FormData();
-  for (const form of forms) for (const [key, value] of new FormData(form)) data.append(key, value);
-  return data;
-}
+function collect(forms: Set<HTMLFormElement>) { const data = new FormData(); for (const form of forms) for (const [key, value] of new FormData(form)) data.append(key, value); return data; }
 function focusField(forms: Set<HTMLFormElement>, name: string) {
   for (const form of forms) {
     const named = form.elements.namedItem(name);
@@ -193,21 +180,12 @@ export function SettingsAutosave({ children }: { children: React.ReactNode }) {
   }))(), []);
   useEffect(() => { if (status?.field) focusField(forms.current, status.field); }, [status]);
   const register = useCallback((form: HTMLFormElement | null) => { if (form) forms.current.add(form); }, []);
-  const flush = useCallback(() => {
-    if (!pending.current) return;
-    snapshot.current = pending.current;
-    pending.current = null;
-    cancel();
-    void request();
-  }, [cancel, request]);
+  const flush = useCallback(() => { if (!pending.current) return; snapshot.current = pending.current; pending.current = null; cancel(); void request(); }, [cancel, request]);
   useEffect(() => flush, [flush]);
   const changed = useCallback((name: string, delayMs: number) => {
     setStatus({ section: name, state: "saving" });
     pending.current = { data: collect(forms.current), section: name };
-    after(() => {
-      pending.current = { data: collect(forms.current), section: name };
-      flush();
-    }, delayMs);
+    after(() => { pending.current = { data: collect(forms.current), section: name }; flush(); }, delayMs);
   }, [after, flush]);
   const invalid = useCallback((name: string) => status?.state === "failed" && status.field === name ? { "aria-invalid": true, "aria-describedby": "settings-error" } : {}, [status]);
   return <AutosaveContext value={{ register, changed, flush, status, invalid }}>{children}</AutosaveContext>;
@@ -229,9 +207,7 @@ function SaveStatus({ status }: { status: Status | null }) {
   if (status.state === "saved") return <span role="status" className="inline-flex items-center gap-1 text-xs font-normal text-success"><Check className="size-3" aria-hidden="true" />Saved</span>;
   return <span className="text-xs font-normal text-danger">Not saved</span>;
 }
-function SaveError({ status }: { status: Status | null }) {
-  return status?.state === "failed" ? <p id="settings-error" role="alert" className="py-3 text-sm text-danger">{status.error}</p> : null;
-}
+function SaveError({ status }: { status: Status | null }) { return status?.state === "failed" ? <p id="settings-error" role="alert" className="py-3 text-sm text-danger">{status.error}</p> : null; }
 
 function Copyable({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
@@ -259,11 +235,7 @@ function SetupSnippets({ url, token }: { url: string; token?: string }) {
   </div>;
 }
 function TokenForm({ onCreated }: { onCreated: (token: string) => void }) {
-  const [state, submit, pending] = useActionState(async (...given: Parameters<typeof createToken>) => {
-    const next = await createToken(...given);
-    if (next.token) onCreated(next.token);
-    return next;
-  }, {});
+  const [state, submit, pending] = useActionState(async (...given: Parameters<typeof createToken>) => { const next = await createToken(...given); if (next.token) onCreated(next.token); return next; }, {});
   return <form action={submit} className="grid grid-cols-2 gap-x-3 gap-y-4">
     <label className={`${fieldLabel} col-span-2`}>Name<input name="name" required maxLength={80} autoComplete="off" className={control} /></label>
     <label className={fieldLabel}>Access<select name="access" defaultValue="suggest" className={control}>{ACCESS_LEVELS.map(access => <option key={access} value={access}>{ACCESS_LABEL[access]}</option>)}</select></label>
@@ -280,9 +252,7 @@ function ConnectSteps({ url }: { url: string }) {
       : <details><summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Your agent can’t open a browser?</summary><div className="mt-4"><TokenForm onCreated={setToken} /></div></details>}
   </div>;
 }
-export function ConnectAgent({ url }: { url: string }) {
-  return <Drawer trigger="Connect" triggerClassName={outlineButton} title="Connect an agent" wide><ConnectSteps url={url} /></Drawer>;
-}
+export function ConnectAgent({ url }: { url: string }) { return <Drawer trigger="Connect" triggerClassName={outlineButton} title="Connect an agent" wide><ConnectSteps url={url} /></Drawer>; }
 export function ConnectionRow({ id, name, access, used }: { id: string; name: string; access: Access; used: string }) {
   const [asking, setAsking] = useState(false);
   return <Row label={name} detail={used} control={<>

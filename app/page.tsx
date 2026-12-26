@@ -71,10 +71,7 @@ async function TodayBody({ context, today, resetLayout }: { context: Context; to
   const cachedAccounts = await loadBalanceAccounts(supabase, workspace.id);
   const hasActiveAccount = cachedAccounts.some(account => !account.archived_at);
   const stepsPromise = awaitedLater(loadFirstRun(supabase, workspace.id, aiPromise, { money: hasActiveAccount || undefined, aiSkipped }));
-  if (!hasActiveAccount) {
-    const steps = await stepsPromise;
-    if (!steps.money) return <FirstSteps steps={steps} />;
-  }
+  if (!hasActiveAccount) { const steps = await stepsPromise; if (!steps.money) return <FirstSteps steps={steps} />; }
   const since = monthEnds(today, 12)[0] ?? today;
   const ratesPromise = awaitedLater(loadRates(supabase, workspace.id, currency, { from: since, to: today }));
   const balances = awaitedLater(loadBalanceEvidence(supabase, workspace.id, requestNow()));

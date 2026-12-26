@@ -100,8 +100,7 @@ export function buildInsights(input: InsightInput, preferences: InsightPreferenc
   const investigation = buildReviewInvestigation(input.transactions, { from, to: input.today }, input.categories, []);
   for (const group of investigation.categories) {
     const previous = BigInt(group.previousSpendingMinor), change = BigInt(group.changeMinor);
-    const uncertain = input.transactions.some(row => row.status === "posted" && row.review_reasons?.length && row.currency_code === group.currency
-      && row.posted_on >= investigation.comparisonPeriod.from && row.posted_on <= input.today && (row.category_id === null || row.category_id === group.id));
+    const uncertain = input.transactions.some(row => row.status === "posted" && row.review_reasons?.length && row.currency_code === group.currency && row.posted_on >= investigation.comparisonPeriod.from && row.posted_on <= input.today && (row.category_id === null || row.category_id === group.id));
     if (group.currency !== preferences.currency_code || previous <= 0n || change < BigInt(preferences.minimum_change_minor) || change * 5n < previous || uncertain) continue;
     add("spending_changes", group.id ?? "uncategorized", [from, input.today, group.currency, group.spendingMinor, group.previousSpendingMinor], `${group.name} is up`,
       `${money(group.spendingMinor, group.currency)} in ${from}–${input.today}, ${money(group.previousSpendingMinor, group.currency)} in ${investigation.comparisonPeriod.from}–${investigation.comparisonPeriod.to}.`, group.sourceLinks[0] ?? "/money/transactions");
@@ -149,11 +148,7 @@ export type Finding = Idea<"finding", { severity: "high" | "medium" | "low"; tra
 export type LimitIdea = Idea<"budget", { categoryId: string; currencyCode: string; limitMinor: string }>;
 
 const MOST = 3, MONTHS = 3;
-function monthsBefore(today: string, count: number) {
-  const date = new Date(dayTime(`${today.slice(0, 7)}-01`));
-  date.setUTCMonth(date.getUTCMonth() - count);
-  return date.toISOString().slice(0, 7);
-}
+function monthsBefore(today: string, count: number) { const date = new Date(dayTime(`${today.slice(0, 7)}-01`)); date.setUTCMonth(date.getUTCMonth() - count); return date.toISOString().slice(0, 7); }
 export function limitIdeas(rows: LedgerRow[], categories: Map<string, string>, existing: { categoryId: string; currencyCode: string }[], today: string, locale?: string): LimitIdea[] {
   const months = Array.from({ length: MONTHS }, (_, index) => monthsBefore(today, MONTHS - index));
   const limited = new Set(existing.map(plan => `${plan.categoryId}|${plan.currencyCode}`));

@@ -52,10 +52,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
   const skip = useRef<string | null>(null);
   const pointer = useRef<Point | null>(null);
   const known = useRef<Record<string, string[]>>({});
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-  );
+  const sensors = useSensors( useSensor(MouseSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }), );
 
   const least = (key: string): Cells => {
     const declared = smallest[key] ?? { w: 1, h: 1 };
@@ -63,10 +60,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
   };
   const tallest = (key: string) => fits[key]?.tallest ?? HOME_ROWS * 2;
   const savedCells = (key: string, from: Layout = layout) => from.cells[key] ?? defaults[key] ?? FALLBACK;
-  const fitCells = (key: string, wanted: Cells): Cells => {
-    const floor = least(key);
-    return { w: clamp(wanted.w, floor.w, HOME_COLUMNS), h: clamp(wanted.h, floor.h, tallest(key)) };
-  };
+  const fitCells = (key: string, wanted: Cells): Cells => { const floor = least(key); return { w: clamp(wanted.w, floor.w, HOME_COLUMNS), h: clamp(wanted.h, floor.h, tallest(key)) }; };
   const shownCells = (key: string) => fitCells(key, resizing?.key === key ? resizing.cells : savedCells(key));
   const shown = layout.items.filter(key => Object.hasOwn(widgets, key) || adding.includes(key));
   const placed = packHome(shown.filter(key => !empty.includes(key)).map(key => ({ key, ...shownCells(key) })), HOME_COLUMNS);
@@ -165,10 +159,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     setDrag(null);
     const before = { ...layout, items: drag.from };
     if (!event) return setLayout(before);
-    if (layout.items.join() !== drag.from.join()) {
-      persist(layout);
-      undoable(`${labels[drag.id] ?? "Widget"} moved`, putBack(drag.id, before));
-    } else if (drag.touch) setSelected(drag.id);
+    if (layout.items.join() !== drag.from.join()) { persist(layout); undoable(`${labels[drag.id] ?? "Widget"} moved`, putBack(drag.id, before)); } else if (drag.touch) setSelected(drag.id);
   }
 
   function resize(key: string, next: Cells) {
@@ -259,21 +250,16 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
   }
   function customize(key: string, next: WidgetCustom | undefined, text: string) {
     const before = currentLayout.current, custom = { ...before.custom };
-    if (next) custom[key] = next;
-    else delete custom[key];
+    if (next) custom[key] = next; else delete custom[key];
     change({ ...before, custom });
     undoable(text, current => ({ ...current, custom: { ...current.custom, [key]: before.custom[key] } }));
   }
   const knowParts = useCallback((key: string, ids: string[]) => { known.current[key] = ids; }, []);
-  useTimeout(() => {
-    if (editable) reset();
-    history.replaceState(history.state, "", "/");
-  }, resetLayout ? 0 : null, resetLayout);
+  useTimeout(() => { if (editable) reset(); history.replaceState(history.state, "", "/"); }, resetLayout ? 0 : null, resetLayout);
 
   const report = useCallback((key: string, fit: WidgetFit) =>
     setFits(current => current[key]?.smallest === fit.smallest && current[key]?.tallest === fit.tallest && current[key]?.hint === fit.hint ? current : { ...current, [key]: fit }), []);
-  const reportEmpty = useCallback((key: string, nothing: boolean) =>
-    setEmpty(current => current.includes(key) === nothing ? current : nothing ? [...current, key] : current.filter(item => item !== key)), []);
+  const reportEmpty = useCallback((key: string, nothing: boolean) => setEmpty(current => current.includes(key) === nothing ? current : nothing ? [...current, key] : current.filter(item => item !== key)), []);
 
   const hidden = Object.keys(defaults).filter(key => !layout.items.includes(key));
   const name = (id: UniqueIdentifier) => labels[String(id)] ?? "Widget";
@@ -290,8 +276,7 @@ export function HomeGrid({ version, editable, items, cells, custom, widgets, lab
     {editable && <div className="mb-3 flex min-h-8 flex-wrap items-center gap-1">
       <h2 className="mr-auto text-[15px] font-semibold tracking-[-0.015em]">Pinned</h2>
       {hidden.length > 0 && <div className="relative">
-        <button type="button" aria-expanded={menu === "add"} onClick={() => setMenu(open => open === "add" ? null : "add")} className={toolbar}>
-          <Plus className="size-4" aria-hidden="true" />Add</button>
+        <button type="button" aria-expanded={menu === "add"} onClick={() => setMenu(open => open === "add" ? null : "add")} className={toolbar}> <Plus className="size-4" aria-hidden="true" />Add</button>
         {menu === "add" && <ul aria-label="Hidden widgets" className="absolute top-full right-0 z-20 mt-2 w-max min-w-56 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-lg">
           {hidden.map(key => <li key={key}><button type="button" onClick={() => add(key)} className="block w-full px-4 py-2.5 text-left text-sm hover:bg-muted">{labels[key]}</button></li>)}
         </ul>}

@@ -16,12 +16,10 @@ function scalableDue(connection: { id: string; last_synced_at: string | null }) 
   tried.set(connection.id, now);
   return true;
 }
-const bankDue = (connection: { last_synced_at: string | null; last_attempted_at: string | null }) =>
-  Date.now() - Math.max(stamp(connection.last_synced_at), stamp(connection.last_attempted_at)) >= BANK_EVERY_MS;
+const bankDue = (connection: { last_synced_at: string | null; last_attempted_at: string | null }) => Date.now() - Math.max(stamp(connection.last_synced_at), stamp(connection.last_attempted_at)) >= BANK_EVERY_MS;
 
 export const POST = withWorkspace(async (context, request: Request) => {
-  if (isDesktopPreview())
-    return Response.json({ refresh: false });
+  if (isDesktopPreview()) return Response.json({ refresh: false });
   const { supabase, workspace } = context;
   const [scalable, banks] = await Promise.all([
     supabase.from("scalable_connections").select("id, last_synced_at").eq("workspace_id", workspace.id).eq("status", "active"),

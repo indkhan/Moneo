@@ -10,17 +10,10 @@ const SAFE_SEGMENT = /^(?!\.)[\w.-]+$/;
 const problem = (status: number, message: string) => Response.json({ statusCode: String(status), error: message, message }, { status });
 const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === "ENOENT";
 
-function located(root: string, name: string) {
-  const segments = name.split("/");
-  if (segments.length < 2 || !segments.every(segment => SAFE_SEGMENT.test(segment))) return null;
-  return path.join(root, ...segments);
-}
+function located(root: string, name: string) { const segments = name.split("/"); if (segments.length < 2 || !segments.every(segment => SAFE_SEGMENT.test(segment))) return null; return path.join(root, ...segments); }
 
 async function contents(body: RequestInit["body"] | undefined) {
-  if (body instanceof FormData) {
-    const file = [...body.values()].find(value => value instanceof Blob);
-    return file ? new Uint8Array(await file.arrayBuffer()) : null;
-  }
+  if (body instanceof FormData) { const file = [...body.values()].find(value => value instanceof Blob); return file ? new Uint8Array(await file.arrayBuffer()) : null; }
   return body ? new Uint8Array(await new Response(body).arrayBuffer()) : null;
 }
 

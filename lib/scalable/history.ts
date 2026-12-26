@@ -17,12 +17,7 @@ export type HistoryRow = { id: string; at: string; currency?: string } & (
   | { kind: "cash"; quantity?: undefined; amountText: string }
   | { kind: "crypto"; isin: string; side: string; quantity: string | null; amountText: string; price?: string | null }
   | { kind: "shares"; isin: string; side: string; quantity: string | null; amountText?: undefined });
-export type HistoryInput = {
-  rows: HistoryRow[]; charts: Record<string, Chart>;
-  holdings: { isin: string; filled: number | string; currency?: string }[];
-  cashBalance: number | string; timeZone: string;
-  before: string;
-};
+export type HistoryInput = { rows: HistoryRow[]; charts: Record<string, Chart>; holdings: { isin: string; filled: number | string; currency?: string }[]; cashBalance: number | string; timeZone: string; before: string; };
 type HistoryDay = { date: string; securitiesMinor: bigint; cryptoMinor: bigint; cashMinor: bigint; totalMinor: bigint };
 export type HistoryResult = { ok: true; days: HistoryDay[] } | { ok: false; reason: string };
 
@@ -119,14 +114,10 @@ const tradePrices = (rows: Trade[]) => rows.flatMap(row => {
 
 type Prices = { points: { day: string; at: number; price: bigint }[]; next: number; current: bigint | null };
 function pricesFrom(chart: Chart | undefined, timeZone: string, trades: { at: string; price: bigint }[] = []): Prices {
-  const points = [...(chart?.points ?? []).map(point => ({ at: point.at, price: scaled(point.price) })), ...trades]
-    .map(point => ({ day: calendarDate(point.at, timeZone), at: Date.parse(point.at), price: point.price })).sort((a, b) => a.at - b.at);
+  const points = [...(chart?.points ?? []).map(point => ({ at: point.at, price: scaled(point.price) })), ...trades] .map(point => ({ day: calendarDate(point.at, timeZone), at: Date.parse(point.at), price: point.price })).sort((a, b) => a.at - b.at);
   return { points, next: 0, current: null };
 }
-function priceOn(prices: Prices, date: string) {
-  while (prices.next < prices.points.length && prices.points[prices.next].day <= date) prices.current = prices.points[prices.next++].price;
-  return prices.current;
-}
+function priceOn(prices: Prices, date: string) { while (prices.next < prices.points.length && prices.points[prices.next].day <= date) prices.current = prices.points[prices.next++].price; return prices.current; }
 
 function replay(input: HistoryInput): HistoryResult {
   const fail = (reason: string): HistoryResult => ({ ok: false, reason });
@@ -151,10 +142,7 @@ function replay(input: HistoryInput): HistoryResult {
   }
 
   const byDay = new Map<string, HistoryRow[]>();
-  for (const row of rows) {
-    const day = calendarDate(row.at, input.timeZone);
-    byDay.set(day, [...(byDay.get(day) ?? []), row]);
-  }
+  for (const row of rows) { const day = calendarDate(row.at, input.timeZone); byDay.set(day, [...(byDay.get(day) ?? []), row]); }
   const eventDays = [...byDay.keys()].sort(), first = eventDays[0], lastEvent = eventDays.at(-1)!;
   const dayBefore = daysBefore(input.before, 1);
 
@@ -175,8 +163,7 @@ function replay(input: HistoryInput): HistoryResult {
       if (held <= TOLERANCE) continue;
       const price = priceOn(prices.get(isin)!, date);
       if (price === null) return fail(`${isin} has no price on ${date}`);
-      if (cryptoIsins.has(isin)) cryptoMinor += value(held, price);
-      else securitiesMinor += value(held, price);
+      if (cryptoIsins.has(isin)) cryptoMinor += value(held, price); else securitiesMinor += value(held, price);
     }
     days.push({ date, securitiesMinor, cryptoMinor, cashMinor, totalMinor: securitiesMinor + cryptoMinor + cashMinor });
   }

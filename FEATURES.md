@@ -97,26 +97,26 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 
 | Tool | Kind | Does | File |
 | --- | --- | --- | --- |
-| `accounts_add_own_iban` | write | Save the IBAN of another account the owner has, so payments to it count as transfers | `lib/mcp/areas/accounts.ts` |
-| `accounts_create` | write | Add an account. | `lib/mcp/areas/accounts.ts` |
-| `accounts_edit` | write | Rename an account, change its type, or archive or restore it. | `lib/mcp/areas/accounts.ts` |
-| `accounts_find_transfers` | write | Look for payments between the owner's own accounts and mark them as transfers | `lib/mcp/areas/accounts.ts` |
-| `accounts_list` | read | Accounts with the version each edit needs, archived ones included | `lib/mcp/areas/accounts.ts` |
-| `accounts_own_ibans` | read | IBANs of the owner's other accounts, used to spot transfers between them | `lib/mcp/areas/accounts.ts` |
-| `accounts_remove_own_iban` | write | Forget a saved IBAN of the owner's. | `lib/mcp/areas/accounts.ts` |
-| `accounts_set_balance` | write | Record what an account held on a date. | `lib/mcp/areas/accounts.ts` |
-| `categories_create` | write | Add a category | `lib/mcp/areas/organize.ts` |
-| `categories_list` | read | All categories | `lib/mcp/areas/organize.ts` |
-| `customize_change` | write | Change how Moneo looks or what is on screen: theme, colors, fonts, spacing, the sidebar, a page's… | `lib/mcp/areas/customize.ts` |
-| `customize_read` | read | How Moneo looks and is arranged, and what can change. layout: one page's sections, the sidebar an… | `lib/mcp/areas/customize.ts` |
+| `accounts_add_own_iban` | write | Save the IBAN of another account the owner has, so payments to it count as transfers | `lib/mcp/areas/transactions.ts` |
+| `accounts_create` | write | Add an account. | `lib/mcp/areas/transactions.ts` |
+| `accounts_edit` | write | Rename an account, change its type, or archive or restore it. | `lib/mcp/areas/transactions.ts` |
+| `accounts_find_transfers` | write | Look for payments between the owner's own accounts and mark them as transfers | `lib/mcp/areas/transactions.ts` |
+| `accounts_list` | read | Accounts with the version each edit needs, archived ones included | `lib/mcp/areas/transactions.ts` |
+| `accounts_own_ibans` | read | IBANs of the owner's other accounts, used to spot transfers between them | `lib/mcp/areas/transactions.ts` |
+| `accounts_remove_own_iban` | write | Forget a saved IBAN of the owner's. | `lib/mcp/areas/transactions.ts` |
+| `accounts_set_balance` | write | Record what an account held on a date. | `lib/mcp/areas/transactions.ts` |
+| `categories_create` | write | Add a category | `lib/mcp/areas/imports.ts` |
+| `categories_list` | read | All categories | `lib/mcp/areas/imports.ts` |
+| `customize_change` | write | Change how Moneo looks or what is on screen: theme, colors, fonts, spacing, the sidebar, a page's… | `lib/mcp/areas/imports.ts` |
+| `customize_read` | read | How Moneo looks and is arranged, and what can change. layout: one page's sections, the sidebar an… | `lib/mcp/areas/imports.ts` |
 | `forecast_edit_settings` | write | Change the forecast's safety buffer, estimated daily spending or uncertainty | `lib/mcp/areas/planning.ts` |
 | `forecast_settings` | read | The forecast's safety buffer, estimated daily spending and uncertainty | `lib/mcp/areas/planning.ts` |
 | `goals_create` | write | Add a savings goal | `lib/mcp/areas/planning.ts` |
 | `goals_edit` | write | Change a goal, its monthly plan, the savings recorded for it or its status | `lib/mcp/areas/planning.ts` |
 | `goals_list` | read | Goals with savings evidence, plan, reserved cash and the version each edit needs | `lib/mcp/areas/planning.ts` |
 | `goals_reserve` | write | Set how much of an account's cash is kept for a goal. | `lib/mcp/areas/planning.ts` |
-| `history_list` | read | Changes made by connected agents, newest first, and whether each can be undone | `lib/mcp/areas/inbox.ts` |
-| `history_undo` | write | Undo a change from history_list. | `lib/mcp/areas/inbox.ts` |
+| `history_list` | read | Changes made by connected agents, newest first, and whether each can be undone | `lib/mcp/areas/imports.ts` |
+| `history_undo` | write | Undo a change from history_list. | `lib/mcp/areas/imports.ts` |
 | `imports_control` | write | Stop an import that is running, or retry one that failed or was stopped | `lib/mcp/areas/imports.ts` |
 | `imports_decide_row` | write | Accept or reject a statement row waiting for review | `lib/mcp/areas/imports.ts` |
 | `imports_inspect` | read | Read a bank statement without importing it: its columns, a proposed mapping and a preview. | `lib/mcp/areas/imports.ts` |
@@ -124,37 +124,37 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `imports_skip_repeats` | write | Reject every waiting row that only repeats a transaction Moneo already has | `lib/mcp/areas/imports.ts` |
 | `imports_start` | write | Import a bank statement. | `lib/mcp/areas/imports.ts` |
 | `imports_undo` | write | Undo a whole import: removes the transactions and balances only it added | `lib/mcp/areas/imports.ts` |
-| `inbox_answer` | write | Answer a question from inbox_list. | `lib/mcp/areas/inbox.ts` |
-| `inbox_decide` | write | Accept or dismiss a suggestion or finding from inbox_list, or dismiss a failed item that has an id | `lib/mcp/areas/inbox.ts` |
-| `inbox_list` | read | What waits for the owner: suggested changes, questions about incoming money, what Moneo noticed,… | `lib/mcp/areas/inbox.ts` |
-| `investments_portfolio` | read | Live Scalable Capital portfolio: positions, cash and gains per period | `lib/mcp/areas/investments.ts` |
-| `investments_prepare_cancel` | suggest only | Prepare cancelling an open order (its id from investments_transactions). | `lib/mcp/areas/investments.ts` |
-| `investments_prepare_order` | suggest only | Prepare a buy or sell order. | `lib/mcp/areas/investments.ts` |
-| `investments_security` | read | Any security on Scalable: search, live quote, price chart or news summary | `lib/mcp/areas/investments.ts` |
-| `investments_transactions` | read | Scalable buys, sells, deposits, withdrawals and dividends, newest first, open orders included | `lib/mcp/areas/investments.ts` |
-| `investments_watchlist` | read | The Scalable watchlist with live prices | `lib/mcp/areas/investments.ts` |
-| `library_card_guide` | read | How to make a card with library_save_card: the ready shapes, the queries a card can read, and how… | `lib/mcp/areas/library.ts` |
-| `library_edit` | write | Rename a Library page, delete it, bring it back, or go back to an earlier version | `lib/mcp/areas/library.ts` |
-| `library_edit_card` | write | Delete a card, bring it back, or go back to an earlier version of it | `lib/mcp/areas/library.ts` |
-| `library_list` | read | The Library: saved interactive pages about the owner's money | `lib/mcp/areas/library.ts` |
-| `library_read` | read | One Library page: its content with HTML and queries, its cards with their code, and, with with_da… | `lib/mcp/areas/library.ts` |
-| `library_save_card` | write | Make a small live card, or change one, from a ready shape (preset and config) or your own code (s… | `lib/mcp/areas/library.ts` |
-| `library_save_page` | write | Create a Library page, or save a new version of one. | `lib/mcp/areas/library.ts` |
+| `inbox_answer` | write | Answer a question from inbox_list. | `lib/mcp/areas/imports.ts` |
+| `inbox_decide` | write | Accept or dismiss a suggestion or finding from inbox_list, or dismiss a failed item that has an id | `lib/mcp/areas/imports.ts` |
+| `inbox_list` | read | What waits for the owner: suggested changes, questions about incoming money, what Moneo noticed,… | `lib/mcp/areas/imports.ts` |
+| `investments_portfolio` | read | Live Scalable Capital portfolio: positions, cash and gains per period | `lib/mcp/areas/transactions.ts` |
+| `investments_prepare_cancel` | suggest only | Prepare cancelling an open order (its id from investments_transactions). | `lib/mcp/areas/transactions.ts` |
+| `investments_prepare_order` | suggest only | Prepare a buy or sell order. | `lib/mcp/areas/transactions.ts` |
+| `investments_security` | read | Any security on Scalable: search, live quote, price chart or news summary | `lib/mcp/areas/transactions.ts` |
+| `investments_transactions` | read | Scalable buys, sells, deposits, withdrawals and dividends, newest first, open orders included | `lib/mcp/areas/transactions.ts` |
+| `investments_watchlist` | read | The Scalable watchlist with live prices | `lib/mcp/areas/transactions.ts` |
+| `library_card_guide` | read | How to make a card with library_save_card: the ready shapes, the queries a card can read, and how… | `lib/mcp/areas/imports.ts` |
+| `library_edit` | write | Rename a Library page, delete it, bring it back, or go back to an earlier version | `lib/mcp/areas/imports.ts` |
+| `library_edit_card` | write | Delete a card, bring it back, or go back to an earlier version of it | `lib/mcp/areas/imports.ts` |
+| `library_list` | read | The Library: saved interactive pages about the owner's money | `lib/mcp/areas/imports.ts` |
+| `library_read` | read | One Library page: its content with HTML and queries, its cards with their code, and, with with_da… | `lib/mcp/areas/imports.ts` |
+| `library_save_card` | write | Make a small live card, or change one, from a ready shape (preset and config) or your own code (s… | `lib/mcp/areas/imports.ts` |
+| `library_save_page` | write | Create a Library page, or save a new version of one. | `lib/mcp/areas/imports.ts` |
 | `limits_create` | write | Set a monthly limit for a category | `lib/mcp/areas/planning.ts` |
 | `limits_edit` | write | Change a limit, switch it on or off, or carry over what is left each month | `lib/mcp/areas/planning.ts` |
 | `limits_list` | read | Monthly spending limits per category, with the version each edit needs | `lib/mcp/areas/planning.ts` |
-| `merchants_list` | read | All merchants. | `lib/mcp/areas/organize.ts` |
-| `payees_label` | write | Say what a payee is (identityId from organize_review). | `lib/mcp/areas/organize.ts` |
-| `people_add_loan` | write | Record money lent to or borrowed from a person | `lib/mcp/areas/wealth.ts` |
-| `people_create` | write | Add a person | `lib/mcp/areas/wealth.ts` |
-| `people_list` | read | People the owner shares expenses or loans with | `lib/mcp/areas/wealth.ts` |
-| `people_set_iban` | write | Save the IBAN a person pays from, so their paybacks are recognised. | `lib/mcp/areas/wealth.ts` |
+| `merchants_list` | read | All merchants. | `lib/mcp/areas/imports.ts` |
+| `payees_label` | write | Say what a payee is (identityId from organize_review). | `lib/mcp/areas/imports.ts` |
+| `people_add_loan` | write | Record money lent to or borrowed from a person | `lib/mcp/areas/transactions.ts` |
+| `people_create` | write | Add a person | `lib/mcp/areas/transactions.ts` |
+| `people_list` | read | People the owner shares expenses or loans with | `lib/mcp/areas/transactions.ts` |
+| `people_set_iban` | write | Save the IBAN a person pays from, so their paybacks are recognised. | `lib/mcp/areas/transactions.ts` |
 | `rates_add` | write | Save an exchange rate for a day. | `lib/mcp/areas/planning.ts` |
 | `rates_list` | read | Saved exchange rates, newest first: daily ones from the European Central Bank as EUR to each curr… | `lib/mcp/areas/planning.ts` |
 | `recurring_decide` | write | Confirm or dismiss a detected recurring payment (a suggestion from recurring_list) | `lib/mcp/areas/planning.ts` |
 | `recurring_record_payment` | write | Say which transaction paid a planned payment's date | `lib/mcp/areas/planning.ts` |
-| `rules_list` | read | Rules that label new transactions by their description | `lib/mcp/areas/organize.ts` |
-| `rules_save` | write | Create or change the rule for a payment description, or switch it off. | `lib/mcp/areas/organize.ts` |
+| `rules_list` | read | Rules that label new transactions by their description | `lib/mcp/areas/imports.ts` |
+| `rules_save` | write | Create or change the rule for a payment description, or switch it off. | `lib/mcp/areas/imports.ts` |
 | `scenarios_add_change` | write | Add a what-if payment or income to a scenario | `lib/mcp/areas/planning.ts` |
 | `scenarios_create` | write | Start a what-if scenario. | `lib/mcp/areas/planning.ts` |
 | `scenarios_edit` | write | Rename, describe or remove a scenario | `lib/mcp/areas/planning.ts` |
@@ -163,8 +163,8 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `schedules_create` | write | Add a bill, subscription, salary or one-off planned payment | `lib/mcp/areas/planning.ts` |
 | `schedules_edit` | write | Change a planned payment, switch it off, or remove it | `lib/mcp/areas/planning.ts` |
 | `schedules_list` | read | Every planned payment and income the forecast uses, one-off and switched-off ones included, with… | `lib/mcp/areas/planning.ts` |
-| `settings_change` | write | Change preferences from settings_read. | `lib/mcp/areas/settings.ts` |
-| `settings_read` | read | The preferences settings_change can change: currency, time zone, formats, summaries and findings | `lib/mcp/areas/settings.ts` |
+| `settings_change` | write | Change preferences from settings_read. | `lib/mcp/areas/imports.ts` |
+| `settings_read` | read | The preferences settings_change can change: currency, time zone, formats, summaries and findings | `lib/mcp/areas/imports.ts` |
 | `spending_month` | read | One month's spending: total, daily pace, the month before, categories, merchants and income sources. | `lib/mcp/areas/planning.ts` |
 | `sync_start` | write | Fetch new data from one connected bank or from Scalable. | `lib/mcp/areas/imports.ts` |
 | `sync_status` | read | Connected banks and Scalable: when each last synced and whether it needs the owner | `lib/mcp/areas/imports.ts` |
@@ -183,9 +183,9 @@ Served at `/api/mcp`, next to `data_query` and every read tool in `lib/ai/read-t
 | `transactions_unlink` | write | Remove the transfer or refund link from a transaction | `lib/mcp/areas/transactions.ts` |
 | `views_list` | read | The owner's saved transaction filters | `lib/mcp/areas/transactions.ts` |
 | `views_save` | write | Save a transaction filter under a name, or rename, change or remove a saved one | `lib/mcp/areas/transactions.ts` |
-| `wealth_create` | write | Add an asset, an investment holding or a debt. | `lib/mcp/areas/wealth.ts` |
-| `wealth_edit` | write | Update what an item is worth or its details, or remove it | `lib/mcp/areas/wealth.ts` |
-| `wealth_records` | read | Assets, holdings, debts and loans with the version each edit needs | `lib/mcp/areas/wealth.ts` |
+| `wealth_create` | write | Add an asset, an investment holding or a debt. | `lib/mcp/areas/transactions.ts` |
+| `wealth_edit` | write | Update what an item is worth or its details, or remove it | `lib/mcp/areas/transactions.ts` |
+| `wealth_records` | read | Assets, holdings, debts and loans with the version each edit needs | `lib/mcp/areas/transactions.ts` |
 
 ## Voice
 Call code: `lib/ai/use-voice-call.ts`, `lib/ai/use-voice-input.ts`, `lib/ai/voice-call-controller.ts`, `lib/ai/voice-call.ts`.

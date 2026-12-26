@@ -37,10 +37,7 @@ type Schema = Database["public"];
 type Relations = Schema["Tables"] & Schema["Views"];
 type ReadRpc = "data_query" | "similar_transaction_ids" | "exchange_rates_for";
 type ReadonlyClient = SupabaseClient<{ public: Omit<Schema, "Functions"> & { Functions: Pick<Schema["Functions"], ReadRpc> } }>;
-export type ReadonlyDb = {
-  from<Name extends string & keyof Relations>(relation: Name): Pick<PostgrestQueryBuilder<{ PostgrestVersion: "12" }, Schema, Relations[Name], Name>, "select">;
-  rpc: ReadonlyClient["rpc"];
-};
+export type ReadonlyDb = { from<Name extends string & keyof Relations>(relation: Name): Pick<PostgrestQueryBuilder<{ PostgrestVersion: "12" }, Schema, Relations[Name], Name>, "select">; rpc: ReadonlyClient["rpc"]; };
 export type WorkspaceRelation = { [Name in keyof Relations]: Relations[Name] extends { Row: { workspace_id: string | null } } ? Name : never }[keyof Relations] & string;
 type Answer = { data: unknown; error: { message: string } | null };
 type Data<R> = Extract<R, { error: null }> extends { data: infer D } ? D : never;

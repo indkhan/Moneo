@@ -29,10 +29,7 @@ export const overviewSchema = z.object({
 });
 export const cashSchema = z.object({ cash: z.object({ cashBalance: money }) });
 export type ScalableSnapshot = { holdings: z.infer<typeof holdingsSchema>; overview: z.infer<typeof overviewSchema>; cash: z.infer<typeof cashSchema> };
-export function decimalText(value: number) {
-  const text = String(Math.abs(value));
-  return text.includes("e") ? Math.abs(value).toFixed(18).replace(/\.?0+$/, "") : text;
-}
+export function decimalText(value: number) { const text = String(Math.abs(value)); return text.includes("e") ? Math.abs(value).toFixed(18).replace(/\.?0+$/, "") : text; }
 const minor = (value: number, currency: string) => BigInt(Math.round(value * 10 ** minorDigits(currency)));
 export function scalableItemId(workspaceId: string, key: string) {
   const hex = createHash("sha256").update(`scalable:${workspaceId}:${key}`).digest("hex");
@@ -81,8 +78,7 @@ const live = async <T>(context: Context, read: (mcp: ScalableMcp) => Promise<T>)
   return withScalable(connection.id, context.workspace.id, read);
 };
 async function lastSync(context: Context) {
-  const { data, error } = await context.supabase.from("scalable_connections").select("last_synced_at, portfolio").eq("workspace_id", context.workspace.id)
-    .in("status", ["active", "expired", "error"]).not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await context.supabase.from("scalable_connections").select("last_synced_at, portfolio").eq("workspace_id", context.workspace.id) .in("status", ["active", "expired", "error"]).not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Scalable has not synced yet");
   return { syncedAt: data.last_synced_at as string | null, portfolio: data.portfolio as ScalablePortfolio };
@@ -90,9 +86,7 @@ async function lastSync(context: Context) {
 const isLive = (context: Context) => context.settings.artifact_scalable_data === "live";
 const percent = (gain: bigint, cost: bigint) => cost > 0n ? Number(gain * 10000n / cost) / 100 : null;
 export async function scalablePortfolio(context: Context) {
-  if (isLive(context)) {
-    return { dataFrom: "live" as const, syncedAt: null, ...await live(context, mcp => investmentsPortfolio(mcp)) };
-  }
+  if (isLive(context)) { return { dataFrom: "live" as const, syncedAt: null, ...await live(context, mcp => investmentsPortfolio(mcp)) }; }
   const { syncedAt, portfolio } = await lastSync(context);
   const ids = portfolio.itemIds ?? [];
   const { data, error } = ids.length ? await context.supabase.from("wealth_items").select("name, currency_code, amount_minor::text, quantity_text, unit_price_text, cost_basis_minor::text")
@@ -129,21 +123,18 @@ export async function scalableSecurity(input: z.infer<typeof securityInput>, con
 
 type Workspace = { id: string; locale: string; timezone: string };
 async function latestPortfolio(db: SupabaseClient, workspaceId: string): Promise<ScalablePortfolio | null> {
-  const { data, error } = await db.from("scalable_connections").select("portfolio").eq("workspace_id", workspaceId).in("status", ["active", "expired", "error"])
-    .not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await db.from("scalable_connections").select("portfolio").eq("workspace_id", workspaceId).in("status", ["active", "expired", "error"]) .not("portfolio", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
   return (data?.portfolio ?? null) as ScalablePortfolio | null;
 }
 async function storedIsin(db: SupabaseClient, workspaceId: string, itemId: string) {
-  const results = await Promise.all([db.from("scalable_security_charts").select("isin").eq("workspace_id", workspaceId),
-    db.from("scalable_security_trades").select("isin").eq("workspace_id", workspaceId)]);
+  const results = await Promise.all([db.from("scalable_security_charts").select("isin").eq("workspace_id", workspaceId), db.from("scalable_security_trades").select("isin").eq("workspace_id", workspaceId)]);
   for (const result of results) if (result.error) throw new Error(result.error.message);
   return results.flatMap(result => result.data ?? []).map(row => row.isin as string).find(isin => scalableItemId(workspaceId, `isin:${isin}`) === itemId) ?? null;
 }
 async function pricedChart(db: SupabaseClient, workspaceId: string, isin: string | null): Promise<PositionChart> {
   if (!isin) return { periods: [], trades: [] };
-  const [chart, details] = await Promise.all([loadPositionChart(db, workspaceId, isin),
-    serviceDb().from("scalable_trade_details").select("provider_id, price_text").eq("workspace_id", workspaceId).eq("isin", isin)]);
+  const [chart, details] = await Promise.all([loadPositionChart(db, workspaceId, isin), serviceDb().from("scalable_trade_details").select("provider_id, price_text").eq("workspace_id", workspaceId).eq("isin", isin)]);
   if (details.error) throw new Error(details.error.message);
   const prices = new Map((details.data ?? []).map(row => [row.provider_id, row.price_text]));
   return { ...chart, trades: chart.trades.map(trade => ({ ...trade, price: (trade.id ? prices.get(trade.id) : null) ?? null })) };
@@ -179,10 +170,7 @@ const byTime = (a: { at: string }, b: { at: string }) => Date.parse(a.at) - Date
 function recordedEntries(item: WealthItem, events: HoldingEvents, timeZone: string): ValueEntry[] {
   const history = valuationHistory(events.filter(event => event.item_id === item.id), [item], timeZone) as (ReturnType<typeof valuationHistory>[number] & Pick<WealthItem, "quantity_text" | "unit_price_text">)[];
   const latest = new Map<string, (typeof history)[number]>();
-  for (const row of history) {
-    const known = latest.get(row.as_of);
-    if (row.currency_code === item.currency_code && (!known || row.created_at > known.created_at)) latest.set(row.as_of, row);
-  }
+  for (const row of history) { const known = latest.get(row.as_of); if (row.currency_code === item.currency_code && (!known || row.created_at > known.created_at)) latest.set(row.as_of, row); }
   const days = [...latest.values()].sort((a, b) => a.as_of.localeCompare(b.as_of));
   return days.slice(Math.max(days.findIndex(row => !row.removed), 0)).map(row => ({
     date: row.as_of, calculated: false, trades: [],
@@ -193,15 +181,11 @@ function recordedEntries(item: WealthItem, events: HoldingEvents, timeZone: stri
 }
 function tradesAddUp(trades: HoldingTrade[], sharesNow: bigint) {
   let held = 0n;
-  for (const trade of trades) {
-    held += signedShares(trade);
-    if (held < -TOLERANCE) return false;
-  }
+  for (const trade of trades) { held += signedShares(trade); if (held < -TOLERANCE) return false; }
   return held - sharesNow <= TOLERANCE && sharesNow - held <= TOLERANCE;
 }
 function dailyPrices(chart: PositionChart, trades: HoldingTrade[], currency: string, timeZone: string) {
-  const quotes = [...chart.periods.filter(period => period.currency === currency).flatMap(period => period.points),
-    ...trades.flatMap(trade => trade.price ? [{ at: trade.at, price: trade.price }] : [])].sort(byTime);
+  const quotes = [...chart.periods.filter(period => period.currency === currency).flatMap(period => period.points), ...trades.flatMap(trade => trade.price ? [{ at: trade.at, price: trade.price }] : [])].sort(byTime);
   return [...new Map(quotes.map(quote => [calendarDate(quote.at, timeZone), quote.price]))].sort(([a], [b]) => a.localeCompare(b));
 }
 function calculatedEntries(chart: PositionChart, trades: HoldingTrade[], currency: string, timeZone: string, before: string | undefined): ValueEntry[] {
@@ -312,27 +296,20 @@ const chartSchema = z.object({ currency: z.string().regex(/^[A-Z]{3}$/), dataPoi
 const storedPoints = z.array(z.object({ at: z.string(), price: z.string().regex(decimalString) }));
 const listSchema = z.object({ transactions: z.array(z.object({ id: z.string().min(1), status: z.string(), isCancellation: z.boolean().nullish(), lastEventAt: z.string(),
   security: z.object({ isin: z.string(), side: z.string().nullish(), quantity: decimal.nullish() }).nullish() })).default([]) });
-function thinned<T>(points: T[], limit = MAX_POINTS): T[] {
-  if (points.length <= limit) return points;
-  return Array.from({ length: limit }, (_, index) => points[Math.round(index * (points.length - 1) / (limit - 1))]);
-}
+function thinned<T>(points: T[], limit = MAX_POINTS): T[] { if (points.length <= limit) return points; return Array.from({ length: limit }, (_, index) => points[Math.round(index * (points.length - 1) / (limit - 1))]); }
 async function readChart(mcp: Pick<ScalableMcp, "callTool">, isin: string, timeframe: ChartTimeframe, fetchedAt: string): Promise<ChartRow | null> {
   const chart = chartSchema.parse(await mcp.callTool("get_security_chart", { isin, timeframe }));
   const points = new Map(chart.dataPoints.flatMap(point => point.midPrice != null && Number(point.midPrice) > 0 && !Number.isNaN(Date.parse(point.timestampUtc))
     ? [[new Date(point.timestampUtc).toISOString(), text(point.midPrice)] as const] : []));
   if (!points.size) return null;
-  return { isin, timeframe, currency_code: chart.currency, fetched_at: fetchedAt,
-    points: thinned([...points].sort(([a], [b]) => Date.parse(a) - Date.parse(b)).map(([at, price]) => ({ at, price }))) };
+  return { isin, timeframe, currency_code: chart.currency, fetched_at: fetchedAt, points: thinned([...points].sort(([a], [b]) => Date.parse(a) - Date.parse(b)).map(([at, price]) => ({ at, price }))) };
 }
 export async function readCharts(mcp: Pick<ScalableMcp, "callTool">, isins: string[], fetchedAt: string) {
   const jobs = isins.flatMap(isin => CHART_PERIODS.map(([timeframe]) => ({ isin, timeframe })));
   const rows: ChartRow[] = [];
   let failed = 0, next = 0;
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, async () => {
-    while (next < jobs.length) {
-      const job = jobs[next++];
-      try { const row = await readChart(mcp, job.isin, job.timeframe, fetchedAt); if (row) rows.push(row); } catch { failed++; }
-    }
+    while (next < jobs.length) { const job = jobs[next++]; try { const row = await readChart(mcp, job.isin, job.timeframe, fetchedAt); if (row) rows.push(row); } catch { failed++; } }
   }));
   return { rows, failed };
 }
@@ -354,10 +331,7 @@ export async function saveCharts(connectionId: string, saved: { charts: ChartRow
   const { error } = await serviceDb().rpc("save_scalable_charts", { p_connection_id: connectionId, p_charts: saved.charts, p_trades: saved.trades, p_held: saved.held });
   if (error) throw new Error(error.message);
 }
-export async function removeCharts(workspaceId: string) {
-  const { error } = await serviceDb().rpc("remove_scalable_charts", { p_workspace_id: workspaceId });
-  if (error) throw new Error(error.message);
-}
+export async function removeCharts(workspaceId: string) { const { error } = await serviceDb().rpc("remove_scalable_charts", { p_workspace_id: workspaceId }); if (error) throw new Error(error.message); }
 export async function chartedIsins(db: SupabaseClient, workspaceId: string) {
   const { data, error } = await db.from("scalable_security_charts").select("isin").eq("workspace_id", workspaceId);
   if (error) throw new Error(error.message);

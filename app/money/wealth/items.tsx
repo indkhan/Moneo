@@ -52,9 +52,7 @@ export function WealthItemRow({ item, choices, book }: { item: WealthItem; choic
   </Drawer></li>;
 }
 
-export function WealthForm(props: Omit<ComponentProps<typeof WealthFields>, "itemId" | "requestId">) {
-  return <WealthFields {...props} itemId={props.item?.id ?? randomUUID()} requestId={randomUUID()} />;
-}
+export function WealthForm(props: Omit<ComponentProps<typeof WealthFields>, "itemId" | "requestId">) { return <WealthFields {...props} itemId={props.item?.id ?? randomUUID()} requestId={randomUUID()} />; }
 
 const share = (part: bigint, whole: bigint) => whole > 0n ? Number(part * 10000n / whole) / 100 : 0;
 export function Investments({ portfolio, positions, others, choices, book, history, calculatedBefore, historyFailed, syncedAt, active, locale, timeZone }: {

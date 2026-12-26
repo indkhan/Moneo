@@ -18,11 +18,7 @@ const add = (map: Map<string, bigint>, currency: string, amount: bigint) => map.
 function foldPeople(point: NetWorthPoint, people: PeopleMovement[]) {
   const net = new Map<string, bigint>();
   for (const movement of people) if (movement.postedOn <= point.date) add(net, movement.currencyCode, movement.deltaMinor);
-  for (const [currency, amount] of net) {
-    if (amount === 0n) continue;
-    point.people.set(currency, amount);
-    add(amount > 0n ? point.assets : point.debts, currency, amount);
-  }
+  for (const [currency, amount] of net) { if (amount === 0n) continue; point.people.set(currency, amount); add(amount > 0n ? point.assets : point.debts, currency, amount); }
 }
 
 export function monthEndBefore(today: string, monthsBack: number): string {
@@ -30,10 +26,7 @@ export function monthEndBefore(today: string, monthsBack: number): string {
   return new Date(Date.UTC(year, month - 1 - monthsBack, 0)).toISOString().slice(0, 10);
 }
 
-export function monthEnds(today: string, months: number): string[] {
-  const dates = Array.from({ length: months }, (_, index) => monthEndBefore(today, months - 1 - index));
-  return [...dates, today];
-}
+export function monthEnds(today: string, months: number): string[] { const dates = Array.from({ length: months }, (_, index) => monthEndBefore(today, months - 1 - index)); return [...dates, today]; }
 
 export function dayRange(from: string, to: string): string[] {
   const dates: string[] = [];
@@ -43,11 +36,7 @@ export function dayRange(from: string, to: string): string[] {
 
 function lastLe(dates: string[], target: string): number {
   let low = 0, high = dates.length;
-  while (low < high) {
-    const mid = (low + high) >> 1;
-    const item = dates[mid];
-    if (item !== undefined && item <= target) low = mid + 1; else high = mid;
-  }
+  while (low < high) { const mid = (low + high) >> 1; const item = dates[mid]; if (item !== undefined && item <= target) low = mid + 1; else high = mid; }
   return low - 1;
 }
 
@@ -62,19 +51,9 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
   const dayCache = new Map<string, string>();
   const day = (at: string) => { let value = dayCache.get(at); if (value === undefined) { value = calendarDate(at, timeZone); dayCache.set(at, value); } return value; };
   const rowsByAccount = new Map<string, BalanceTransaction[]>();
-  for (const row of ledger as BalanceTransaction[]) {
-    if (row.status !== "posted") continue;
-    let list = rowsByAccount.get(row.account_id);
-    if (!list) rowsByAccount.set(row.account_id, list = []);
-    list.push(row);
-  }
+  for (const row of ledger as BalanceTransaction[]) { if (row.status !== "posted") continue; let list = rowsByAccount.get(row.account_id); if (!list) rowsByAccount.set(row.account_id, list = []); list.push(row); }
   const snapshotsByAccount = new Map<string, BalanceSnapshot[]>();
-  for (const row of snapshots as BalanceSnapshot[]) {
-    if (row.undone_at) continue;
-    let list = snapshotsByAccount.get(row.account_id);
-    if (!list) snapshotsByAccount.set(row.account_id, list = []);
-    list.push(row);
-  }
+  for (const row of snapshots as BalanceSnapshot[]) { if (row.undone_at) continue; let list = snapshotsByAccount.get(row.account_id); if (!list) snapshotsByAccount.set(row.account_id, list = []); list.push(row); }
   const accounts = [...accountIds].map(id => {
     const rows = rowsByAccount.get(id) ?? [];
     const postings = rows.map(row => ({ row, posted: row.posted_at ? day(row.posted_at) : row.posted_on, amount: BigInt(row.amount_minor) }));
@@ -93,13 +72,9 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
             try {
               side = rowAgainstSnapshot(posting.row, posting.posted, snapshot, boundary, observed);
               if (side === "after" && posting.row.currency_code !== snapshot.currency_code) throw new Error("Ledger currency differs from account currency");
-            } catch (error) {
-              problems.push({ posted: posting.posted, message: error instanceof Error ? error.message : "This row can't be placed" });
-              side = "inside";
-            }
+            } catch (error) { problems.push({ posted: posting.posted, message: error instanceof Error ? error.message : "This row can't be placed" }); side = "inside"; }
           }
-          if (side === "after") after.push({ posted: posting.posted, amount: posting.amount });
-          else inside.push({ posted: posting.posted, amount: posting.amount });
+          if (side === "after") after.push({ posted: posting.posted, amount: posting.amount }); else inside.push({ posted: posting.posted, amount: posting.amount });
         }
         after.sort((a, b) => a.posted < b.posted ? -1 : a.posted > b.posted ? 1 : 0);
         const afterDates = after.map(item => item.posted);
@@ -134,12 +109,8 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
   const peopleNet = new Map<string, bigint>();
   let pIdx = 0;
   for (const { date, index } of ordered) {
-    for (let row = values[vIdx]; row !== undefined && row.date <= date; row = values[++vIdx]) {
-      latestVal.set(row.key, row);
-    }
-    for (let movement = sortedPeople[pIdx]; movement !== undefined && movement.postedOn <= date; movement = sortedPeople[++pIdx]) {
-      add(peopleNet, movement.currencyCode, movement.deltaMinor);
-    }
+    for (let row = values[vIdx]; row !== undefined && row.date <= date; row = values[++vIdx]) { latestVal.set(row.key, row); }
+    for (let movement = sortedPeople[pIdx]; movement !== undefined && movement.postedOn <= date; movement = sortedPeople[++pIdx]) { add(peopleNet, movement.currencyCode, movement.deltaMinor); }
     const point: NetWorthPoint = { date, accounts: new Map(), assets: new Map(), debts: new Map(), transit: new Map(), people: new Map(), known: false, uncertain: [] };
     const counted = new Map<string, bigint>();
     for (const account of accounts) {
@@ -165,15 +136,8 @@ export function netWorthSeries({ dates, timeZone, accountIds, archivedOn, snapsh
       counted.set(account.id, amount);
     }
     const itemValues = new Map<string, { currency: string; minor: bigint }>();
-    for (const row of latestVal.values()) if (row.counts) {
-      add(row.debt ? point.debts : point.assets, row.currency, row.amount);
-      itemValues.set(row.key, { currency: row.currency, minor: row.amount });
-    }
-    for (const [currency, amount] of peopleNet) {
-      if (amount === 0n) continue;
-      point.people.set(currency, amount);
-      add(amount > 0n ? point.assets : point.debts, currency, amount);
-    }
+    for (const row of latestVal.values()) if (row.counts) { add(row.debt ? point.debts : point.assets, row.currency, row.amount); itemValues.set(row.key, { currency: row.currency, minor: row.amount }); }
+    for (const [currency, amount] of peopleNet) { if (amount === 0n) continue; point.people.set(currency, amount); add(amount > 0n ? point.assets : point.debts, currency, amount); }
     point.known = hasAccountData ? point.accounts.size > 0 : point.assets.size + point.debts.size > 0;
     const before = calculated?.before ?? null;
     const portfolio = point.known && before && date < before ? calculatedOn.get(date) : undefined;
@@ -226,8 +190,7 @@ export function valuationHistory(events: WealthEvent[], items: WealthItem[], tim
 
 const portfolioItems = z.object({ knownItemIds: z.array(z.string()).optional(), itemIds: z.array(z.string()).optional() }).nullable().catch(null);
 
-export const scalableKnownIds = (portfolios: ({ knownItemIds?: string[]; itemIds?: string[] } | null)[]) =>
-  new Set(portfolios.flatMap(portfolio => [...(portfolio?.knownItemIds ?? []), ...(portfolio?.itemIds ?? [])]));
+export const scalableKnownIds = (portfolios: ({ knownItemIds?: string[]; itemIds?: string[] } | null)[]) => new Set(portfolios.flatMap(portfolio => [...(portfolio?.knownItemIds ?? []), ...(portfolio?.itemIds ?? [])]));
 
 export function firstSyncedOn(valuations: Valuation[], knownIds: Set<string>): string | null {
   return valuations.reduce<string | null>((first, row) => knownIds.has(row.item_id) && !row.removed && (first === null || row.as_of < first) ? row.as_of : first, null);
@@ -243,9 +206,7 @@ export async function loadScalableHistory(db: ReadonlyDb, workspaceId: string) {
       if (!data || data.length < 1000) return rows;
     }
   };
-  const [rows, connections] = await Promise.all([
-    readValues(), db.from("scalable_connections").select("portfolio").eq("workspace_id", workspaceId).not("portfolio", "is", null),
-  ]);
+  const [rows, connections] = await Promise.all([ readValues(), db.from("scalable_connections").select("portfolio").eq("workspace_id", workspaceId).not("portfolio", "is", null), ]);
   if (connections.error) throw connections.error;
   return { rows, knownIds: scalableKnownIds((connections.data ?? []).map(row => portfolioItems.parse(row.portfolio))) };
 }
@@ -255,10 +216,7 @@ export function firstRealValue(valuations: Valuation[], knownIds: Set<string>, b
   const onDay = valuations.filter(row => knownIds.has(row.item_id) && !row.removed && row.as_of === before && row.currency_code === currency);
   if (!onDay.length) return null;
   const latest = new Map<string, Valuation>();
-  for (const row of onDay) {
-    const held = latest.get(row.item_id);
-    if (!held || row.created_at >= held.created_at) latest.set(row.item_id, row);
-  }
+  for (const row of onDay) { const held = latest.get(row.item_id); if (!held || row.created_at >= held.created_at) latest.set(row.item_id, row); }
   return { date: before, minor: [...latest.values()].reduce((sum, row) => sum + BigInt(row.amount_minor), 0n) };
 }
 

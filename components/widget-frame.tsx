@@ -55,21 +55,14 @@ function FitBody({ slot, fitted, open, onOpen, className, children }: { slot: Wi
       const stretched = grow ? grow.offsetHeight + room - whole : 0;
       if (grow && (stretched >= GROW_LEAST || squeeze)) grow.style.height = `${Math.max(stretched, GROW_LEAST)}px`;
       const dropped: HTMLElement[] = [];
-      for (const drop of drops.reverse()) {
-        if (content.offsetHeight <= room) break;
-        drop.setAttribute("data-fit-cut", "");
-        dropped.push(drop);
-      }
+      for (const drop of drops.reverse()) { if (content.offsetHeight <= room) break; drop.setAttribute("data-fit-cut", ""); dropped.push(drop); }
       const hidden: number[] = [];
       if (content.offsetHeight > room) for (let index = rows.length - 1; index >= 0 && content.offsetHeight > room - FOOTER; index--) {
         if (first[index]) continue;
         rows[index]?.setAttribute("data-fit-cut", "");
         hidden.unshift(index);
       }
-      setCut(current => {
-        const next = hidden.length ? { shown: rows.length - hidden.length, total: rows.length } : null;
-        return current?.shown === next?.shown && current?.total === next?.total ? current : next;
-      });
+      setCut(current => { const next = hidden.length ? { shown: rows.length - hidden.length, total: rows.length } : null; return current?.shown === next?.shown && current?.total === next?.total ? current : next; });
       let gained = 0, more = 0;
       for (const index of hidden) { gained += heights[index] ?? 0; if (gained > cellPixels(1) + GRID_GAP) break; more++; }
       report.current({ smallest: pixelCells(needed + chrome), tallest: grow ? undefined : pixelCells(whole + chrome),
@@ -124,8 +117,7 @@ function WidgetMenu({ name, open, onOpen, ask, ai, customize }: { name: string; 
       <MoreHorizontal className="size-4" aria-hidden="true" /></button>
     {shown && <div role="menu" aria-label={`Options for ${name}`} onKeyDown={keys} onClick={event => { if ((event.target as HTMLElement).closest("[role=menuitem]")) setShown(false); }}
       className="absolute top-full right-0 z-30 mt-1 grid w-max min-w-48 gap-0.5 rounded-lg border border-border bg-card p-1 font-normal shadow-lg">
-      {onOpen ? <button role="menuitem" type="button" onClick={onOpen} className={item}>Open full view</button>
-        : open && <Link role="menuitem" href={open} className={item}>Open full view</Link>}
+      {onOpen ? <button role="menuitem" type="button" onClick={onOpen} className={item}>Open full view</button> : open && <Link role="menuitem" href={open} className={item}>Open full view</Link>}
       {ask && <Link role="menuitem" href={ask} className={item}>Ask AI</Link>}
       {canCustomize && <button role="menuitem" type="button" aria-haspopup="dialog" onClick={() => setCustomizing(true)} className={item}>Customize…</button>}
       {slot?.resetSize && <button role="menuitem" type="button" disabled={atDefault ?? false} onClick={slot.resetSize} className={item}>Reset to {ai ? "suggested" : "default"} size ({sized(slot.defaults)})</button>}

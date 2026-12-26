@@ -74,14 +74,8 @@ type KitName = keyof typeof KIT;
 export class CardTreeError extends Error {}
 function attribute(name: string, raw: unknown, context: TreeContext): unknown {
   if (name === "style") return sanitizeStyle(raw);
-  if (name === "id") {
-    if (typeof raw !== "string" || !ID.test(raw)) throw new CardTreeError(`Invalid id ${JSON.stringify(raw)}`);
-    return `${context.scope}-${raw}`;
-  }
-  if (name.startsWith("aria-")) {
-    if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "boolean") throw new CardTreeError(`Invalid ${name}`);
-    return raw;
-  }
+  if (name === "id") { if (typeof raw !== "string" || !ID.test(raw)) throw new CardTreeError(`Invalid id ${JSON.stringify(raw)}`); return `${context.scope}-${raw}`; }
+  if (name.startsWith("aria-")) { if (typeof raw !== "string" && typeof raw !== "number" && typeof raw !== "boolean") throw new CardTreeError(`Invalid ${name}`); return raw; }
   if (!ATTRIBUTES.has(name)) throw new CardTreeError(`Attribute ${name} is not allowed`);
   const parsed = value.safeParse(raw);
   if (!parsed.success) throw new CardTreeError(`Attribute ${name} must be text or a number`);
@@ -139,10 +133,7 @@ function sanitizeNode(node: unknown, context: TreeContext): CardNode {
   }
   if (!ELEMENTS.has(type)) throw new CardTreeError(`<${type}> is not allowed`);
   const safe: Record<string, unknown> = {};
-  for (const [name, raw] of Object.entries(props)) {
-    if (name === "key" || name === "children" || raw === undefined || raw === null || raw === false) continue;
-    safe[name] = attribute(name, raw, context);
-  }
+  for (const [name, raw] of Object.entries(props)) { if (name === "key" || name === "children" || raw === undefined || raw === null || raw === false) continue; safe[name] = attribute(name, raw, context); }
   return { type, props: safe, children: kids() };
 }
 function everyPart(node: CardNode): number {
@@ -158,9 +149,7 @@ function checkParts(tree: CardNode) {
   if (new Set(ids).size !== ids.length) throw new CardTreeError("Every Kit.Part needs its own id");
   return tree;
 }
-export function sanitizeTree(node: unknown, context: TreeContext): CardNode {
-  return checkParts(sanitizeNode(node, context));
-}
+export function sanitizeTree(node: unknown, context: TreeContext): CardNode { return checkParts(sanitizeNode(node, context)); }
 
 export type CardNode = string | { type: string; props: Record<string, unknown>; children: CardNode[] };
 const PRELUDE = `
@@ -200,18 +189,11 @@ ${compiled}
 ;(function () {
 ${body}
 })()`, "card.js");
-    if (result.error) {
-      const error = vm.dump(result.error);
-      result.error.dispose();
-      throw new Error(`Card failed: ${typeof error === "object" && error ? (error.message ?? JSON.stringify(error)) : String(error)}`);
-    }
+    if (result.error) { const error = vm.dump(result.error); result.error.dispose(); throw new Error(`Card failed: ${typeof error === "object" && error ? (error.message ?? JSON.stringify(error)) : String(error)}`); }
     const json = vm.getString(result.value);
     result.value.dispose();
     return JSON.parse(json);
-  } finally {
-    vm.dispose();
-    runtime.dispose();
-  }
+  } finally { vm.dispose(); runtime.dispose(); }
 }
 export const SIZE_PROP_GONE = "The card reads the size prop, which no longer exists: build the whole widget once with Kit.Part priorities and let Today fit it, and drop every size branch";
 export async function runCard(compiled: string, props: CardProps, { sizeless = false } = {}): Promise<CardNode> {

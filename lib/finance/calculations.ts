@@ -6,19 +6,10 @@ import { absMinor } from "./minor";
 export type Balance = { amountMinor: bigint | null; currencyCode: string };
 export function netWorth(balances: Balance[], currencyCode: string): bigint | null {
   let total = 0n;
-  for (const balance of balances) {
-    if (balance.amountMinor === null || balance.currencyCode !== currencyCode) return null;
-    total += balance.amountMinor;
-  }
+  for (const balance of balances) { if (balance.amountMinor === null || balance.currencyCode !== currencyCode) return null; total += balance.amountMinor; }
   return total;
 }
-export type CashflowTransaction = {
-  amountMinor: bigint;
-  currencyCode: string;
-  status: "posted" | "pending";
-  kind: "ordinary" | "transfer" | "refund";
-  reviewReasons?: string[];
-};
+export type CashflowTransaction = { amountMinor: bigint; currencyCode: string; status: "posted" | "pending"; kind: "ordinary" | "transfer" | "refund"; reviewReasons?: string[]; };
 export function summarizeCashflow(transactions: CashflowTransaction[], currencyCode: string) {
   let incomeMinor = 0n;
   let spendingMinor = 0n;
@@ -28,12 +19,9 @@ export function summarizeCashflow(transactions: CashflowTransaction[], currencyC
     if (transaction.reviewReasons?.length) { excludedReviewRows++; continue; }
     if (transaction.kind === "transfer") continue;
     if (transaction.currencyCode !== currencyCode) return null;
-    if (transaction.kind === "refund") spendingMinor -= transaction.amountMinor;
-    else if (transaction.amountMinor > 0n) incomeMinor += transaction.amountMinor;
-    else spendingMinor -= transaction.amountMinor;
+    if (transaction.kind === "refund") spendingMinor -= transaction.amountMinor; else if (transaction.amountMinor > 0n) incomeMinor += transaction.amountMinor; else spendingMinor -= transaction.amountMinor;
   }
-  return { incomeMinor, spendingMinor, netMinor: incomeMinor - spendingMinor,
-    ...(excludedReviewRows ? { excludedReviewRows, partial: true as const } : {}) };
+  return { incomeMinor, spendingMinor, netMinor: incomeMinor - spendingMinor, ...(excludedReviewRows ? { excludedReviewRows, partial: true as const } : {}) };
 }
 type ForecastAccount = {
   id: string;
@@ -45,15 +33,7 @@ type ForecastAccount = {
   safetyBufferMinor?: bigint;
   minimumMinor?: bigint;
 };
-export type ForecastEvent = {
-  date: string;
-  accountId: string;
-  expectedMinor: bigint;
-  conservativeMinor?: bigint;
-  optimisticMinor?: bigint;
-  source?: "confirmed" | "estimated" | "debt" | "scenario";
-  name?: string;
-};
+export type ForecastEvent = { date: string; accountId: string; expectedMinor: bigint; conservativeMinor?: bigint; optimisticMinor?: bigint; source?: "confirmed" | "estimated" | "debt" | "scenario"; name?: string; };
 export type ForecastInput = {
   workspaceBufferMinor?: bigint;
   startDate: string;
@@ -64,17 +44,9 @@ export type ForecastInput = {
   scenarioEvents?: ForecastEvent[];
   missingInputs?: string[];
 };
-type ForecastDay = {
-  date: string;
-  expectedMinor: bigint;
-  conservativeMinor: bigint;
-  optimisticMinor: bigint;
-  conservativeByAccount: Record<string, bigint>;
-};
+type ForecastDay = { date: string; expectedMinor: bigint; conservativeMinor: bigint; optimisticMinor: bigint; conservativeByAccount: Record<string, bigint>; };
 type ForecastOpening = { date: string; conservativeMinor: bigint; conservativeByAccount: Record<string, bigint> };
-type ForecastResult =
-  | { status: "unavailable"; missingInputs: string[] }
-  | { status: "available"; opening: ForecastOpening; days: ForecastDay[] };
+type ForecastResult = | { status: "unavailable"; missingInputs: string[] } | { status: "available"; opening: ForecastOpening; days: ForecastDay[] };
 export function openingBalance(account: ForecastAccount): bigint {
   if (account.availableMinor != null) return account.availableMinor;
   if (account.balanceMinor === null) throw new Error(`Missing balance: ${account.id}`);
@@ -86,10 +58,7 @@ export function forecastDaily(input: ForecastInput): ForecastResult {
   const ids = new Set(input.accounts.map(account => account.id));
   if (ids.size !== input.accounts.length) throw new Error("Duplicate account ID");
   const events = [...input.events, ...(input.scenarioEvents ?? [])];
-  for (const event of events) {
-    checkedDayTime(event.date);
-    if (!ids.has(event.accountId)) throw new Error(`Unknown account: ${event.accountId}`);
-  }
+  for (const event of events) { checkedDayTime(event.date); if (!ids.has(event.accountId)) throw new Error(`Unknown account: ${event.accountId}`); }
   const missingInputs = [...(input.missingInputs ?? [])];
   if (!input.accounts.length) missingInputs.push("accounts");
   for (const account of input.accounts) {
@@ -159,8 +128,7 @@ export function accountLiquidity(input: ForecastInput) {
   const accounts = input.accounts.map(account => {
     const protectedMinor = (account.reservedMinor ?? 0n) + (account.safetyBufferMinor ?? 0n) + (account.minimumMinor ?? 0n);
     const conservative = (day: Pick<ForecastDay, "conservativeByAccount">) => day.conservativeByAccount[account.id] ?? 0n;
-    const limitingDay = forecast.days.reduce<Pick<ForecastDay, "date" | "conservativeByAccount">>((lowest, day) =>
-      conservative(day) < conservative(lowest) ? day : lowest, forecast.opening);
+    const limitingDay = forecast.days.reduce<Pick<ForecastDay, "date" | "conservativeByAccount">>((lowest, day) => conservative(day) < conservative(lowest) ? day : lowest, forecast.opening);
     const amountMinor = conservative(limitingDay) - protectedMinor;
     const firstShortfallDate = [forecast.opening, ...forecast.days].find(day => conservative(day) < protectedMinor)?.date ?? null;
     return { accountId: account.id, amountMinor, protectedMinor, limitingDate: limitingDay.date,
@@ -180,8 +148,7 @@ export function accountLiquidity(input: ForecastInput) {
 }
 function internalFundingEvents(input: { date: string; fromAccountId: string; toAccountId: string; amountMinor: bigint }): ForecastEvent[] {
   checkedDayTime(input.date);
-  if (!input.fromAccountId || !input.toAccountId || input.fromAccountId === input.toAccountId || input.amountMinor <= 0n)
-    throw new Error("Invalid internal funding");
+  if (!input.fromAccountId || !input.toAccountId || input.fromAccountId === input.toAccountId || input.amountMinor <= 0n) throw new Error("Invalid internal funding");
   return [
     { date: input.date, accountId: input.fromAccountId, expectedMinor: -input.amountMinor, source: "scenario", name: "Internal funding out" },
     { date: input.date, accountId: input.toAccountId, expectedMinor: input.amountMinor, source: "scenario", name: "Internal funding in" },

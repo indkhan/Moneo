@@ -25,10 +25,7 @@ async function answer(request: Request): Promise<Response> {
     const context = { ...await workspaceOf(connection.ownerId), connection: { id: connection.id, name: connection.name, access: connection.access } };
     const handler = createMcpHandler(() => buildServer(context, { origin, onChange: () => revalidatePath("/", "layout") }), { responseMode: "json", maxRequestBodySize: MAX_BODY, onerror: reportFailure });
     return await handler.fetch(request);
-  } catch (cause) {
-    reportFailure(cause);
-    return refused(500, "server_error", "Moneo could not answer. Try again");
-  }
+  } catch (cause) { reportFailure(cause); return refused(500, "server_error", "Moneo could not answer. Try again"); }
 }
 
 export { answer as GET, answer as POST, answer as DELETE };

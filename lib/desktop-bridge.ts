@@ -34,10 +34,7 @@ export type UpdateStatus = z.infer<typeof updateStatus>;
 export async function desktopUpdate(action: "status" | "check" | "install"): Promise<UpdateStatus | null> {
   const url = bridge();
   if (!url) return null;
-  const response = await fetch(`${url}/update${action === "status" ? "" : `/${action}`}`, {
-    method: action === "status" ? "GET" : "POST",
-    signal: AbortSignal.timeout(60_000),
-  });
+  const response = await fetch(`${url}/update${action === "status" ? "" : `/${action}`}`, { method: action === "status" ? "GET" : "POST", signal: AbortSignal.timeout(60_000), });
   if (!response.ok) throw new Error(`The desktop app answered ${response.status}`);
   return updateStatus.parse(await response.json());
 }

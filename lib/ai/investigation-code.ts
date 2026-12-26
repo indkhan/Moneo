@@ -13,11 +13,7 @@ export async function investigationCode(code: string, data: unknown) {
   const vm = runtime.newContext();
   try {
     const result = vm.evalCode(`JSON.stringify((function(data) { "use strict";\n${code}\n})(JSON.parse(${JSON.stringify(input)})), (_, value) => typeof value === "bigint" ? value.toString() : value)`, "investigation.js");
-    if (result.error) {
-      const error = vm.dump(result.error);
-      result.error.dispose();
-      throw new Error(`Calculation failed: ${error?.message ?? String(error)}`);
-    }
+    if (result.error) { const error = vm.dump(result.error); result.error.dispose(); throw new Error(`Calculation failed: ${error?.message ?? String(error)}`); }
     const output = vm.getString(result.value);
     result.value.dispose();
     if (output.length > 100_000) throw new Error("Calculation output is too large; return a summary");

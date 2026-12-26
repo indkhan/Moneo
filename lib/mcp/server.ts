@@ -39,10 +39,7 @@ async function entityNames({ supabase, workspace, settings }: McpContext): Promi
   const [account, category, merchant] = await Promise.all([load("accounts", "accounts"), load("categories", "transactions"), load("merchants", "transactions")]);
   return { account, category, merchant };
 }
-function readable(cause: unknown) {
-  if (cause instanceof z.ZodError) return cause.issues.map(issue => [issue.path.join("."), issue.message].filter(Boolean).join(": ")).join("; ");
-  return readableError(cause);
-}
+function readable(cause: unknown) { if (cause instanceof z.ZodError) return cause.issues.map(issue => [issue.path.join("."), issue.message].filter(Boolean).join(": ")).join("; "); return readableError(cause); }
 async function readFor(name: string, tool: Extract<McpTool, { kind: "read" }>, input: unknown, context: McpContext) {
   const [output, names] = await Promise.all([tool.run(input, context), entityNames(context)]);
   const shown = asObject(readableToolOutput(plain(output), names));
@@ -106,9 +103,7 @@ export function serverOrigin(headers: Headers): string | null {
 }
 export const resourceUrl = (origin: string) => `${origin}${MCP_PATH}`;
 export const resourceMetadataUrl = (origin: string) => `${origin}/.well-known/oauth-protected-resource${MCP_PATH}`;
-function sameResource(asked: string, resource: string) {
-  try { return new URL(asked).href.replace(/\/$/, "") === resource; } catch { return false; }
-}
+function sameResource(asked: string, resource: string) { try { return new URL(asked).href.replace(/\/$/, "") === resource; } catch { return false; } }
 export function trustedOrigin(headers: Headers, options: { sameOriginOnly?: boolean } = {}): string | null {
   const own = serverOrigin(headers);
   if (!own) return null;
@@ -202,11 +197,7 @@ function download(url: URL): Promise<string> {
     if (response.statusCode !== 200) { response.destroy(); return reject(new Error("This client's details are not available")); }
     const chunks: Buffer[] = [];
     let size = 0;
-    response.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > MAX_DOCUMENT_BYTES) response.destroy(new Error("This client's details are too large"));
-      else chunks.push(chunk);
-    });
+    response.on("data", (chunk: Buffer) => { size += chunk.length; if (size > MAX_DOCUMENT_BYTES) response.destroy(new Error("This client's details are too large")); else chunks.push(chunk); });
     response.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     response.on("error", reject);
   });
@@ -247,8 +238,7 @@ async function loadClient(id: string): Promise<McpClient | null> {
 const withoutPort = (uri: string) => { const url = new URL(uri); url.port = ""; return url.href; };
 export function redirectMatches(client: McpClient, uri: string) {
   if (!allowedRedirect(uri)) return false;
-  return client.redirectUris.some(registered => registered === uri
-    || (isLoopback(new URL(uri).hostname) && isLoopback(new URL(registered).hostname) && withoutPort(registered) === withoutPort(uri)));
+  return client.redirectUris.some(registered => registered === uri || (isLoopback(new URL(uri).hostname) && isLoopback(new URL(registered).hostname) && withoutPort(registered) === withoutPort(uri)));
 }
 export async function registerClient(input: z.infer<typeof registrationSchema>): Promise<McpClient | null> {
   const db = serviceDb();
@@ -256,10 +246,7 @@ export async function registerClient(input: z.infer<typeof registrationSchema>):
   if (clients.error || used.error) throw new Error((clients.error ?? used.error)?.message);
   const inUse = new Set(used.data.map(row => row.client_id));
   const stale = clients.data.filter(row => !inUse.has(row.id) && Date.parse(row.created_at) < Date.now() - UNUSED_CLIENT_MS).map(row => row.id);
-  if (stale.length) {
-    const removed = await db.from("mcp_clients").delete().in("id", stale);
-    if (removed.error) throw new Error(removed.error.message);
-  }
+  if (stale.length) { const removed = await db.from("mcp_clients").delete().in("id", stale); if (removed.error) throw new Error(removed.error.message); }
   if (clients.data.length - stale.length >= MAX_CLIENTS) return null;
   const id = `moneo-${crypto.randomUUID()}`;
   const { error } = await db.from("mcp_clients").insert({ id, name: input.client_name, redirect_uris: input.redirect_uris });
@@ -274,11 +261,7 @@ export async function readSmallBody(request: Request, max: number): Promise<stri
   if (Number(request.headers.get("content-length") ?? 0) > max) return null;
   const chunks: Uint8Array[] = [], reader = request.body?.getReader();
   let size = 0;
-  for (let part = await reader?.read(); part?.value; part = await reader?.read()) {
-    size += part.value.byteLength;
-    if (size > max) { await reader?.cancel(); return null; }
-    chunks.push(part.value);
-  }
+  for (let part = await reader?.read(); part?.value; part = await reader?.read()) { size += part.value.byteLength; if (size > max) { await reader?.cancel(); return null; } chunks.push(part.value); }
   return Buffer.concat(chunks).toString("utf8");
 }
 const MAX_FORM = 16_384;
@@ -287,13 +270,7 @@ export function oauthForm(event: string, answer: (form: URLSearchParams, origin:
     const origin = trustedOrigin(request.headers);
     if (!origin) return refused(403, "access_denied", WRONG_ADDRESS);
     if (!request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded")) return refused(415, "invalid_request", "Send form-encoded fields");
-    try {
-      const body = await readSmallBody(request, MAX_FORM);
-      return body === null ? refused(413, "invalid_request", "This request is too large") : await answer(new URLSearchParams(body), origin);
-    } catch (cause) {
-      logError("server", event, "agent connection request failed", cause);
-      return refused(500, "server_error", "Moneo could not answer. Try again");
-    }
+    try { const body = await readSmallBody(request, MAX_FORM); return body === null ? refused(413, "invalid_request", "This request is too large") : await answer(new URLSearchParams(body), origin); } catch (cause) { logError("server", event, "agent connection request failed", cause); return refused(500, "server_error", "Moneo could not answer. Try again"); }
   };
 }
 
@@ -307,15 +284,8 @@ export type TokenAnswer = { access_token: string; token_type: "Bearer"; expires_
 type OAuthFailure = { error: "invalid_grant" | "invalid_target" };
 const newSecret = (kind: "pat" | "at" | "rt" | "code") => `moneo_${kind}_${randomBytes(32).toString("base64url")}`;
 const hashSecret = (secret: string) => createHash("sha256").update(secret).digest("hex");
-function ok<T>(result: { data: T; error: { message: string } | null }): T {
-  if (result.error) throw new Error(result.error.message);
-  return result.data;
-}
-function saved<T>(result: { data: T; error: { message: string } | null }): NonNullable<T> {
-  const data = ok(result);
-  if (data === null || data === undefined) throw new Error("Nothing was saved");
-  return data;
-}
+function ok<T>(result: { data: T; error: { message: string } | null }): T { if (result.error) throw new Error(result.error.message); return result.data; }
+function saved<T>(result: { data: T; error: { message: string } | null }): NonNullable<T> { const data = ok(result); if (data === null || data === undefined) throw new Error("Nothing was saved"); return data; }
 export async function createPersonalToken(workspaceId: string, name: string, access: Access, lifetime: TokenLifetime) {
   const db = serviceDb(), token = newSecret("pat");
   const connection = saved(await db.from("mcp_connections").insert({ workspace_id: workspaceId, name, kind: "token", access }).select("id").single());
@@ -359,19 +329,12 @@ async function issuePair(connectionId: string, access: Access, resource: string)
 export async function exchangeCode(input: { code: string; clientId: string; redirectUri: string; verifier: string; resource?: string }): Promise<TokenAnswer | OAuthFailure> {
   const db = serviceDb(), hash = hashSecret(input.code), now = new Date().toISOString();
   const claimed = ok(await db.from("mcp_codes").update({ used_at: now }).eq("hash", hash).is("used_at", null).select("*, mcp_connections(access, revoked_at)").maybeSingle());
-  if (!claimed) {
-    const reused = ok(await db.from("mcp_codes").select("connection_id").eq("hash", hash).maybeSingle());
-    if (reused) await revokeConnection(reused.connection_id);
-    return { error: "invalid_grant" };
-  }
+  if (!claimed) { const reused = ok(await db.from("mcp_codes").select("connection_id").eq("hash", hash).maybeSingle()); if (reused) await revokeConnection(reused.connection_id); return { error: "invalid_grant" }; }
   const connection = claimed.mcp_connections;
   const proven = createHash("sha256").update(input.verifier).digest("base64url") === claimed.code_challenge;
   const valid = proven && !connection.revoked_at && Date.parse(claimed.expires_at) > Date.now() && claimed.client_id === input.clientId && claimed.redirect_uri === input.redirectUri;
   const wrongTarget = input.resource !== undefined && !sameResource(input.resource, claimed.resource);
-  if (!valid || wrongTarget) {
-    await revokeConnection(claimed.connection_id);
-    return { error: valid ? "invalid_target" : "invalid_grant" };
-  }
+  if (!valid || wrongTarget) { await revokeConnection(claimed.connection_id); return { error: valid ? "invalid_target" : "invalid_grant" }; }
   return issuePair(claimed.connection_id, connection.access as Access, claimed.resource);
 }
 export async function refreshTokens(input: { refreshToken: string; clientId: string; resource?: string }): Promise<TokenAnswer | OAuthFailure> {
@@ -382,10 +345,7 @@ export async function refreshTokens(input: { refreshToken: string; clientId: str
   const claimed = ok(await db.from("mcp_tokens").update({ used_at: now.toISOString() }).eq("hash", hash).is("used_at", null).select("hash"));
   if (!claimed?.length) {
     const latest = ok(await db.from("mcp_tokens").select("used_at").eq("hash", hash).maybeSingle());
-    if (!latest?.used_at || now.getTime() - Date.parse(latest.used_at) > REPEATED_REFRESH_GRACE_MS) {
-      await revokeConnection(stored.connection_id);
-      return { error: "invalid_grant" };
-    }
+    if (!latest?.used_at || now.getTime() - Date.parse(latest.used_at) > REPEATED_REFRESH_GRACE_MS) { await revokeConnection(stored.connection_id); return { error: "invalid_grant" }; }
   }
   ok(await db.from("mcp_tokens").delete().eq("connection_id", stored.connection_id).lt("expires_at", now.toISOString()).select("hash"));
   return issuePair(stored.connection_id, stored.mcp_connections.access as Access, stored.resource);

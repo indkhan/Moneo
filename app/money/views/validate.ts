@@ -60,10 +60,8 @@ export function parseStoredFilters(raw: unknown): SavedViewFilters {
   if (input.status === "posted" || input.status === "pending") filters.status = input.status;
   if (isTransactionKind(input.kind)) filters.kind = input.kind;
   if (input.direction === "income" || input.direction === "outflow") filters.direction = input.direction;
-  if (input.uncategorized === true) filters.uncategorized = true;
-  else if (typeof input.categoryId === "string" && UUID.test(input.categoryId)) filters.categoryId = input.categoryId;
-  if (input.merchantUnknown === true) filters.merchantUnknown = true;
-  else if (typeof input.merchantId === "string" && UUID.test(input.merchantId)) filters.merchantId = input.merchantId;
+  if (input.uncategorized === true) filters.uncategorized = true; else if (typeof input.categoryId === "string" && UUID.test(input.categoryId)) filters.categoryId = input.categoryId;
+  if (input.merchantUnknown === true) filters.merchantUnknown = true; else if (typeof input.merchantId === "string" && UUID.test(input.merchantId)) filters.merchantId = input.merchantId;
   const tag = normalizeTag(input.tag), event = normalizeEventName(input.eventName);
   if (tag) filters.tag = tag;
   if (event) filters.eventName = event;

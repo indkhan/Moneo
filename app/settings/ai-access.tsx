@@ -54,8 +54,7 @@ async function finishPlanSignIn(form: FormData) {
   "use server";
   await requireWorkspace();
   const source = planOf(form), plan = PLANS[source];
-  try { plan.submit(String(form.get("code") ?? "")); }
-  catch (error) { planBack(source, error instanceof SignInError ? error.message : `${plan.name} sign-in failed. Try again.`); }
+  try { plan.submit(String(form.get("code") ?? "")); } catch (error) { planBack(source, error instanceof SignInError ? error.message : `${plan.name} sign-in failed. Try again.`); }
   for (let waited = 0; waited < 20_000 && plan.state().running; waited += 250) await new Promise(resolve => setTimeout(resolve, 250));
   planBack(source, await planSignedInMessage(source));
 }
@@ -123,8 +122,7 @@ export function AiAccess({ status, keys, plans, message, planMessages }: {
 }) {
   const hasKey = Boolean(keys.openai_api_key.source), hasOpenRouter = Boolean(keys.openrouter_api_key.source);
   const planSource = isPlanSource(status.source) ? status.source : null;
-  const active: AiSource | null = planSource ? (plans[planSource].signedIn ? planSource : null)
-    : status.signedIn && (status.source === "chatgpt" || !hasKey) ? "chatgpt" : hasKey ? "api_key" : null;
+  const active: AiSource | null = planSource ? (plans[planSource].signedIn ? planSource : null) : status.signedIn && (status.source === "chatgpt" || !hasKey) ? "chatgpt" : hasKey ? "api_key" : null;
   const inUse = <span className="rounded-full bg-lime px-2 py-px text-xs font-medium text-[#14161a]">In use</span>;
   const use = (source: AiSource, label: string) => active !== source && <form action={chooseSource}><input type="hidden" name="source" value={source} /><button aria-label={label} className={primaryButton}>Use</button></form>;
   const shown = message ?? PLAN_SOURCES.map(source => planMessages[source]).find(Boolean);

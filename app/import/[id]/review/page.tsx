@@ -27,8 +27,7 @@ const HISTORY_SIZE = 20;
 
 export default async function ImportReviewPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ after?: string; reviewedAfter?: string; decidedAfter?: string; typeAfter?: string; historyBefore?: string }> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); }
-  catch { redirect("/setup"); }
+  try { context = await requireWorkspace(); } catch { redirect("/setup"); }
   const { id } = await params;
   const query = await searchParams;
   const rowCursor = (value?: string) => { const number = Number(value); return Number.isSafeInteger(number) && number > 0 ? number : 0; };
@@ -41,8 +40,7 @@ export default async function ImportReviewPage({ params, searchParams }: { param
   if (!imported) notFound();
   const interpretation = mappingSchema.safeParse(imported.mapping);
   const decisions = interpretation.success ? interpretation.data.rowDecisions ?? [] : [];
-  const decidedQuery = supabase.from("source_transactions").select("id, row_number, status, original_row, normalized_row, transaction_sources(transaction_id)")
-    .eq("workspace_id", workspace.id).eq("import_id", id).in("status", ["new", "matched", "accepted", "rejected"]).gt("row_number", decidedAfter).order("row_number").limit(PAGE_SIZE);
+  const decidedQuery = supabase.from("source_transactions").select("id, row_number, status, original_row, normalized_row, transaction_sources(transaction_id)") .eq("workspace_id", workspace.id).eq("import_id", id).in("status", ["new", "matched", "accepted", "rejected"]).gt("row_number", decidedAfter).order("row_number").limit(PAGE_SIZE);
   const typesQuery = supabase.from("transactions")
     .select("id, description, amount_minor::text, currency_code, version, review_reasons, transaction_sources!inner(source_transactions!inner(import_id, row_number, original_row))")
     .eq("workspace_id", workspace.id).eq("transaction_sources.source_transactions.import_id", id)
@@ -52,23 +50,16 @@ export default async function ImportReviewPage({ params, searchParams }: { param
     .eq("workspace_id", workspace.id).eq("transactions.transaction_sources.source_transactions.import_id", id)
     .contains("after", { operation: "classification_review" });
   const [decisionRows, { data: rows, error }, destinations, classifications, reviewHistory, decidedRows] = await Promise.all([
-    decisions.length ? supabase.from("source_transactions").select("id, row_number, original_row, status")
-      .eq("workspace_id", workspace.id).eq("import_id", id).in("row_number", decisions.map(row => row.rowNumber)).gt("row_number", reviewedAfter).order("row_number").limit(PAGE_SIZE) : null,
-    supabase.from("source_transactions")
-      .select("id, row_number, original_row, external_id, normalized_row")
-      .eq("workspace_id", workspace.id).eq("import_id", id).eq("status", "review")
-      .gt("row_number", after).order("row_number").limit(PAGE_SIZE),
-    supabase.from("accounts").select("id, name, currency_code, version, archived_at")
-      .eq("workspace_id", workspace.id).order("name").limit(1000),
+    decisions.length ? supabase.from("source_transactions").select("id, row_number, original_row, status") .eq("workspace_id", workspace.id).eq("import_id", id).in("row_number", decisions.map(row => row.rowNumber)).gt("row_number", reviewedAfter).order("row_number").limit(PAGE_SIZE) : null,
+    supabase.from("source_transactions") .select("id, row_number, original_row, external_id, normalized_row") .eq("workspace_id", workspace.id).eq("import_id", id).eq("status", "review") .gt("row_number", after).order("row_number").limit(PAGE_SIZE),
+    supabase.from("accounts").select("id, name, currency_code, version, archived_at") .eq("workspace_id", workspace.id).order("name").limit(1000),
     (typeAfter ? typesQuery.gt("id", typeAfter) : typesQuery).order("id").limit(PAGE_SIZE),
     (historyBefore ? historyQuery.lt("created_at", historyBefore) : historyQuery).order("created_at", { ascending: false }).limit(HISTORY_SIZE),
     decidedQuery,
   ]);
   const decided = decidedRows.data?.filter(row => !decisions.some(item => item.rowNumber === row.row_number && item.action === "exclude")) ?? [];
   const decisionSources = [...(decidedRows.data ?? []), ...(rows ?? [])].map(row => row.id);
-  const decisionEvents = decisionSources.length ? await supabase.from("import_row_decisions")
-    .select("id, source_id, action, created_at, undone_at").eq("workspace_id", workspace.id)
-    .in("source_id", decisionSources).order("created_at", { ascending: false }).limit(1000) : null;
+  const decisionEvents = decisionSources.length ? await supabase.from("import_row_decisions") .select("id, source_id, action, created_at, undone_at").eq("workspace_id", workspace.id) .in("source_id", decisionSources).order("created_at", { ascending: false }).limit(1000) : null;
   const complete = imported.status === "completed" && !imported.review_rows && !imported.classification_review_rows;
   const repeats = await findWaitingRepeats(supabase, workspace.id).catch(repeatsCouldNotBeChecked);
 
@@ -102,10 +93,7 @@ export default async function ImportReviewPage({ params, searchParams }: { param
           const mapped = mapImportReviewRow(row.original_row as SourceRow, row.row_number, imported.mapping);
           currency = mapped.currencyCode;
           interpreted = mapped;
-          frozenId = Object.entries(imported.route_accounts ?? {}).find(([key]) => {
-            const route = JSON.parse(key);
-            return route[0] === mapped.accountName && route[1] === mapped.currencyCode;
-          })?.[1] as string ?? null;
+          frozenId = Object.entries(imported.route_accounts ?? {}).find(([key]) => { const route = JSON.parse(key); return route[0] === mapped.accountName && route[1] === mapped.currencyCode; })?.[1] as string ?? null;
         } catch { rowIsShownAsUnreadable(); }
         const frozen = destinations.data?.find(account => account.id === frozenId);
         const eligible = destinations.error ? [] : (destinations.data ?? []).filter(account => !account.archived_at && account.currency_code === currency);

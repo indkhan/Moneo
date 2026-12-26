@@ -24,9 +24,7 @@ import type { splitInput } from "@/lib/finance/transaction-input";
 import { impliedRate } from "@/lib/finance/fx";
 import { comparisonMinor, transferPrincipal, type LinkRate } from "@/lib/finance/verified-links";
 
-const BulkBar = dynamic(() => import("./bulk-bar").then(module => module.BulkBar), {
-  loading: () => <div aria-busy="true" className="sticky bottom-shelf mb-4 h-14 animate-pulse rounded-2xl bg-muted" />,
-});
+const BulkBar = dynamic(() => import("./bulk-bar").then(module => module.BulkBar), { loading: () => <div aria-busy="true" className="sticky bottom-shelf mb-4 h-14 animate-pulse rounded-2xl bg-muted" />, });
 export type LedgerRow = {
   id: string; version: number; posted_on: string; description: string; amount_minor: string; currency_code: string; status: string; kind: string; meaning: string | null; note: string | null;
   account_id: string; category_id: string | null; merchant_id: string | null; tags: string[] | null; event_name: string | null; review_reasons: string[] | null;
@@ -80,11 +78,7 @@ export function LedgerTable({ rows, headings, dates, accountNames, categories, m
   });
   useEffect(() => { body.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active]);
   const wasOpen = useRef(openId);
-  useEffect(() => {
-    const closed = wasOpen.current && !openId ? wasOpen.current : null;
-    wasOpen.current = openId;
-    if (closed) body.current?.querySelector<HTMLElement>(`a[href*="transaction=${closed}"]`)?.focus();
-  }, [openId]);
+  useEffect(() => { const closed = wasOpen.current && !openId ? wasOpen.current : null; wasOpen.current = openId; if (closed) body.current?.querySelector<HTMLElement>(`a[href*="transaction=${closed}"]`)?.focus(); }, [openId]);
 
   const targets = rows.filter(row => selected.includes(row.id));
   const bulkApplied = (request: string, count: number) => {
@@ -169,10 +163,7 @@ export function FilterBar({ values, accounts, categories, merchants, displayCurr
     const params = new URLSearchParams();
     if (categoryText.trim() && !categoryId) { setError("Choose a category from the list"); return; }
     try {
-      for (const [key, raw] of form) {
-        const value = String(raw).trim();
-        if (value && key !== "minAmount" && key !== "maxAmount") params.set(key, value);
-      }
+      for (const [key, raw] of form) { const value = String(raw).trim(); if (value && key !== "minAmount" && key !== "maxAmount") params.set(key, value); }
       const { minAmount, maxAmount } = amountBounds(direction, String(form.get("minAmount") ?? "").trim(), String(form.get("maxAmount") ?? "").trim(), currency);
       if (minAmount !== undefined) params.set("minAmount", minAmount.toString());
       if (maxAmount !== undefined) params.set("maxAmount", maxAmount.toString());
@@ -344,15 +335,9 @@ export function SplitEditor({ id, version, amountMinor, currency, categories, qu
   for (const row of rows) { if (!row.amount.trim()) continue; try { const minor = parseManualAmount(row.amount.trim().replace(/^-/, ""), currency); allocated = allocated === null ? null : allocated + minor; } catch { allocated = null; } }
   const left = allocated === null ? null : total - allocated;
   const invalidate = () => { setPreview(null); setError(null); };
-  function change(index: number, key: "amount" | "categoryId" | "note", value: string) {
-    setRows(rows.map((row, i) => i === index ? { ...row, [key]: value } : row)); invalidate();
-  }
+  function change(index: number, key: "amount" | "categoryId" | "note", value: string) { setRows(rows.map((row, i) => i === index ? { ...row, [key]: value } : row)); invalidate(); }
   const confirmPreview = async () => {
-    try {
-      const { splitInput } = await import("@/lib/finance/transaction-input");
-      setPreview(splitInput(input, currency, BigInt(amountMinor)));
-      setError(null);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Invalid allocations"); }
+    try { const { splitInput } = await import("@/lib/finance/transaction-input"); setPreview(splitInput(input, currency, BigInt(amountMinor))); setError(null); } catch (cause) { setError(cause instanceof Error ? cause.message : "Invalid allocations"); }
   };
   const toggle = (next: "people" | "categories") => { setMode(current => current === next ? null : next); invalidate(); };
 

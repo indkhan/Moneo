@@ -9,10 +9,7 @@ export type Command = { id: string; label: string; group: string; keywords?: str
 
 function filterCommands(commands: Command[], query: string) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return commands.filter(command => {
-    const haystack = `${command.label} ${command.group} ${command.keywords ?? ""}`.toLowerCase();
-    return words.every(word => haystack.includes(word));
-  });
+  return commands.filter(command => { const haystack = `${command.label} ${command.group} ${command.keywords ?? ""}`.toLowerCase(); return words.every(word => haystack.includes(word)); });
 }
 
 function Kbd({ children }: { children: React.ReactNode }) {
@@ -37,11 +34,7 @@ function PaletteBody({ commands, onClose, onAsk, onSearch }: { commands: Command
   const run = (command: Command | undefined) => { if (!command) return; onClose(); command.run(); };
 
   function onKeyDown(event: React.KeyboardEvent) {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      setActive((selected + step + results.length) % Math.max(results.length, 1));
-    } else if (event.key === "Enter") { event.preventDefault(); run(results[selected]); }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); const step = event.key === "ArrowDown" ? 1 : -1; setActive((selected + step + results.length) % Math.max(results.length, 1)); } else if (event.key === "Enter") { event.preventDefault(); run(results[selected]); }
   }
 
   useEffect(() => { document.getElementById(`${listId}-${selected}`)?.scrollIntoView({ block: "nearest" }); }, [listId, selected]);

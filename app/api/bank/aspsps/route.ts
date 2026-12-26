@@ -12,8 +12,7 @@ export async function GET(request: Request) {
   if (!country.success) return NextResponse.json({ error: "Choose a two-letter country code" }, { status: 400 });
   try {
     const banks = await (await enableBankingClient()).listAspsps(country.data);
-    return NextResponse.json({ banks: banks.map(({ name, country, logo }) => ({ name, country, logo: logo ?? null })) },
-      { headers: { "cache-control": "private, max-age=86400" } });
+    return NextResponse.json({ banks: banks.map(({ name, country, logo }) => ({ name, country, logo: logo ?? null })) }, { headers: { "cache-control": "private, max-age=86400" } });
   } catch (error) {
     logError("sync", "bank_list_failed", "bank list failed", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: enableBankingErrorMessage(error, "Banks could not be loaded") }, { status: 502 });

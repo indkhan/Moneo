@@ -61,11 +61,7 @@ async function loadAsk(pass: Pass): Promise<{ ask: Ask | null; allow: (calls: nu
     try {
       const result = await generateText({ model, system, prompt, ...(tools ? { tools } : {}), stopWhen: stepCountIs(6), output: Output.object({ schema }), maxRetries: 0, maxOutputTokens: 16_000, abortSignal: AbortSignal.timeout(180_000) });
       return result.output;
-    } catch (error) {
-      if (NoObjectGeneratedError.isInstance(error)) { try { return JSON.parse(error.text ?? ""); } catch { return null; } }
-      if (NoOutputGeneratedError.isInstance(error)) return null;
-      throw error;
-    }
+    } catch (error) { if (NoObjectGeneratedError.isInstance(error)) { try { return JSON.parse(error.text ?? ""); } catch { return null; } } if (NoOutputGeneratedError.isInstance(error)) return null; throw error; }
   } };
 }
 async function nameNewCategories({ db, workspace }: Pass, categories: Map<string, string>, items: Decided[]) {
@@ -200,8 +196,7 @@ export async function moreArrived(runId: string, workspaceId: string) {
 export async function finishPass(runId: string, workspaceId: string, problems: string[]) {
   const db = serviceDb(), now = new Date().toISOString();
   logInfo("jobs", "pass.finish", problems.length ? "Sorting finished with a problem" : "Sorting finished", problems.length ? { problems } : undefined, { workspaceId, agentRunId: runId });
-  const closed = checked(await db.from("agent_runs").update({ status: problems.length ? "failed" : "completed", error: problems.join("; ").slice(0, 2000) || null, finished_at: now, updated_at: now })
-    .eq("id", runId).eq("workspace_id", workspaceId).in("status", ["queued", "running"]).select("rerun_trigger").maybeSingle()) as { rerun_trigger: "import" | "sync" | null } | null;
+  const closed = checked(await db.from("agent_runs").update({ status: problems.length ? "failed" : "completed", error: problems.join("; ").slice(0, 2000) || null, finished_at: now, updated_at: now }) .eq("id", runId).eq("workspace_id", workspaceId).in("status", ["queued", "running"]).select("rerun_trigger").maybeSingle()) as { rerun_trigger: "import" | "sync" | null } | null;
   return closed?.rerun_trigger ?? null;
 }
 export async function banksSyncing(workspaceId: string) {
@@ -238,13 +233,7 @@ export async function startPassAfter(db: Db, workspaceId: string, importIds: str
   return landed.data.length ? startPass(db, workspaceId, trigger) : null;
 }
 async function dispatch(db: Db, runId: string, workspaceId: string, notBefore?: string) {
-  try {
-    const [{ start }, { helper }] = await Promise.all([import("workflow/api"), import("@/workflows/helper")]);
-    await start(helper, notBefore ? [runId, workspaceId, notBefore] : [runId, workspaceId]);
-  } catch (error) {
-    await db.from("agent_runs").update({ status: "failed", error: String(error).slice(0, 2000), finished_at: new Date().toISOString() }).eq("id", runId).eq("workspace_id", workspaceId);
-    throw error;
-  }
+  try { const [{ start }, { helper }] = await Promise.all([import("workflow/api"), import("@/workflows/helper")]); await start(helper, notBefore ? [runId, workspaceId, notBefore] : [runId, workspaceId]); } catch (error) { await db.from("agent_runs").update({ status: "failed", error: String(error).slice(0, 2000), finished_at: new Date().toISOString() }).eq("id", runId).eq("workspace_id", workspaceId); throw error; }
 }
 export type Backlog = { unsorted: number; recentRuns: string[]; unsortedSinceLatestRun: boolean; aiArrived: boolean; retryAt: string | null; now: number };
 function backlogDue({ unsorted, recentRuns, unsortedSinceLatestRun, aiArrived, retryAt, now }: Backlog) {

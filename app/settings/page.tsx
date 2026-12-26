@@ -23,13 +23,10 @@ import { SETTINGS_SECTIONS } from "@/components/form-styles";
 
 export const metadata = { title: "Settings" };
 
-
 type SearchParams = { chatgpt?: string } & Partial<Record<PlanSource, string>>;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const [context, query, jar, status, keys, claude, antigravity] = await Promise.all([
-    requireWorkspace(), searchParams, cookies(), chatgptStatus(), serviceKeyStatus(), claudeAccount(), antigravityAccount(),
-  ]);
+  const [context, query, jar, status, keys, claude, antigravity] = await Promise.all([ requireWorkspace(), searchParams, cookies(), chatgptStatus(), serviceKeyStatus(), claudeAccount(), antigravityAccount(), ]);
   const { workspace, settings } = context;
   const updateChecks = jar.get(UPDATE_CHECKS_COOKIE)?.value === "1";
   const plans: Record<PlanSource, PlanAccount> = {

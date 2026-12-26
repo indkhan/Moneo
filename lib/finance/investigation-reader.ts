@@ -42,10 +42,7 @@ async function loadRows(context: Context, spec: InvestigationSpec, includeAll = 
       .eq("workspace_id", workspace.id);
     return (includeAll ? query : parentId ? query.eq("parent_transaction_id", parentId) : query.gte("counts_on", from).lte("counts_on", to)).order("id");
   };
-  const [effective, sources] = await Promise.all([
-    allRows<LedgerRow>(ledger),
-    withSources ? sourcesFor(supabase, workspace.id) : [],
-  ]);
+  const [effective, sources] = await Promise.all([ allRows<LedgerRow>(ledger), withSources ? sourcesFor(supabase, workspace.id) : [], ]);
   const byParent = new Map<string, unknown[]>();
   for (const source of sources) for (const link of Array.isArray(source.transaction_sources) ? source.transaction_sources : source.transaction_sources ? [source.transaction_sources] : []) {
     const values = byParent.get(link.transaction_id) ?? [];
@@ -72,14 +69,12 @@ export async function loadInvestigationDataset(input: unknown, context: Context,
   const sourceCoverage = { current: buildSourceCoverage({ ...spec.period, ...scope }, effective, metadata?.imports, metadata?.sources),
     comparison: spec.comparison ? buildSourceCoverage({ ...spec.comparison, ...scope }, effective, metadata?.imports, metadata?.sources) : null,
     attribution: "Period/account source coverage spans all categories; query filters and eligibility are reported separately." };
-  return { spec, rows, context: { workspaceId: ctx.workspace.id, capturedAt: new Date().toISOString(), sourceCoverage, entities, rates },
-    sourceRevision: investigationIdentity({ rows, metadata, rates, entities }) };
+  return { spec, rows, context: { workspaceId: ctx.workspace.id, capturedAt: new Date().toISOString(), sourceCoverage, entities, rates }, sourceRevision: investigationIdentity({ rows, metadata, rates, entities }) };
 }
 export async function runInvestigation(input: unknown, context: Context, options: { canReadImports?: boolean; entities?: Promise<InvestigationEntities>; sourceVersions?: boolean } = {}) {
   const data = await loadInvestigationDataset(input, context, options);
   const result = investigate(data.spec, data.rows, data.context);
-  return { ...result, sourceRevision: data.sourceRevision,
-    link: `/money/investigations?${new URLSearchParams({ query: JSON.stringify({ ...data.spec, page: { size: 25, period: "both" } }) })}` };
+  return { ...result, sourceRevision: data.sourceRevision, link: `/money/investigations?${new URLSearchParams({ query: JSON.stringify({ ...data.spec, page: { size: 25, period: "both" } }) })}` };
 }
 
 const minor = z.string().regex(/^-?\d{1,19}$/).refine(v => BigInt(v) >= -(2n ** 63n) && BigInt(v) <= 2n ** 63n - 1n, "Amount exceeds bigint range");
@@ -99,16 +94,12 @@ export async function evaluateInvestigationScenario(input: unknown, context: Con
     if (override.categoryId && !entities.categories.some(c => c.id === override.categoryId)) throw new Error("Unknown owned category in scenario");
   }
   const evidence = dataset.context;
-  const hypothetical = rows.map(row => {
-    const override = args.overrides.find(o => o.id === row.id);
-    return override ? { ...row, ...override } : row;
-  });
+  const hypothetical = rows.map(row => { const override = args.overrides.find(o => o.id === row.id); return override ? { ...row, ...override } : row; });
   return { version: 1, canonicalMutations: false, hypothetical: investigate(spec, hypothetical, evidence), baseline: investigate(spec, rows, evidence),
     overrides: args.overrides, limitation: "Read-only effective-row overrides. No canonical edits, bank balances, recurring assumptions or source records are changed." };
 }
 
-export const investigationDetailSchema = z.object({ kind: z.enum(["transaction", "recurring"]), id: z.uuid(),
-  offset: z.number().int().min(0).max(MAX_ROWS).default(0), size: z.number().int().min(1).max(100).default(25) }).strict();
+export const investigationDetailSchema = z.object({ kind: z.enum(["transaction", "recurring"]), id: z.uuid(), offset: z.number().int().min(0).max(MAX_ROWS).default(0), size: z.number().int().min(1).max(100).default(25) }).strict();
 
 export async function investigationDetail(input: unknown, context: Context, options: { canReadImports?: boolean } = {}) {
   const args = investigationDetailSchema.parse(input);

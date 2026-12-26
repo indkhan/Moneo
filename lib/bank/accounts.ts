@@ -107,10 +107,7 @@ export async function startBankSync(connectionId: string, workspaceId: string, p
   try {
     const [{ start }, { syncBankConnection }] = await Promise.all([import("workflow/api"), import("@/workflows/bank-sync")]);
     return await start(syncBankConnection, psu ? [connectionId, workspaceId, token, psu] : aligned ? [connectionId, workspaceId, token, undefined, true] : [connectionId, workspaceId, token]);
-  } catch (error) {
-    await db.from("bank_connections").update({ ...releasedLease, sync_started_at: null }).eq("id", connectionId).eq("sync_lease_token", token);
-    throw error;
-  }
+  } catch (error) { await db.from("bank_connections").update({ ...releasedLease, sync_started_at: null }).eq("id", connectionId).eq("sync_lease_token", token); throw error; }
 }
 
 export async function claimBankSync(db: Db, connectionId: string, workspaceId: string) {
@@ -139,7 +136,6 @@ export function accountDue(account: { last_attempted_at: string | null; next_all
   return ownerPresent || !account.last_attempted_at || now - Date.parse(account.last_attempted_at) >= spacing;
 }
 export function nextBackgroundSync(accounts: { last_attempted_at: string | null; next_allowed_at: string | null }[], now = Date.now()) {
-  const times = accounts.map(account => Math.max(now, account.last_attempted_at ? Date.parse(account.last_attempted_at) + BACKGROUND_SPACING_MS : now,
-    account.next_allowed_at ? Date.parse(account.next_allowed_at) : now));
+  const times = accounts.map(account => Math.max(now, account.last_attempted_at ? Date.parse(account.last_attempted_at) + BACKGROUND_SPACING_MS : now, account.next_allowed_at ? Date.parse(account.next_allowed_at) : now));
   return times.length ? new Date(Math.min(...times)).toISOString() : null;
 }

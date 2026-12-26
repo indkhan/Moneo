@@ -39,20 +39,11 @@ function createVoiceInput({ record, onFinish, onChange, maxSeconds = VOICE_MAX_S
     if (heard) finished(action, heard);
   }
 
-  function cancel() {
-    recording?.cancel();
-    if (state.status !== "idle" || state.error) reset();
-  }
+  function cancel() { recording?.cancel(); if (state.status !== "idle" || state.error) reset(); }
 
-  function fail(error: unknown) {
-    const heard = state.text.trim();
-    recording?.cancel();
-    reset({ error: error instanceof Error ? error.message : "Voice input failed. Try again." });
-    if (heard) finished("done", heard);
-  }
+  function fail(error: unknown) { const heard = state.text.trim(); recording?.cancel(); reset({ error: error instanceof Error ? error.message : "Voice input failed. Try again." }); if (heard) finished("done", heard); }
 
-  return { start, send: () => finish("send"), done: () => finish("done"), cancel, get state() { return state; },
-    setOnFinish: (handler: typeof onFinish) => { finished = handler; } };
+  return { start, send: () => finish("send"), done: () => finish("done"), cancel, get state() { return state; }, setOnFinish: (handler: typeof onFinish) => { finished = handler; } };
 }
 export function useVoiceInput(onFinish: (action: VoiceAction, text: string) => void, record = startVoiceRecording) {
   const [state, setState] = useState(IDLE_VOICE);
@@ -93,11 +84,7 @@ function pcm16Base64(samples: Float32Array, sampleRate: number) {
   for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
   return btoa(binary);
 }
-function level(samples: Float32Array) {
-  let sum = 0;
-  for (const sample of samples) sum += sample * sample;
-  return Math.min(1, Math.sqrt(sum / (samples.length || 1)) * 4);
-}
+function level(samples: Float32Array) { let sum = 0; for (const sample of samples) sum += sample * sample; return Math.min(1, Math.sqrt(sum / (samples.length || 1)) * 4); }
 function micError(cause: unknown) {
   const name = cause instanceof DOMException ? cause.name : "";
   if (name === "NotAllowedError" || name === "SecurityError") return new Error("Microphone access is blocked. Allow it in your browser settings to talk to Moneo.");
@@ -112,15 +99,11 @@ async function openMicrophone(): Promise<Microphone> {
   let stream: MediaStream;
   try { stream = await microphone; } catch (cause) { void audio.close(); throw micError(cause); }
   const release = () => { stream.getTracks().forEach(track => track.stop()); if (audio.state !== "closed") void audio.close(); };
-  try {
-    await Promise.race([resumed, new Promise(resolve => setTimeout(resolve, 1000))]);
-    if (audio.state !== "running") throw new Error("Tap the mic to start recording.");
-  } catch (cause) { release(); throw cause; }
+  try { await Promise.race([resumed, new Promise(resolve => setTimeout(resolve, 1000))]); if (audio.state !== "running") throw new Error("Tap the mic to start recording."); } catch (cause) { release(); throw cause; }
   return { audio, stream, release };
 }
 async function startVoiceRecording(handlers: VoiceHandlers): Promise<VoiceRecording> {
-  if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.WebSocket)
-    throw new Error("Voice input isn't supported in this browser.");
+  if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.WebSocket) throw new Error("Voice input isn't supported in this browser.");
   const microphone = await openMicrophone();
   let session: Session;
   try { session = await openSession(); } catch (cause) { microphone.release(); throw cause; }
@@ -143,11 +126,7 @@ function transcribe({ audio, stream, release }: Microphone, connecting: Promise<
   };
   const flush = () => { const queued = waiting.splice(0); queued.forEach(message => socket?.send(message)); sent += queued.length; };
   const commit = () => { flush(); socket?.send(JSON.stringify({ type: "input_audio_buffer.commit" })); };
-  connecting.then(opened => {
-    if (ended && !settle) { opened.close(); return; }
-    socket = opened;
-    listen(opened);
-  }, cause => { if (settle) settle(text()); else fail(cause instanceof Error ? cause : new Error("Voice input is unavailable. Try again.")); });
+  connecting.then(opened => { if (ended && !settle) { opened.close(); return; } socket = opened; listen(opened); }, cause => { if (settle) settle(text()); else fail(cause instanceof Error ? cause : new Error("Voice input is unavailable. Try again.")); });
 
   const listen = (socket: WebSocket) => {
     socket.onopen = () => settle ? commit() : flush();
@@ -167,21 +146,13 @@ function transcribe({ audio, stream, release }: Microphone, connecting: Promise<
   const processor = audio.createScriptProcessor(4096, 1, 1);
   const mute = audio.createGain();
   mute.gain.value = 0;
-  processor.onaudioprocess = event => {
-    if (ended) return;
-    const samples = event.inputBuffer.getChannelData(0);
-    onLevel(level(samples));
-    append(pcm16Base64(samples, audio.sampleRate));
-  };
+  processor.onaudioprocess = event => { if (ended) return; const samples = event.inputBuffer.getChannelData(0); onLevel(level(samples)); append(pcm16Base64(samples, audio.sampleRate)); };
   source.connect(processor); processor.connect(mute); mute.connect(audio.destination);
 
   function end() {
     ended = true;
     processor.onaudioprocess = null;
-    if (socket) {
-      socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null;
-      if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) socket.close();
-    }
+    if (socket) { socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null; if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) socket.close(); }
     release();
   }
   function fail(error: Error) { if (ended) return; end(); onError(error); }
@@ -194,32 +165,20 @@ function transcribe({ audio, stream, release }: Microphone, connecting: Promise<
       let done = false;
       settle = heard => { if (done) return; done = true; clearTimeout(timer); end(); resolve(heard); };
       const timer = setTimeout(() => settle?.(text()), 5000);
-      if (socket?.readyState === WebSocket.OPEN && (sent || waiting.length)) commit();
-      else if (socket ? socket.readyState !== WebSocket.CONNECTING : !waiting.length) settle(text());
+      if (socket?.readyState === WebSocket.OPEN && (sent || waiting.length)) commit(); else if (socket ? socket.readyState !== WebSocket.CONNECTING : !waiting.length) settle(text());
     }),
   };
 }
 
-type VoiceUsage = { kind: "tokens"; id: string; input: number; output: number; cached: number }
-  | { kind: "audio"; id: string; seconds: number };
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === "object" ? value as Record<string, unknown> : undefined;
-}
-function count(value: unknown) {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
-}
-function reportUsageFailure(error: unknown) {
-  console.warn("Voice usage could not be saved", error);
-}
+type VoiceUsage = { kind: "tokens"; id: string; input: number; output: number; cached: number } | { kind: "audio"; id: string; seconds: number };
+function record(value: unknown): Record<string, unknown> | undefined { return value && typeof value === "object" ? value as Record<string, unknown> : undefined; }
+function count(value: unknown) { return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null; }
+function reportUsageFailure(error: unknown) { console.warn("Voice usage could not be saved", error); }
 export function voiceUsageReporter(id: unknown) {
   const seen = new Set<string>();
   let input = 0, output = 0, cached = 0, audioSeconds = 0;
   const send = (body: VoiceUsage) => {
-    void fetch("/api/voice/usage", {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true,
-    }).then(response => {
-      if (!response.ok) reportUsageFailure(response.status);
-    }, reportUsageFailure);
+    void fetch("/api/voice/usage", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true, }).then(response => { if (!response.ok) reportUsageFailure(response.status); }, reportUsageFailure);
   };
   return (value: unknown) => {
     if (typeof id !== "string") return;
@@ -230,20 +189,12 @@ export function voiceUsageReporter(id: unknown) {
     const seconds = usage.seconds;
     const validSeconds = typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0;
     if (event?.type === "session.usage.updated" || event?.type === "session.closed") {
-      if (validSeconds && seconds >= audioSeconds) {
-        audioSeconds = seconds;
-        send({ kind: "audio", id, seconds: audioSeconds });
-      }
+      if (validSeconds && seconds >= audioSeconds) { audioSeconds = seconds; send({ kind: "audio", id, seconds: audioSeconds }); }
       return;
     }
     const key = event?.type === "conversation.item.input_audio_transcription.completed" ? event.item_id : response?.id;
     if (typeof key !== "string" || !key || seen.has(key)) return;
-    if (usage.type === "duration" && validSeconds) {
-      seen.add(key);
-      audioSeconds += seconds;
-      send({ kind: "audio", id, seconds: audioSeconds });
-      return;
-    }
+    if (usage.type === "duration" && validSeconds) { seen.add(key); audioSeconds += seconds; send({ kind: "audio", id, seconds: audioSeconds }); return; }
     const nextInput = count(usage.input_tokens), nextOutput = count(usage.output_tokens);
     if (nextInput === null || nextOutput === null) return;
     seen.add(key);

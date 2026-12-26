@@ -9,6 +9,5 @@ export async function installAppUpdate(): Promise<{ update?: AppUpdate | null; m
   await requireWorkspace();
   if (fromRemoteDevice(await headers())) return { message: "Update Moneo from the computer it runs on." };
   if ((await cookies()).get(UPDATE_CHECKS_COOKIE)?.value !== "1") return { message: "Enable update checks in Settings first." };
-  try { return { update: await advanceDesktopUpdate() }; }
-  catch { return { message: "Moneo could not answer. Try again." }; }
+  try { return { update: await advanceDesktopUpdate() }; } catch { return { message: "Moneo could not answer. Try again." }; }
 }

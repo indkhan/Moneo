@@ -23,12 +23,10 @@ export const POST = withWorkspace(async (context, request: Request) => {
     logError("sync", "bank_credentials_check_failed", "bank credentials check failed", error instanceof Error ? error.message : "unknown error");
     const message = !(error instanceof EnableBankingError) ? "Couldn't reach Enable Banking to check the App ID and key. Try again."
       : error.code === "INVALID_PRIVATE_KEY" ? "That private key could not be read. Paste the whole .pem file or upload it."
-      : error.status === 401 ? "Enable Banking rejected the App ID or private key. Check that the key belongs to this App ID."
-      : enableBankingErrorMessage(error, "Enable Banking couldn't check the App ID and key");
+      : error.status === 401 ? "Enable Banking rejected the App ID or private key. Check that the key belongs to this App ID." : enableBankingErrorMessage(error, "Enable Banking couldn't check the App ID and key");
     return Response.json({ error: message }, { status: 400 });
   }
-  try { await saveServiceKeys({ enable_banking_app_id: appId, enable_banking_private_key: privateKey }); }
-  catch { return Response.json({ error: "The App ID and key could not be saved" }, { status: 500 }); }
+  try { await saveServiceKeys({ enable_banking_app_id: appId, enable_banking_private_key: privateKey }); } catch { return Response.json({ error: "The App ID and key could not be saved" }, { status: 500 }); }
   const resumed = await serviceDb().from("bank_connection_accounts").update({ next_allowed_at: null }).eq("workspace_id", context.workspace.id).is("last_error", null).not("next_allowed_at", "is", null);
   if (resumed.error) return Response.json({ error: "The App ID and key were saved, but bank syncing could not be resumed. Save them again to retry." }, { status: 500 });
   return Response.json({ saved: true });
@@ -36,7 +34,6 @@ export const POST = withWorkspace(async (context, request: Request) => {
 
 export async function DELETE() {
   try { await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
-  try { await removeServiceKeys(["enable_banking_app_id", "enable_banking_private_key"]); }
-  catch { return Response.json({ error: "The App ID and key could not be removed" }, { status: 500 }); }
+  try { await removeServiceKeys(["enable_banking_app_id", "enable_banking_private_key"]); } catch { return Response.json({ error: "The App ID and key could not be removed" }, { status: 500 }); }
   return Response.json({ removed: true });
 }

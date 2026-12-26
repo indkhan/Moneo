@@ -37,18 +37,11 @@ const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(f
 function monthRange(from: string, to: string) {
   const months: string[] = [];
   let [year, month] = from.slice(0, 7).split("-").map(Number);
-  for (let key = from.slice(0, 7); key <= to.slice(0, 7); key = `${year}-${String(month).padStart(2, "0")}`) {
-    months.push(key);
-    if (++month > 12) { year++; month = 1; }
-  }
+  for (let key = from.slice(0, 7); key <= to.slice(0, 7); key = `${year}-${String(month).padStart(2, "0")}`) { months.push(key); if (++month > 12) { year++; month = 1; } }
   return months;
 }
 
-function monthEnd(month: string, cap: string) {
-  const [year, number] = month.split("-").map(Number);
-  const last = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
-  return last < cap ? last : cap;
-}
+function monthEnd(month: string, cap: string) { const [year, number] = month.split("-").map(Number); const last = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10); return last < cap ? last : cap; }
 
 function topWithOther<T extends { label: string; amount: bigint }>(groups: T[], limit: number, other: (amount: bigint) => T) {
   const sorted = [...groups].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : a.label.localeCompare(b.label)));
@@ -57,9 +50,7 @@ function topWithOther<T extends { label: string; amount: bigint }>(groups: T[], 
   return [...sorted.slice(0, limit - 1), other(rest)];
 }
 
-function filled(keys: string[], amounts: Map<string, bigint>) {
-  return keys.map(key => ({ key, amount: amounts.get(key) ?? 0n }));
-}
+function filled(keys: string[], amounts: Map<string, bigint>) { return keys.map(key => ({ key, amount: amounts.get(key) ?? 0n })); }
 
 type Loaded = { dataset: ChartDataset; note?: string };
 
@@ -140,10 +131,7 @@ async function accountBalance(context: Context, input: ChartDataInput, today: st
   const account = series.accounts.find(item => item.id === input.accountId);
   if (!account) throw new Error("Unknown account");
   if (input.currency && input.currency !== account.currency_code) throw new Error(`This account is in ${account.currency_code}`);
-  const rows = series.points.flatMap(point => {
-    const amount = point?.accountValues?.get(account.id);
-    return point && amount !== undefined ? [{ date: point.date, balance: amount.toString() }] : [];
-  });
+  const rows = series.points.flatMap(point => { const amount = point?.accountValues?.get(account.id); return point && amount !== undefined ? [{ date: point.date, balance: amount.toString() }] : []; });
   const unproven = series.points.filter(point => point?.accountValues?.has(account.id) && point.uncertain.length).length;
   return { dataset: { columns: { date: { kind: "date" }, balance: { kind: "money", currency: account.currency_code } }, rows },
     note: [`${account.name}, in ${account.currency_code}. Days before its data starts are left out.`, unproven ? `${unproven} day(s) can't be fully proven.` : ""].filter(Boolean).join(" ") };

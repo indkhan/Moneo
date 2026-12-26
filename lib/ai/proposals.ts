@@ -29,9 +29,7 @@ export const balanceInputSchema = z.object({
   currency: z.string().regex(/^[A-Z]{3}$/),
   asOf: z.iso.date().optional().describe("The date the balance was true; defaults to today"),
 }).strict();
-const balanceSetSchema = z.object({
-  accountId: z.uuid().nullable(), amountMinor: z.string().regex(/^-?\d{1,18}$/), currencyCode: z.string().regex(/^[A-Z]{3}$/), asOf: z.iso.date(),
-}).strict();
+const balanceSetSchema = z.object({ accountId: z.uuid().nullable(), amountMinor: z.string().regex(/^-?\d{1,18}$/), currencyCode: z.string().regex(/^[A-Z]{3}$/), asOf: z.iso.date(), }).strict();
 export async function proposeBalance({ supabase, workspace, chatRequestId }: Context, input: z.infer<typeof balanceInputSchema>) {
   minorDigits(input.currency);
   const today = calendarDate(new Date(), workspace.timezone);
@@ -64,8 +62,7 @@ export async function applyBalanceProposal({ supabase, workspace }: Context, pro
     if (created.error) throw new Error(created.error.message);
     accountId = created.data.id as string; createdAccount = true;
   }
-  const latest = await supabase.from("balance_snapshots").select("id, version").eq("workspace_id", workspace.id).eq("account_id", accountId)
-    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+  const latest = await supabase.from("balance_snapshots").select("id, version").eq("workspace_id", workspace.id).eq("account_id", accountId) .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
   if (latest.error) throw new Error(latest.error.message);
   const { error } = await supabase.rpc("record_manual_balance", { p_account_id: accountId, p_amount_minor: parsed.amountMinor, p_date: parsed.asOf,
     p_reviewed: false, p_covered_transactions: null, p_expected_snapshot_id: latest.data?.id ?? null, p_expected_version: latest.data?.version ?? 0, p_request_id: proposalId });
@@ -134,8 +131,7 @@ const firstName = (person: string) => person.normalize("NFD").replace(/\p{M}/gu,
 export async function proposeIou({ supabase, workspace, chatRequestId }: IouProposalContext, input: z.infer<typeof iouInputSchema>, earlier: string[] = []) {
   minorDigits(input.currency);
   const today = calendarDate(new Date(), workspace.timezone);
-  const payload = iouCreateSchema.parse({ direction: input.direction, person: input.person, currencyCode: input.currency, date: input.date ?? today,
-    amountMinor: wealthAmount(input.amount, input.currency).toString() });
+  const payload = iouCreateSchema.parse({ direction: input.direction, person: input.person, currencyCode: input.currency, date: input.date ?? today, amountMinor: wealthAmount(input.amount, input.currency).toString() });
   if (payload.date > today) throw new Error("The date cannot be in the future");
   const formatted = formatMoney(payload.amountMinor, payload.currencyCode, workspace.locale);
   const { data, error } = await supabase.from("agent_proposals").insert({ workspace_id: workspace.id, agent: "chat", kind: "iou_create", ...(chatRequestId ? { chat_request_id: chatRequestId } : {}),  conflict_key: `iou_create:${crypto.randomUUID()}`,
@@ -144,8 +140,7 @@ export async function proposeIou({ supabase, workspace, chatRequestId }: IouProp
   if (error) throw new Error(error.message);
   let replaced = 0;
   if (earlier.length) {
-    const open = await supabase.from("agent_proposals").select("id, payload").eq("workspace_id", workspace.id).is("run_id", null).eq("kind", "iou_create")
-      .in("status", ["proposed", "failed"]).in("id", earlier);
+    const open = await supabase.from("agent_proposals").select("id, payload").eq("workspace_id", workspace.id).is("run_id", null).eq("kind", "iou_create") .in("status", ["proposed", "failed"]).in("id", earlier);
     if (open.error) throw new Error(open.error.message);
     const same = (open.data ?? []).filter(row => row.payload?.direction === payload.direction && firstName(String(row.payload?.person ?? "")) === firstName(payload.person)).map(row => row.id as string);
     if (same.length) {
@@ -186,8 +181,7 @@ const named = <T extends { id: string; name: string }>(list: T[], text: string |
   return match;
 };
 export async function proposeOrganizeAnswer({ supabase, workspace, chatRequestId }: OrganizeProposalContext, input: z.infer<typeof organizeInputSchema>) {
-  const [names, identity] = await Promise.all([loadNames(supabase, workspace.id),
-    supabase.from("organize_identities").select("display_name").eq("workspace_id", workspace.id).eq("id", input.identityId).maybeSingle()]);
+  const [names, identity] = await Promise.all([loadNames(supabase, workspace.id), supabase.from("organize_identities").select("display_name").eq("workspace_id", workspace.id).eq("id", input.identityId).maybeSingle()]);
   if (identity.error || !identity.data) throw new Error("Payee not found");
   const category = named(names.categoryList, input.category, "category"), merchant = named(names.merchantList, input.merchant, "merchant");
   const payload = organizeAnswerSchema.parse({ identityId: input.identityId, categoryId: category?.id ?? null, merchantId: merchant?.id ?? null });
@@ -294,10 +288,7 @@ export async function proposeRecurring(context: RecurringProposalContext, input:
     title = `Confirm ${chosen.name} as recurring (${series.cadence})${Object.keys(edits).length ? `: ${describe(edits, series.currencyCode)}` : ""}`;
   } else {
     const schedule = pick(await activeSchedules(context), input.target, "recurring payment");
-    if (input.action === "remove") {
-      payload = { action: "remove", assumptionId: schedule.id };
-      title = `Remove ${schedule.name} from recurring`;
-    } else {
+    if (input.action === "remove") { payload = { action: "remove", assumptionId: schedule.id }; title = `Remove ${schedule.name} from recurring`; } else {
       const edits = changes(schedule.currency_code, schedule.amount_minor);
       if (!Object.keys(edits).length) throw new Error("Say what to change: name, amount, direction, cadence, next date or category");
       payload = { action: "change", assumptionId: schedule.id, changes: edits };
@@ -320,8 +311,7 @@ export async function applyRecurringProposal(context: RecurringProposalContext, 
   const parsed = recurringEditSchema.parse(payload);
   if (parsed.action === "add") await createSchedule(context, parsed.accountId, parsed.fields);
   else if (parsed.action === "change") await editSchedule(context, parsed.assumptionId, parsed.changes, proposalId);
-  else if (parsed.action === "remove") await removeSchedule(context, parsed.assumptionId, proposalId);
-  else await decideCurrentSeries(context, parsed.series, "confirmed", { ...parsed.changes, ...edits }, proposalId);
+  else if (parsed.action === "remove") await removeSchedule(context, parsed.assumptionId, proposalId); else await decideCurrentSeries(context, parsed.series, "confirmed", { ...parsed.changes, ...edits }, proposalId);
   return { href: "/money/recurring", undo: parsed.action === "add" ? "Remove it on the Recurring page" : "Undo the change in Plan history" };
 }
 export async function dismissRecurringProposal(context: RecurringProposalContext, proposalId: string, payload: unknown) {
@@ -330,12 +320,7 @@ export async function dismissRecurringProposal(context: RecurringProposalContext
   const { candidates, superseded } = await loadSuggestions(context.supabase, context.workspace);
   const found = candidates.find(item => item.series.accountId === parsed.series.accountId && item.series.runAnchorId === parsed.series.runAnchorId && item.series.cadence === parsed.series.cadence);
   if (found?.status === "dismissed") return;
-  try {
-    await decideSeries(context, found ? seriesDecision(found) : parsed.series, "dismissed", {}, proposalId);
-  } catch (cause) {
-    if (!found && cause instanceof Error && STALE_DISMISS_ERROR.test(cause.message)) return;
-    throw cause;
-  }
+  try { await decideSeries(context, found ? seriesDecision(found) : parsed.series, "dismissed", {}, proposalId); } catch (cause) { if (!found && cause instanceof Error && STALE_DISMISS_ERROR.test(cause.message)) return; throw cause; }
   for (const older of found ? olderRuns(superseded, found) : []) await decideSeries(context, seriesDecision(older), "dismissed").catch(supersededRunsAreAlreadyHiddenFromPending);
 }
 export type RecurringCardDetails = {
@@ -404,15 +389,12 @@ export async function syncRecurringProposals(context: RecurringProposalContext):
     try {
       await decideSeries(context, seriesDecision({ series, evidence }), "confirmed");
       await supabase.from("agent_proposals").update({ status: "accepted", decided_at: new Date().toISOString(), result: { auto: true, href: "/money/recurring", undo: "Not a bill, on the Recurring page" } }).eq("workspace_id", workspace.id).eq("id", card);
-    } catch (error) {
-      logWarn("server", "regular_payment_left_as_a_question", "A regular payment was left as a question", error instanceof Error ? error.message : undefined);
-    }
+    } catch (error) { logWarn("server", "regular_payment_left_as_a_question", "A regular payment was left as a question", error instanceof Error ? error.message : undefined); }
   }
   return closed || inserted.data.length > 0;
 }
 export async function openRecurringProposals(supabase: SupabaseClient, workspaceId: string, prefixes = AUTO) {
-  const { data } = await supabase.from("agent_proposals").select("id, title, detail, conflict_key").eq("workspace_id", workspaceId).is("run_id", null).eq("kind", "recurring_edit")
-    .in("status", ["proposed", "failed"]).order("created_at", { ascending: false }).limit(50);
+  const { data } = await supabase.from("agent_proposals").select("id, title, detail, conflict_key").eq("workspace_id", workspaceId).is("run_id", null).eq("kind", "recurring_edit") .in("status", ["proposed", "failed"]).order("created_at", { ascending: false }).limit(50);
   return (data ?? []).filter(row => prefixes.some(prefix => String(row.conflict_key).startsWith(prefix))) as { id: string; title: string; detail: string; conflict_key: string }[];
 }
 
@@ -433,8 +415,7 @@ export const transactionCreateSchema = z.object({
   paidInCash: z.boolean().optional(),
 }).strict();
 async function liveAccounts(supabase: SupabaseClient, workspaceId: string, currency: string) {
-  const { data, error } = await supabase.from("accounts").select("id, name, type, currency_code").eq("workspace_id", workspaceId)
-    .eq("currency_code", currency).is("archived_at", null).order("created_at").limit(200);
+  const { data, error } = await supabase.from("accounts").select("id, name, type, currency_code").eq("workspace_id", workspaceId) .eq("currency_code", currency).is("archived_at", null).order("created_at").limit(200);
   if (error) throw new Error(error.message);
   return (data ?? []) as Account[];
 }
@@ -442,8 +423,7 @@ function chooseAccount(accounts: Account[], named?: string, lastUsed?: string | 
   const word = named?.toLocaleLowerCase("en");
   if (!word) return null;
   if (word.includes("cash")) return accounts.find(account => account.type === "cash")?.id ?? null;
-  const matches = accounts.filter(account => account.name.toLocaleLowerCase("en").includes(word) || account.type === word
-    || (word.includes("card") && ["checking", "credit"].includes(account.type)));
+  const matches = accounts.filter(account => account.name.toLocaleLowerCase("en").includes(word) || account.type === word || (word.includes("card") && ["checking", "credit"].includes(account.type)));
   return (matches.length === 1 ? matches[0] : matches.find(account => account.id === lastUsed))?.id ?? null;
 }
 async function lastUsedAccount(supabase: SupabaseClient, workspaceId: string, accounts: Account[]) {

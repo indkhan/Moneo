@@ -5,8 +5,7 @@ import { type ChartDataset, chartColumnSchema } from "./chart-spec";
 
 type Table = { scope: AiDataScope; about: string; columns: Record<string, string> };
 export const DATA_QUERY_TABLES = {
-  accounts: { scope: "accounts", about: "Bank, cash, card and broker accounts.", columns: {
-    id: "", name: "", type: "e.g. checking", currency_code: "", archived_at: "set when closed", created_at: "" } },
+  accounts: { scope: "accounts", about: "Bank, cash, card and broker accounts.", columns: { id: "", name: "", type: "e.g. checking", currency_code: "", archived_at: "set when closed", created_at: "" } },
   balance_snapshots: { scope: "accounts", about: "Dated balances an account had (statements, bank sync, owner-entered). The latest as_of per account is its current known balance.", columns: {
     id: "", account_id: "", amount_minor: "", currency_code: "", as_of: "timestamptz", provenance: "bank, import, statement or manual", balance_type: "bank balance type, if any", created_at: "" } },
   transactions: { scope: "transactions", about: "One row per booked or pending bank posting, as corrected by the owner. amount_minor is negative for money out.", columns: {
@@ -69,10 +68,7 @@ ${dataQuerySchema(scopes)}
 Amounts are integer minor units (*_minor, e.g. 1250 = 12.50 EUR) next to their currency_code: never add different currencies; group by currency_code. Dates are dates, *_at are timestamptz. Ids join across tables (account_id → accounts.id, category_id → categories.id). Every number comes back as exact text, and rows with an amount and currency gain a formatted amount to quote. At most ${MAX_ROWS} rows and 5 seconds: aggregate or filter large reads. On an error, fix the query and try again.`;
 }
 
-const rawResult = z.union([
-  z.object({ error: z.string() }),
-  z.object({ columns: z.array(z.string()), rows: z.array(z.array(z.unknown())), truncated: z.enum(["rows", "size"]).nullable() }),
-]);
+const rawResult = z.union([ z.object({ error: z.string() }), z.object({ columns: z.array(z.string()), rows: z.array(z.array(z.unknown())), truncated: z.enum(["rows", "size"]).nullable() }), ]);
 export type DataQueryResult = { columns: string[]; rows: Record<string, unknown>[]; truncated: "rows" | "size" | null };
 export class DataQueryError extends Error {}
 
@@ -80,11 +76,7 @@ function shapeDataQuery(raw: unknown): DataQueryResult {
   const parsed = rawResult.parse(raw);
   if ("error" in parsed) throw new DataQueryError(parsed.error);
   const seen = new Map<string, number>();
-  const columns = parsed.columns.map(column => {
-    const count = (seen.get(column) ?? 0) + 1;
-    seen.set(column, count);
-    return count > 1 ? `${column}_${count}` : column;
-  });
+  const columns = parsed.columns.map(column => { const count = (seen.get(column) ?? 0) + 1; seen.set(column, count); return count > 1 ? `${column}_${count}` : column; });
   return { columns, rows: parsed.rows.map(row => Object.fromEntries(columns.map((column, index) => [column, row[index]]))), truncated: parsed.truncated };
 }
 

@@ -25,19 +25,11 @@ export const appPort = (env: Source = process.env) => parse("PORT", portSchema, 
 export const loopbackUrl = (env: Source = process.env) => `http://127.0.0.1:${appPort(env)}`;
 export const appUrl = () => parse("NEXT_PUBLIC_APP_URL", urlSchema.default(`http://localhost:${appPort()}`), publicAppUrl());
 
-const serverSchema = z.object({
-  OPENAI_API_KEY: z.string().min(1).optional(),
-  NEXT_PUBLIC_APP_URL: z.string().default(appUrl),
-});
+const serverSchema = z.object({ OPENAI_API_KEY: z.string().min(1).optional(), NEXT_PUBLIC_APP_URL: z.string().default(appUrl), });
 
 export type Env = z.infer<typeof serverSchema>;
 
-export function getEnv(): Env {
-  return serverSchema.parse({
-    OPENAI_API_KEY: read("OPENAI_API_KEY"),
-    NEXT_PUBLIC_APP_URL: publicAppUrl(),
-  });
-}
+export function getEnv(): Env { return serverSchema.parse({ OPENAI_API_KEY: read("OPENAI_API_KEY"), NEXT_PUBLIC_APP_URL: publicAppUrl(), }); }
 
 export const databaseUrl = () => read("DATABASE_URL");
 export const hasDatabase = () => Boolean(databaseUrl());

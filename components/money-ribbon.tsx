@@ -18,10 +18,7 @@ function monthMarks(from: number, to: number) {
   const marks: string[] = [];
   const cursor = new Date(from);
   cursor.setUTCDate(1);
-  while (cursor.getTime() <= to) {
-    if (cursor.getTime() >= from) marks.push(cursor.toISOString().slice(0, 10));
-    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
-  }
+  while (cursor.getTime() <= to) { if (cursor.getTime() >= from) marks.push(cursor.toISOString().slice(0, 10)); cursor.setUTCMonth(cursor.getUTCMonth() + 1); }
   return marks;
 }
 

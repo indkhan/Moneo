@@ -26,9 +26,7 @@ export function Section({ title, action, children, className, id }: { title: str
 }
 export const quietAction = "inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
 export const listRow = "-mx-2.5 flex min-h-12 items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm transition-colors hover:bg-muted/70";
-export function Columns({ children }: { children: ReactNode }) {
-  return <div className="grid gap-x-14 gap-y-10 lg:grid-cols-2">{children}</div>;
-}
+export function Columns({ children }: { children: ReactNode }) { return <div className="grid gap-x-14 gap-y-10 lg:grid-cols-2">{children}</div>; }
 export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-input px-5 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><p>{children}</p>{action}</div>;
 }
@@ -57,9 +55,7 @@ export function DirectionToggle({ defaultValue = "out", labels = ["Money out", "
   </fieldset>;
 }
 
-export function Figures({ children }: { children: ReactNode }) {
-  return <dl className="flex flex-wrap gap-x-10 gap-y-5">{children}</dl>;
-}
+export function Figures({ children }: { children: ReactNode }) { return <dl className="flex flex-wrap gap-x-10 gap-y-5">{children}</dl>; }
 export function Figure({ label, value, note, highlight, tone, size = "large" }: { label: ReactNode; value: ReactNode; note?: ReactNode; highlight?: boolean; tone?: string; size?: "large" | "small" }) {
   return <div className="min-w-0"><dt className="text-[13px] font-medium text-muted-foreground">{label}</dt>
     <dd className="mt-1.5"><span data-part="figure" className={cn("display-figure", size === "large" ? "text-[30px] sm:text-[36px]" : "text-2xl", highlight && "highlighter", tone)}>{value}</span>
@@ -97,9 +93,7 @@ export function Ring({ share, className = "size-8", tone = "stroke-foreground" }
 }
 
 export const TONE = { up: "text-success", down: "text-danger", flat: "text-muted-foreground" };
-export function DeltaText({ delta }: { delta: Delta | null }) {
-  return delta ? <span className={`block text-xs ${TONE[delta.direction]}`}>{delta.amount}{delta.percent ? ` ${delta.percent}` : ""}</span> : null;
-}
+export function DeltaText({ delta }: { delta: Delta | null }) { return delta ? <span className={`block text-xs ${TONE[delta.direction]}`}>{delta.amount}{delta.percent ? ` ${delta.percent}` : ""}</span> : null; }
 
 export function Skeleton({ className, style }: { className?: string; style?: React.CSSProperties }) {
   return <div aria-hidden="true" className={cn("rounded-md bg-muted motion-safe:animate-pulse", className)} style={style} />;

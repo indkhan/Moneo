@@ -24,8 +24,7 @@ export async function createArtifactSafely(_: SafeState, form: FormData) { retur
 export async function claimFirstPrompt(id: string) {
   const artifactId = z.uuid().parse(id);
   const { supabase, workspace } = await requireWorkspace();
-  const { data, error } = await supabase.from("artifacts").update({ first_prompt_claimed_at: new Date().toISOString() })
-    .eq("workspace_id", workspace.id).eq("id", artifactId).is("first_prompt_claimed_at", null).not("first_prompt", "is", null).select("first_prompt").maybeSingle();
+  const { data, error } = await supabase.from("artifacts").update({ first_prompt_claimed_at: new Date().toISOString() }) .eq("workspace_id", workspace.id).eq("id", artifactId).is("first_prompt_claimed_at", null).not("first_prompt", "is", null).select("first_prompt").maybeSingle();
   if (error) throw error;
   return (data?.first_prompt as string | undefined) ?? null;
 }

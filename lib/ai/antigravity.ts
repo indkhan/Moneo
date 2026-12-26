@@ -20,9 +20,7 @@ const EXECUTABLE_TTL_MS = 60_000;
 
 function agyExecutable(): string | null {
   const configured = agyPath();
-  if (cache.moneoAgyExecutable && cache.moneoAgyExecutable.configured === configured && Date.now() - cache.moneoAgyExecutable.at < EXECUTABLE_TTL_MS) {
-    return cache.moneoAgyExecutable.value;
-  }
+  if (cache.moneoAgyExecutable && cache.moneoAgyExecutable.configured === configured && Date.now() - cache.moneoAgyExecutable.at < EXECUTABLE_TTL_MS) { return cache.moneoAgyExecutable.value; }
   let found: string | null = null;
   if (configured) {
     found = existsSync(/*turbopackIgnore: true*/ configured) ? configured : null;
@@ -38,9 +36,7 @@ function agyExecutable(): string | null {
 }
 
 const PAID_ROUTES = ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION", "AGY_ADC_AUTH"];
-function antigravityEnv(env: Record<string, string | undefined> = childProcessEnv()) {
-  return { ...env, ...Object.fromEntries(PAID_ROUTES.map(key => [key, undefined])) } as NodeJS.ProcessEnv;
-}
+function antigravityEnv(env: Record<string, string | undefined> = childProcessEnv()) { return { ...env, ...Object.fromEntries(PAID_ROUTES.map(key => [key, undefined])) } as NodeJS.ProcessEnv; }
 
 function launch(spawnProcess: SpawnProcess, executable: string, args: string[], options: Parameters<SpawnProcess>[2]) {
   const script = /\.m?js$/.test(executable);
@@ -72,16 +68,10 @@ const modelsFrom = (output: string) => output.split(/\r?\n/).flatMap(line => lin
 const cache = globalThis as typeof globalThis & { moneoAntigravityAccount?: { at: number; value: Promise<AntigravityAccount> }; moneoAgyExecutable?: { at: number; configured: string | undefined; value: string | null } };
 const connectionFile = () => path.join(dataDir(), "antigravity-connected");
 
-export async function setAntigravityConnected(connected: boolean) {
-  await mkdir(path.dirname(connectionFile()), { recursive: true });
-  await writeFile(connectionFile(), connected ? "true" : "false", { mode: 0o600 });
-}
+export async function setAntigravityConnected(connected: boolean) { await mkdir(path.dirname(connectionFile()), { recursive: true }); await writeFile(connectionFile(), connected ? "true" : "false", { mode: 0o600 }); }
 
 export async function antigravityAccount(spawnProcess: SpawnProcess = spawnChild): Promise<AntigravityAccount> {
-  const connected = await readFile(connectionFile(), "utf8").catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "ENOENT") return "false";
-    throw error;
-  });
+  const connected = await readFile(connectionFile(), "utf8").catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return "false"; throw error; });
   if (connected !== "true") return { ...NOT_INSTALLED, installed: Boolean(agyExecutable()) };
   return availableAntigravityAccount(spawnProcess);
 }
@@ -121,11 +111,7 @@ const serverNamesFrom = (output: string) => {
   const lines = output.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   if (lines.length === 1 && /^No MCP servers configured\.?$/i.test(lines[0])) return [];
   if (!lines.length) throw new Error(UNREADABLE_SERVERS);
-  return [...new Set(lines.map(line => {
-    const name = line.match(/^(?:[-*•]\s+)?([\w.-]+)(?:$|\t|\s{2,}|:\s|\s+\()/)?.[1];
-    if (!name) throw new Error(UNREADABLE_SERVERS);
-    return name;
-  }))];
+  return [...new Set(lines.map(line => { const name = line.match(/^(?:[-*•]\s+)?([\w.-]+)(?:$|\t|\s{2,}|:\s|\s+\()/)?.[1]; if (!name) throw new Error(UNREADABLE_SERVERS); return name; }))];
 };
 
 function runSettings(ownTools: boolean, ownerServers: string[]) {
@@ -156,9 +142,7 @@ function topLevelObjects(text: string) {
   for (let index = 0; index < text.length; index++) {
     const char = text[index];
     if (inString) { if (escaped) escaped = false; else if (char === "\\") escaped = true; else if (char === '"') inString = false; continue; }
-    if (char === '"' && depth > 0) inString = true;
-    else if (char === "{") { if (depth++ === 0) start = index; }
-    else if (char === "}" && depth > 0 && --depth === 0) found.push(text.slice(start, index + 1));
+    if (char === '"' && depth > 0) inString = true; else if (char === "{") { if (depth++ === 0) start = index; } else if (char === "}" && depth > 0 && --depth === 0) found.push(text.slice(start, index + 1));
   }
   return found;
 }
@@ -178,9 +162,7 @@ async function moneoServer(tools: ToolSet, signal: AbortSignal | undefined) {
         try {
           const output = await definition.execute!(input, { toolCallId: randomUUID(), messages: [], abortSignal: signal, context: {} } as unknown as Parameters<NonNullable<typeof definition.execute>>[1]);
           return { content: [{ type: "text" as const, text: plain(output) }] };
-        } catch (error) {
-          return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : "The tool failed" }] };
-        }
+        } catch (error) { return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : "The tool failed" }] }; }
       });
     }
     return server;
@@ -191,8 +173,7 @@ async function moneoServer(tools: ToolSet, signal: AbortSignal | undefined) {
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk as Buffer);
     const headers = new Headers(Object.entries(request.headers).flatMap(([key, value]) => typeof value === "string" ? [[key, value] as [string, string]] : []));
-    const answer = await handler.fetch(new Request(`http://127.0.0.1${request.url ?? "/"}`, { method: request.method, headers,
-      body: request.method === "POST" ? Buffer.concat(chunks) : undefined }));
+    const answer = await handler.fetch(new Request(`http://127.0.0.1${request.url ?? "/"}`, { method: request.method, headers, body: request.method === "POST" ? Buffer.concat(chunks) : undefined }));
     response.writeHead(answer.status, Object.fromEntries(answer.headers));
     response.end(Buffer.from(await answer.arrayBuffer()));
   };
@@ -246,8 +227,7 @@ type AgyEvent = { event?: string; step_update?: { step_index?: number; state?: s
 
 function killTree(child: ChildProcess, spawnProcess: SpawnProcess) {
   if (child.exitCode !== null || !child.pid) return;
-  if (process.platform === "win32") spawnProcess("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }).on("error", () => child.kill());
-  else child.kill("SIGTERM");
+  if (process.platform === "win32") spawnProcess("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" }).on("error", () => child.kill()); else child.kill("SIGTERM");
 }
 
 export type AntigravityOptions = { spawnProcess?: SpawnProcess; ownerServers?: () => Promise<string[]> };
@@ -275,10 +255,7 @@ function run(modelId: string, tools: ToolSet, options: LanguageModelV4CallOption
         dir = await mkdtemp(path.join(tmpdir(), "moneo-agy-"));
         await mkdir(path.join(dir, ".agents", "agents", "moneo"), { recursive: true });
         await writeFile(path.join(dir, ".agents", "agents", "moneo", "agent.md"), agentFile(system), { mode: 0o600 });
-        if (ownTools) {
-          server = await moneoServer(tools, options.abortSignal);
-          await writeFile(path.join(dir, ".agents", "mcp_config.json"), JSON.stringify(server.config), { mode: 0o600 });
-        }
+        if (ownTools) { server = await moneoServer(tools, options.abortSignal); await writeFile(path.join(dir, ".agents", "mcp_config.json"), JSON.stringify(server.config), { mode: 0o600 }); }
         const agyModel = agyModelOf(modelId);
         const schema = options.responseFormat?.type === "json" ? options.responseFormat.schema : undefined;
         const args = ["-p", "", "--input-format", "stream-json", "--output-format", "stream-json", "--agent", "moneo", "--disable-slash-commands",
@@ -323,12 +300,7 @@ function run(modelId: string, tools: ToolSet, options: LanguageModelV4CallOption
         const code = await exited;
         if (options.abortSignal?.aborted) throw options.abortSignal.reason ?? new Error("Request canceled");
         if (!finished) throw new Error(readableAgyError(stderr.trim() || `agy stopped (${code ?? "no exit code"})`));
-      } catch (error) {
-        controller.enqueue({ type: "error", error });
-      } finally {
-        await cleanup().catch(osTempCleanerRemovesLeftovers);
-        controller.close();
-      }
+      } catch (error) { controller.enqueue({ type: "error", error }); } finally { await cleanup().catch(osTempCleanerRemovesLeftovers); controller.close(); }
     },
     cancel: async () => { if (child) killTree(child, spawnProcess); await cleanup().catch(osTempCleanerRemovesLeftovers); },
   });
@@ -345,9 +317,7 @@ export function antigravityModel(modelId: string, tools: ToolSet = {}, settings:
       for (let next = await reader.read(); !next.done; next = await reader.read()) {
         const part = next.value;
         if (part.type === "text-delta") text += part.delta;
-        else if (part.type === "tool-call" || part.type === "tool-result") content.push(part);
-        else if (part.type === "finish") usage = part.usage;
-        else if (part.type === "error") throw part.error;
+        else if (part.type === "tool-call" || part.type === "tool-result") content.push(part); else if (part.type === "finish") usage = part.usage; else if (part.type === "error") throw part.error;
       }
       return { content: [...content, { type: "text", text }], finishReason: { unified: "stop", raw: "SUCCESS" }, usage, warnings: [] };
     },

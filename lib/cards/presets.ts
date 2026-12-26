@@ -6,10 +6,8 @@ const tone = z.enum(["positive", "negative", "neutral"]).optional();
 const text = z.string().max(120);
 
 export const PRESETS = {
-  stat: { description: "One big figure with a label and an optional note line, e.g. spent this month.",
-    config: z.object({ label: text, value: path, note: path.optional(), noteText: text.optional(), tone }).strict() },
-  stat_row: { description: "Two to four figures side by side, e.g. income / spending / net.",
-    config: z.object({ items: z.array(z.object({ label: text, value: path, tone }).strict()).min(2).max(4) }).strict() },
+  stat: { description: "One big figure with a label and an optional note line, e.g. spent this month.", config: z.object({ label: text, value: path, note: path.optional(), noteText: text.optional(), tone }).strict() },
+  stat_row: { description: "Two to four figures side by side, e.g. income / spending / net.", config: z.object({ items: z.array(z.object({ label: text, value: path, tone }).strict()).min(2).max(4) }).strict() },
   bar_list: { description: "A ranked list with a bar per row, e.g. spending by category or top merchants.",
     config: z.object({ rows: path, label: field, value: field, amount: field, limit: z.number().int().min(1).max(50).default(12), headline: path.optional() }).strict() },
   trend: { description: "A headline figure over a line, area or bar chart of a series, e.g. monthly spending. With currency set, amount must be a minor-unit field (e.g. total_minor).",

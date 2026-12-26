@@ -61,11 +61,7 @@ async function record(id: string, fields: { status: "done" | "suggested" | "fail
 const asJson = (value: unknown) => JSON.parse(JSON.stringify(value)) as Json;
 async function perform(activityId: string, plan: Plan): Promise<Entry> {
   let written: Awaited<ReturnType<Plan["run"]>>;
-  try { written = await plan.run(activityId); }
-  catch (cause) {
-    await record(activityId, { status: "failed" });
-    throw cause;
-  }
+  try { written = await plan.run(activityId); } catch (cause) { await record(activityId, { status: "failed" }); throw cause; }
   return record(activityId, { status: "done", href: written.href ?? plan.href ?? null, ...(written.data ? { outcome: asJson(written.data) } : {}), ...(written.undo ? { undo: asJson(undoSchema.parse(written.undo)) } : {}) });
 }
 async function suggest(context: McpContext, name: string, input: unknown, activityId: string, plan: Plan): Promise<Entry> {
@@ -161,9 +157,7 @@ export function listTool<Schema extends z.ZodObject>({ run, ...definition }: Def
 }
 export function writeTool<Schema extends z.ZodObject>({ plan, needs = "suggest", destructive = false, ...definition }: Definition<Schema> & {
   needs?: McpWriteTool["needs"]; destructive?: boolean; plan: (input: z.output<Schema>, context: McpContext) => Promise<Plan>;
-}): McpWriteTool {
-  return { ...definition, kind: "write", needs, destructive, plan: (input, context) => plan(input as z.output<Schema>, context) };
-}
+}): McpWriteTool { return { ...definition, kind: "write", needs, destructive, plan: (input, context) => plan(input as z.output<Schema>, context) }; }
 export function cardTool<Schema extends z.ZodObject>({ propose, ...definition }: Definition<Schema> & { propose: (input: z.output<Schema>, context: McpContext) => Promise<Card> }): McpCardTool {
   return { ...definition, kind: "card", propose: (input, context) => propose(input as z.output<Schema>, context) };
 }
@@ -184,28 +178,12 @@ export const noInput = z.object({}).strict();
 export const listInput = z.object({ limit: z.number().int().min(1).max(200).default(50), cursor: z.string().regex(/^\d{1,9}$/).optional().describe("nextCursor from the previous page") }).strict();
 export const today = (context: McpContext) => calendarDate(new Date(), context.workspace.timezone);
 export const money = (context: McpContext, minor: string | bigint, code: string) => formatMoney(minor, code, context.workspace.locale);
-export function minor(value: string, code: string): bigint {
-  minorDigits(code);
-  return wealthAmount(value, code);
-}
-export function positive(value: string, code: string): bigint {
-  const result = minor(value, code);
-  if (result <= 0n) throw new Error("The amount must be above zero");
-  return result;
-}
+export function minor(value: string, code: string): bigint { minorDigits(code); return wealthAmount(value, code); }
+export function positive(value: string, code: string): bigint { const result = minor(value, code); if (result <= 0n) throw new Error("The amount must be above zero"); return result; }
 export const signed = (value: string, code: string, way: "out" | "in") => way === "out" ? -positive(value, code) : positive(value, code);
-export function notInFuture(context: McpContext, date: string) {
-  if (date > today(context)) throw new Error("The date cannot be in the future");
-  return date;
-}
-export function given<Fields extends Record<string, unknown>>(fields: Fields): Partial<Fields> {
-  return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<Fields>;
-}
-export function changed<Fields extends Record<string, unknown>>(fields: Fields): Partial<Fields> {
-  const patch = given(fields);
-  if (!Object.keys(patch).length) throw new Error("Say what to change");
-  return patch;
-}
+export function notInFuture(context: McpContext, date: string) { if (date > today(context)) throw new Error("The date cannot be in the future"); return date; }
+export function given<Fields extends Record<string, unknown>>(fields: Fields): Partial<Fields> { return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<Fields>; }
+export function changed<Fields extends Record<string, unknown>>(fields: Fields): Partial<Fields> { const patch = given(fields); if (!Object.keys(patch).length) throw new Error("Say what to change"); return patch; }
 export function checked<T>(result: { data: T; error: { message: string } | null }): NonNullable<T> {
   if (result.error) throw new Error(result.error.message);
   if (result.data === null || result.data === undefined) throw new Error("Not found");
@@ -266,9 +244,7 @@ export async function undoEvent(context: McpContext, rpc: EventUndo, events: Eve
   const [event, expected] = await Promise.all([recordedAs(context, events, requestId), currentVersion(context, table, recordId)]);
   return { rpc, args: { p_event_id: event, p_expected_version: expected } };
 }
-export function done(result: { error: { message: string } | null }) {
-  if (result.error) throw new Error(result.error.message);
-}
+export function done(result: { error: { message: string } | null }) { if (result.error) throw new Error(result.error.message); }
 export function insertedOnce(result: { error: { code: string; message: string } | null }, alreadyThere?: string) {
   const { error } = result;
   if (!error || (error.code === "23505" && error.message.includes("_pkey"))) return;

@@ -11,9 +11,6 @@ export const GET = cronRoute(async () => {
   const { data, error } = await db.from("workspaces").select("id").order("id").limit(100);
   if (error) return Response.json({ error: "Workspaces unavailable" }, { status: 503 });
   let started = 0, failed = 0;
-  for (const row of data ?? []) {
-    try { if (await startBacklogPass(db, row.id)) started++; }
-    catch { failed++; }
-  }
+  for (const row of data ?? []) { try { if (await startBacklogPass(db, row.id)) started++; } catch { failed++; } }
   return Response.json({ started, failed }, { status: failed ? 503 : 200 });
 });

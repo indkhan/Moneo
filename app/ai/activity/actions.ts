@@ -18,8 +18,5 @@ export async function dismissAttentionItem(kind: "import" | "analysis" | "chat",
 }
 
 export async function undoAgentChange(_previous: SafeState, form: FormData): Promise<SafeState> {
-  return safely(form, async data => {
-    await undoActivity(await requireWorkspace(), z.uuid().parse(data.get("id")));
-    revalidatePath("/", "layout");
-  });
+  return safely(form, async data => { await undoActivity(await requireWorkspace(), z.uuid().parse(data.get("id"))); revalidatePath("/", "layout"); });
 }

@@ -9,9 +9,7 @@ type Replay = { seed: number; path: string };
 export function checkProperty<T>(name: string, property: fc.IPropertyWithHooks<T>, runs = RUNS) {
   const replays: Replay[] = (regressions as Record<string, Replay[]>)[name] ?? [];
   for (const replay of replays) fc.assert(property, { seed: replay.seed, path: replay.path, endOnFailure: true });
-  try {
-    fc.assert(property, { seed: SEED, numRuns: runs });
-  } catch (error) {
+  try { fc.assert(property, { seed: SEED, numRuns: runs }); } catch (error) {
     const cause = error instanceof Error && error.cause instanceof Error ? `
 Failing check: ${error.cause.message}` : "";
     const reason = `${error instanceof Error ? error.message : String(error)}${cause}`;

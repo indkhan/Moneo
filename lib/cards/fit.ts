@@ -5,12 +5,7 @@ import type { z } from "zod";
 type Priority = "always" | "room" | "large";
 export type ListMode = "breakdown" | "feed";
 export type ListSizing = { rows: number; rowHeight: number; folds: boolean };
-export type PartSizing = {
-  id: string; priority: Priority; side?: boolean;
-  base: number;
-  lists?: ListSizing[];
-  grow?: { min: number; max: number };
-};
+export type PartSizing = { id: string; priority: Priority; side?: boolean; base: number; lists?: ListSizing[]; grow?: { min: number; max: number }; };
 export type Placed = { id: string; height: number; rows: number[] };
 export type Fitted = { wide: boolean; columns: Placed[][]; hidden: string[] };
 export const PART_GAP = 12;
@@ -27,10 +22,7 @@ export function fitColumns(width: number, parts: { side?: boolean }[]) {
   return { wide, widths: [main, width - COLUMN_GAP - main] };
 }
 export const minRows = (list: ListSizing) => list.folds ? Math.min(list.rows, 2) : Math.min(list.rows, 1);
-export function listHeight(list: ListSizing, rows: number) {
-  if (rows >= list.rows) return list.rows * list.rowHeight;
-  return rows * list.rowHeight + (list.folds ? 0 : LIST_FOOTER);
-}
+export function listHeight(list: ListSizing, rows: number) { if (rows >= list.rows) return list.rows * list.rowHeight; return rows * list.rowHeight + (list.folds ? 0 : LIST_FOOTER); }
 const content = (part: PartSizing, rows: number[]) => part.base + (part.lists ?? []).reduce((sum, list, index) => sum + listHeight(list, rows[index] ?? 0), 0);
 type Slot = { part: PartSizing; rows: number[]; grown: number };
 const slotHeight = (slot: Slot) => Math.max(content(slot.part, slot.rows), slot.grown);
@@ -66,11 +58,7 @@ function fitColumn(parts: PartSizing[], height: number, large: boolean): Placed[
   else while (growing.length && left > 0) {
     const share = Math.floor(left / growing.length);
     if (!share) break;
-    for (const slot of growing) {
-      const before = slotHeight(slot);
-      slot.grown = Math.min(slot.part.grow?.max ?? Infinity, before + share);
-      left -= slotHeight(slot) - before;
-    }
+    for (const slot of growing) { const before = slotHeight(slot); slot.grown = Math.min(slot.part.grow?.max ?? Infinity, before + share); left -= slotHeight(slot) - before; }
     growing = growing.filter(slot => slotHeight(slot) < (slot.part.grow?.max ?? Infinity));
   }
   return shown.map(slot => ({ id: slot.part.id, height: slotHeight(slot), rows: slot.rows }));
@@ -86,10 +74,7 @@ export function fit(parts: PartSizing[], width: number, height: number): Fitted 
   return { wide, columns, hidden: parts.filter(part => !shown.has(part.id)).map(part => part.id) };
 }
 export function smallestHeight(parts: PartSizing[], width: number, bodyHeight: (cells: number) => number, most = 12) {
-  for (let cells = 1; cells <= most; cells++) {
-    const { hidden } = fit(parts, width, bodyHeight(cells));
-    if (!parts.some(part => part.priority === "always" && hidden.includes(part.id))) return cells;
-  }
+  for (let cells = 1; cells <= most; cells++) { const { hidden } = fit(parts, width, bodyHeight(cells)); if (!parts.some(part => part.priority === "always" && hidden.includes(part.id))) return cells; }
   return most;
 }
 const shownRows = (fitted: Fitted) => fitted.columns.flat().reduce((sum, placed) => sum + placed.rows.reduce((total, rows) => total + rows, 0), 0);
@@ -151,10 +136,7 @@ export function kitSizing(part: CardPart): Sizing | null {
   const grow = part.grow ? { grow: { min: part.min ?? 0, max: part.max ?? Infinity } } : {};
   const props = node.props as Record<string, unknown>;
   switch (node.type) {
-    case "kit:List": {
-      const rows = props.rows as ListRow[];
-      return { base: rows.length ? 0 : EMPTY_NOTE, lists: [listSizing(rows, props.mode as string | undefined)], ...grow };
-    }
+    case "kit:List": { const rows = props.rows as ListRow[]; return { base: rows.length ? 0 : EMPTY_NOTE, lists: [listSizing(rows, props.mode as string | undefined)], ...grow }; }
     case "kit:Stat": return { base: (props.label ? STAT_LABEL : 0) + STAT_FIGURE + (props.note || props.change ? STAT_NOTE : 0), ...grow };
     case "kit:Progress": return { base: (props.label || props.text ? PROGRESS_LABEL : 0) + PROGRESS_BAR, ...grow };
     case "kit:Chart": return chartSizing(node, part);

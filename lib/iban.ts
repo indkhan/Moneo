@@ -9,10 +9,7 @@ export function checkedIban(value: string) {
   return BigInt(digits) % 97n === 1n ? iban : null;
 }
 
-export function normalizeIban(value: string) {
-  const iban = compactIban(value);
-  return IBAN.test(iban) ? iban : null;
-}
+export function normalizeIban(value: string) { const iban = compactIban(value); return IBAN.test(iban) ? iban : null; }
 
 export function maskAccountNumber(value: string): string {
   const compact = value.replace(/\s/g, "");

@@ -29,10 +29,7 @@ export async function confirmImport({ supabase, workspace }: WorkspaceContext, f
   const existing = await supabase.from("imports").select("id, status, mapping").eq("workspace_id", workspace.id).eq("file_hash", hash).neq("status", "undone").maybeSingle();
   if (existing.error) throw existing.error;
   const scopeIdentity = (value: unknown) => JSON.stringify(workbookScopeSchema.parse(value).tables.sort((a, b) => a.sheetId - b.sheetId || a.headerRow - b.headerRow));
-  const differs = (previous: { mapping: Json }) => {
-    const previousScope = suppliedScope(previous.mapping);
-    return workbookScope && (!previousScope || scopeIdentity(previousScope) !== scopeIdentity(workbookScope));
-  };
+  const differs = (previous: { mapping: Json }) => { const previousScope = suppliedScope(previous.mapping); return workbookScope && (!previousScope || scopeIdentity(previousScope) !== scopeIdentity(workbookScope)); };
   if (existing.data && differs(existing.data)) throw new ImportScopeConflict("This file already has a different reviewed workbook scope. Review or undo that import before changing its scope.", existing.data.id);
   if (existing.data) return { importId: existing.data.id, status: existing.data.status };
 
@@ -48,10 +45,7 @@ export async function confirmImport({ supabase, workspace }: WorkspaceContext, f
     return { importId: duplicate.data.id, status: duplicate.data.status };
   }
   const importId = inserted.data.id;
-  try {
-    const [{ start }, { importFile }] = await Promise.all([import("workflow/api"), import("@/workflows/import-file")]);
-    await start(importFile, [importId, workspace.id, rows.length, 1]);
-  } catch (error) {
+  try { const [{ start }, { importFile }] = await Promise.all([import("workflow/api"), import("@/workflows/import-file")]); await start(importFile, [importId, workspace.id, rows.length, 1]); } catch (error) {
     const failed = await serviceDb().rpc("finish_import_run", { p_import_id: importId, p_workspace_id: workspace.id, p_run_version: 1, p_error: String(error) });
     if (failed.error) throw failed.error;
     throw error;
@@ -79,8 +73,7 @@ export type RowDecision = { sourceId: string; action: "accept" | "reject"; expec
 export type ReviewRow = { id: string; row_number: number; status: string; normalized_row: unknown };
 export async function decideImportRow({ supabase, workspace }: WorkspaceContext, importId: string, source: ReviewRow, { sourceId, action, expectedRouteId, accountId, expectedAccountVersion, settlement }: RowDecision) {
   if (action === "accept" && source.status === "review" && !source.normalized_row) {
-    const { data: imported, error: importError } = await supabase.from("imports")
-      .select("mapping, route_accounts, storage_path, file_hash").eq("id", importId).eq("workspace_id", workspace.id).single();
+    const { data: imported, error: importError } = await supabase.from("imports") .select("mapping, route_accounts, storage_path, file_hash").eq("id", importId).eq("workspace_id", workspace.id).single();
     if (importError) throw importError;
     if (!hasDatabase()) throw new Error("Import service is not configured");
     if (!imported.storage_path.startsWith(`${workspace.id}/`)) throw new Error("Import file is outside the workspace");

@@ -33,10 +33,7 @@ export class ChatGPTError extends Error {}
 
 async function load(): Promise<State> {
   try { return stateSchema.parse(JSON.parse(decryptToken(await readFile(file(), "utf8"), AAD))); }
-  catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return stateSchema.parse({ hostId: `urn:uuid:${randomUUID()}` });
-    throw error;
-  }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return stateSchema.parse({ hostId: `urn:uuid:${randomUUID()}` }); throw error; }
 }
 async function save(state: State) {
   const target = file();
@@ -57,10 +54,7 @@ async function token(body: Record<string, string>, previous?: Tokens) {
   return { tokens, idToken: data.id_token ?? null };
 }
 
-function emailFrom(idToken: string | null) {
-  try { return z.object({ email: z.string() }).parse(JSON.parse(Buffer.from(idToken!.split(".")[1], "base64url").toString())).email; }
-  catch { return null; }
-}
+function emailFrom(idToken: string | null) { try { return z.object({ email: z.string() }).parse(JSON.parse(Buffer.from(idToken!.split(".")[1], "base64url").toString())).email; } catch { return null; } }
 
 export async function startSignIn(port: number) {
   const state = await load();
@@ -101,9 +95,7 @@ export async function signOut() {
   await save({ ...state, account: null, source: PLAN_SOURCES.includes(state.source) ? state.source : "api_key" });
 }
 
-export async function setAiSource(source: AiSource) {
-  await save({ ...(await load()), source });
-}
+export async function setAiSource(source: AiSource) { await save({ ...(await load()), source }); }
 
 export async function chatgptStatus() {
   const state = await load().catch(unreadableSignInCountsAsSignedOut);
@@ -130,10 +122,7 @@ async function chatgptAccessToken(): Promise<string> {
   return refreshing;
 }
 
-export async function usesChatGPT() {
-  const status = await chatgptStatus();
-  return status.signedIn && (status.source !== "api_key" || !(await serviceKey("openai_api_key")));
-}
+export async function usesChatGPT() { const status = await chatgptStatus(); return status.signedIn && (status.source !== "api_key" || !(await serviceKey("openai_api_key"))); }
 
 const UNSUPPORTED = ["background", "conversation", "max_output_tokens", "max_tool_calls", "metadata", "moderation", "previous_response_id", "prompt",
   "prompt_cache_retention", "safety_identifier", "service_tier", "temperature", "top_logprobs", "top_p", "truncation", "user"];

@@ -30,9 +30,7 @@ export function wealthAmount(value: string, currency: string) {
   if (amount < -9223372036854775808n || amount > 9223372036854775807n) throw new Error("Amount exceeds supported integer range");
   return amount;
 }
-function dateValue(value: string) {
-  return new Date(checkedDayTime(value));
-}
+function dateValue(value: string) { return new Date(checkedDayTime(value)); }
 export function debtPayments(input: { principalMinor: bigint; annualRate: string; monthlyPaymentMinor: bigint; nextPaymentOn: string }, start: string, days: number) {
   const first = dateValue(input.nextPaymentOn); const from = dateValue(start);
   if (first < from) throw new Error("Update the outstanding principal and next payment date before forecasting");
@@ -143,15 +141,8 @@ const allWealthRequested = cache(() => new WeakMap<ReadonlyDb, Set<string>>());
 
 export async function loadWealthItems(client: ReadonlyDb, workspaceId: string, includeRemoved = false): Promise<WealthItem[]> {
   const seen = allWealthRequested();
-  if (includeRemoved) {
-    let set = seen.get(client);
-    if (!set) seen.set(client, set = new Set());
-    set.add(workspaceId);
-    return fetchWealthItems(client, workspaceId, true);
-  }
-  if (seen.get(client)?.has(workspaceId)) {
-    return (await fetchWealthItems(client, workspaceId, true)).filter(item => !item.removed_at);
-  }
+  if (includeRemoved) { let set = seen.get(client); if (!set) seen.set(client, set = new Set()); set.add(workspaceId); return fetchWealthItems(client, workspaceId, true); }
+  if (seen.get(client)?.has(workspaceId)) { return (await fetchWealthItems(client, workspaceId, true)).filter(item => !item.removed_at); }
   return fetchWealthItems(client, workspaceId, false);
 }
 
@@ -196,10 +187,7 @@ export function buildDebtForecast(items: WealthItem[], accounts: { id: string; t
       }
       itemEvents.push({ date: payment.date, accountId: account.id, currencyCode: item.currency_code, amountMinor: -payment.paymentMinor });
     }
-    if (missingInputs.length === missingBeforePayments) {
-      if (item.payment_assumption_id) excludedAssumptionIds.push(item.payment_assumption_id);
-      events.push(...itemEvents);
-    }
+    if (missingInputs.length === missingBeforePayments) { if (item.payment_assumption_id) excludedAssumptionIds.push(item.payment_assumption_id); events.push(...itemEvents); }
   }
   return { events, excludedAssumptionIds, missingInputs };
 }

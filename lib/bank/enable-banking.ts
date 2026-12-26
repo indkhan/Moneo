@@ -35,11 +35,7 @@ const sessionSchema = z.object({
   aspsp: z.object({ name: z.string(), country: z.string() }),
   access: z.object({ valid_until: z.string().datetime({ offset: true }) }),
 });
-const balanceSchema = z.object({
-  balance_amount: amountSchema,
-  balance_type: z.string().max(10),
-  reference_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
-});
+const balanceSchema = z.object({ balance_amount: amountSchema, balance_type: z.string().max(10), reference_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(), });
 export type BankBalance = z.infer<typeof balanceSchema>;
 const partySchema = z.object({ name: z.string().max(500).optional().nullable() }).passthrough().optional().nullable();
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable();
@@ -75,9 +71,7 @@ async function credentials(): Promise<EnableBankingCredentials | null> {
   const [appId, privateKey] = await Promise.all([serviceKey("enable_banking_app_id"), serviceKey("enable_banking_private_key")]);
   return appId && privateKey ? { appId, privateKey } : null;
 }
-export async function enableBankingConfigured() {
-  return hasBankTokenKey() && !!(await credentials());
-}
+export async function enableBankingConfigured() { return hasBankTokenKey() && !!(await credentials()); }
 export function signJwt(appId: string, privateKeyPem: string, now = Math.floor(Date.now() / 1000)): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const body = `${encode({ typ: "JWT", alg: "RS256", kid: appId })}.${encode({ iss: "enablebanking.com", aud: "api.enablebanking.com", iat: now, exp: now + 3600 })}`;
@@ -99,11 +93,7 @@ function clientFor({ appId, privateKey }: EnableBankingCredentials, fetcher: typ
   async function call<T>(schema: z.ZodType<T>, method: string, path: string, options: { body?: unknown; psu?: PsuContext } = {}): Promise<T> {
     const response = await fetcher(`${base}${path}`, {
       method,
-      headers: {
-        authorization: `Bearer ${signJwt(appId, privateKey)}`,
-        "content-type": "application/json",
-        ...(options.psu ? { "psu-ip-address": options.psu.ip, "psu-user-agent": options.psu.userAgent } : {}),
-      },
+      headers: { authorization: `Bearer ${signJwt(appId, privateKey)}`, "content-type": "application/json", ...(options.psu ? { "psu-ip-address": options.psu.ip, "psu-user-agent": options.psu.userAgent } : {}), },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: AbortSignal.timeout(30_000),
     });
@@ -121,8 +111,7 @@ function clientFor({ appId, privateKey }: EnableBankingCredentials, fetcher: typ
 
   return {
     application: () => call(z.unknown(), "GET", "/application"),
-    listAspsps: async (country: string) =>
-      (await call(z.object({ aspsps: z.array(aspspSchema) }), "GET", `/aspsps?country=${encodeURIComponent(country)}&psu_type=personal`)).aspsps,
+    listAspsps: async (country: string) => (await call(z.object({ aspsps: z.array(aspspSchema) }), "GET", `/aspsps?country=${encodeURIComponent(country)}&psu_type=personal`)).aspsps,
     startAuthorization: (input: { aspsp: { name: string; country: string }; validUntil: Date; state: string; redirectUrl: string; psu?: PsuContext }) =>
       call(z.object({ url: z.string().url(), authorization_id: z.string().optional() }), "POST", "/auth", {
         body: { access: { valid_until: input.validUntil.toISOString() }, aspsp: input.aspsp, state: input.state, redirect_url: input.redirectUrl, psu_type: "personal" },
@@ -130,8 +119,7 @@ function clientFor({ appId, privateKey }: EnableBankingCredentials, fetcher: typ
       }),
     createSession: (code: string, psu?: PsuContext) => call(sessionSchema, "POST", "/sessions", { body: { code }, psu }),
     deleteSession: (sessionId: string, psu?: PsuContext) => call(z.unknown(), "DELETE", `/sessions/${encodeURIComponent(sessionId)}`, { psu }),
-    balances: async (accountUid: string, psu?: PsuContext) =>
-      (await call(z.object({ balances: z.array(balanceSchema) }), "GET", `/accounts/${encodeURIComponent(accountUid)}/balances`, { psu })).balances,
+    balances: async (accountUid: string, psu?: PsuContext) => (await call(z.object({ balances: z.array(balanceSchema) }), "GET", `/accounts/${encodeURIComponent(accountUid)}/balances`, { psu })).balances,
     bookedTransactions: async (accountUid: string, dateFrom: string, psu?: PsuContext) => {
       const page = z.object({ transactions: z.array(bankTransactionSchema), continuation_key: z.string().optional().nullable() });
       const all: BankTransaction[] = [];
@@ -162,16 +150,13 @@ export function decryptToken(sealed: string, connectionId: string): string {
   const decipher = createDecipheriv("aes-256-gcm", bankTokenKey(), bytes.subarray(0, 12)).setAAD(Buffer.from(connectionId));
   decipher.setAuthTag(bytes.subarray(12, 28));
   const opened = decipher.update(bytes.subarray(28));
-  try { return Buffer.concat([opened, decipher.final()]).toString("utf8"); }
-  catch (cause) { throw new Error("The saved sign-in no longer opens. Connect again.", { cause }); }
+  try { return Buffer.concat([opened, decipher.final()]).toString("utf8"); } catch (cause) { throw new Error("The saved sign-in no longer opens. Connect again.", { cause }); }
 }
 
 const BANK_RETURN_PORT = 3443;
 export const BANK_REDIRECT_URL = `https://localhost:${BANK_RETURN_PORT}/api/bank/callback`;
 const CALLBACK = "/api/bank/callback";
-function certificatePaths(dir = dataDir()) {
-  return { key: path.join(dir, "localhost-key.pem"), cert: path.join(dir, "localhost.pem") };
-}
+function certificatePaths(dir = dataDir()) { return { key: path.join(dir, "localhost-key.pem"), cert: path.join(dir, "localhost.pem") }; }
 function forwardTarget(requestUrl: string, appUrl: string) {
   const url = new URL(requestUrl, "https://localhost");
   return url.pathname === CALLBACK ? new URL(`${CALLBACK}${url.search}`, appUrl).toString() : null;
@@ -200,10 +185,7 @@ export function enableBankingErrorMessage(error: unknown, fallback: string) {
   return error.code ? `${fallback} (Enable Banking said ${error.code}). Try again.` : fallback;
 }
 export function psuFrom(request: { headers: Pick<Headers, "get"> }): PsuContext {
-  return {
-    ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "127.0.0.1",
-    userAgent: (request.headers.get("user-agent") ?? "Moneo").slice(0, 500),
-  };
+  return { ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "127.0.0.1", userAgent: (request.headers.get("user-agent") ?? "Moneo").slice(0, 500), };
 }
 export function bankAccountNames(aspspName: string, accounts: BankAccount[]) {
   const named = accounts.map(account => {
@@ -212,9 +194,7 @@ export function bankAccountNames(aspspName: string, accounts: BankAccount[]) {
   });
   return named.map(({ name, currency }) => Array.from(named.filter(other => other.name === name).length > 1 ? `${name} ${currency}` : name).slice(0, 100).join(""));
 }
-export function consentValidUntil(maximumSeconds: number | null | undefined, now = Date.now()) {
-  return new Date(now + (maximumSeconds ?? 90 * 86_400) * 1000);
-}
+export function consentValidUntil(maximumSeconds: number | null | undefined, now = Date.now()) { return new Date(now + (maximumSeconds ?? 90 * 86_400) * 1000); }
 const sessionsExpireWithTheirConsent = () => undefined;
 export async function revokeBankSessions(workspaceId: string) {
   if (!(await enableBankingConfigured()) || !hasDatabase()) return;
@@ -228,8 +208,7 @@ export async function revokeBankSessions(workspaceId: string) {
 type SyncImport = { id: string; status: string; total_rows: number; new_rows: number; matched_rows: number; review_rows: number; rejected_rows: number; created_at: string; route_accounts: unknown };
 const RECENT_IMPORTS_MS = 3 * 86_400_000;
 async function importsSince(db: Db, workspaceId: string, since: string) {
-  const { data, error } = await db.from("imports").select("id, status, total_rows, new_rows, matched_rows, review_rows, rejected_rows, created_at, route_accounts")
-    .eq("workspace_id", workspaceId).gte("created_at", since).order("created_at");
+  const { data, error } = await db.from("imports").select("id, status, total_rows, new_rows, matched_rows, review_rows, rejected_rows, created_at, route_accounts") .eq("workspace_id", workspaceId).gte("created_at", since).order("created_at");
   if (error) throw new Error("Connected banks are unavailable");
   return data as SyncImport[];
 }

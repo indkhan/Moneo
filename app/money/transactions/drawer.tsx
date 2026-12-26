@@ -68,15 +68,10 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   ]);
   for (const result of [splitRows, fees, transferCandidates, refundCandidates, untrackedOwn]) if (result.error) throw result.error;
   const similar = splitSet.data ? [] : (await similarRows(supabase, ws, selected)).rows;
-  const [sharedPeople, allShares, paybackReviews] = await Promise.all([
-    listSharedExpensePeople(supabase, ws),
-    listSharedExpenseShares(supabase, ws),
-    listSharedPaybackReviews(supabase, ws, { paymentId: id }),
-  ]);
+  const [sharedPeople, allShares, paybackReviews] = await Promise.all([ listSharedExpensePeople(supabase, ws), listSharedExpenseShares(supabase, ws), listSharedPaybackReviews(supabase, ws, { paymentId: id }), ]);
   const sharesForTransaction = allShares.filter(share => share.transactionId === id);
   const paybackReview = dedupePaybackReviews(paybackReviews)[0] ?? null;
-  const canChoosePayback = !paybackReview && canLinkTransfer && !splitSet.data && !selected.transfer_id && !selected.refund_of_id
-    && !inboundRefunds.data?.length && !inboundTransfer.data?.length && sharedPeople.length > 0 && amount !== 0n;
+  const canChoosePayback = !paybackReview && canLinkTransfer && !splitSet.data && !selected.transfer_id && !selected.refund_of_id && !inboundRefunds.data?.length && !inboundTransfer.data?.length && sharedPeople.length > 0 && amount !== 0n;
   const [paybackShares, allocationsForPayment, allocationsForShares] = await Promise.all([
     paybackReview || canChoosePayback ? listPersonLines(supabase, ws) : Promise.resolve([]),
     paybackReview ? Promise.all([listSharedPaybackAllocations(supabase, ws, { paymentId: id }), listLoanRepayments(supabase, ws, { paymentId: id })]).then(links => links.flat()) : Promise.resolve([]),
@@ -95,8 +90,7 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
   const categoryName = selected.category_id ? categoryNames[selected.category_id] ?? "" : "";
   const latestUndoable = history.data?.findIndex(item => !item.undone) ?? -1;
   const lastEdit = history.data?.[latestUndoable], meaningEdit = lastEdit && (lastEdit.after as { operation?: string }).operation === "meaning" ? lastEdit.id : null;
-  const ownAccountTransfer = selected.kind === "transfer" && !selected.transfer_id
-    ? history.data?.find(item => !item.undone && (item.after as { operation?: string }).operation === "own_account_transfer") : undefined;
+  const ownAccountTransfer = selected.kind === "transfer" && !selected.transfer_id ? history.data?.find(item => !item.undone && (item.after as { operation?: string }).operation === "own_account_transfer") : undefined;
   const originals = (sources.data ?? []).flatMap(source => [source.source_transactions].flat().filter(Boolean)) as { import_id: string; row_number: number }[];
   const canSplit = selected.kind === "ordinary" && selected.status === "posted" && !selected.review_reasons?.length && !selected.transfer_id && !selected.refund_of_id && !inboundRefunds.data?.length && !inboundTransfer.data?.length;
 
@@ -298,8 +292,7 @@ async function PendingHoldPanel({ transaction }: { transaction: PendingPosting &
   const { supabase, workspace } = await requireWorkspace();
   const [history, postings] = await Promise.all([
     loadPendingResolutions(supabase, workspace.id, transaction.id).then(data => ({ data, error: null })).catch(() => ({ data: [], error: true })),
-    supabase.from("transactions").select("id, version, description, posted_on, amount_minor::text")
-      .eq("workspace_id", workspace.id).eq("account_id", transaction.account_id).eq("currency_code", transaction.currency_code)
+    supabase.from("transactions").select("id, version, description, posted_on, amount_minor::text") .eq("workspace_id", workspace.id).eq("account_id", transaction.account_id).eq("currency_code", transaction.currency_code)
       .eq("status", "posted").eq("kind", "ordinary").filter("review_reasons", "eq", "{}").is("transfer_id", null).is("refund_of_id", null)
       .lt("amount_minor", 0).gte("posted_on", transaction.posted_on).order("posted_on", { ascending: false }).order("id").limit(100),
   ]);
@@ -331,11 +324,7 @@ function PeopleShares({ shares, allocations, amountMinor, currency, locale, open
     </div>
     {mine !== null && <ShareBar label="Who paid what" parts={[{ key: "me", minor: mine, className: ME_BAR }, ...shares.map(share => ({ key: share.id, minor: shareState(share).originalMinor, className: personTone(share.personName.trim().toLowerCase()).bar }))]} />}
     <ul className="space-y-3">
-      {mine !== null && <li className="flex items-center gap-3">
-        <MeAvatar />
-        <span className="min-w-0 flex-1 text-sm font-medium">You</span>
-        <span className="font-mono text-sm tabular-nums">{money(mine)}</span>
-      </li>}
+      {mine !== null && <li className="flex items-center gap-3"> <MeAvatar /> <span className="min-w-0 flex-1 text-sm font-medium">You</span> <span className="font-mono text-sm tabular-nums">{money(mine)}</span> </li>}
       {shares.map(share => {
         const state = shareState(share);
         const payments = allocations.filter(allocation => allocation.shareId === share.id);

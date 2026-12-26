@@ -34,8 +34,7 @@ const previewSchema = z.object({
     isOutdated: z.boolean().optional(), timestampUtc: z.string().nullable().optional() }),
   calculation: z.object({ shares: text, estimatePrice: text.nullable().optional(), estimatedOrderVolume: text.nullable().optional(), isWholePositionSold: z.boolean().nullable().optional() }),
   tradability: z.object({ tradable: z.boolean(), selectedVenueLabel: z.string().nullable().optional(), selectedVenueUnavailabilityReason: z.string().nullable().optional(), status: z.string().optional() }),
-  exAnteCosts: z.object({ entryCosts: z.object({ total: money }).nullable().optional(), exitCosts: z.object({ total: money }).nullable().optional(),
-    ongoingCosts: z.object({ total: money }).nullable().optional() }).nullable().optional(),
+  exAnteCosts: z.object({ entryCosts: z.object({ total: money }).nullable().optional(), exitCosts: z.object({ total: money }).nullable().optional(), ongoingCosts: z.object({ total: money }).nullable().optional() }).nullable().optional(),
   priceWarnings: z.array(z.object({ message: z.string() }).passthrough()).nullable().optional(),
   requiredAcknowledgements: z.array(z.object({ id: z.string(), required: z.boolean().optional() }).passthrough()).nullable().optional(),
   documentLinks: z.object({ primaryKid: z.object({ label: z.string(), url: z.string().url() }).nullable().optional() }).nullable().optional(),
@@ -102,8 +101,7 @@ export async function proposeScalableOrder(context: Context, connectionId: strin
   const title = `${intent.side === "buy" ? "Buy" : "Sell"} ${intent.numberOfShares} × ${name}${intent.orderType === "limit" ? ` at ${price(review.limitPriceMinor)} or better` : ""}`;
   const detail = [intent.orderType === "limit" ? "Limit order" : "Market order", review.estimatedTotalMinor && `about ${price(review.estimatedTotalMinor)}`,
     review.entryCostMinor && `${price(review.entryCostMinor)} order cost`, review.venue].filter(Boolean).join(" · ");
-  const id = await store(context, { kind: "scalable_order", title, detail, review,
-    payload: payloadSchema.parse({ connectionId, side: intent.side, expiresAt: preview.expiresAt, submission: preview.submission }) });
+  const id = await store(context, { kind: "scalable_order", title, detail, review, payload: payloadSchema.parse({ connectionId, side: intent.side, expiresAt: preview.expiresAt, submission: preview.submission }) });
   return { shown: true as const, proposalId: id, title, expiresAt: preview.expiresAt,
     ...(input.amount && review.estimatedTotalMinor ? { note: `Scalable buys whole shares: ${intent.numberOfShares} for about ${price(review.estimatedTotalMinor)}.` } : {}) };
 }
@@ -122,8 +120,7 @@ export async function proposeScalableCancel(context: Context, connectionId: stri
     limitPriceMinor: order.limitPriceMinor, estimatePriceMinor: null, estimatedTotalMinor: order.amountMinor, entryCostMinor: null, exitCostMinor: null, quote: null,
     venue: null, wholePosition: false, warnings: [], expiresAt: null, brokerUrl: null, kid: null, review: null, status: order.status };
   const title = `Cancel ${order.type} order: ${order.shares ? `${order.shares} × ` : ""}${label}`;
-  const id = await store(context, { kind: "scalable_cancel", title, detail: `Placed ${order.date} · ${order.status.toLowerCase()}`, review,
-    payload: cancelPayloadSchema.parse({ connectionId, orderId }) });
+  const id = await store(context, { kind: "scalable_cancel", title, detail: `Placed ${order.date} · ${order.status.toLowerCase()}`, review, payload: cancelPayloadSchema.parse({ connectionId, orderId }) });
   return { shown: true as const, proposalId: id, title };
 }
 
@@ -147,9 +144,7 @@ export async function applyScalableProposal(kind: string, payload: unknown, open
 async function send(run: Run, tool: string, args: Record<string, unknown>) {
   let sent = false;
   let result: z.infer<typeof submitSchema>;
-  try {
-    result = submitSchema.parse(await run(mcp => { sent = true; return mcp.callTool(tool, args); }));
-  } catch (cause) {
+  try { result = submitSchema.parse(await run(mcp => { sent = true; return mcp.callTool(tool, args); })); } catch (cause) {
     if (!sent || (cause instanceof ScalableError && (cause.refused || cause.expired || cause.status < 500))) throw cause;
     throw new OrderOutcomeUnknown("Scalable didn't confirm this. Check the Scalable app before trying again; Moneo won't send it again.");
   }
