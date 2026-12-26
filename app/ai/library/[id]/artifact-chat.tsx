@@ -5,13 +5,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ChatForm } from "@/components/chat-form";
 import { claimFirstPrompt } from "../actions";
 import { ChatMessages, RESUMED_RUN, applyChatEvent, localExchange, type ChatItem, type PendingExchange } from "@/components/chat-messages";
-import { useChatPath } from "@/lib/ai/use-chat-path";
+import { useChatPath } from "@/lib/ai/use-chat-request";
 import { useAiAccess } from "@/lib/ai/use-ai-access";
 import type { ChatNode } from "@/lib/ai/chat-tree";
 import { usePolling } from "@/lib/use-polling";
 import { SavedVersion, savedVersion, type HomeVersions } from "./saved-version";
 import type { ChatAnswer, ChatStreamEvent } from "@/lib/ai/use-chat-request";
-import type { ChatAttachment } from "@/lib/ai/chat-attachments";
+import type { ChatAttachment } from "@/lib/ai/chat-tree";
 import { useAppEvent } from "@/lib/use-window-event";
 
 type Loaded = { messages: ChatItem[]; requests?: ChatNode[]; messagesCursor: string | null; running?: string | null };

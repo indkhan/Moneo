@@ -1,7 +1,7 @@
 import type { LanguageModel } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { callTurnSchema } from "./voice-call-record";
+import { callTurnSchema } from "./voice-call-controller";
 import { AGY_RUN_TIMEOUT_MS, ANTIGRAVITY_PROVIDER } from "./antigravity-ids";
 
 const MAX_TITLE = 80;

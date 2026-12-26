@@ -1,7 +1,7 @@
 import type { requireWorkspace } from "@/lib/auth";
 import type { QueryShared } from "@/lib/ai/artifact-data";
 import { cardScope, loadCardVersion, renderCard } from "@/lib/cards/render";
-import { declaredParts } from "@/lib/cards/parts";
+import { declaredParts } from "@/lib/cards/fit";
 import { Skeleton } from "@/components/skeleton";
 import { CardFrame, CardView } from "./lazy-card";
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { applyTransactionProposal, chooseAccount, proposeTransaction, transactionAccountOptions } from "@/lib/ai/transaction-proposals";
+import { applyTransactionProposal, chooseAccount, proposeTransaction, transactionAccountOptions } from "@/lib/ai/proposals";
 
 type Rows = Record<string, unknown[]>;
 function fakeDb(rows: Rows) {

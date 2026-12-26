@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { modelIdSchema } from "@/lib/ai/model-id";
-import { saveResizedVersion } from "@/lib/cards/versions";
-import { suggestedCellsSchema } from "@/lib/cards/suggested";
+import { modelIdSchema } from "@/lib/ai/provider";
+import { saveResizedVersion } from "@/lib/cards/render";
+import { suggestedCellsSchema } from "@/lib/cards/render";
 
 async function createArtifact(form: FormData) {
   const prompt = z.string().trim().min(1).max(4000).parse(form.get("prompt"));

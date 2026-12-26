@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireWorkspace } from "@/lib/auth";
 import { ChatGPTError, finishSignIn } from "@/lib/ai/chatgpt";
-import { sortWithNewAi } from "@/lib/organize/start-pass";
+import { sortWithNewAi } from "@/lib/organize/pass";
 import { getEnv } from "@/lib/env";
 import { connectionReturn } from "@/lib/desktop-bridge";
 

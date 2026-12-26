@@ -5,7 +5,7 @@ import { applySharedSplitProposal, resolveSharedSplitDraft } from "@/lib/ai/shar
 import { listSharedExpenseShares } from "@/lib/finance/shared-expenses";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
 import { MEANING_LABELS } from "@/lib/organize/meaning-labels";
-import { undoAnswer } from "@/lib/organize/owner";
+import { undoAnswer } from "@/lib/organize/load";
 import { logError } from "@/lib/log";
 import { listTool, writeTool, type McpArea, type McpContext, type UndoStep } from "../registry";
 import { accountOf, amount, byName, categoryOf, changed, checked, day, direction, done, found, given, id, insertedOnce, listInput, merchantOf, money, page, positive, recordedAs, signed, transactionLink, transactionOf, undoEvent, version, versionsOf } from "../support";

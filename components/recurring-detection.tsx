@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { RefreshPage } from "@/components/refresh-page";
-import { syncRecurringProposals } from "@/lib/ai/recurring-proposals";
+import { syncRecurringProposals } from "@/lib/ai/proposals";
 
 type Workspace = { id: string; timezone: string; locale: string };
 const nothingNewWhenDetectionFails = () => false;

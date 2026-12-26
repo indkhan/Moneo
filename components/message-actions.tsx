@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, RotateCcw } from "lucide-react";
-import type { ChatAttachment } from "@/lib/ai/chat-attachments";
+import type { ChatAttachment } from "@/lib/ai/chat-tree";
 import type { PathStep } from "@/lib/ai/chat-tree";
 import type { ChatItem } from "./chat-messages";
 

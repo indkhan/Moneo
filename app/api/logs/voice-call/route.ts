@@ -1,5 +1,5 @@
-import { CALL_AUDIO_TYPES, CALL_LOG_HEADER, MAX_CALL_AUDIO_BYTES } from "@/lib/ai/voice-call-audio";
-import { callLogSchema, MAX_RECORD_BYTES } from "@/lib/ai/voice-call-record";
+import { CALL_AUDIO_TYPES, CALL_LOG_HEADER, MAX_CALL_AUDIO_BYTES } from "@/lib/ai/voice-call-controller";
+import { callLogSchema, MAX_RECORD_BYTES } from "@/lib/ai/voice-call-controller";
 import { requireWorkspace } from "@/lib/auth";
 import { jsonBodyOrNull } from "@/lib/json-body";
 import { logInfo } from "@/lib/log";

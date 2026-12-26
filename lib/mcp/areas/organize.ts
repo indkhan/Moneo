@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { organizationDescriptionKey } from "@/lib/import/organization";
-import { setMemory } from "@/lib/organize/owner";
+import { setMemory } from "@/lib/organize/load";
 import { listTool, writeTool, type McpArea, type UndoStep } from "../registry";
 import { byName, categoryOf, checked, found, id, insertedOnce, listInput, merchantOf, page, version, versionsOf } from "../support";
 import { containingText } from "@/lib/like-pattern";

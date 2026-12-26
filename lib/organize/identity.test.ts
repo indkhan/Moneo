@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { identityCandidate, looksLikePerson, type IdentityContext } from "./identity";
+import { identityCandidate, looksLikePerson, type IdentityContext } from "./organizer";
 
 const raw = (over: Partial<IdentityContext> = {}): IdentityContext => ({ payment_type: "transfer", counterparty_name: null, counterparty_iban: null,
   counterparty_ids: [], own_side_ids: [], creditor_id: null, own_account: false, ...over });

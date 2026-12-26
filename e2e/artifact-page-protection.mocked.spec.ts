@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { artifactDocument, artifactFrameCsp } from "../lib/ai/artifact-page";
+import { artifactDocument, artifactFrameCsp } from "@/lib/ai/artifact-agent";
 
 const HOSTILE = `<!doctype html><html><head></head><body>
 <p id="status">waiting</p><button id="leave">Leave</button>

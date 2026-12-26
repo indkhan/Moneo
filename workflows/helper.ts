@@ -3,7 +3,7 @@
 import { getWorkflowMetadata, sleep } from "workflow";
 import { logError } from "@/lib/log";
 import { banksSyncing, beginPass, finishPass, lookAround, moreArrived, readRest, sortKnown, sortRest } from "@/lib/organize/pass";
-import { startPass } from "@/lib/organize/start-pass";
+import { startPass } from "@/lib/organize/pass";
 import { serviceDb } from "@/lib/service-db";
 
 const SYNC_WAIT_MS = 30 * 60_000, SYNC_POLL_MS = 60_000;

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText, X } from "lucide-react";
-import { locationLabel, type Citation } from "@/lib/ai/citations";
-import type { ChatAttachment } from "@/lib/ai/chat-attachments";
+import { locationLabel, type Citation } from "@/lib/ai/chat-tree";
+import type { ChatAttachment } from "@/lib/ai/chat-tree";
 import type { CitedSection } from "@/lib/ai/documents/read";
 
 const fileUrl = (file: ChatAttachment) => `/api/chat/attachments?${new URLSearchParams({ path: file.path })}`;

@@ -1,5 +1,5 @@
 import { AI_AGENTS, type AiAgent } from "@/lib/settings";
-import type { UsageSource } from "@/lib/ai/usage-ledger";
+import type { UsageSource } from "@/lib/ai/usage";
 
 const EXTRA_TASKS: Record<string, string> = {
   insights: "Insight wording", voice_summary: "Voice call summary", voice_realtime: "Voice call (live)",

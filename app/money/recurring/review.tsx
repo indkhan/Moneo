@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Section } from "@/components/ui/page";
 import { RecurringCards } from "./cards";
-import { openRecurringProposals, syncRecurringProposals } from "@/lib/ai/recurring-proposals";
+import { openRecurringProposals, syncRecurringProposals } from "@/lib/ai/proposals";
 
 export async function RecurringReview({ supabase, workspace, prices = false }: { supabase: SupabaseClient; workspace: { id: string; timezone: string; locale: string }; prices?: boolean }) {
   const proposals: Awaited<ReturnType<typeof openRecurringProposals>> | null = await syncRecurringProposals({ supabase, workspace })

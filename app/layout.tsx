@@ -11,7 +11,7 @@ import { cookies } from "next/headers";
 import { ThemePreference } from "@/components/theme-preference";
 import { hasDatabase } from "@/lib/env";
 import { requireWorkspace } from "@/lib/auth";
-import { STOCK_STATE } from "@/lib/customize/document";
+import { STOCK_STATE } from "@/lib/customize/layout";
 import { loadCustomization } from "@/lib/customize/store";
 import { loadShellBalances, loadShellData } from "@/lib/shell-data";
 import { fontVariables } from "./fonts";

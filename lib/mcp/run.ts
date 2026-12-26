@@ -5,7 +5,7 @@ import type { WorkspaceContext } from "@/lib/auth";
 import type { Json } from "@/lib/database";
 import type { Applied } from "@/lib/ai/agent-apply";
 import { stableId } from "@/lib/import/row";
-import { readMeanings } from "@/lib/organize/meanings";
+import { readMeanings } from "@/lib/organize/meaning";
 import { readableError } from "@/lib/readable-error";
 import { serviceDb } from "@/lib/service-db";
 import { REVERSALS, undoSchema, type McpCardTool, type McpContext, type McpWriteTool, type Plan } from "./registry";

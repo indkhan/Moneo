@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { cardGuide, checkedCard } from "@/lib/ai/artifact-agent";
 import { artifactQueriesSchema, checkQueries, runArtifactQueries } from "@/lib/ai/artifact-data";
-import { pageScriptErrors } from "@/lib/ai/page-check";
-import { cardParamsSchema } from "@/lib/cards/params";
+import { pageScriptErrors } from "@/lib/ai/artifact-agent";
+import { cardParamsSchema } from "@/lib/cards/render";
 import { PRESET_NAMES } from "@/lib/cards/presets";
-import { suggestedCellsSchema } from "@/lib/cards/suggested";
-import { cardSection } from "@/lib/customize/document";
+import { suggestedCellsSchema } from "@/lib/cards/render";
+import { cardSection } from "@/lib/customize/layout";
 import type { Database, Json } from "@/lib/database";
 import { stableId } from "@/lib/import/row";
 import { listTool, writeTool, type McpArea, type McpContext } from "../registry";

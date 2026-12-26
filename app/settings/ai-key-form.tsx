@@ -3,8 +3,8 @@
 import { useActionState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { control, ghostButton, primaryButton } from "@/components/form-styles";
-import { saveAiKey, type AiKeyState } from "@/lib/ai/key-actions";
-import type { AiKeyName } from "@/lib/ai/keys";
+import { saveAiKey, type AiKeyState } from "@/lib/ai/agent-actions";
+import type { AiKeyName } from "@/lib/ai/provider";
 import type { ServiceKeyStatus } from "@/lib/service-keys";
 
 export function AiKeyForm({ name, label, placeholder, status, link }: { name: AiKeyName; label: string; placeholder: string; status: ServiceKeyStatus; link: string }) {
