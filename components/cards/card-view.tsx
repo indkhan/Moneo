@@ -22,9 +22,7 @@ function Money({ minor, currency, signed, compact, className, style }: { minor: 
   const { locale } = useContext(LiveCard);
   const value = BigInt(minor);
   let text: string;
-  try {
-    text = compact ? formatCompactMoney(value, currency, locale) : formatMoney(value, currency, locale);
-  } catch { text = `${value} ${currency}`; }
+  try { text = compact ? formatCompactMoney(value, currency, locale) : formatMoney(value, currency, locale); } catch { text = `${value} ${currency}`; }
   return <span className={`tabular-nums ${className ?? ""}`} style={style}>{signed && value > 0n ? "+" : ""}{text}</span>;
 }
 function LocalizedChart(props: CardChartProps) {
@@ -251,9 +249,7 @@ export function CardView({ cardId, title, tree: initialTree, error: initialError
   const draw = (node: CardNode, key: number) => render(node, scope, key);
   return <WidgetFrame title={title} onOpen={() => setFull(true)} ask={ask} ai busy={busy} fitted customize={options}>
     <div data-card={scope} className="relative isolate mt-3 min-h-0 flex-1 overflow-clip [contain:layout_paint_style]">
-      <LiveCard.Provider value={live}>
-        {view.tree ? <FitBox tree={view.tree} render={draw} onOpen={() => setFull(true)} choices={custom?.parts} /> : null}
-      </LiveCard.Provider>
+      <LiveCard.Provider value={live}> {view.tree ? <FitBox tree={view.tree} render={draw} onOpen={() => setFull(true)} choices={custom?.parts} /> : null} </LiveCard.Provider>
       {view.error && <WidgetNote kind="error">{view.error}</WidgetNote>}
     </div>
     {full && <WidgetFullView title={title} onClose={() => setFull(false)}>
@@ -366,11 +362,7 @@ const useFitBudget = () => useContext(FitBudget);
 type Sized = { sizing: PartSizing; lists: number[]; chrome?: number };
 type Measured = { tree: CardNode; widths: string; fonts: boolean; sizes: Map<string, Sized> };
 function listNodes(nodes: CardNode[], found: object[] = []) {
-  for (const node of nodes) {
-    if (typeof node === "string") continue;
-    if (node.type === "kit:List") found.push(node);
-    listNodes(node.children, found);
-  }
+  for (const node of nodes) { if (typeof node === "string") continue; if (node.type === "kit:List") found.push(node); listNodes(node.children, found); }
   return found;
 }
 const growOf = (part: CardPart) => part.grow ? { grow: { min: part.min ?? 0, max: part.max ?? Infinity } } : {};
@@ -380,8 +372,7 @@ function measure(layer: HTMLElement, parts: CardPart[], lists: Map<string, objec
   for (const element of layer.querySelectorAll<HTMLElement>("[data-fit-part]")) {
     const part = parts.find(item => item.id === element.dataset.fitPart), nodes = part ? lists.get(part.id) ?? [] : [];
     if (!part) continue;
-    const shown = [...element.querySelectorAll<HTMLElement>("[data-fit-list]")].filter(list => list.closest("[data-fit-part]") === element && list.getClientRects().length > 0)
-      .map(list => Number(list.dataset.fitList)).filter(index => nodes[index]);
+    const shown = [...element.querySelectorAll<HTMLElement>("[data-fit-list]")].filter(list => list.closest("[data-fit-part]") === element && list.getClientRects().length > 0) .map(list => Number(list.dataset.fitList)).filter(index => nodes[index]);
     const sized = shown.map(index => { const { rows, mode } = (nodes[index] as { props: { rows: { sub?: string; share?: number }[]; mode?: string } }).props; return listSizing(rows, mode); });
     const base = element.getBoundingClientRect().height - sized.reduce((sum, list) => sum + list.rows * list.rowHeight, 0);
     sizes.set(part.id, { sizing: { ...head(part), base: Math.max(0, Math.ceil(base)), lists: sized, ...growOf(part) }, lists: shown });
@@ -418,19 +409,13 @@ function FitBox({ tree, render, full, onOpen, choices }: { tree: CardNode; rende
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    let live = true;
-    void document.fonts.ready.then(() => { if (live) setFonts(true); });
-    return () => { live = false; };
-  }, []);
+  useEffect(() => { let live = true; void document.fonts.ready.then(() => { if (live) setFonts(true); }); return () => { live = false; }; }, []);
 
   const { wide, widths } = fitColumns(box.width, parts.filter(part => choices?.[part.id] !== "hide"));
   const shape = widths.join(" ");
   const pending = parts.filter(part => !computed.has(part.id));
   const measuring = box.width > 0 && pending.length > 0 && !(measured?.tree === tree && measured.widths === shape && measured.fonts === fonts);
-  useLayoutEffect(() => {
-    if (measuring && layer.current) setMeasured({ tree, widths: shape, fonts, sizes: measure(layer.current, parts, lists) });
-  }, [measuring, tree, shape, fonts, parts, lists]);
+  useLayoutEffect(() => { if (measuring && layer.current) setMeasured({ tree, widths: shape, fonts, sizes: measure(layer.current, parts, lists) }); }, [measuring, tree, shape, fonts, parts, lists]);
 
   const height = full ? Infinity : box.height;
   const sized = parts.map(part => computed.get(part.id) ?? measured?.sizes.get(part.id));
@@ -456,10 +441,7 @@ function FitBox({ tree, render, full, onOpen, choices }: { tree: CardNode; rende
       chartHeight: item?.chrome === undefined ? undefined : placed.height - item.chrome,
     };
   };
-  const measureBudget = (part: CardPart): Budget => {
-    const nodes = lists.get(part.id) ?? [];
-    return { rows: () => undefined, index: node => { const at = nodes.indexOf(node); return at >= 0 ? at : undefined; } };
-  };
+  const measureBudget = (part: CardPart): Budget => { const nodes = lists.get(part.id) ?? []; return { rows: () => undefined, index: node => { const at = nodes.indexOf(node); return at >= 0 ? at : undefined; } }; };
   const draw = (part: string) => (children.get(part) ?? []).map((child, index) => render(child, index));
   const nothing = fitted && !fitted.columns.some(column => column.length);
 

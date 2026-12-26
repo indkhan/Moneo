@@ -5,9 +5,7 @@ import { useCallback, useEffect, useRef, type DependencyList, type RefObject } f
 const NEAR_BOTTOM = 120;
 
 function scrollParent(node: HTMLElement | null): HTMLElement | null {
-  for (let parent = node?.parentElement; parent; parent = parent.parentElement) {
-    if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) return parent;
-  }
+  for (let parent = node?.parentElement; parent; parent = parent.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) return parent; }
   return null;
 }
 
@@ -16,10 +14,7 @@ export function useFollowOutput(end: RefObject<HTMLElement | null>, changes: Dep
   useEffect(() => {
     following.current = true;
     const scroller = scrollParent(end.current);
-    const measure = () => {
-      const box = scroller ?? document.documentElement;
-      following.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM;
-    };
+    const measure = () => { const box = scroller ?? document.documentElement; following.current = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR_BOTTOM; };
     const target = scroller ?? window;
     target.addEventListener("scroll", measure, { passive: true });
     const content = end.current?.parentElement;
@@ -27,8 +22,6 @@ export function useFollowOutput(end: RefObject<HTMLElement | null>, changes: Dep
     if (content) growth.observe(content);
     return () => { target.removeEventListener("scroll", measure); growth.disconnect(); };
   }, [end, resetKey]);
-  useEffect(() => {
-    if (following.current) end.current?.scrollIntoView({ block: "end" });
-  }, [resetKey, ...changes]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (following.current) end.current?.scrollIntoView({ block: "end" }); }, [resetKey, ...changes]); // eslint-disable-line react-hooks/exhaustive-deps
   return useCallback(() => { following.current = true; }, []);
 }

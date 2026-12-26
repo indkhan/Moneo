@@ -11,10 +11,7 @@ export function parseManualAmount(value: string, currency: string): bigint {
   return minor;
 }
 
-function exactMinor(value: bigint | string | number): bigint {
-  if (typeof value === "number" && !Number.isSafeInteger(value)) throw new Error("Unsafe minor amount");
-  return BigInt(value);
-}
+function exactMinor(value: bigint | string | number): bigint { if (typeof value === "number" && !Number.isSafeInteger(value)) throw new Error("Unsafe minor amount"); return BigInt(value); }
 
 function moneyFormats(locale: string) {
   return {
@@ -42,9 +39,7 @@ function currencyAffix(currencyCode: string, locale: string): CurrencyAffix {
     const between = parts.slice(Math.min(at, number) + 1, Math.max(at, number)).filter(part => part.type === "literal").map(part => part.value).join("");
     const symbol = parts[at]?.value;
     if (symbol) affix = { symbol, before: at < number, gap: between ? " " : /[A-Za-z]$/.test(symbol) ? " " : "" };
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
-  }
+  } catch (error) { if (!(error instanceof RangeError)) throw error; }
   affixes.set(key, affix);
   return affix;
 }
@@ -66,10 +61,7 @@ export function formatMoney(amountMinor: bigint | string | number, currencyCode:
     const integer = formats.integer.format(whole);
     if (!digits) return withCurrency(integer, negative, currencyCode, locale);
     let fraction = formats.fractions.get(digits);
-    if (!fraction) {
-      fraction = new Intl.NumberFormat(locale, { useGrouping: false, minimumIntegerDigits: digits, maximumFractionDigits: 0 });
-      formats.fractions.set(digits, fraction);
-    }
+    if (!fraction) { fraction = new Intl.NumberFormat(locale, { useGrouping: false, minimumIntegerDigits: digits, maximumFractionDigits: 0 }); formats.fractions.set(digits, fraction); }
     return withCurrency(`${integer}${formats.decimal}${fraction.format(abs % divisor)}`, negative, currencyCode, locale);
   }
   if (digits === 0) return withCurrency(`${whole}`, negative, currencyCode, "en");
@@ -104,9 +96,7 @@ export function formatInputAmount(amountMinor: bigint | string | number, currenc
   const digits = minorDigits(currencyCode);
   const divisor = 10n ** BigInt(digits);
   const whole = abs / divisor;
-  if (digits === 0) {
-    return `${value < 0n ? "-" : ""}${whole}`;
-  }
+  if (digits === 0) { return `${value < 0n ? "-" : ""}${whole}`; }
   const fraction = (abs % divisor).toString().padStart(digits, "0");
   return `${value < 0n ? "-" : ""}${whole}.${fraction}`;
 }

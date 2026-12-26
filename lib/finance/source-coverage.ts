@@ -8,17 +8,14 @@ type ImportRow = { id: string; status: string; total_rows: number };
 type SourceRow = { import_id: string; status: string; posted_on: string | null; currency_code: string | null; account_id?: string | null; resolved_account_id?: string | null; review_reasons?: string[] };
 
 export function buildSourceCoverage(scope: CoverageScope, rows: EffectiveRow[], imports?: ImportRow[], sources?: SourceRow[]) {
-  const effectiveRows = rows.filter(row => (!row.posted_on || row.posted_on >= scope.from && row.posted_on <= scope.to) &&
-    (!scope.accountId || row.account_id === scope.accountId) && (!scope.accountIds || row.account_id && scope.accountIds.includes(row.account_id)));
+  const effectiveRows = rows.filter(row => (!row.posted_on || row.posted_on >= scope.from && row.posted_on <= scope.to) && (!scope.accountId || row.account_id === scope.accountId) && (!scope.accountIds || row.account_id && scope.accountIds.includes(row.account_id)));
   const exclusions = { pending: 0, transfer: 0, classification: 0, currency: 0 };
   const balanceActivity = scope.ledgerBasis === "balance_activity";
   let includedRows = 0;
   for (const row of effectiveRows) {
     if (row.status !== "posted") exclusions.pending++;
     else if (!balanceActivity && row.review_reasons?.length) exclusions.classification++;
-    else if (!balanceActivity && row.kind === "transfer") exclusions.transfer++;
-    else if (scope.currencyCode && row.currency_code !== scope.currencyCode) exclusions.currency++;
-    else includedRows++;
+    else if (!balanceActivity && row.kind === "transfer") exclusions.transfer++; else if (scope.currencyCode && row.currency_code !== scope.currencyCode) exclusions.currency++; else includedRows++;
   }
   const limitations = ["statement_intervals_unknown", "account_coverage_unknown", "reconciliation_freshness_unknown"];
   if (exclusions.classification) limitations.push("unresolved_classifications");
@@ -29,8 +26,7 @@ export function buildSourceCoverage(scope: CoverageScope, rows: EffectiveRow[], 
   const undone = new Set((imports ?? []).filter(item => item.status === "undone").map(item => item.id));
   const inScope = (row: SourceRow) => {
     const account = row.resolved_account_id ?? row.account_id;
-    return (!row.posted_on || row.posted_on >= scope.from && row.posted_on <= scope.to) &&
-      (!scope.currencyCode || !row.currency_code || row.currency_code === scope.currencyCode) &&
+    return (!row.posted_on || row.posted_on >= scope.from && row.posted_on <= scope.to) && (!scope.currencyCode || !row.currency_code || row.currency_code === scope.currencyCode) &&
       (!scope.accountId || !account || account === scope.accountId) &&
       (!scope.accountIds || !account || scope.accountIds.includes(account));
   };
@@ -41,8 +37,7 @@ export function buildSourceCoverage(scope: CoverageScope, rows: EffectiveRow[], 
   const unresolved = active.filter(row => !["new", "accepted", "matched", "rejected"].includes(row.status)).length;
   const unknownScope = active.filter(row => !intentionallyExcluded(row) && (!row.posted_on || !row.currency_code || !(row.resolved_account_id ?? row.account_id))).length;
   const activeImports = (imports ?? []).filter(item => item.status !== "undone");
-  const unobservedWorkspaceRows = Math.max(0, activeImports.reduce((sum, item) => sum + item.total_rows, 0) -
-    (sources ?? []).filter(row => !undone.has(row.import_id)).length);
+  const unobservedWorkspaceRows = Math.max(0, activeImports.reduce((sum, item) => sum + item.total_rows, 0) - (sources ?? []).filter(row => !undone.has(row.import_id)).length);
   if (unavailable) limitations.push("source_access_unavailable");
   if (unresolved) limitations.push("unresolved_source_observations");
   if (unknownScope) limitations.push("source_scope_unknown");
@@ -74,17 +69,13 @@ export function buildSourceCoverage(scope: CoverageScope, rows: EffectiveRow[], 
 export type SourceCoverage = ReturnType<typeof buildSourceCoverage>;
 
 export function sourceCoverageNeedsReview(coverage: SourceCoverage): boolean {
-  return coverage.unresolvedSourceRows === null || coverage.unresolvedSourceRows > 0 ||
-    (coverage.unknownSourceScopeRows ?? 0) > 0 ||
-    (coverage.unobservedWorkspaceSourceRows ?? 0) > 0 ||
+  return coverage.unresolvedSourceRows === null || coverage.unresolvedSourceRows > 0 || (coverage.unknownSourceScopeRows ?? 0) > 0 || (coverage.unobservedWorkspaceSourceRows ?? 0) > 0 ||
     Object.keys(coverage.importStatuses ?? {}).some(status => !["completed", "undone"].includes(status));
 }
 
-
 export const loadSourceCoverageMetadata = perClient(async (db: ReadonlyDb, workspaceId: string, canReadImports: boolean) => {
   if (!canReadImports) return undefined;
-  const all = <T>(table: WorkspaceRelation, columns: string) =>
-    allPages<T>((from, to, count) => db.from(table).select(columns, count ? { count } : undefined).eq("workspace_id", workspaceId).order("id").range(from, to));
+  const all = <T>(table: WorkspaceRelation, columns: string) => allPages<T>((from, to, count) => db.from(table).select(columns, count ? { count } : undefined).eq("workspace_id", workspaceId).order("id").range(from, to));
   const [imports, sources] = await Promise.all([
     all<ImportRow>("imports", "id, status, total_rows"),
     all<SourceRow>("source_transactions", "import_id, status, review_reasons, posted_on:normalized_row->row->>postedOn, currency_code:normalized_row->row->>currencyCode, account_id:normalized_row->>accountId, resolved_account_id:normalized_row->resolution->>accountId"),

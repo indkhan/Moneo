@@ -26,9 +26,7 @@ function consentState(connection: Pick<Connection, "status" | "valid_until">, no
   if (connection.valid_until && Date.parse(connection.valid_until) - now < 7 * day) return "expiring";
   return null;
 }
-function canSync(connection: Pick<Connection, "status" | "valid_until">, running: boolean, now = Date.now()) {
-  return connection.status === "active" && !running && consentState(connection, now) !== "expired";
-}
+function canSync(connection: Pick<Connection, "status" | "valid_until">, running: boolean, now = Date.now()) { return connection.status === "active" && !running && consentState(connection, now) !== "expired"; }
 type StepState = "done" | "active" | "pending";
 const processedRows = (item: SyncImport) => item.new_rows + item.matched_rows + item.review_rows + item.rejected_rows;
 function syncSteps(connection: Pick<Connection, "aspsp_name" | "sync">) {
@@ -91,11 +89,7 @@ function connectionStatus(connection: Pick<Connection, "status" | "valid_until">
 export function ConnectBank() {
   const [setup, setSetup] = useState<{ configured: boolean; redirectUrl: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetchConnections().then(loaded => { if (live) setSetup(loaded); }, () => { if (live) setError("Connected banks are unavailable."); });
-    return () => { live = false; };
-  }, []);
+  useEffect(() => { let live = true; fetchConnections().then(loaded => { if (live) setSetup(loaded); }, () => { if (live) setError("Connected banks are unavailable."); }); return () => { live = false; }; }, []);
   if (error) return <p role="alert" className="text-sm text-danger">{error}</p>;
   if (!setup) return null;
   return setup.configured ? <BankPicker /> : <BankCredentialsForm redirectUrl={setup.redirectUrl} onSaved={() => setSetup({ ...setup, configured: true })} />;
@@ -139,11 +133,7 @@ export function ConnectedArea({ initial, feeds, scalable, notice = null, openedA
       if (done) setMessage(done);
       await load();
       router.refresh();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Something went wrong");
-      setBusy(null);
-      return false;
-    }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Something went wrong"); setBusy(null); return false; }
     setBusy(null);
     return true;
   }
@@ -284,10 +274,7 @@ function BankPicker() {
   }, [country, asked]);
   const wanted = search.trim().toLowerCase(), startsWith = (bank: Bank) => bank.name.toLowerCase().startsWith(wanted);
   const shown = (banks ?? []).filter(bank => bank.name.toLowerCase().includes(wanted)).sort((a, b) => Number(startsWith(b)) - Number(startsWith(a)));
-  const open = (name: string) => {
-    setOpening(name); setError(null);
-    startConnection(name, country).catch(failure => { setOpening(null); setError(failure instanceof Error ? failure.message : OPEN_FAILED); });
-  };
+  const open = (name: string) => { setOpening(name); setError(null); startConnection(name, country).catch(failure => { setOpening(null); setError(failure instanceof Error ? failure.message : OPEN_FAILED); }); };
   return <div>
     <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
       <label className="relative"><span className="sr-only">Search banks</span><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" aria-hidden="true" />

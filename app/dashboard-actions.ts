@@ -83,17 +83,12 @@ async function unpublishCard(id: string) {
 export async function publishCardSafely(_state: SafeState, form: FormData) {
   return safely(form, data => { const shown = String(data.get("shown") ?? ""); return publishCard(String(data.get("id")), Number(data.get("version")), shown ? Number(shown) : null); });
 }
-export async function unpublishCardSafely(_state: SafeState, form: FormData) {
-  return safely(form, data => unpublishCard(String(data.get("id"))));
-}
+export async function unpublishCardSafely(_state: SafeState, form: FormData) { return safely(form, data => unpublishCard(String(data.get("id")))); }
 
 export async function skipAiSetup(): Promise<{ error?: string }> {
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("workspace_settings").update({ ai_setup_skipped_at: new Date().toISOString() }).eq("workspace_id", workspace.id);
-  if (error) {
-    logError("server", "skipaisetup_failed", "skipAiSetup failed", { code: error.code });
-    return { error: "Could not save. Try again." };
-  }
+  if (error) { logError("server", "skipaisetup_failed", "skipAiSetup failed", { code: error.code }); return { error: "Could not save. Try again." }; }
   revalidatePath("/");
   return {};
 }

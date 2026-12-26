@@ -83,10 +83,7 @@ function allocatedReporting(rows: InvestigationRow[], spec: InvestigationSpec, r
     amountMinor: BigInt(r.amountMinor), currencyCode: r.currency, postedOn: r.date, status: r.status, kind: r.kind, reviewReasons: r.reviewReasons, version: r.version, personId: r.personId ?? null })), rates, { view: "base", currencyCode: spec.currencyPolicy.currency, from, to });
   const allocated = new Map<string, string | null>();
   for (const posting of report.postings) {
-    if (posting.reportingAmountMinor === null || !posting.rate || !posting.rounding) {
-      for (const child of posting.sourcePostings) allocated.set(child.id, null);
-      continue;
-    }
+    if (posting.reportingAmountMinor === null || !posting.rate || !posting.rounding) { for (const child of posting.sourcePostings) allocated.set(child.id, null); continue; }
     const denominator = BigInt(posting.rounding.scaledDenominator);
     const multiplier = BigInt(posting.rate.numerator) * 10n ** BigInt(minorDigits(spec.currencyPolicy.currency));
     const shares = posting.sourcePostings.map(child => {
@@ -96,10 +93,7 @@ function allocatedReporting(rows: InvestigationRow[], spec: InvestigationSpec, r
       return { id: child.id, floor, remainder };
     });
     let remaining = BigInt(posting.reportingAmountMinor) - shares.reduce((sum, share) => sum + share.floor, 0n);
-    for (const share of shares.sort((a, b) => compare(b.remainder, a.remainder) || a.id.localeCompare(b.id))) {
-      if (remaining > 0n) { share.floor++; remaining--; }
-      allocated.set(share.id, share.floor.toString());
-    }
+    for (const share of shares.sort((a, b) => compare(b.remainder, a.remainder) || a.id.localeCompare(b.id))) { if (remaining > 0n) { share.floor++; remaining--; } allocated.set(share.id, share.floor.toString()); }
     if (remaining !== 0n) throw new Error("Inconsistent canonical reporting allocation");
   }
   return { report: { ...report, allocationPolicy: "largest-remainder of exact signed component quotas; canonical rounded amount conserved; ties by effective ID" }, allocated };

@@ -32,11 +32,7 @@ export function ReviewActions({ importId, sourceId, rowNumber, frozenId = null, 
       if (!response.ok) throw new Error(result.error ?? "Review failed");
       router.refresh();
       focusProgress();
-    } catch (cause) {
-      setError(failureMessage(cause));
-    } finally {
-      setBusy(false);
-    }
+    } catch (cause) { setError(failureMessage(cause)); } finally { setBusy(false); }
   }
 
   return <div className="flex flex-wrap items-center gap-2">
@@ -50,9 +46,7 @@ export function ReviewActions({ importId, sourceId, rowNumber, frozenId = null, 
   </div>;
 }
 
-export function ClassificationActions({ importId, transactionId, version, reasons, eventId, name }: {
-  importId: string; transactionId: string; version: number; reasons?: string[]; eventId?: string; name: string;
-}) {
+export function ClassificationActions({ importId, transactionId, version, reasons, eventId, name }: { importId: string; transactionId: string; version: number; reasons?: string[]; eventId?: string; name: string; }) {
   const router = useRouter();
   const [kind, setKind] = useState("ordinary");
   const [feeIncluded, setFeeIncluded] = useState(false);

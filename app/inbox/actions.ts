@@ -37,10 +37,7 @@ export async function loadUncategorizedGroups() {
   for (let offset = 0; offset < open.length; offset += SUGGESTION_BATCH) {
     const batch = open.slice(offset, offset + SUGGESTION_BATCH);
     const history = await loadOrganizationSuggestions(supabase, workspace.id, batch.map(group => group.rows[0])).catch(groupsStayUnsuggestedWhenHistoryIsUnavailable);
-    for (const proposal of history?.proposals ?? []) {
-      const group = batch.find(item => item.rows[0].id === proposal.transactionId);
-      if (group && proposal.categoryId) group.suggested = proposal.categoryId;
-    }
+    for (const proposal of history?.proposals ?? []) { const group = batch.find(item => item.rows[0].id === proposal.transactionId); if (group && proposal.categoryId) group.suggested = proposal.categoryId; }
   }
   return { groups, total: spending.length, categories: (categories.data ?? []) as { id: string; name: string }[] };
 }
@@ -65,17 +62,11 @@ export async function skippedUncategorized(): Promise<string | null> {
 export async function skipUncategorized(at: string | null = new Date().toISOString()): Promise<string | undefined> {
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.from("workspace_settings").update({ uncategorized_skipped_at: z.iso.datetime({ offset: true }).nullable().parse(at) }).eq("workspace_id", workspace.id);
-  if (error) {
-    logError("ai", "skipuncategorized_failed", "skipUncategorized failed", { code: error.code });
-    return "Could not save. Try again.";
-  }
+  if (error) { logError("ai", "skipuncategorized_failed", "skipUncategorized failed", { code: error.code }); return "Could not save. Try again."; }
   return undefined;
 }
 
-export async function refreshAfterReview() {
-  await requireWorkspace();
-  revalidatePath("/", "layout");
-}
+export async function refreshAfterReview() { await requireWorkspace(); revalidatePath("/", "layout"); }
 
 const groupInput = z.object({ rows: z.array(z.object({ id: z.uuid(), version: z.number().int().min(0) }).strict()).min(1).max(1000), categoryId: z.uuid().optional(),
   newCategory: z.string().trim().min(1).max(100).optional(), key: z.string().max(1000) }).refine(group => !!group.categoryId !== !!group.newCategory);
@@ -109,10 +100,7 @@ export async function categorizeGroups(inputs: z.input<typeof groupInput>[], rem
       activeGroup = undefined;
     }
   } catch (cause) {
-    if (activeGroup) {
-      const refreshed = await currentVersions(context, activeGroup.rows).catch(failedGroupKeepsPriorVersions);
-      if (refreshed?.length) rows[activeGroup.key] = refreshed;
-    }
+    if (activeGroup) { const refreshed = await currentVersions(context, activeGroup.rows).catch(failedGroupKeepsPriorVersions); if (refreshed?.length) rows[activeGroup.key] = refreshed; }
     logError("ai", "categorizegroups_failed", "categorizeGroups failed", cause);
     error = cause instanceof z.ZodError || !(cause instanceof Error) ? "Could not categorize these transactions. Reload and try again." : cause.message;
   }
@@ -146,7 +134,6 @@ async function categorize({ supabase, workspace }: Awaited<ReturnType<typeof req
 
 export async function undoCategorized(input: string[]): Promise<string | undefined> {
   const { supabase, workspace } = await requireWorkspace();
-  try { for (const batch of z.array(z.uuid()).min(1).max(100).parse(input).reverse()) await undoAnswer(supabase, workspace.id, batch); }
-  catch (cause) { return readableError(cause); }
+  try { for (const batch of z.array(z.uuid()).min(1).max(100).parse(input).reverse()) await undoAnswer(supabase, workspace.id, batch); } catch (cause) { return readableError(cause); }
   return undefined;
 }

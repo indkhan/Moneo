@@ -14,8 +14,7 @@ export const findingDecisionSchema = z.object({
 }).strict();
 
 export async function openFindingIds(supabase: ReadonlyDb, workspaceId: string, ids: string[]) {
-  const { data, error } = await supabase.from("agent_proposals").select("id").eq("workspace_id", workspaceId).in("id", ids)
-    .in("kind", ["finding", "budget"]).in("status", ["proposed", "failed"]);
+  const { data, error } = await supabase.from("agent_proposals").select("id").eq("workspace_id", workspaceId).in("id", ids) .in("kind", ["finding", "budget"]).in("status", ["proposed", "failed"]);
   if (error) throw new Error(error.message);
   return (data ?? []).map(row => row.id as string);
 }

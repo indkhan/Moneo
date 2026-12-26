@@ -20,8 +20,7 @@ export const POST = withWorkspace(async (context, request: Request) => {
     const client = await enableBankingClient();
     const aspsp = (await client.listAspsps(body.data.country)).find(bank => bank.name === body.data.aspspName);
     if (!aspsp) return Response.json({ error: "That bank is not available" }, { status: 400 });
-    const pending = await serviceDb().from("bank_connections").insert({ workspace_id: context.workspace.id, aspsp_name: aspsp.name, aspsp_country: aspsp.country })
-      .select("auth_state").single();
+    const pending = await serviceDb().from("bank_connections").insert({ workspace_id: context.workspace.id, aspsp_name: aspsp.name, aspsp_country: aspsp.country }) .select("auth_state").single();
     if (pending.error) throw pending.error;
     const { url } = await client.startAuthorization({
       aspsp: { name: aspsp.name, country: aspsp.country }, validUntil: consentValidUntil(aspsp.maximum_consent_validity),

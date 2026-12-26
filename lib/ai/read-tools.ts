@@ -18,9 +18,7 @@ export type ReadTool = {
 function readTool<Schema extends z.ZodObject>({ scopesFor, alsoReads = [], run, ...definition }: {
   description: string; inputSchema: Schema; scopes: AiDataScope[]; scopesFor?: (input: z.output<Schema>) => AiDataScope[];
   alsoReads?: AiDataScope[]; run: (input: z.output<Schema>, latest: ReadonlyWorkspace) => Promise<unknown>;
-}): ReadTool {
-  return { ...definition, alsoReads, scopesFor: input => scopesFor?.(input as z.output<Schema>) ?? definition.scopes, run: (input, latest) => run(input as z.output<Schema>, latest) };
-}
+}): ReadTool { return { ...definition, alsoReads, scopesFor: input => scopesFor?.(input as z.output<Schema>) ?? definition.scopes, run: (input, latest) => run(input as z.output<Schema>, latest) }; }
 
 const noInput = z.object({}).strict();
 const canReadImports = (latest: ReadonlyWorkspace) => latest.settings.ai_data_scopes.includes("imports");
@@ -47,8 +45,7 @@ export const READ_TOOLS: Record<string, ReadTool> = {
   imports_status: readTool({ description: "Read recorded import workflow status and row counts. Completed means processing finished, not that all financial classifications or current balances are complete. Use this to answer whether imports are still running; do not infer status from balance freshness or filenames.",
     inputSchema: noInput, scopes: ["imports"],
     run: async (_input, latest) => {
-      const { data, error } = await latest.supabase.from("imports")
-        .select("id, filename, status, total_rows, new_rows, matched_rows, review_rows, classification_review_rows, rejected_rows, error")
+      const { data, error } = await latest.supabase.from("imports") .select("id, filename, status, total_rows, new_rows, matched_rows, review_rows, classification_review_rows, rejected_rows, error")
         .eq("workspace_id", latest.workspace.id).order("created_at", { ascending: false }).limit(30);
       if (error) throw error;
       return { imports: data ?? [] };
@@ -56,9 +53,7 @@ export const READ_TOOLS: Record<string, ReadTool> = {
   shared_expenses: readTool({ description: "Read shared-expense people and what each person owes by currency from the underlying purchases, exact native amounts with links, plus pending payback questions. Currencies stay separate and are never combined. A pending payback allocates nothing: the share stays open and its question stays in the Inbox at the returned link, which is where the owner confirms it. Read-only.",
     inputSchema: sharedExpensesReadInput, scopes: ["transactions", "planning"],
     run: (input, latest) => readSharedExpenses(latest.supabase, latest.workspace.id, input, latest.workspace.locale) }),
-  accounts_list: readTool({ description: "List the user's accounts",
-    inputSchema: noInput, scopes: ["accounts"],
-    run: (_input, latest) => listAccounts(latest) }),
+  accounts_list: readTool({ description: "List the user's accounts", inputSchema: noInput, scopes: ["accounts"], run: (_input, latest) => listAccounts(latest) }),
   accounts_getBalances: readTool({ description: "Get dated balances, provenance and source coverage",
     inputSchema: noInput, scopes: ["accounts"], alsoReads: ["imports"],
     run: (_input, latest) => getBalances(latest, canReadImports(latest)) }),
@@ -71,9 +66,7 @@ export const READ_TOOLS: Record<string, ReadTool> = {
   recurring_list: readTool({ description: "List confirmed recurring payments and income (id, name, amount, direction, cadence, next date, category) and detected suggestions not yet confirmed. Use before recurring_propose to change, remove or confirm one.",
     inputSchema: noInput, scopes: ["transactions", "planning"],
     run: (_input, latest) => listRecurring(latest) }),
-  goals_list: readTool({ description: "List the user's goals",
-    inputSchema: noInput, scopes: ["planning"],
-    run: (_input, latest) => listGoals(latest) }),
+  goals_list: readTool({ description: "List the user's goals", inputSchema: noInput, scopes: ["planning"], run: (_input, latest) => listGoals(latest) }),
   wealth_list: readTool({ description: "List what the Wealth page holds: money the user lent to people and owes to people (by person), plus other assets, holdings and debts, with totals per currency. Use for questions like \"how much have I lent and to whom\" or \"what do I owe\".",
     inputSchema: noInput, scopes: ["planning"],
     run: (_input, latest) => listWealth(latest) }),

@@ -53,9 +53,7 @@ const HEURISTICS: [PaymentType, RegExp][] = [
 const words = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "");
 export function paymentType(code: string | null, subCode: string | null, description: string | null = null): PaymentType {
   const iso = [code, subCode].flatMap(value => (value ?? "").toUpperCase().split(/[^A-Z0-9]+/)).filter(token => /^[A-Z]{4}$/.test(token));
-  for (const table of [ISO_SUBFAMILY, ISO_FAMILY, ISO_DOMAIN]) {
-    for (const token of iso) if (table[token]) return table[token];
-  }
+  for (const table of [ISO_SUBFAMILY, ISO_FAMILY, ISO_DOMAIN]) { for (const token of iso) if (table[token]) return table[token]; }
   const text = words([code, subCode, description].filter(Boolean).join(" "));
   return HEURISTICS.find(([, pattern]) => pattern.test(text))?.[0] ?? "unknown";
 }
@@ -140,10 +138,7 @@ const SAME_ID_DAYS = 10;
 const SAME_PAYMENT_DAYS = 3;
 const OVERLAP = { payments: 5, amounts: 3, share: 0.6 };
 const alignWords = (text: string) => new Set(text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu));
-function likeness(a: string, b: string) {
-  const left = alignWords(a), right = alignWords(b);
-  return left.size && right.size ? [...left].filter(word => right.has(word)).length / Math.min(left.size, right.size) : 0;
-}
+function likeness(a: string, b: string) { const left = alignWords(a), right = alignWords(b); return left.size && right.size ? [...left].filter(word => right.has(word)).length / Math.min(left.size, right.size) : 0; }
 function pairUp<A extends { amountMinor: bigint }, B extends { amountMinor: bigint }>(left: A[], right: B[], distance: (a: A, b: B) => number | null) {
   const byAmount = Map.groupBy(right, item => item.amountMinor);
   const options = left.flatMap(a => (byAmount.get(a.amountMinor) ?? []).flatMap(b => { const far = distance(a, b); return far === null ? [] : [{ a, b, far }]; })).sort((one, two) => one.far - two.far);
@@ -178,21 +173,14 @@ export function alignPayments(payments: BankPayment[], known: KnownPayment[], as
   const content = (row: { date: string; description: string }, amountMinor: bigint) => JSON.stringify([row.date, amountMinor.toString(), row.description]);
   const already = new Set(known.map(row => content({ date: row.postedOn, description: row.description }, row.amountMinor)));
   const keys = emitted.map((row, index) => content(row, payments[index]?.amountMinor ?? 0n));
-  const counted = new Set(keys.filter((key, index) => {
-    const payment = payments[index];
-    return !emitted[index]?.id || already.has(key) && payment && !byId.pairs.has(payment);
-  }));
+  const counted = new Set(keys.filter((key, index) => { const payment = payments[index]; return !emitted[index]?.id || already.has(key) && payment && !byId.pairs.has(payment); }));
   return emitted.map((row, index) => counted.has(keys[index] ?? "") ? { ...row, id: "" } : row);
 }
 export function alreadyKnown(payments: BankPayment[], known: KnownPayment[]) {
   const content = (date: string, amountMinor: bigint, description: string) => JSON.stringify([date, amountMinor.toString(), description]);
   const left = new Map<string, number>();
   for (const row of known) { const key = content(row.postedOn, row.amountMinor, row.description); left.set(key, (left.get(key) ?? 0) + 1); }
-  return alignPayments(payments, known).filter((row, index) => {
-    const key = content(row.date, payments[index]?.amountMinor ?? 0n, row.description), open = left.get(key) ?? 0;
-    left.set(key, open - 1);
-    return open > 0;
-  }).length;
+  return alignPayments(payments, known).filter((row, index) => { const key = content(row.date, payments[index]?.amountMinor ?? 0n, row.description), open = left.get(key) ?? 0; left.set(key, open - 1); return open > 0; }).length;
 }
 export function samePayments(payments: BankPayment[], known: Pick<KnownPayment, "postedOn" | "amountMinor">[]) {
   const range = (dates: string[]) => { const sorted = dates.sort(); return [sorted[0] ?? "", sorted.at(-1) ?? ""] as const; };
@@ -272,8 +260,7 @@ const chunks = <T,>(items: T[]) => Array.from({ length: Math.ceil(items.length /
 export async function loadRawContext(db: Db, workspaceId: string, transactionIds: string[]): Promise<Map<string, RawContext>> {
   const wanted = new Map<string, { import_id: string; row_number: number }[]>();
   for (const ids of chunks([...new Set(transactionIds)])) {
-    const links = await db.from("transaction_sources").select("transaction_id, source_transactions!inner(import_id, row_number, workspace_id)")
-      .in("transaction_id", ids).eq("source_transactions.workspace_id", workspaceId);
+    const links = await db.from("transaction_sources").select("transaction_id, source_transactions!inner(import_id, row_number, workspace_id)") .in("transaction_id", ids).eq("source_transactions.workspace_id", workspaceId);
     if (links.error) throw new Error(links.error.message);
     for (const link of links.data) {
       const sources = Array.isArray(link.source_transactions) ? link.source_transactions : [link.source_transactions];

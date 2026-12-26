@@ -118,20 +118,14 @@ async function launch(): Promise<BrowserContext | null> {
   const playwright = await import(/* turbopackIgnore: true */ "playwright-core").catch(playwrightIsNotInstalled);
   if (!playwright) return null;
   let browser: Browser | null = null;
-  for (const channel of CHANNELS) {
-    browser = await playwright.chromium.launch({ channel, headless: true }).catch(noBrowserInstalled);
-    if (browser) break;
-  }
+  for (const channel of CHANNELS) { browser = await playwright.chromium.launch({ channel, headless: true }).catch(noBrowserInstalled); if (browser) break; }
   return browser ? browser.newContext({ deviceScaleFactor: 1 }) : null;
 }
 
 function context() {
   const kept = holder.moneoPreviewBrowser ??= { context: launch() };
   if (kept.idle) clearTimeout(kept.idle);
-  kept.idle = setTimeout(() => {
-    holder.moneoPreviewBrowser = undefined;
-    void kept.context.then(open => open?.browser()?.close());
-  }, IDLE_MS);
+  kept.idle = setTimeout(() => { holder.moneoPreviewBrowser = undefined; void kept.context.then(open => open?.browser()?.close()); }, IDLE_MS);
   kept.idle.unref?.();
   return kept.context;
 }
@@ -147,9 +141,7 @@ const playwrightRender = (open: BrowserContext, session: Session): Render => asy
     const height = shot.full ? Math.min(MAX_HEIGHT, Math.max(shot.height, await page.evaluate(() => document.documentElement.scrollHeight))) : shot.height;
     const png = await page.screenshot({ fullPage: shot.full, clip: { x: 0, y: 0, width: shot.width, height } });
     return { png, result };
-  } finally {
-    await page.close();
-  }
+  } finally { await page.close(); }
 };
 
 const desktopRenderer: Render = async (shot, script) => {
@@ -158,11 +150,7 @@ const desktopRenderer: Render = async (shot, script) => {
   return rendered;
 };
 
-async function renderer(session: Session): Promise<Render | null> {
-  if (isDesktop()) return desktopRenderer;
-  const open = await context();
-  return open ? playwrightRender(open, session) : null;
-}
+async function renderer(session: Session): Promise<Render | null> { if (isDesktop()) return desktopRenderer; const open = await context(); return open ? playwrightRender(open, session) : null; }
 
 const measured = z.object({ problems: z.array(z.string()), hidden: z.array(z.string()), cells: z.string().max(10).optional() }).catch({ problems: [], hidden: [] });
 
@@ -170,9 +158,6 @@ export async function lookAt(shots: Shot[], session: Session): Promise<Seen[] | 
   const render = await renderer(session);
   if (!render) return null;
   const seen: Seen[] = [];
-  for (const shot of shots) {
-    const { png, result } = await render(shot, layoutScript(shot.root, shot.theme));
-    seen.push({ label: shot.label, png, ...measured.parse(result), ...shot.phone && { phone: true } });
-  }
+  for (const shot of shots) { const { png, result } = await render(shot, layoutScript(shot.root, shot.theme)); seen.push({ label: shot.label, png, ...measured.parse(result), ...shot.phone && { phone: true } }); }
   return seen;
 }

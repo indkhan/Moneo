@@ -120,9 +120,7 @@ function tableStart(text: string) {
 const IBAN = /(?<![A-Z0-9])[A-Z]{2}\d{2}[A-Z0-9 ]{11,40}/;
 const ibanIn = (texts: string[]) => texts.flatMap(text => checkedIban(IBAN.exec(text)?.[0] ?? "") ?? [])[0] ?? null;
 export function readCsv(bytes: Uint8Array) { return parseCsv(tableStart(decoded(bytes)).table); }
-export function statementIban(filename: string, bytes: Uint8Array) {
-  return ibanIn([...tableStart(decoded(bytes)).above.flatMap(line => line.split(/[;,\t"|:]/)), ...filename.replace(/\.csv$/i, "").split(/[_\-. ]+/)]);
-}
+export function statementIban(filename: string, bytes: Uint8Array) { return ibanIn([...tableStart(decoded(bytes)).above.flatMap(line => line.split(/[;,\t"|:]/)), ...filename.replace(/\.csv$/i, "").split(/[_\-. ]+/)]); }
 
 type Role = "date" | "amount" | "debit" | "credit" | "currency" | "balance" | "merchant" | "payer" | "counterpartyIban" | "description" | "paymentText" | "category" | "externalId" | "status" | "account" | "creditorId" | "mandate";
 const NAMES: Record<Role, string[]> = {
@@ -245,9 +243,7 @@ function decideImportMatch(
   | { action: "new" | "review" }
   | { action: "matched"; transactionId: string } {
   const normalizedRow = rowStatus ?? "posted";
-  const stableMatches = externalId
-    ? candidates.filter(candidate => candidate.externalId === externalId && (candidate.status ?? "posted") === normalizedRow)
-    : [];
+  const stableMatches = externalId ? candidates.filter(candidate => candidate.externalId === externalId && (candidate.status ?? "posted") === normalizedRow) : [];
   if (stableMatches.length === 1) return { action: "matched", transactionId: stableMatches[0].id };
   if (!candidates.length) return { action: "new" };
   return { action: "review" };
@@ -255,8 +251,7 @@ function decideImportMatch(
 
 export type StagedRow = { sourceId: string; importId: string; status: string; accountId: string; postedOn: string; amountMinor: string; description: string; currencyCode: string; rowStatus: string; externalId: string | null };
 type LedgerRow = { id: string; account_id: string; posted_on: string; amount_minor: string; description: string; currency_code: string; status: string };
-const fingerprint = (row: Pick<StagedRow, "accountId" | "postedOn" | "amountMinor" | "description" | "currencyCode">) =>
-  JSON.stringify([row.accountId, row.postedOn, row.amountMinor, row.description, row.currencyCode]);
+const fingerprint = (row: Pick<StagedRow, "accountId" | "postedOn" | "amountMinor" | "description" | "currencyCode">) => JSON.stringify([row.accountId, row.postedOn, row.amountMinor, row.description, row.currencyCode]);
 function waitingRepeats(rows: StagedRow[], ledger: LedgerRow[]) {
   const canonical = new Map<string, number>();
   for (const row of ledger) if (row.status === "posted") {
@@ -265,8 +260,7 @@ function waitingRepeats(rows: StagedRow[], ledger: LedgerRow[]) {
   }
   const stated = new Map<string, number>();
   for (const row of rows) { const key = `${row.importId}:${fingerprint(row)}`; stated.set(key, (stated.get(key) ?? 0) + 1); }
-  return rows.filter(row => row.status === "review" && row.rowStatus === "posted" && !row.externalId
-    && (canonical.get(fingerprint(row)) ?? 0) >= stated.get(`${row.importId}:${fingerprint(row)}`)!).map(row => ({ sourceId: row.sourceId, importId: row.importId }));
+  return rows.filter(row => row.status === "review" && row.rowStatus === "posted" && !row.externalId && (canonical.get(fingerprint(row)) ?? 0) >= stated.get(`${row.importId}:${fingerprint(row)}`)!).map(row => ({ sourceId: row.sourceId, importId: row.importId }));
 }
 type StoredSourceRow = { id: string; import_id: string; status: string; external_id: string | null; normalized_row: { accountId?: string; row?: { postedOn: string; amountMinor: string; description: string; currencyCode: string; status: string } } | null };
 const isBankWindow = (imported: { origin: string; mapping: Json }) => {

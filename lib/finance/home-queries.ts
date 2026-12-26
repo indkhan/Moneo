@@ -32,15 +32,13 @@ export type EffectiveTransactionRow = {
 };
 
 export const loadWorkspaceCategories = cache(async (db: ReadonlyDb, workspaceId: string): Promise<WorkspaceCategory[]> => {
-  const collected = await allPages<WorkspaceCategory>((from, to, count) =>
-    db.from("categories").select("id, name", count ? { count } : undefined).eq("workspace_id", workspaceId).order("id").range(from, to));
+  const collected = await allPages<WorkspaceCategory>((from, to, count) => db.from("categories").select("id, name", count ? { count } : undefined).eq("workspace_id", workspaceId).order("id").range(from, to));
   return collected;
 });
 
 export const loadWorkspaceGoals = cache(async (db: ReadonlyDb, workspaceId: string): Promise<WorkspaceGoal[]> => {
   const collected = await allPages<WorkspaceGoal>((from, to, count) =>
-    db.from("goals").select("id, name, target_minor::text, currency_code, target_date, recorded_saved_minor::text, saved_as_of, status, priority", count ? { count } : undefined)
-      .eq("workspace_id", workspaceId).order("id").range(from, to));
+    db.from("goals").select("id, name, target_minor::text, currency_code, target_date, recorded_saved_minor::text, saved_as_of, status, priority", count ? { count } : undefined) .eq("workspace_id", workspaceId).order("id").range(from, to));
   return collected;
 });
 
@@ -64,23 +62,16 @@ export function loadEffectiveTransactionsRange(
   const covered = ranges.find(item => item.from <= from && item.to >= to);
   if (covered) {
     return covered.promise.then(rows => {
-      const filtered = covered.from === from && covered.to === to ? rows : rows.filter(row => {
-        const date = rowDate(row);
-        return date >= from && date <= to;
-      });
+      const filtered = covered.from === from && covered.to === to ? rows : rows.filter(row => { const date = rowDate(row); return date >= from && date <= to; });
       if (filtered.length > limit) throw new Error("Effective transaction range exceeds limit");
       return filtered;
     });
   }
   const promise = allPages<EffectiveTransactionRow>((start, end, count) =>
-    db.from("effective_transactions").select(EFFECTIVE_COLUMNS, count ? { count } : undefined)
-      .eq("workspace_id", workspaceId).gte("counts_on", from).lte("counts_on", to).order("id").range(start, end), 1000);
+    db.from("effective_transactions").select(EFFECTIVE_COLUMNS, count ? { count } : undefined) .eq("workspace_id", workspaceId).gte("counts_on", from).lte("counts_on", to).order("id").range(start, end), 1000);
   const entry: CachedRange = { from, to, promise };
   ranges.push(entry);
   byWorkspace.set(workspaceId, ranges);
   promise.catch(() => { const at = ranges.indexOf(entry); if (at >= 0) ranges.splice(at, 1); });
-  return promise.then(rows => {
-    if (rows.length > limit) throw new Error("Effective transaction range exceeds limit");
-    return rows;
-  });
+  return promise.then(rows => { if (rows.length > limit) throw new Error("Effective transaction range exceeds limit"); return rows; });
 }

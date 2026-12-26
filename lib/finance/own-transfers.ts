@@ -54,8 +54,7 @@ export function findOwnTransfers(rows: TransferCandidate[], own: OwnAccounts, op
   const counterparts = (row: TransferCandidate) => elsewhere(own, row);
   const points = (row: TransferCandidate, accountId: string) => row.closingTo === accountId || counterparts(row).some(iban => own.tracked.get(iban)?.has(accountId))
     || !!row.raw?.counterparty_ids.some(id => own.ids?.get(id.identification) === accountId);
-  const matches = (out: TransferCandidate, into: TransferCandidate) => out.amountMinor < 0n && into.amountMinor === -out.amountMinor
-    && out.currencyCode === into.currencyCode && out.accountId !== into.accountId && days(out.postedOn, into.postedOn) <= (out.closingTo || into.closingTo ? CLOSING_MATCH_DAYS : MATCH_DAYS);
+  const matches = (out: TransferCandidate, into: TransferCandidate) => out.amountMinor < 0n && into.amountMinor === -out.amountMinor && out.currencyCode === into.currencyCode && out.accountId !== into.accountId && days(out.postedOn, into.postedOn) <= (out.closingTo || into.closingTo ? CLOSING_MATCH_DAYS : MATCH_DAYS);
   const used = new Set<string>();
   const pairs: { outId: string; inId: string }[] = [];
   const outs = rows.filter(row => row.amountMinor < 0n), ins = rows.filter(row => row.amountMinor > 0n);
@@ -103,8 +102,7 @@ const instructedMinor = (row: TransferCandidate) => {
 
 export function findExchanges(rows: TransferCandidate[]) {
   const stated = (a: TransferCandidate, b: TransferCandidate) => a.raw?.instructed_currency !== b.currencyCode || instructedMinor(a) === null || instructedMinor(a) === absMinor(b.amountMinor);
-  const fits = (leg: TransferCandidate, other: TransferCandidate) => other.id !== leg.id && other.accountId !== leg.accountId && other.currencyCode !== leg.currencyCode
-    && other.amountMinor !== 0n && (other.amountMinor < 0n) !== (leg.amountMinor < 0n) && days(leg.postedOn, other.postedOn) <= EXCHANGE_DAYS
+  const fits = (leg: TransferCandidate, other: TransferCandidate) => other.id !== leg.id && other.accountId !== leg.accountId && other.currencyCode !== leg.currencyCode && other.amountMinor !== 0n && (other.amountMinor < 0n) !== (leg.amountMinor < 0n) && days(leg.postedOn, other.postedOn) <= EXCHANGE_DAYS
     && (exchangeEvidence(other) || noOutsideParty(other)) && stated(leg, other) && stated(other, leg);
   const used = new Set<string>();
   const pairs: { outId: string; inId: string }[] = [], single: string[] = [];
@@ -114,10 +112,7 @@ export function findExchanges(rows: TransferCandidate[]) {
     const [partner] = others;
     const back = others.length === 1 && partner ? rows.filter(item => !used.has(item.id) && fits(partner, item)) : [];
     used.add(leg.id);
-    if (back.length === 1 && partner) {
-      used.add(partner.id);
-      pairs.push(leg.amountMinor < 0n ? { outId: leg.id, inId: partner.id } : { outId: partner.id, inId: leg.id });
-    } else single.push(leg.id);
+    if (back.length === 1 && partner) { used.add(partner.id); pairs.push(leg.amountMinor < 0n ? { outId: leg.id, inId: partner.id } : { outId: partner.id, inId: leg.id }); } else single.push(leg.id);
   }
   return { pairs, single };
 }
@@ -125,8 +120,7 @@ export function findExchanges(rows: TransferCandidate[]) {
 export function uncertainPairs(rows: TransferCandidate[]) {
   const outsider = (row: TransferCandidate) => !!row.raw && (OUTSIDE.has(row.raw.payment_type) || row.raw.payment_type === "exchange" || !!row.raw.counterparty_iban || !!row.raw.creditor_id);
   const open = rows.filter(row => !outsider(row));
-  const matches = (out: TransferCandidate, into: TransferCandidate) => out.amountMinor < 0n && into.amountMinor === -out.amountMinor && out.currencyCode === into.currencyCode
-    && out.accountId !== into.accountId && days(out.postedOn, into.postedOn) <= MATCH_DAYS;
+  const matches = (out: TransferCandidate, into: TransferCandidate) => out.amountMinor < 0n && into.amountMinor === -out.amountMinor && out.currencyCode === into.currencyCode && out.accountId !== into.accountId && days(out.postedOn, into.postedOn) <= MATCH_DAYS;
   return open.flatMap(out => {
     const ins = open.filter(into => matches(out, into));
     const [only] = ins;
@@ -171,9 +165,7 @@ export async function loadOwnAccounts(db: ReadonlyDb, workspaceId: string): Prom
   const track = (iban: string, accountId: string | null) => { const at = tracked.get(iban) ?? new Set(); if (accountId) at.add(accountId); tracked.set(iban, at); };
   for (const row of bank.data ?? []) { const iban = normalizeIban(row.iban ?? ""); if (iban) track(iban, row.account_id); }
   for (const row of identifiers.data ?? []) {
-    if (row.name_key) names.set(row.name_key, row.id);
-    else if (row.iban && (row.account_id || tracked.has(row.iban))) track(row.iban, row.account_id);
-    else if (row.iban) untracked.set(row.iban, row.id);
+    if (row.name_key) names.set(row.name_key, row.id); else if (row.iban && (row.account_id || tracked.has(row.iban))) track(row.iban, row.account_id); else if (row.iban) untracked.set(row.iban, row.id);
   }
   return { tracked, untracked, names };
 }
@@ -205,8 +197,7 @@ async function loadRows(db: ReadonlyDb, workspaceId: string, kind: "ordinary" | 
 }
 
 export async function loadTransferLegs(db: ReadonlyDb, workspaceId: string): Promise<BankLeg[]> {
-  const [rows, own, identifiers] = await Promise.all([loadRows(db, workspaceId, "transfer"), loadOwnAccounts(db, workspaceId),
-    db.from("own_account_identifiers").select("iban, label").eq("workspace_id", workspaceId)]);
+  const [rows, own, identifiers] = await Promise.all([loadRows(db, workspaceId, "transfer"), loadOwnAccounts(db, workspaceId), db.from("own_account_identifiers").select("iban, label").eq("workspace_id", workspaceId)]);
   if (identifiers.error) throw new Error(identifiers.error.message);
   const brokerIbans = new Set((identifiers.data ?? []).filter(row => row.iban && SCALABLE_LABEL.test(row.label)).map(row => row.iban as string));
   return rows.map(row => ({ id: row.id, accountId: row.accountId, amountMinor: row.amountMinor, currencyCode: row.currencyCode, postedOn: row.postedOn, transferId: row.transferId ?? null, text: row.text,
@@ -256,8 +247,7 @@ async function askedBefore(db: Db, workspaceId: string) {
   const payments = new Set<string>(), pairs = new Set<string>();
   for (const row of known.data ?? []) {
     const payload = storedPayloadSchema.safeParse(row.payload).data;
-    if (payload && "pairs" in payload) for (const pair of payload.pairs) pairs.add(pairKey(pair.outId, pair.inId));
-    else for (const id of payload?.transactionIds ?? []) payments.add(id);
+    if (payload && "pairs" in payload) for (const pair of payload.pairs) pairs.add(pairKey(pair.outId, pair.inId)); else for (const id of payload?.transactionIds ?? []) payments.add(id);
   }
   return { payments, pairs };
 }
@@ -310,11 +300,7 @@ async function proposeCashWithdrawals(db: Db, workspaceId: string, rows: Transfe
 }
 
 export function withBankContext(rows: TransferCandidate[], raw: Map<string, RawContext>) {
-  for (const row of rows) {
-    row.raw = raw.get(row.id);
-    const iban = normalizeIban(row.raw?.counterparty_iban ?? "");
-    if (iban && !row.ibans.includes(iban)) row.ibans.push(iban);
-  }
+  for (const row of rows) { row.raw = raw.get(row.id); const iban = normalizeIban(row.raw?.counterparty_iban ?? ""); if (iban && !row.ibans.includes(iban)) row.ibans.push(iban); }
   return rows;
 }
 
@@ -356,10 +342,7 @@ export async function linkOwnTransfers(db: Db, workspaceId: string, context: Tra
     const { error } = await db.rpc("link_transactions", { p_operation: "transfer", p_primary_id: out.id, p_expected_version: out.version,
       p_other_id: into.id, p_other_version: into.version, p_fx_rate_id: null, p_fees: [], p_request_id: randomUUID() });
     if (!error) { linked++; continue; }
-    for (const leg of legs) {
-      const iban = elsewhere(own, leg).find(item => own.tracked.has(item));
-      if (iban && !leg.marked && !refused.marks.has(leg.id)) await mark({ transactionId: leg.id, iban }); else skipped++;
-    }
+    for (const leg of legs) { const iban = elsewhere(own, leg).find(item => own.tracked.has(item)); if (iban && !leg.marked && !refused.marks.has(leg.id)) await mark({ transactionId: leg.id, iban }); else skipped++; }
   }
   for (const item of single) await mark(item);
   for (const item of named) {
@@ -415,8 +398,7 @@ export async function confirmOwnAccount(db: Db, workspaceId: string, transaction
     const existing = await db.from("own_account_identifiers").select("id").eq("workspace_id", workspaceId).match(identity).single();
     if (existing.error) throw new Error(existing.error.message);
     identifierId = existing.data.id;
-  } else if (saved.error) throw new Error(saved.error.message);
-  else identifierId = saved.data.id;
+  } else if (saved.error) throw new Error(saved.error.message); else identifierId = saved.data.id;
   const marked = await db.rpc("mark_own_account_transfer", { p_transaction_id: transactionId, p_expected_version: target.version, p_identifier_id: identifierId });
   if (marked.error) throw new Error(marked.error.message);
   const linked = await linkOwnTransfers(db, workspaceId, context);

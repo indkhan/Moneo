@@ -39,25 +39,15 @@ export async function applyProposal(context: Context, proposal: StoredProposal, 
       await refreshPaybacksAfterLoanChange(supabase, workspace.id, proposal.id);
       return { href: "/money/wealth", undo: "Undo from the Wealth history" };
     }
-    case "transaction_create":
-      return applyTransactionProposal(context, proposal.id, proposal.payload, options.accountId);
-    case "cash_withdrawal":
-      return applyCashWithdrawal(context, proposal.id, proposal.payload, options.accountId);
-    case "organize_answer":
-      return applyOrganizeAnswer(context, proposal.payload);
-    case "shared_split":
-      return applySharedSplitProposal(context, proposal.id, proposal.payload);
-    case "mcp_action": {
-      const { applySuggestion } = await import("@/lib/mcp/run");
-      return applySuggestion(context, proposal.payload);
-    }
-    case "balance_set":
-      return applyBalanceProposal(context, proposal.id, proposal.payload);
-    case "recurring_edit":
-      return applyRecurringProposal(context, proposal.id, proposal.payload, options.recurring);
+    case "transaction_create": return applyTransactionProposal(context, proposal.id, proposal.payload, options.accountId);
+    case "cash_withdrawal": return applyCashWithdrawal(context, proposal.id, proposal.payload, options.accountId);
+    case "organize_answer": return applyOrganizeAnswer(context, proposal.payload);
+    case "shared_split": return applySharedSplitProposal(context, proposal.id, proposal.payload);
+    case "mcp_action": { const { applySuggestion } = await import("@/lib/mcp/run"); return applySuggestion(context, proposal.payload); }
+    case "balance_set": return applyBalanceProposal(context, proposal.id, proposal.payload);
+    case "recurring_edit": return applyRecurringProposal(context, proposal.id, proposal.payload, options.recurring);
     case "scalable_order":
-    case "scalable_cancel":
-      return applyScalableProposal(proposal.kind, proposal.payload, connectionId => work => withScalable(connectionId, workspace.id, work));
+    case "scalable_cancel": return applyScalableProposal(proposal.kind, proposal.payload, connectionId => work => withScalable(connectionId, workspace.id, work));
     case "own_transfer": {
       const payload = readOwnTransferPayload(proposal.payload);
       const applied = { href: "/money/transactions?kind=transfer", undo: "Undo from the transaction" };
@@ -67,9 +57,7 @@ export async function applyProposal(context: Context, proposal: StoredProposal, 
       const { identifierId } = await confirmOwnAccount(supabase, workspace.id, first, payload.name, { locale: workspace.locale, timezone: workspace.timezone, now: new Date() });
       return { ...applied, identifierId };
     }
-    case "finding":
-      payloadSchemas.finding.parse(proposal.payload);
-      return { href: "/money/transactions", acknowledged: true };
+    case "finding": payloadSchemas.finding.parse(proposal.payload); return { href: "/money/transactions", acknowledged: true };
   }
 }
 
@@ -83,8 +71,7 @@ export async function decideProposals(context: Context, ids: string[], decision:
       const dismissed = open.data && String(open.data.conflict_key).startsWith("recurring_new:")
         ? await dismissRecurringProposal(context, id, open.data.payload).then(() => undefined, (cause: unknown) => readableError(cause)) : undefined;
       if (open.error || dismissed) { outcomes.push({ id, status: "failed", error: open.error ? readableError(open.error) : dismissed }); continue; }
-      const { data, error } = await supabase.from("agent_proposals").update({ status: "rejected", decided_at: now }).eq("id", id).eq("workspace_id", workspace.id).in("status", ["proposed", "failed"])
-        .select("id").maybeSingle();
+      const { data, error } = await supabase.from("agent_proposals").update({ status: "rejected", decided_at: now }).eq("id", id).eq("workspace_id", workspace.id).in("status", ["proposed", "failed"]) .select("id").maybeSingle();
       outcomes.push({ id, status: error ? "failed" : data ? "rejected" : "unchanged", ...(error ? { error: readableError(error) } : {}) });
       continue;
     }

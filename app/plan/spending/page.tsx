@@ -77,8 +77,7 @@ export default async function SpendingPage({ searchParams }: { searchParams: Pro
 
 async function loadLimits({ supabase, workspace }: Context, month: string, thisMonth: string) {
   const from = `${month}-01`, next = nextMonthStart(month);
-  const { data, error } = await supabase.from("spending_plans").select("id, category_id, currency_code, limit_minor::text, enabled, version, rollover, rollover_from")
-    .eq("workspace_id", workspace.id).order("created_at", { ascending: false });
+  const { data, error } = await supabase.from("spending_plans").select("id, category_id, currency_code, limit_minor::text, enabled, version, rollover, rollover_from") .eq("workspace_id", workspace.id).order("created_at", { ascending: false });
   if (error) throw error;
   if (!data.length) return [];
   const earliest = data.filter(plan => plan.rollover).map(plan => plan.rollover_from.slice(0, 7)).sort()[0];

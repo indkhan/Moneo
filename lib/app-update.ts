@@ -10,10 +10,7 @@ const LATEST_RELEASE = "https://api.github.com/repos/indkhan/Moneo/releases/late
 const CHECK_EVERY_MS = 6 * 60 * 60_000;
 
 type Offer = { current: string; latest: string; notes: string; url: string };
-export type AppUpdate = Offer & (
-  | { kind: "source" }
-  | { kind: "desktop"; state: "available" | "downloading" | "downloaded" | "installing" | "error"; percent?: number; error?: string; installs: boolean }
-);
+export type AppUpdate = Offer & ( | { kind: "source" } | { kind: "desktop"; state: "available" | "downloading" | "downloaded" | "installing" | "error"; percent?: number; error?: string; installs: boolean } );
 
 const versionParts = (version: string) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version)?.slice(1).map(Number);
 
@@ -24,8 +21,7 @@ function isNewerVersion(latest: string, current: string) {
   return first >= 0 && (next[first] ?? 0) > (running[first] ?? 0);
 }
 
-const offer = (current: string, latest: string, notes: string): Offer =>
-  ({ current, latest, notes: notes.trim(), url: `${RELEASES}/tag/v${encodeURIComponent(latest)}` });
+const offer = (current: string, latest: string, notes: string): Offer => ({ current, latest, notes: notes.trim(), url: `${RELEASES}/tag/v${encodeURIComponent(latest)}` });
 
 const publishedRelease = z.object({ tag_name: z.string(), body: z.string().nullish() });
 const releaseCheckFailedSoNoPillShows = () => null;
@@ -40,8 +36,7 @@ async function fetchPublishedRelease() {
 async function sourceUpdate(): Promise<AppUpdate | null> {
   const current = moneoVersion();
   if (!current) return null;
-  if (!published || Date.now() - published.checkedAt >= CHECK_EVERY_MS)
-    published = { checkedAt: Date.now(), release: fetchPublishedRelease().catch(releaseCheckFailedSoNoPillShows) };
+  if (!published || Date.now() - published.checkedAt >= CHECK_EVERY_MS) published = { checkedAt: Date.now(), release: fetchPublishedRelease().catch(releaseCheckFailedSoNoPillShows) };
   const release = await published.release;
   if (!release || !isNewerVersion(release.tag_name, current)) return null;
   return { kind: "source", ...offer(current, release.tag_name.replace(/^v/, ""), release.body ?? "") };
@@ -68,10 +63,7 @@ async function desktopStatusCheckedWhenDue() {
 
 const unreachableDesktopAppShowsNoPill = () => null;
 
-export async function availableUpdate(): Promise<AppUpdate | null> {
-  if (!isDesktop()) return sourceUpdate();
-  return desktopStatusCheckedWhenDue().then(desktopOffer, unreachableDesktopAppShowsNoPill);
-}
+export async function availableUpdate(): Promise<AppUpdate | null> { if (!isDesktop()) return sourceUpdate(); return desktopStatusCheckedWhenDue().then(desktopOffer, unreachableDesktopAppShowsNoPill); }
 
 export async function advanceDesktopUpdate() {
   let status = await desktopUpdate("status");

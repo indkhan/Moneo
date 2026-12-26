@@ -46,9 +46,7 @@ export const callContextSchema = z.object({
   recentTurns: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(300) })).max(6).optional(),
   answered: z.array(z.object({ requestId: z.uuid().optional(), text: z.string().max(150), answer: z.string().max(300) })).max(4).optional(),
 });
-export function withoutCallBrief(context: Record<string, unknown>) {
-  return Object.fromEntries(Object.entries(context).filter(([key]) => !["runningTasks", "recentTurns", "answered"].includes(key)));
-}
+export function withoutCallBrief(context: Record<string, unknown>) { return Object.fromEntries(Object.entries(context).filter(([key]) => !["runningTasks", "recentTurns", "answered"].includes(key))); }
 export function seedInput(history: { role: string; content: string }[], limits = { messages: 10, chars: 1000 }) {
   return history.slice(-limits.messages).flatMap(item => {
     const text = item.content.replace(/```moneo-[\w-]+\n[\s\S]*?```/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, limits.chars);
@@ -60,8 +58,7 @@ export function seedInput(history: { role: string; content: string }[], limits =
 }
 const OPEN = ["proposed", "failed"];
 async function dismissCards(supabase: SupabaseClient, workspaceId: string, requestId: string) {
-  const { data, error } = await supabase.from("agent_proposals").update({ status: "rejected", decided_at: new Date().toISOString(), result: { replaced: true } })
-    .eq("workspace_id", workspaceId).eq("chat_request_id", requestId).in("status", OPEN).select("id");
+  const { data, error } = await supabase.from("agent_proposals").update({ status: "rejected", decided_at: new Date().toISOString(), result: { replaced: true } }) .eq("workspace_id", workspaceId).eq("chat_request_id", requestId).in("status", OPEN).select("id");
   if (error) throw new Error(error.message);
   return (data ?? []).length;
 }
@@ -101,8 +98,7 @@ type CallRow = { id: string; duration_seconds: number; transcript: unknown; task
 type CallStub = Pick<CallRow, "id" | "request_ids" | "created_at">;
 const STUB_LIMIT = 200;
 export const callStubs = (supabase: SupabaseClient, workspace: string, conversation: string) =>
-  Promise.resolve(supabase.from("voice_calls").select("id,request_ids,created_at").eq("workspace_id", workspace).eq("conversation_id", conversation)
-    .order("created_at", { ascending: false }).limit(STUB_LIMIT));
+  Promise.resolve(supabase.from("voice_calls").select("id,request_ids,created_at").eq("workspace_id", workspace).eq("conversation_id", conversation) .order("created_at", { ascending: false }).limit(STUB_LIMIT));
 export function selectPageCalls(stubs: Awaited<ReturnType<typeof callStubs>>, page: { requestIds: string[]; from?: string; to?: string }) {
   if (stubs.error) throw new Error("Could not load calls. Try again.");
   const all = (stubs.data ?? []) as CallStub[];
@@ -115,8 +111,7 @@ export function selectPageCalls(stubs: Awaited<ReturnType<typeof callStubs>>, pa
 export async function loadCalls(supabase: SupabaseClient, workspace: string, conversation: string, stubs: Awaited<ReturnType<typeof callStubs>>, page: { requestIds: string[]; from?: string; to?: string }, selected = selectPageCalls(stubs, page)) {
   const { shown, hidden } = selected;
   if (!shown.length) return { hidden, items: [] };
-  const called = await supabase.from("voice_calls").select("id,duration_seconds,transcript,tasks,request_ids,summary,summary_status,created_at")
-    .eq("workspace_id", workspace).eq("conversation_id", conversation).in("id", shown.map(stub => stub.id)).order("created_at", { ascending: false });
+  const called = await supabase.from("voice_calls").select("id,duration_seconds,transcript,tasks,request_ids,summary,summary_status,created_at") .eq("workspace_id", workspace).eq("conversation_id", conversation).in("id", shown.map(stub => stub.id)).order("created_at", { ascending: false });
   if (called.error) throw new Error("Could not load calls. Try again.");
   const rows = (called.data ?? []) as CallRow[];
 
@@ -142,8 +137,7 @@ export async function loadCalls(supabase: SupabaseClient, workspace: string, con
         transcript: transcript.success ? transcript.data : [],
         unfinished: tasks.filter(task => task.status === "running").map(task => ({ text: task.title ?? task.text, status: status.get(task.requestId) ?? "running" })),
         cards: (cards?.data ?? []).filter(card => own.has(card.chat_request_id as string)).map(card => card.id as string),
-        exchanges: (messages?.data ?? []).filter(message => own.has((message.request_id ?? message.reply_to) as string))
-          .map(({ id, role, content, created_at }) => ({ id, role, content, created_at } as CallExchange)),
+        exchanges: (messages?.data ?? []).filter(message => own.has((message.request_id ?? message.reply_to) as string)) .map(({ id, role, content, created_at }) => ({ id, role, content, created_at } as CallExchange)),
       } satisfies CallCard,
     };
   });
@@ -159,12 +153,7 @@ export async function loadSpeechHints(supabase: SupabaseClient, workspaceId: str
 
 export async function recordVoiceUsage(scope: UsageScope, call: UsageCall): Promise<string | null> {
   let id: string | null = null;
-  await recordUsage(scope, call, async row => {
-    const rowId = randomUUID();
-    const result = await serviceDb().from("ai_usage").insert({ ...row, id: rowId });
-    if (!result.error) id = rowId;
-    return result;
-  });
+  await recordUsage(scope, call, async row => { const rowId = randomUUID(); const result = await serviceDb().from("ai_usage").insert({ ...row, id: rowId }); if (!result.error) id = rowId; return result; });
   return id;
 }
 
@@ -175,13 +164,11 @@ async function loadVoiceVocabulary(supabase: SupabaseClient, workspaceId: string
   const [accounts, categories, recent] = await Promise.all([
     scopes.includes("accounts") ? supabase.from("accounts").select("name").eq("workspace_id", workspaceId).is("archived_at", null).order("name").limit(30) : null,
     transactions ? supabase.from("categories").select("name").eq("workspace_id", workspaceId).order("name").limit(60) : null,
-    transactions ? supabase.from("transactions").select("merchants(name)").eq("workspace_id", workspaceId).not("merchant_id", "is", null)
-      .order("posted_on", { ascending: false }).limit(500) : null,
+    transactions ? supabase.from("transactions").select("merchants(name)").eq("workspace_id", workspaceId).not("merchant_id", "is", null) .order("posted_on", { ascending: false }).limit(500) : null,
   ]);
   for (const result of [accounts, categories, recent]) if (result?.error) throw result.error;
   const uses = new Map<string, number>();
-  for (const row of (recent?.data ?? []) as { merchants: { name: string } | { name: string }[] | null }[])
-    for (const merchant of [row.merchants ?? []].flat()) uses.set(merchant.name, (uses.get(merchant.name) ?? 0) + 1);
+  for (const row of (recent?.data ?? []) as { merchants: { name: string } | { name: string }[] | null }[]) for (const merchant of [row.merchants ?? []].flat()) uses.set(merchant.name, (uses.get(merchant.name) ?? 0) + 1);
   const merchants = [...uses].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([name]) => name);
   const names = [...(accounts?.data ?? []), ...merchants.map(name => ({ name })), ...(categories?.data ?? [])].map(row => (row as { name: string }).name.trim());
   return [...new Set(names.filter(name => name && name.length <= MAX_TERM_LENGTH))].slice(0, MAX_TERMS);

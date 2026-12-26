@@ -32,10 +32,7 @@ function run(args: string[], untilLink = false) {
     const child = spawn(/*turbopackIgnore: true*/ cli(), args, { windowsHide: true });
     const done = (result: Pick<Result, "ok" | "missing">) => { clearTimeout(timer); resolve({ ...result, stdout, output }); };
     const timer = setTimeout(() => { child.kill(); done({ ok: false }); }, 15_000);
-    const read = (chunk: Buffer) => {
-      output += chunk;
-      if (untilLink && linkIn(output)) { child.kill(); done({ ok: false }); }
-    };
+    const read = (chunk: Buffer) => { output += chunk; if (untilLink && linkIn(output)) { child.kill(); done({ ok: false }); } };
     child.stdout.on("data", chunk => { stdout += chunk; read(chunk); });
     child.stderr.on("data", read);
     child.on("error", error => done({ ok: false, missing: (error as NodeJS.ErrnoException).code === "ENOENT" }));
@@ -51,10 +48,7 @@ export async function phoneAccess(): Promise<PhoneAccess> {
   if (!status.stdout.trim().startsWith("{")) return { state: "disconnected", forwarding: false };
   const tailscale = statusSchema.parse(JSON.parse(status.stdout));
   const host = tailscale.Self?.DNSName.replace(/\.$/, "");
-  if (tailscale.BackendState === "Stopped") {
-    const web = Object.values((await serveConfig()).Web ?? {});
-    return { state: "disconnected", forwarding: web.some(site => site.Handlers?.["/"]?.Proxy === target()) };
-  }
+  if (tailscale.BackendState === "Stopped") { const web = Object.values((await serveConfig()).Web ?? {}); return { state: "disconnected", forwarding: web.some(site => site.Handlers?.["/"]?.Proxy === target()) }; }
   if (tailscale.BackendState !== "Running" || !host) return { state: "signed_out", link: tailscale.AuthURL || null };
   const serve = await serveConfig();
   const handlers = serve.Web?.[`${host}:443`]?.Handlers ?? {};
@@ -74,9 +68,6 @@ export async function turnOnPhoneAccess(): Promise<PhoneAccess> {
 }
 
 export async function turnOffPhoneAccess(): Promise<PhoneAccess> {
-  if ((await phoneAccess()).state === "on") {
-    const off = await run(["serve", "--https=443", "off"]);
-    if (!off.ok) throw reason(off.output);
-  }
+  if ((await phoneAccess()).state === "on") { const off = await run(["serve", "--https=443", "off"]); if (!off.ok) throw reason(off.output); }
   return phoneAccess();
 }

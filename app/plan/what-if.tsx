@@ -140,13 +140,7 @@ export function forecastBlockers(keys: string[], accounts: { id: string }[], nam
   for (const raw of new Set(keys)) {
     const key = raw.replace(/ for .+$/, "");
     const id = missingInputAccount(key);
-    if (id && known.has(id)) {
-      const problem = accountProblem(key, id), current = byAccount.get(id);
-      if (!current || problem.rank < current.rank) byAccount.set(id, problem);
-    } else {
-      const [text] = describeMissingInputs([raw], names);
-      if (!general.has(text)) general.set(text, { key: raw, text: key === "accounts" ? "Add an account to start a forecast." : text, ...generalFix(key) });
-    }
+    if (id && known.has(id)) { const problem = accountProblem(key, id), current = byAccount.get(id); if (!current || problem.rank < current.rank) byAccount.set(id, problem); } else { const [text] = describeMissingInputs([raw], names); if (!general.has(text)) general.set(text, { key: raw, text: key === "accounts" ? "Add an account to start a forecast." : text, ...generalFix(key) }); }
   }
   return [...[...byAccount].map(([id, { reason, action, href }]) => ({ key: id, text: `${names.get(id) ?? "An account"}: ${reason}`, action, href })), ...general.values()];
 }
@@ -174,14 +168,11 @@ async function HistoryList({ events, undo, open, destination }: { events: Histor
 }
 export async function PlanningHistory({ entityType, destination, open, categories }: { entityType: "assumption" | "spending_plan"; destination: "/money/recurring" | "/plan/spending"; open?: boolean; categories?: Map<string, string> }) {
   const { supabase, workspace } = await requireWorkspace();
-  const { data: events, error } = await supabase.from("planning_events")
-    .select("id, entity_id, before, after, created_at, undone, undone_at")
-    .eq("workspace_id", workspace.id).eq("entity_type", entityType)
+  const { data: events, error } = await supabase.from("planning_events") .select("id, entity_id, before, after, created_at, undone, undone_at") .eq("workspace_id", workspace.id).eq("entity_type", entityType)
     .order("created_at", { ascending: false }).order("id").limit(50);
   if (error) throw error;
   const ids = [...new Set((events ?? []).filter(event => !event.undone).map(event => event.entity_id))];
-  const { data: records, error: recordError } = ids.length ? await supabase.from(entityType === "assumption" ? "financial_assumptions" : "spending_plans")
-    .select("id, version").eq("workspace_id", workspace.id).in("id", ids) : { data: [], error: null };
+  const { data: records, error: recordError } = ids.length ? await supabase.from(entityType === "assumption" ? "financial_assumptions" : "spending_plans") .select("id, version").eq("workspace_id", workspace.id).in("id", ids) : { data: [], error: null };
   if (recordError) throw recordError;
   const versions = new Map((records ?? []).map(row => [row.id, row.version]));
   return <HistoryList undo={undoPlanningEventSafely} open={open} destination={destination} events={(events ?? []).map(event => {
@@ -249,21 +240,13 @@ export async function ForecastPreferenceEditor({ preferences, version, accounts,
   </Drawer>;
 }
 
-export function percentOf(part: bigint, whole: bigint) {
-  if (whole <= 0n || part <= 0n) return 0;
-  return part >= whole ? 100 : Number(part * 100n / whole);
-}
+export function percentOf(part: bigint, whole: bigint) { if (whole <= 0n || part <= 0n) return 0; return part >= whole ? 100 : Number(part * 100n / whole); }
 export function percentToBps(raw: unknown) {
   const [whole, fraction = ""] = z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "Enter a percent from 0 to 100 with up to 2 decimals").parse(raw).split(".");
   return z.number().int().min(0).max(10000, "Uncertainty cannot exceed 100%").parse(Number(whole) * 100 + Number(fraction.padEnd(2, "0")));
 }
 const bpsToPercent = (bps: number) => String(bps / 100);
-function positiveMinor(raw: string, currency: string) {
-  try {
-    const minor = parseManualAmount(raw, currency);
-    return minor > 0n ? minor.toString() : null;
-  } catch { return null; }
-}
+function positiveMinor(raw: string, currency: string) { try { const minor = parseManualAmount(raw, currency); return minor > 0n ? minor.toString() : null; } catch { return null; } }
 type PlanningRecord = Record<string, unknown> | null;
 function planningTitle(record: PlanningRecord, categories?: Map<string, string>) {
   if (typeof record?.name === "string") return record.name;

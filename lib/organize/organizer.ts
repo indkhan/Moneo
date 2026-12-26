@@ -43,8 +43,7 @@ function identityKey(row: Pick<OrganizeRow, "id" | "identityId" | "description">
   const key = organizationDescriptionKey(row.description);
   return row.identityId ?? (key.length >= 3 ? clip(key, 1000) : `row:${row.id}`);
 }
-const label = (source: Source, fields: Partial<Label> & { confidence: number; reason: string }): Label =>
-  ({ kind: "label", source, categoryId: null, newCategory: null, merchantId: null, merchantName: null, ...fields });
+const label = (source: Source, fields: Partial<Label> & { confidence: number; reason: string }): Label => ({ kind: "label", source, categoryId: null, newCategory: null, merchantId: null, merchantName: null, ...fields });
 function deterministic(input: OrganizeInput, history: Map<string, { basis: string; categoryId: string | null; merchantId: string | null; key: string; count: number }>) {
   const byName = new Map([...input.categories].map(([id, name]) => [lower(name), id]));
   return (row: OrganizeRow): Label | null => {
@@ -143,10 +142,7 @@ function organizerTools(input: OrganizeInput, groups: Map<string, Group>, catego
           ...input.rows.filter(row => !ids.has(row.id) && related(row.description)).map(row => ({ ...modelRow(input, row, row.raw), category: null, merchant: null }))].slice(0, TOOL_ROWS) };
       } }),
     owner_examples: tool({ description: "Payments the owner labelled with one category, to see what they put there.", inputSchema: z.object({ category: z.string().max(20) }).strict(),
-      execute: ({ category }) => {
-        const id = categoryRefs.get(category);
-        return id ? { rows: input.history.filter(row => row.categoryId === id).slice(0, 8).map(named) } : { error: "Unknown category ref" };
-      } }),
+      execute: ({ category }) => { const id = categoryRefs.get(category); return id ? { rows: input.history.filter(row => row.categoryId === id).slice(0, 8).map(named) } : { error: "Unknown category ref" }; } }),
   };
 }
 function readAnswers(output: unknown, groups: Map<string, Group>, input: OrganizeInput, categoryRefs: Map<string, string>) {
@@ -167,18 +163,13 @@ function readAnswers(output: unknown, groups: Map<string, Group>, input: Organiz
 }
 export async function organize(input: OrganizeInput, ask: Ask | null, options: OrganizeOptions = {}): Promise<OrganizeResult> {
   const { byIdentity = true } = options;
-  const active: OrganizeInput = input.paybackDeferred?.size
-    ? { ...input, rows: input.rows.filter(row => !input.paybackDeferred?.has(row.id)) }
-    : input;
+  const active: OrganizeInput = input.paybackDeferred?.size ? { ...input, rows: input.rows.filter(row => !input.paybackDeferred?.has(row.id)) } : input;
   const decide = deterministic(active, historyMatches(active));
   const decided = new Map<string, Decided>(), groups = new Map<string, Group>();
   for (const row of active.rows) {
     const key = identityKey(row, byIdentity), identity = row.identityId ? input.identities.get(row.identityId) ?? null : null;
     const known = decide(row);
-    if (known) {
-      const entry = `${key}|${JSON.stringify(known)}`;
-      decided.set(entry, { key, identity, rows: [...decided.get(entry)?.rows ?? [], row], decision: known });
-    } else groups.set(key, { key, identity, rows: [...groups.get(key)?.rows ?? [], row] });
+    if (known) { const entry = `${key}|${JSON.stringify(known)}`; decided.set(entry, { key, identity, rows: [...decided.get(entry)?.rows ?? [], row], decision: known }); } else groups.set(key, { key, identity, rows: [...groups.get(key)?.rows ?? [], row] });
   }
   const result: OrganizeResult = { decided: [...decided.values()], unsure: [], left: [], failed: [], stopped: null, calls: 0, batches: 0, peak: 0 };
   if (!groups.size) return result;
@@ -205,9 +196,7 @@ export async function organize(input: OrganizeInput, ask: Ask | null, options: O
     await options.onAnswers?.(answered.flatMap(({ group, decision }) => decision ? [{ ...group, decision }] : []));
     return answered;
   }, { start: options.start, max: options.max, backoffMs: options.backoffMs, classify: modelFailure });
-  for (const { result: answered } of run.done) for (const { group, decision } of answered) {
-    if (decision) result.decided.push({ ...group, decision }); else result.unsure.push(...group.rows);
-  }
+  for (const { result: answered } of run.done) for (const { group, decision } of answered) { if (decision) result.decided.push({ ...group, decision }); else result.unsure.push(...group.rows); }
   const rowsOf = (batch: typeof items) => batch.flatMap(item => byRef.get(item.ref)!.rows);
   result.left = run.left.flatMap(rowsOf);
   result.failed = run.failed.map(({ job, error }) => ({ rows: rowsOf(job), error }));
@@ -241,19 +230,14 @@ export const estimateTokens = (value: unknown) => Math.ceil(JSON.stringify(value
 export function tokenBatches<T>(items: T[], tokens: (item: T) => number, budget: number, maxItems: number): T[][] {
   const batches: T[][] = [];
   let current: T[] = [], used = 0;
-  for (const item of items) {
-    const size = tokens(item);
-    if (current.length && (used + size > budget || current.length >= maxItems)) { batches.push(current); current = []; used = 0; }
-    current.push(item); used += size;
-  }
+  for (const item of items) { const size = tokens(item); if (current.length && (used + size > budget || current.length >= maxItems)) { batches.push(current); current = []; used = 0; } current.push(item); used += size; }
   if (current.length) batches.push(current);
   return batches;
 }
 export class StopWork extends Error {}
 export function modelFailure(error: unknown): "stop" | "retry" | "fail" {
   if (error instanceof StopWork) return "stop";
-  if (APICallError.isInstance(error) && error.statusCode === 429)
-    return /usage_limit|usage limit|insufficient_quota|plan limit/i.test(`${error.message} ${error.responseBody ?? ""}`) ? "stop" : "retry";
+  if (APICallError.isInstance(error) && error.statusCode === 429) return /usage_limit|usage limit|insufficient_quota|plan limit/i.test(`${error.message} ${error.responseBody ?? ""}`) ? "stop" : "retry";
   return "fail";
 }
 const LEFTOVER_COOLDOWN_MS = 3_600_000, LONGEST_PAUSE_MS = 7 * 86_400_000;
@@ -283,10 +267,7 @@ export function runAdaptive<T, R>(jobs: T[], work: (job: T) => Promise<R>, optio
         const entry = queue.shift()!;
         active++;
         result.peak = Math.max(result.peak, active);
-        work(entry.job).then(value => {
-          result.done.push({ job: entry.job, result: value });
-          limit = Math.min(max, limit + 1);
-        }, async error => {
+        work(entry.job).then(value => { result.done.push({ job: entry.job, result: value }); limit = Math.min(max, limit + 1); }, async error => {
           const kind = classify(error);
           if (kind === "stop") { stopping = true; result.stopped ??= error; result.left.push(entry.job); return; }
           if (kind === "retry") {
@@ -360,9 +341,7 @@ const LEGAL = new Set(["gmbh", "mbh", "ag", "kg", "kgaa", "ohg", "gbr", "ug", "s
   "corp", "corporation", "co", "bv", "nv", "sa", "sas", "sarl", "srl", "spa", "ab", "oy", "as", "aps", "sl", "cie", "sca", "scs"]);
 const LEGAL_SPLIT = [["e", "k"], ["e", "v"], ["b", "v"], ["n", "v"], ["s", "a"], ["s", "a", "r", "l"], ["s", "r", "l"], ["s", "p", "a"], ["s", "c", "a"], ["l", "l", "c"]];
 const ORGANIZATION = /\b(?:bank|sparkasse|volksbank|versicherung|insurance|stadtwerke|verein|stiftung|kasse|finanzamt|amt|verlag|service|services|shop|store|markt|market|club|school|schule|universit\w*|hospital|klinik|praxis|apotheke|pharmacy|hotel|restaurant)\b/;
-export function normalizeText(value: string) {
-  return value.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
+export function normalizeText(value: string) { return value.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase("en").replace(/[^\p{L}\p{N}]+/gu, " ").trim(); }
 const words = (value: string) => normalizeText(value).split(" ").filter(Boolean);
 function nameWords(name: string) {
   const tokens = words(name);
@@ -375,24 +354,15 @@ function nameWords(name: string) {
   }
   return kept;
 }
-export function normalizeName(name: string) {
-  return nameWords(name).join(" ");
-}
-function hasCompanyForm(name: string) {
-  return nameWords(name).length < words(name).length;
-}
+export function normalizeName(name: string) { return nameWords(name).join(" "); }
+function hasCompanyForm(name: string) { return nameWords(name).length < words(name).length; }
 export function looksLikePerson(name: string) {
   const tokens = words(name);
-  return tokens.length >= 2 && tokens.length <= 5 && !hasCompanyForm(name) && !/[\d&@/+]/.test(name) && !ORGANIZATION.test(normalizeText(name))
-    && tokens.every(token => /^\p{L}+$/u.test(token));
+  return tokens.length >= 2 && tokens.length <= 5 && !hasCompanyForm(name) && !/[\d&@/+]/.test(name) && !ORGANIZATION.test(normalizeText(name)) && tokens.every(token => /^\p{L}+$/u.test(token));
 }
-function processorOf(text: string) {
-  const normalized = normalizeText(text);
-  return PROCESSORS.find(processor => processor.pattern.test(normalized)) ?? null;
-}
+function processorOf(text: string) { const normalized = normalizeText(text); return PROCESSORS.find(processor => processor.pattern.test(normalized)) ?? null; }
 function isInternalMove(raw: IdentityContext | null | undefined) {
-  return !!raw && !raw.own_account && !raw.counterparty_name && !raw.counterparty_iban && !raw.creditor_id && !raw.counterparty_ids?.length
-    && ["transfer", "top_up", "unknown"].includes(raw.payment_type);
+  return !!raw && !raw.own_account && !raw.counterparty_name && !raw.counterparty_iban && !raw.creditor_id && !raw.counterparty_ids?.length && ["transfer", "top_up", "unknown"].includes(raw.payment_type);
 }
 const clipIdentity = (value: string, length: number) => Array.from(value.trim()).slice(0, length).join("");
 export function identityCandidate(description: string, raw: IdentityContext | null | undefined, ownIbans: ReadonlySet<string> = new Set()): IdentityCandidate | null {

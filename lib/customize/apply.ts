@@ -88,8 +88,7 @@ function applyOne(document: Customization, change: Change, names: Names): [Custo
       const own = [...document.own];
       for (const [id, name] of Object.entries(change.rename ?? {})) {
         const page = ownPageOf(id), at = own.findIndex(item => item.id === page), current = own[at];
-        if (page && current) own[at] = { ...current, title: name ?? current.title };
-        else if (name) labels[id] = name; else delete labels[id];
+        if (page && current) own[at] = { ...current, title: name ?? current.title }; else if (name) labels[id] = name; else delete labels[id];
       }
       const hidden = new Set([...document.nav.hidden ?? [], ...change.hide ?? []].filter(id => !change.show?.includes(id)));
       const order = change.order ? [...new Set([...change.order.filter(id => !isTab(id) || ids.includes(id) || !wasHidden.has(id)), ...ids])] : ids;
@@ -172,14 +171,7 @@ export function applyChanges(document: Customization, changes: readonly Change[]
   let next = document;
   const summaries: string[] = [];
   for (const [index, change] of changes.entries()) {
-    try {
-      const [changed, summary] = applyOne(next, change, names);
-      next = changed;
-      if (!summaries.includes(summary)) summaries.push(summary);
-    } catch (cause) {
-      if (!(cause instanceof Refused)) throw cause;
-      return { document, summary: "", notes: [], errors: [`Change ${index + 1} (${change.op}): ${cause.message}`] };
-    }
+    try { const [changed, summary] = applyOne(next, change, names); next = changed; if (!summaries.includes(summary)) summaries.push(summary); } catch (cause) { if (!(cause instanceof Refused)) throw cause; return { document, summary: "", notes: [], errors: [`Change ${index + 1} (${change.op}): ${cause.message}`] }; }
   }
   const looked = changes.some(change => change.op === "look" || change.op === "preset");
   return { document: next, summary: summaries.join(". ").slice(0, 300) || "No change", notes: looked ? compileLook(next.look).notes : [], errors: [] };

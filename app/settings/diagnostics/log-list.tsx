@@ -42,9 +42,7 @@ export function LogList({ initial, more: initialMore, filter, timeZone, locale, 
       const page = await response.json() as { entries: LogEntryView[]; more: boolean };
       setEntries(current => [...current, ...page.entries]);
       setMore(page.more);
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : "Older logs could not be loaded. Try again.");
-    } finally { setLoading(false); }
+    } catch (error) { setProblem(error instanceof Error ? error.message : "Older logs could not be loaded. Try again."); } finally { setLoading(false); }
   }
 
   const changed = (event: { currentTarget: HTMLSelectElement }) => event.currentTarget.form?.requestSubmit();
@@ -112,10 +110,7 @@ function BugReport({ filter }: { filter: LogFilter }) {
     return () => stop.abort();
   }, [filter]);
 
-  async function copy(text: string) {
-    try { await navigator.clipboard.writeText(text); setStatus("Copied"); }
-    catch { setStatus("Copying was blocked. Select the text or download it."); }
-  }
+  async function copy(text: string) { try { await navigator.clipboard.writeText(text); setStatus("Copied"); } catch { setStatus("Copying was blocked. Select the text or download it."); } }
 
   const stamp = new Date().toISOString().slice(0, 19).replaceAll(":", "-");
   return <div className="grid grid-cols-1 gap-3">

@@ -22,8 +22,7 @@ export default async function ArtifactsPage({ searchParams }: { searchParams: Pr
   const { supabase, workspace } = context;
   const { prompt, q: rawQuery } = await searchParams;
   const q = z.string().trim().max(100).catch("").parse(rawQuery ?? "");
-  const gallery = supabase.from("artifacts").select("id, title, updated_at, artifact_versions(prompt), conversations(chat_requests(id))")
-    .eq("workspace_id", workspace.id).is("deleted_at", null).eq("artifact_versions.version", 1)
+  const gallery = supabase.from("artifacts").select("id, title, updated_at, artifact_versions(prompt), conversations(chat_requests(id))") .eq("workspace_id", workspace.id).is("deleted_at", null).eq("artifact_versions.version", 1)
     .eq("conversations.chat_requests.workspace_id", workspace.id).eq("conversations.chat_requests.status", "running")
     .gt("conversations.chat_requests.created_at", runningSince()).limit(1, { referencedTable: "conversations.chat_requests" });
   const { data, error } = await (q ? gallery.ilike("title", containingText(q)) : gallery).order("updated_at", { ascending: false }).limit(200);

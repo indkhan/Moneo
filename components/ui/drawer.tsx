@@ -13,12 +13,7 @@ export function Drawer({ trigger, triggerLabel, triggerClassName, title, hash, i
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(initiallyOpen), hashes = [hash ?? []].flat().join(" ");
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) element.showModal();
-    if (!open && element.open) element.close();
-  }, [open]);
+  useEffect(() => { const element = dialog.current; if (!element) return; if (open && !element.open) element.showModal(); if (!open && element.open) element.close(); }, [open]);
   useEffect(() => {
     if (!hashes) return;
     const follow = () => { if (location.hash && hashes.split(" ").includes(location.hash.slice(1))) setOpen(true); };
@@ -29,11 +24,7 @@ export function Drawer({ trigger, triggerLabel, triggerClassName, title, hash, i
     return () => { moves?.removeEventListener("currententrychange", follow); window.removeEventListener("hashchange", follow); };
   }, [hashes]);
   const afterSave = useEffectEvent(() => { setOpen(false); onSaved?.(); });
-  useEffect(() => {
-    const element = dialog.current, saved = () => afterSave();
-    element?.addEventListener(SAVED_EVENT, saved);
-    return () => element?.removeEventListener(SAVED_EVENT, saved);
-  }, []);
+  useEffect(() => { const element = dialog.current, saved = () => afterSave(); element?.addEventListener(SAVED_EVENT, saved); return () => element?.removeEventListener(SAVED_EVENT, saved); }, []);
   const closed = () => {
     setOpen(false);
     const url = new URL(location.href);
@@ -198,9 +189,7 @@ function matchCurrencies(options: CurrencyOption[], text: string) {
   const byCode = options.filter(option => option.code.toLowerCase().startsWith(query));
   return [...byCode, ...options.filter(option => !byCode.includes(option) && option.label.toLowerCase().includes(query))];
 }
-function currencyCode(options: CurrencyOption[], text: string) {
-  return options.find(option => option.label === text)?.code ?? text.trim().toUpperCase();
-}
+function currencyCode(options: CurrencyOption[], text: string) { return options.find(option => option.label === text)?.code ?? text.trim().toUpperCase(); }
 export function CurrencySelect({ name, label, defaultValue = "", locale, onChange, className = "" }: {
   name: string; label: string; defaultValue?: string; locale?: string; onChange?: (code: string) => void; className?: string;
 }) {

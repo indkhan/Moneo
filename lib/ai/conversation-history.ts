@@ -21,10 +21,7 @@ const OUTPUT_PREVIEW = 2000;
 const preview = (output?: string) => output && output.length > OUTPUT_PREVIEW ? `${output.slice(0, OUTPUT_PREVIEW)}\n… (truncated)` : output;
 const RUN_WINDOW_MS = 6 * 60_000;
 export const conversationTitleSchema = z.string().trim().min(1).max(120);
-function before(value?: string) {
-  if (!value) return null;
-  try { return cursorSchema.parse(JSON.parse(value)); } catch { throw new Error("Invalid history cursor"); }
-}
+function before(value?: string) { if (!value) return null; try { return cursorSchema.parse(JSON.parse(value)); } catch { throw new Error("Invalid history cursor"); } }
 function cursor(row: { id: string; created_at: string }) { return JSON.stringify({ id: row.id, created_at: row.created_at }); }
 const MATCHED_CONVERSATIONS = 100;
 export async function loadThreads(supabase: SupabaseClient, workspace: string, threadsBefore?: string, query?: string) {
@@ -46,8 +43,7 @@ export async function loadThreads(supabase: SupabaseClient, workspace: string, t
     const ids = [...new Set((hits.data ?? []).map(row => row.conversation_id as string))].slice(0, MATCHED_CONVERSATIONS);
     const extra = ids.length ? await page(base => base.in("id", ids).not("title", "ilike", pattern)) : { data: [], error: null, count: 0 };
     if (extra.error) throw new Error("Could not search conversations. Try again.");
-    const merged = [...(titles.data ?? []), ...(extra.data ?? [])]
-      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)) as HistoryThread[];
+    const merged = [...(titles.data ?? []), ...(extra.data ?? [])] .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)) as HistoryThread[];
     const threads = merged.slice(0, THREAD_PAGE);
     return { threads, threadsCursor: merged.length > THREAD_PAGE ? cursor(threads[threads.length - 1]) : null, total: (titles.count ?? 0) + (extra.count ?? 0) };
   }
@@ -64,8 +60,7 @@ export async function loadConversation(supabase: SupabaseClient, workspace: stri
   const [conversation, page, run, stubs, requests] = await Promise.all([
     supabase.from("conversations").select("id,title,created_at,model").eq("workspace_id", workspace).eq("id", id).is("deleted_at", null).maybeSingle(),
     mq.limit(MESSAGE_PAGE + 1),
-    mc ? null : supabase.from("chat_requests").select("id,created_at").eq("workspace_id", workspace).eq("conversation_id", id).eq("status", "running")
-      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    mc ? null : supabase.from("chat_requests").select("id,created_at").eq("workspace_id", workspace).eq("conversation_id", id).eq("status", "running") .order("created_at", { ascending: false }).limit(1).maybeSingle(),
     callStubs(supabase, workspace, id),
     mc ? null : chatSkeleton(supabase, workspace, id),
   ]);
@@ -118,8 +113,7 @@ const SKELETON_LIMIT = 2000;
 const REPLAYED_TURNS = 9;
 export type BranchMessage = { role: string; content: string; context: unknown; attachments: unknown; request_id: string | null };
 export async function chatSkeleton(supabase: SupabaseClient, workspace: string, conversation: string): Promise<ChatNode[]> {
-  const { data, error } = await supabase.from("chat_requests").select("id,parent_id,regenerates,created_at").eq("workspace_id", workspace).eq("conversation_id", conversation)
-    .order("created_at", { ascending: false }).limit(SKELETON_LIMIT);
+  const { data, error } = await supabase.from("chat_requests").select("id,parent_id,regenerates,created_at").eq("workspace_id", workspace).eq("conversation_id", conversation) .order("created_at", { ascending: false }).limit(SKELETON_LIMIT);
   if (error) throw error;
   return (data ?? []).map(row => ({ id: row.id as string, parent: row.parent_id as string | null, regenerates: row.regenerates as string | null, created_at: row.created_at as string }));
 }
@@ -127,8 +121,7 @@ export async function branchHistory(supabase: SupabaseClient, workspace: string,
   const path = ancestors(nodes, leaf).slice(-REPLAYED_TURNS);
   if (!path.length) return [];
   const ids = [...new Set(path.flatMap(node => [node.id, node.regenerates ?? node.id]))];
-  const { data, error } = await supabase.from("messages").select("role,content,context,attachments,request_id,reply_to,chat_request_id")
-    .eq("workspace_id", workspace).eq("conversation_id", conversation).in("chat_request_id", ids).order("created_at");
+  const { data, error } = await supabase.from("messages").select("role,content,context,attachments,request_id,reply_to,chat_request_id") .eq("workspace_id", workspace).eq("conversation_id", conversation).in("chat_request_id", ids).order("created_at");
   if (error) throw error;
   const rows = data ?? [];
   return path.flatMap(node => {
@@ -151,10 +144,7 @@ export const attachmentNote = (attachments: unknown) => {
 };
 
 export type FollowUp = { label: string; prompt?: string; href?: string };
-export const planInput = z.object({
-  steps: z.array(z.string().trim().min(3).max(120)).min(1).max(6),
-  followUps: z.array(z.string().trim().min(3).max(120)).max(3).optional(),
-}).strict();
+export const planInput = z.object({ steps: z.array(z.string().trim().min(3).max(120)).min(1).max(6), followUps: z.array(z.string().trim().min(3).max(120)).max(3).optional(), }).strict();
 const ANALYSIS = ["finance_investigate", "analytics_cashflow", "finance_scenario"];
 export function chatFollowUps(message: string, toolsUsed: string[], modelPrompts: string[] = []): FollowUp[] {
   const items: FollowUp[] = modelPrompts.map(prompt => ({ label: prompt, prompt }));
@@ -172,8 +162,7 @@ export async function ownerBrief({ supabase, workspace, settings }: Context) {
   const name = (value: string) => JSON.stringify(value.replace(/\s+/g, " ").trim().slice(0, 80));
   const scopes: AiDataScope[] = [];
   const [accounts, people, recurring] = await Promise.all([
-    allowed("accounts") ? supabase.from("accounts").select("name, type, currency_code").eq("workspace_id", workspace.id)
-      .is("archived_at", null).order("name").limit(50).then(({ data, error }) => {
+    allowed("accounts") ? supabase.from("accounts").select("name, type, currency_code").eq("workspace_id", workspace.id) .is("archived_at", null).order("name").limit(50).then(({ data, error }) => {
         if (error) throw error;
         scopes.push("accounts");
         return (data ?? []).map(row => `${name(row.name)} (${row.type}, ${row.currency_code})`);
@@ -183,8 +172,7 @@ export async function ownerBrief({ supabase, workspace, settings }: Context) {
       return wealthOverview(items, shares.map(share => ({ ...share, netMinor: share.openMinor }))).people.slice(0, 50)
         .map(person => `${name(person.person)}: ${person.direction === "they_owe_you" ? "owes you" : "you owe"} ${person.amountFormatted}`);
     }) : null,
-    allowed("planning") && allowed("transactions") ? supabase.from("financial_assumptions").select("name, amount_minor::text, currency_code, cadence")
-      .eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).is("removed_at", null).in("cadence", recurringCadences)
+    allowed("planning") && allowed("transactions") ? supabase.from("financial_assumptions").select("name, amount_minor::text, currency_code, cadence") .eq("workspace_id", workspace.id).eq("confirmed", true).eq("enabled", true).is("removed_at", null).in("cadence", recurringCadences)
       .order("name").limit(30).then(({ data, error }) => {
         if (error) throw error;
         scopes.push("planning", "transactions");
@@ -234,10 +222,7 @@ export function readableToolOutput(output: unknown, names: EntityNames = {}, loc
         result[`${key}Formatted`] = Object.fromEntries(Object.entries(child).flatMap(([code, amount]) => { const shown = money(amount, code, locale); return shown ? [[code, shown]] : []; }));
       }
       const id = ID_KEY.exec(key);
-      if (id && typeof child === "string") {
-        const name = names[id[1] as keyof EntityNames]?.get(child);
-        if (name) result[key.includes("_") ? `${id[1]}_name` : `${id[1]}Name`] = name;
-      }
+      if (id && typeof child === "string") { const name = names[id[1] as keyof EntityNames]?.get(child); if (name) result[key.includes("_") ? `${id[1]}_name` : `${id[1]}Name`] = name; }
     }
     return result;
   }

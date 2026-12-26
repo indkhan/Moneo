@@ -124,10 +124,7 @@ type Fit = { at: string; leavesOut: string[] };
 type Reviewed = { text: string; looked: string[]; remaining: string[]; fits: Fit[] };
 function fitsOf(seen: Seen[]): Fit[] {
   const sizes = new Map<string, string[]>();
-  for (const shot of seen) if (shot.cells) {
-    const at = `${shot.cells}${shot.phone ? " on a phone" : ""}`;
-    if (!sizes.has(at)) sizes.set(at, shot.hidden ?? []);
-  }
+  for (const shot of seen) if (shot.cells) { const at = `${shot.cells}${shot.phone ? " on a phone" : ""}`; if (!sizes.has(at)) sizes.set(at, shot.hidden ?? []); }
   return [...sizes].map(([at, leavesOut]) => ({ at, leavesOut }));
 }
 async function review(run: Run, { system, prompt, text, what, shots, accept }: {
@@ -377,8 +374,7 @@ export function keepDraft(draft: Draft) {
 }
 export function findDraft<Kind extends Draft["kind"]>(kind: Kind, token: string, owner: Owner) {
   const draft = drafts.get(token);
-  return draft && draft.kind === kind && draft.expires > Date.now() && draft.workspaceId === owner.workspaceId && draft.artifactId === owner.artifactId
-    ? draft as Extract<Draft, { kind: Kind }> : null;
+  return draft && draft.kind === kind && draft.expires > Date.now() && draft.workspaceId === owner.workspaceId && draft.artifactId === owner.artifactId ? draft as Extract<Draft, { kind: Kind }> : null;
 }
 export const dropDraft = (token: string) => { drafts.delete(token); };
 
@@ -438,8 +434,7 @@ export function artifactDocument(html: string, data: Record<string, unknown>, op
 }
 
 const INLINE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-const isJavaScript = (attributes: string) => !/\bsrc\s*=/i.test(attributes)
-  && (!/\btype\s*=/i.test(attributes) || /\btype\s*=\s*["']?(text\/javascript|application\/javascript)["']?/i.test(attributes));
+const isJavaScript = (attributes: string) => !/\bsrc\s*=/i.test(attributes) && (!/\btype\s*=/i.test(attributes) || /\btype\s*=\s*["']?(text\/javascript|application\/javascript)["']?/i.test(attributes));
 export function pageScriptErrors(html: string) {
   return [...html.matchAll(INLINE)].filter(match => isJavaScript(match[1])).flatMap((match, index) => {
     try { new Script(match[2], { filename: `script-${index + 1}.js` }); return []; }

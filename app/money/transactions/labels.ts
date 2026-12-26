@@ -31,9 +31,7 @@ export const operationLabel = (operation: unknown) => typeof operation === "stri
 type Names = { categories: Record<string, string>; merchants: Record<string, string> };
 type Json = Record<string, unknown>;
 function show(key: string, value: unknown, names: Names): string {
-  if (value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length)) {
-    return key === "category_id" ? "Uncategorized" : key === "merchant_id" ? "Unknown merchant" : "None";
-  }
+  if (value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length)) { return key === "category_id" ? "Uncategorized" : key === "merchant_id" ? "Unknown merchant" : "None"; }
   if (key === "category_id") return names.categories[String(value)] ?? "A removed category";
   if (key === "merchant_id") return names.merchants[String(value)] ?? "A removed merchant";
   if (key === "meaning") return MEANING_LABELS[value as keyof typeof MEANING_LABELS] ?? String(value);
@@ -49,8 +47,7 @@ const FIELDS: [string, string][] = [
 ];
 export function describeChanges(before: unknown, after: unknown, names: Names): string[] {
   const a = (before ?? {}) as Json, b = (after ?? {}) as Json;
-  return FIELDS.filter(([key]) => (key in a || key in b) && JSON.stringify(a[key] ?? null) !== JSON.stringify(b[key] ?? null))
-    .map(([key, label]) => `${label}: ${show(key, a[key], names)} → ${show(key, b[key], names)}`);
+  return FIELDS.filter(([key]) => (key in a || key in b) && JSON.stringify(a[key] ?? null) !== JSON.stringify(b[key] ?? null)) .map(([key, label]) => `${label}: ${show(key, a[key], names)} → ${show(key, b[key], names)}`);
 }
 export function describePatch(patch: unknown, names: Names): string {
   const p = (patch ?? {}) as Json;
@@ -96,8 +93,7 @@ export function compileFilterQuery(input: string, options: { today: string; curr
     const low = amount(match, 1), high = amount(match, 4);
     if (!low || !high) return;
     if (!params.direction) { params.direction = "outflow"; understood.push("Money out"); }
-    if (income) { params.minAmount = signed(low.minor); params.maxAmount = signed(high.minor); }
-    else { params.minAmount = signed(high.minor); params.maxAmount = signed(low.minor); }
+    if (income) { params.minAmount = signed(low.minor); params.maxAmount = signed(high.minor); } else { params.minAmount = signed(high.minor); params.maxAmount = signed(low.minor); }
     return `Between ${display(low.minor)} and ${display(high.minor)}`;
   });
   for (const [words, above] of [[String.raw`over|above|more than|greater than|at least|>=?|min(?:imum)?`, true], [String.raw`under|below|less than|at most|<=?|max(?:imum)?|up to`, false]] as const) {

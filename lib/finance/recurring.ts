@@ -9,16 +9,7 @@ import { cache } from "react";
 import { isCash } from "./own-transfers";
 import { expandSchedule } from "./model";
 
-export type RecurringTransaction = {
-  id: string;
-  date: string;
-  description: string;
-  amountMinor: bigint;
-  currencyCode: string;
-  accountId: string;
-  merchantId?: string | null;
-  payee?: string | null;
-};
+export type RecurringTransaction = { id: string; date: string; description: string; amountMinor: bigint; currencyCode: string; accountId: string; merchantId?: string | null; payee?: string | null; };
 export type RecurringSeries = {
   cadence: typeof recurringCadences[number];
   label: string;
@@ -39,9 +30,7 @@ export type RecurringSeries = {
 };
 const MAX_TRANSACTIONS = 10_000;
 const AMOUNT_TOLERANCE_PERCENT = 15n;
-function normalizeDescription(description: string): string {
-  return description.toLowerCase().replace(/\b(?:invoice|reference|ref)[\s:#-]+[a-z0-9-]+\b/g, " ").replace(/\s+/g, " ").trim();
-}
+function normalizeDescription(description: string): string { return description.toLowerCase().replace(/\b(?:invoice|reference|ref)[\s:#-]+[a-z0-9-]+\b/g, " ").replace(/\s+/g, " ").trim(); }
 function amountFits(min: bigint, max: bigint) {
   const largest = absMinor(max) > absMinor(min) ? absMinor(max) : absMinor(min);
   return largest === 0n ? min === max : absMinor(max - min) * 100n <= largest * AMOUNT_TOLERANCE_PERCENT;
@@ -52,9 +41,7 @@ const cadences: CadenceRule[] = [
   {cadence: "monthly", months: 1, tolerance: 4, minimum: 3}, {cadence: "quarterly", months: 3, tolerance: 4, minimum: 3},
   {cadence: "yearly", months: 12, tolerance: 7, minimum: 3},
 ];
-export function recurringDateTolerance(cadence: string): number {
-  return cadences.find(item => item.cadence === cadence)?.tolerance ?? 0;
-}
+export function recurringDateTolerance(cadence: string): number { return cadences.find(item => item.cadence === cadence)?.tolerance ?? 0; }
 type ParsedDate = {timestamp: number; year: number; month: number; day: number};
 function occurrenceIndex(anchor: ParsedDate, observed: ParsedDate, cadence: CadenceRule, expectedDates: Map<number, number>) {
   if ("days" in cadence) {
@@ -97,18 +84,14 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
     const identity = transaction.merchantId ? `merchant:${transaction.merchantId}` : `description:${normalizeDescription(transaction.description)}`;
     const key = [transaction.accountId, transaction.currencyCode, sign, identity].join("\u0000");
     const group = groups.get(key);
-    if (group) group.push(transaction);
-    else groups.set(key, [transaction]);
+    if (group) group.push(transaction); else groups.set(key, [transaction]);
   }
   const series: RecurringSeries[] = [];
   for (const group of groups.values()) {
     if (group.length < 3) continue;
     const candidates: {rows: RecurringTransaction[]; cadence: RecurringSeries["cadence"]; minimum: number; missing: number; difference: number}[] = [];
     const byDateAmount = new Map<string, RecurringTransaction>();
-    for (const row of [...group].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))) {
-      const key = `${row.date}\0${row.amountMinor}`;
-      if (!byDateAmount.has(key)) byDateAmount.set(key, row);
-    }
+    for (const row of [...group].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))) { const key = `${row.date}\0${row.amountMinor}`; if (!byDateAmount.has(key)) byDateAmount.set(key, row); }
     const sorted = [...byDateAmount.values()];
     for (const cadence of cadences) {
       const used = new Set<string>();
@@ -150,27 +133,18 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
       if (!anchor) continue;
       const selectedDates = new Set(ordered.map(row => row.date));
       const sameDateAlternatives = group.filter(row => selectedDates.has(row.date) &&
-        amountFits(row.amountMinor < anchor.amountMinor ? row.amountMinor : anchor.amountMinor,
-          row.amountMinor > anchor.amountMinor ? row.amountMinor : anchor.amountMinor)).length - ordered.length;
+        amountFits(row.amountMinor < anchor.amountMinor ? row.amountMinor : anchor.amountMinor, row.amountMinor > anchor.amountMinor ? row.amountMinor : anchor.amountMinor)).length - ordered.length;
       observed.forEach(row => assigned.add(row.id));
       let min = anchor.amountMinor;
       let max = anchor.amountMinor;
-      for (const item of ordered) {
-        if (item.amountMinor < min) min = item.amountMinor;
-        if (item.amountMinor > max) max = item.amountMinor;
-      }
+      for (const item of ordered) { if (item.amountMinor < min) min = item.amountMinor; if (item.amountMinor > max) max = item.amountMinor; }
       if (!amountFits(min, max)) continue;
       const counts = new Map<string, number>();
       for (const item of ordered) counts.set(item.description.trim(), (counts.get(item.description.trim()) ?? 0) + 1);
       let label = anchor.description.trim();
       let best = 0;
       const until = observed.at(-1)?.date ?? anchor.date;
-      for (const [candidate, count] of counts) {
-        if (count > best || (count === best && candidate < label)) {
-          label = candidate;
-          best = count;
-        }
-      }
+      for (const [candidate, count] of counts) { if (count > best || (count === best && candidate < label)) { label = candidate; best = count; } }
       const exactAmounts = min === max;
       const confidence = Math.max(0.1, Math.min(0.95, Math.round((0.6 + 0.05 * (ordered.length - candidate.minimum) + (exactAmounts ? 0.1 : 0) - 0.05 * candidate.missing) * 100) / 100));
       series.push({
@@ -193,10 +167,7 @@ export function detectRecurring(transactions: RecurringTransaction[]): Recurring
     });
     }
   }
-  series.sort((a, b) =>
-    a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1
-    : a.currencyCode < b.currencyCode ? -1 : a.currencyCode > b.currencyCode ? 1
-    : a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
+  series.sort((a, b) => a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : a.currencyCode < b.currencyCode ? -1 : a.currencyCode > b.currencyCode ? 1 : a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
   return series;
 }
 
@@ -229,13 +200,11 @@ export function reconcileOccurrence(item: Obligation, scheduledOn: string, settl
     fulfilled += amount;
     complete ||= link.completes_occurrence;
     const postingDate = row.status === "posted" && row.posted_at ? calendarDate(row.posted_at, timeZone) : row.posted_on;
-    const alreadyReflected = row.status === "pending" ? amount < 0n && row.posted_on <= startDate :
-      postingDate <= startDate && (!row.posted_at || Date.parse(row.posted_at) <= Date.parse(asOf));
+    const alreadyReflected = row.status === "pending" ? amount < 0n && row.posted_on <= startDate : postingDate <= startDate && (!row.posted_at || Date.parse(row.posted_at) <= Date.parse(asOf));
     if (!alreadyReflected) events.push({ date: postingDate > startDate ? postingDate : startDate, amountMinor: BigInt(row.amount_minor), observed: true });
   }
   const remainder = expected - fulfilled;
-  if (!complete && remainder !== 0n && (remainder < 0n) === (expected < 0n))
-    events.push({ date: scheduledOn < startDate ? startDate : scheduledOn, amountMinor: remainder, observed: false });
+  if (!complete && remainder !== 0n && (remainder < 0n) === (expected < 0n)) events.push({ date: scheduledOn < startDate ? startDate : scheduledOn, amountMinor: remainder, observed: false });
   return events;
 }
 
@@ -252,9 +221,7 @@ const versioned = z.object({ id: z.uuid(), version: z.number().int().min(0).max(
 export const seriesSchema = z.object({ accountId: z.uuid(), label: z.string().trim().min(1).max(200), cadence: z.enum(recurringCadences), currencyCode: z.string().regex(/^[A-Z]{3}$/),
   evidence: z.array(versioned).min(3).max(1000), runAnchorId: z.uuid(), evidenceLimited: z.boolean() }).strict();
 export type SeriesDecision = z.infer<typeof seriesSchema>;
-async function categoryId({ supabase, workspace }: Context, name: string | null | undefined) {
-  return name ? (await categoryByName(supabase, workspace.id, name)).id : null;
-}
+async function categoryId({ supabase, workspace }: Context, name: string | null | undefined) { return name ? (await categoryByName(supabase, workspace.id, name)).id : null; }
 export async function createSchedule(context: Context, accountId: string, fields: ScheduleFields, id: string = crypto.randomUUID()) {
   const { supabase, workspace } = context;
   const { data: account, error: accountError } = await supabase.from("accounts").select("currency_code").eq("workspace_id", workspace.id).eq("id", accountId).is("archived_at", null).maybeSingle();
@@ -269,15 +236,12 @@ export async function createSchedule(context: Context, accountId: string, fields
 }
 export async function editSchedule(context: Context, id: string, changes: Partial<ScheduleFields>, requestId: string) {
   const { supabase, workspace } = context;
-  const { data: current, error: lookupError } = await supabase.from("financial_assumptions")
-    .select("version, name, amount_minor::text, cadence, starts_on, category:categories(name)").eq("workspace_id", workspace.id).eq("id", id).is("removed_at", null).maybeSingle();
+  const { data: current, error: lookupError } = await supabase.from("financial_assumptions") .select("version, name, amount_minor::text, cadence, starts_on, category:categories(name)").eq("workspace_id", workspace.id).eq("id", id).is("removed_at", null).maybeSingle();
   if (lookupError || !current) throw new Error("This recurring payment was removed or is unavailable");
   const currentCategory = (Array.isArray(current.category) ? current.category[0] : current.category)?.name ?? null;
   const patch: Record<string, unknown> = {};
   if (changes.name !== undefined && changes.name !== current.name) patch.name = changes.name;
-  if (changes.amountMinor !== undefined && changes.amountMinor !== current.amount_minor) {
-    patch.amount_minor = changes.amountMinor; patch.kind = BigInt(changes.amountMinor) > 0n ? "income" : "expense";
-  }
+  if (changes.amountMinor !== undefined && changes.amountMinor !== current.amount_minor) { patch.amount_minor = changes.amountMinor; patch.kind = BigInt(changes.amountMinor) > 0n ? "income" : "expense"; }
   if (changes.cadence !== undefined && changes.cadence !== current.cadence) patch.cadence = changes.cadence;
   if (changes.startsOn !== undefined && changes.startsOn !== current.starts_on) patch.starts_on = changes.startsOn;
   if (changes.category !== undefined && (changes.category || null) !== currentCategory) patch.category_id = await categoryId(context, changes.category);
@@ -302,18 +266,8 @@ export async function decideSeries(context: Context, series: SeriesDecision, dec
   return assumptionId ?? null;
 }
 
-function normalizeLabel(label: string): string {
-  return label.trim().replace(/\s+/g, " ").toLowerCase();
-}
-export function seriesKey(args: {
-  accountId: string;
-  currencyCode: string;
-  cadence: string;
-  label: string;
-  runAnchorId?: string;
-}): string {
-  return [args.accountId, args.currencyCode, args.cadence, args.runAnchorId ? `run:${args.runAnchorId}` : normalizeLabel(args.label)].join("\0");
-}
+function normalizeLabel(label: string): string { return label.trim().replace(/\s+/g, " ").toLowerCase(); }
+export function seriesKey(args: { accountId: string; currencyCode: string; cadence: string; label: string; runAnchorId?: string; }): string { return [args.accountId, args.currencyCode, args.cadence, args.runAnchorId ? `run:${args.runAnchorId}` : normalizeLabel(args.label)].join("\0"); }
 const perYear: Record<string, bigint> = { weekly: 52n, biweekly: 26n, monthly: 12n, quarterly: 4n, yearly: 1n };
 export function monthlyEquivalent(amountMinor: bigint, cadence: string): bigint {
   const times = perYear[cadence];
@@ -344,8 +298,7 @@ export function rankSuggestions<T extends Ranked>(pending: T[]) {
   for (const item of ordered) {
     const merchant = `${item.series.label.toLocaleLowerCase("en")}|${item.series.currencyCode}`;
     const steady = mostOfThePayee(item) || (spread(item) === 0 && item.series.occurrences >= 4 && !OFTEN.has(item.series.cadence));
-    if (seen.has(merchant) || spread(item) > 150 || !steady || !isPay(item)) lessLikely.push(item);
-    else likely.push(item);
+    if (seen.has(merchant) || spread(item) > 150 || !steady || !isPay(item)) lessLikely.push(item); else likely.push(item);
     seen.add(merchant);
   }
   return { likely, sure: likely.filter(item => mostOfThePayee(item) && (spread(item) === 0 || item.series.occurrences >= PROVEN)), lessLikely };
@@ -402,9 +355,7 @@ export const loadSuggestions = cache(async (supabase: ReadonlyDb, workspace: { i
       detected = detectRecurring(rows.filter(row => row.organize_identities?.kind !== "own_account" && !isCash(row.description)).map(row => ({ id: row.id, date: row.posted_on, description: row.description, amountMinor: BigInt(row.amount_minor),
         currencyCode: row.currency_code, accountId: row.account_id, merchantId: row.merchant_id,
         payee: row.merchants?.name ?? row.organize_identities?.display_name })));
-    } catch (error) {
-      detectError = error instanceof Error ? error.message : String(error);
-    }
+    } catch (error) { detectError = error instanceof Error ? error.message : String(error); }
   }
   const byId = new Map(rows.map(row => [row.id, row]));
   const candidates = detected.map(series => {
@@ -429,11 +380,8 @@ export type Suggestion = Awaited<ReturnType<typeof loadSuggestions>>["candidates
 type Run = { series: RecurringSeries; evidence: TxRow[] };
 const firstDate = (item: Run) => item.evidence[0]?.posted_on ?? "";
 const lastDate = (item: Run) => item.evidence.at(-1)?.posted_on ?? "";
-const sameRun = (a: Run, b: Run) => a.series.accountId === b.series.accountId && a.series.currencyCode === b.series.currencyCode
-  && a.series.cadence === b.series.cadence && normalizeLabel(a.series.label) === normalizeLabel(b.series.label);
-export function olderRuns<T extends Run>(superseded: T[], item: Run) {
-  return superseded.filter(other => sameRun(other, item) && lastDate(other) < firstDate(item));
-}
+const sameRun = (a: Run, b: Run) => a.series.accountId === b.series.accountId && a.series.currencyCode === b.series.currencyCode && a.series.cadence === b.series.cadence && normalizeLabel(a.series.label) === normalizeLabel(b.series.label);
+export function olderRuns<T extends Run>(superseded: T[], item: Run) { return superseded.filter(other => sameRun(other, item) && lastDate(other) < firstDate(item)); }
 export function seriesDecision({ series, evidence }: Pick<Suggestion, "series" | "evidence">) {
   return { accountId: series.accountId, label: series.label, cadence: series.cadence, currencyCode: series.currencyCode,
     evidence: evidence.map(row => ({ id: row.id, version: row.version })), runAnchorId: series.runAnchorId, evidenceLimited: series.evidenceLimited };

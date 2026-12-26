@@ -1,9 +1,6 @@
 import { parseManualAmount } from "./format";
 
-export function absMinor(value: string | bigint): bigint {
-  const minor = BigInt(value), negative = minor < 0n;
-  return negative ? -minor : minor;
-}
+export function absMinor(value: string | bigint): bigint { const minor = BigInt(value), negative = minor < 0n; return negative ? -minor : minor; }
 
 const magnitude = (value: string, currency: string) => { const minor = parseManualAmount(value, currency); return absMinor(minor); };
 export function amountBounds(direction: string, from: string, to: string, currency: string) {

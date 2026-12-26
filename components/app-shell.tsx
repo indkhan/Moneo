@@ -30,11 +30,9 @@ type NavLink = { id: string; label: string; href: string; icon: LucideIcon };
 const plainPath = (href: string) => href.split("?")[0];
 const subscribeScroll = (onChange: () => void) => { window.addEventListener("scroll", onChange, { passive: true }); return () => window.removeEventListener("scroll", onChange); };
 const pastTitle = () => window.scrollY > 48 ? document.querySelector<HTMLElement>("main h1")?.innerText.trim() || " " : "";
-const isTyping = (target: EventTarget | null) => target instanceof HTMLElement
-  && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || !!target.closest("dialog[open]"));
+const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || !!target.closest("dialog[open]"));
 type MaybePromise<T> = T | Promise<T>;
-const isPromise = <T,>(value: MaybePromise<T>): value is Promise<T> =>
-  value !== null && typeof value === "object" && "then" in value && typeof value.then === "function";
+const isPromise = <T,>(value: MaybePromise<T>): value is Promise<T> => value !== null && typeof value === "object" && "then" in value && typeof value.then === "function";
 function CountBadge({ shell, href, dot, className }: { shell: ShellData; href: string; dot?: boolean; className?: string }) {
   const count = shell?.counts[href] ?? 0;
   if (!count) return null;
@@ -43,9 +41,7 @@ function CountBadge({ shell, href, dot, className }: { shell: ShellData; href: s
     <span aria-hidden="true">{count > 99 ? "99+" : count}</span><span className="sr-only">, {count} waiting</span>
   </span>;
 }
-function DeferredCount({ shell, ...props }: { shell: Promise<ShellData>; href: string; dot?: boolean; className?: string }) {
-  return <CountBadge shell={use(shell)} {...props} />;
-}
+function DeferredCount({ shell, ...props }: { shell: Promise<ShellData>; href: string; dot?: boolean; className?: string }) { return <CountBadge shell={use(shell)} {...props} />; }
 function Count({ shell, href, dot, className }: { shell: MaybePromise<ShellData>; href: string; dot?: boolean; className?: string }) {
   if (isPromise(shell)) return <Suspense fallback={null}><DeferredCount shell={shell} href={href} dot={dot} className={className} /></Suspense>;
   return <CountBadge shell={shell} href={href} dot={dot} className={className} />;
@@ -69,9 +65,7 @@ function SideBalancesList({ balances }: { balances: ShellBalances }) {
     {balances.investments && <li><Link href="/money/wealth" prefetch={false} className={row}><span className="min-w-0 truncate">Investments</span><span className="shrink-0 text-foreground">{balances.investments}</span></Link></li>}
   </ul>;
 }
-function DeferredSideBalances({ balances }: { balances: Promise<ShellBalances> }) {
-  return <SideBalancesList balances={use(balances)} />;
-}
+function DeferredSideBalances({ balances }: { balances: Promise<ShellBalances> }) { return <SideBalancesList balances={use(balances)} />; }
 function SideBalances({ balances }: { balances: MaybePromise<ShellBalances> }) {
   if (isPromise(balances)) return <Suspense fallback={null}><DeferredSideBalances balances={balances} /></Suspense>;
   return <SideBalancesList balances={balances} />;
@@ -124,11 +118,7 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
     if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented || isTyping(event.target)) return;
     if (event.key === "?") { setHelp(true); return; }
     const key = event.key.toLowerCase();
-    if (Date.now() - pressedG.current < 1000) {
-      pressedG.current = 0;
-      const item = allItems.find(item => item.go === key);
-      if (item) { event.preventDefault(); router.push(item.href); }
-    } else if (key === "g") pressedG.current = Date.now();
+    if (Date.now() - pressedG.current < 1000) { pressedG.current = 0; const item = allItems.find(item => item.go === key); if (item) { event.preventDefault(); router.push(item.href); } } else if (key === "g") pressedG.current = Date.now();
   });
   const apple = useSyncExternalStore(noChanges, isApple, () => false);
   const scrolledTitle = useSyncExternalStore(subscribeScroll, pastTitle, () => "");
@@ -228,11 +218,7 @@ export function AskAbout({ question, about, label = "Ask about this", className,
   </button>;
 }
 
-export function AutoRefresh({ everyMs = 5000 }: { everyMs?: number }) {
-  const router = useRouter();
-  usePolling(() => router.refresh(), everyMs, true);
-  return null;
-}
+export function AutoRefresh({ everyMs = 5000 }: { everyMs?: number }) { const router = useRouter(); usePolling(() => router.refresh(), everyMs, true); return null; }
 
 const ownApi = (input: RequestInfo | URL) => {
   const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
@@ -259,19 +245,13 @@ export function ClientErrorReporter() {
     };
     window.addEventListener("error", onError);
     window.addEventListener("unhandledrejection", onRejection);
-    return () => {
-      window.fetch = original;
-      window.removeEventListener("error", onError);
-      window.removeEventListener("unhandledrejection", onRejection);
-    };
+    return () => { window.fetch = original; window.removeEventListener("error", onError); window.removeEventListener("unhandledrejection", onRejection); };
   }, []);
   return null;
 }
 
 export function useDismissDetails(ref: RefObject<HTMLDetailsElement | null>) {
-  useWindowEvent("pointerdown", event => {
-    if (ref.current?.open && !ref.current.contains(event.target as Node)) ref.current.open = false;
-  });
+  useWindowEvent("pointerdown", event => { if (ref.current?.open && !ref.current.contains(event.target as Node)) ref.current.open = false; });
   useWindowEvent("keydown", event => {
     const details = ref.current;
     if (!details?.open || event.key !== "Escape" || event.defaultPrevented || details.querySelector("details[open]")) return;
@@ -315,9 +295,7 @@ const script = `(() => {
     requestAnimationFrame(settle);
   }, true);
 })()`;
-export function EarlyClicks() {
-  return <script dangerouslySetInnerHTML={{ __html: script }} />;
-}
+export function EarlyClicks() { return <script dangerouslySetInnerHTML={{ __html: script }} />; }
 
 export function FocusOnOpen({ label }: { label: string }) {
   const here = useRef<HTMLDivElement>(null);
@@ -325,9 +303,7 @@ export function FocusOnOpen({ label }: { label: string }) {
   return <div ref={here} tabIndex={-1} aria-label={label} className="outline-none" />;
 }
 
-function Opening() {
-  return useLinkStatus().pending ? <span hidden data-opening="" /> : null;
-}
+function Opening() { return useLinkStatus().pending ? <span hidden data-opening="" /> : null; }
 export function IntentLink({ children, onPointerEnter, onPointerLeave, onFocus, onBlur, onTouchStart, ...props }: ComponentProps<typeof Link>) {
   const [intent, setIntent] = useState(false);
   const [later, cancelLater] = useDelay();
@@ -364,8 +340,7 @@ export function navIcon(id: string, own: readonly OwnPage[]): LucideIcon {
   return groups.find(section => section.id === id)?.icon ?? TAB_ICONS[id] ?? LayoutGrid;
 }
 function activeItem(pathname: string): NavItem | undefined {
-  return allItems.filter(item => pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`)))
-    .sort((a, b) => b.href.length - a.href.length)[0];
+  return allItems.filter(item => pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`))) .sort((a, b) => b.href.length - a.href.length)[0];
 }
 const sectionOf = (item?: NavItem) => item && groups.find(section => section === item || section.tabs?.includes(item));
 
@@ -387,17 +362,12 @@ export function PendingCallRecords({ workspaceId }: { workspaceId: string }) {
       if (result.saved) setSaved(true);
       if (result.failures.length) setFailures(current => [...current, ...result.failures]);
       setRetries(current => result.offline && result.pending ? current + 1 : 0);
-    } catch (cause) {
-      setFailures(current => [...current, cause instanceof Error ? cause.message : "Moneo could not save a call record kept in this browser."]);
-    } finally { flushing.current = false; }
+    } catch (cause) { setFailures(current => [...current, cause instanceof Error ? cause.message : "Moneo could not save a call record kept in this browser."]); } finally { flushing.current = false; }
   }, [workspaceId]);
 
   useTimeout(() => void flush(), 2_000, workspaceId);
   useWindowEvent("online", () => { setRetries(0); void flush(); });
-  useAppEvent<CallRecordEventDetail>("moneo:call-record", detail => {
-    if (detail.kind === "queued") setPending(current => current + 1);
-    else setFailures(current => [...current, detail.message]);
-  });
+  useAppEvent<CallRecordEventDetail>("moneo:call-record", detail => { if (detail.kind === "queued") setPending(current => current + 1); else setFailures(current => [...current, detail.message]); });
 
   useTimeout(() => void flush(), pending > 0 && retries > 0 && retries <= MAX_RETRIES ? RETRY_MS : null, retries);
   useTimeout(() => setSaved(false), saved ? SAVED_SHOW_MS : null);
@@ -413,24 +383,14 @@ export function PendingCallRecords({ workspaceId }: { workspaceId: string }) {
   </div>;
 }
 
-export function RefreshPage() {
-  const router = useRouter();
-  useEffect(() => { router.refresh(); }, [router]);
-  return null;
-}
+export function RefreshPage() { const router = useRouter(); useEffect(() => { router.refresh(); }, [router]); return null; }
 
 export const SAVED_EVENT = "moneo-saved";
 export function SafeForm({ action, className, children }: { action: (state: SafeState, form: FormData) => Promise<SafeState>; className?: string; children: ReactNode }) {
   const [state, submit, pending] = useActionState(action, {});
   const form = useRef<HTMLFormElement>(null);
   const wasPending = useRef(false);
-  useEffect(() => {
-    if (wasPending.current && !pending && !state.error) {
-      form.current?.reset();
-      form.current?.dispatchEvent(new CustomEvent(SAVED_EVENT, { bubbles: true }));
-    }
-    wasPending.current = pending;
-  }, [pending, state.error]);
+  useEffect(() => { if (wasPending.current && !pending && !state.error) { form.current?.reset(); form.current?.dispatchEvent(new CustomEvent(SAVED_EVENT, { bubbles: true })); } wasPending.current = pending; }, [pending, state.error]);
   return <form ref={form} className={className} action={submit} onSubmit={event => {
     event.preventDefault();
     const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
@@ -473,11 +433,7 @@ export function SyncOnOpen() {
   return <p role="status" className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-50 max-w-sm rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-lg lg:bottom-6 lg:right-6">Moneo couldn&apos;t check for new numbers, so these are the last saved ones.</p>;
 }
 
-function previewTheme() {
-  if (!isDraftCardPreview(location.pathname)) return null;
-  const theme = new URLSearchParams(location.search).get("theme");
-  return theme === "light" || theme === "dark" ? theme : null;
-}
+function previewTheme() { if (!isDraftCardPreview(location.pathname)) return null; const theme = new URLSearchParams(location.search).get("theme"); return theme === "light" || theme === "dark" ? theme : null; }
 export function ThemePreference({ preference: usual }: { preference: "light" | "dark" | "system" }) {
   const { look } = useCustomize().document, { appearance } = look, preference = appearance ?? usual;
   useEffect(() => {
@@ -519,10 +475,7 @@ export function PageTitle({ path, title, back }: { path: string; title?: string;
 
 function ScrollToCurrent({ label, className, children }: { label?: string; className: string; children: ReactNode }) {
   const nav = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const current = nav.current?.querySelector<HTMLElement>("[aria-current]");
-    if (nav.current && current) nav.current.scrollLeft = current.offsetLeft - nav.current.offsetLeft - 20;
-  });
+  useEffect(() => { const current = nav.current?.querySelector<HTMLElement>("[aria-current]"); if (nav.current && current) nav.current.scrollLeft = current.offsetLeft - nav.current.offsetLeft - 20; });
   return <nav ref={nav} aria-label={label} className={className}>{children}</nav>;
 }
 
@@ -561,11 +514,4 @@ function UpdatePill({ update, onClick }: { update: AppUpdate | null; onClick: ()
   </button>;
 }
 
-export function useBusy() {
-  const [busy, setBusy] = useState(false);
-  const start = (work: () => Promise<void>) => {
-    setBusy(true);
-    work().finally(() => setBusy(false));
-  };
-  return [busy, start] as const;
-}
+export function useBusy() { const [busy, setBusy] = useState(false); const start = (work: () => Promise<void>) => { setBusy(true); work().finally(() => setBusy(false)); }; return [busy, start] as const; }

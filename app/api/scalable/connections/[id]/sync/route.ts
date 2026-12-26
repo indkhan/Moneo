@@ -13,12 +13,8 @@ export const POST = withWorkspace(async (context, _request: Request, { params }:
   const connection = await context.supabase.from("scalable_connections").select("status, last_synced_at").eq("id", id.data).eq("workspace_id", context.workspace.id).maybeSingle();
   if (connection.error || !connection.data) return Response.json({ error: "Not found" }, { status: 404 });
   if (connection.data.status !== "active") return Response.json({ error: "Connect Scalable again before syncing" }, { status: 409 });
-  if (connection.data.last_synced_at && Date.now() - Date.parse(connection.data.last_synced_at) < 30_000)
-    return Response.json({ error: "Synced moments ago. Try again in a minute." }, { status: 429 });
-  try {
-    const { changed } = await syncScalable(id.data, context.workspace.id);
-    return Response.json({ status: "synced", changed });
-  } catch (error) {
+  if (connection.data.last_synced_at && Date.now() - Date.parse(connection.data.last_synced_at) < 30_000) return Response.json({ error: "Synced moments ago. Try again in a minute." }, { status: 429 });
+  try { const { changed } = await syncScalable(id.data, context.workspace.id); return Response.json({ status: "synced", changed }); } catch (error) {
     if (error instanceof ScalableError && error.expired) return Response.json({ error: error.message }, { status: 409 });
     return Response.json({ error: "The Scalable sync failed. Try again." }, { status: 502 });
   }

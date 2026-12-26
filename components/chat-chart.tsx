@@ -8,10 +8,7 @@ import { ReactECharts, useThemeColors } from "./chart";
 import { absMinor } from "@/lib/finance/minor";
 import { dayTime } from "@/lib/finance/calendar";
 
-const SERIES = {
-  light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"],
-  dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"],
-};
+const SERIES = { light: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"], dark: ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"], };
 const SEQUENTIAL = { light: ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"], dark: ["#173a63", "#1c5cab", "#2a78d6", "#3987e5", "#6da7ec", "#9ec5f4", "#cde2fb"] };
 const FONT = "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif";
 const inkOn = (index: number) => index === 3 ? "#0b0b0b" : "#ffffff";
@@ -19,23 +16,13 @@ const inkOn = (index: number) => index === 3 ? "#0b0b0b" : "#ffffff";
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
 
-function formatAmount(value: string | bigint, unit: ChartUnit) {
-  return unit.kind === "money" ? formatMoney(value, unit.currency) : BigInt(value).toLocaleString("en-US");
-}
-function plotValue(value: string | bigint) {
-  return Number(value);
-}
+function formatAmount(value: string | bigint, unit: ChartUnit) { return unit.kind === "money" ? formatMoney(value, unit.currency) : BigInt(value).toLocaleString("en-US"); }
+function plotValue(value: string | bigint) { return Number(value); }
 const countFormat = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-function compact(unit: ChartUnit) {
-  return (value: number) => unit.kind === "money" ? formatCompactMoney(BigInt(Math.round(value)), unit.currency, "en-US") : countFormat.format(value);
-}
+function compact(unit: ChartUnit) { return (value: number) => unit.kind === "money" ? formatCompactMoney(BigInt(Math.round(value)), unit.currency, "en-US") : countFormat.format(value); }
 
 type LabelKind = "day" | "month" | null;
-function labelKind(labels: string[]): LabelKind {
-  if (labels.every(label => /^\d{4}-\d{2}-\d{2}$/.test(label))) return "day";
-  if (labels.every(label => /^\d{4}-\d{2}$/.test(label))) return "month";
-  return null;
-}
+function labelKind(labels: string[]): LabelKind { if (labels.every(label => /^\d{4}-\d{2}-\d{2}$/.test(label))) return "day"; if (labels.every(label => /^\d{4}-\d{2}$/.test(label))) return "month"; return null; }
 const dates = {
   day: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
   dayLong: new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }),
@@ -44,17 +31,11 @@ const dates = {
 };
 function labelText(label: string, kind: LabelKind, long = false, spansYears = false) {
   if (kind === "month") return (long || spansYears ? dates.monthYear : dates.month).format(new Date(dayTime(`${label}-01`)));
-  if (kind === "day") {
-    const date = new Date(dayTime(label));
-    return long ? dates.dayLong.format(date) : dates.day.format(date);
-  }
+  if (kind === "day") { const date = new Date(dayTime(label)); return long ? dates.dayLong.format(date) : dates.day.format(date); }
   return label;
 }
 
-function hexAlpha(hex: string, alpha: number) {
-  const [r, g, b] = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+function hexAlpha(hex: string, alpha: number) { const [r, g, b] = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16)); return `rgba(${r}, ${g}, ${b}, ${alpha})`; }
 function isDark(color: string) {
   const hex = /^#([0-9a-f]{6})$/i.exec(color)?.[1];
   let channels = hex ? [0, 2, 4].map(index => parseInt(hex.slice(index, index + 2), 16)) : (color.match(/\d+(?:\.\d+)?/g) ?? []).slice(0, 3).map(Number);
@@ -218,20 +199,14 @@ function SankeyChart({ chart }: { chart: SankeySpec }) {
   const nodes = useMemo(() => [...new Set(chart.links.flatMap(link => [link.from, link.to]))], [chart]);
   const option = useMemo(() => {
     const inflow = new Map<string, bigint>(), outflow = new Map<string, bigint>();
-    for (const link of chart.links) {
-      outflow.set(link.from, (outflow.get(link.from) ?? 0n) + BigInt(link.value));
-      inflow.set(link.to, (inflow.get(link.to) ?? 0n) + BigInt(link.value));
-    }
+    for (const link of chart.links) { outflow.set(link.from, (outflow.get(link.from) ?? 0n) + BigInt(link.value)); inflow.set(link.to, (inflow.get(link.to) ?? 0n) + BigInt(link.value)); }
     const total = (name: string) => (inflow.get(name) ?? 0n) > (outflow.get(name) ?? 0n) ? inflow.get(name)! : outflow.get(name) ?? 0n;
     const short = compact(chart.unit);
     const plain = (name: string) => name.replace(/[{}|]/g, "");
     return {
       ...base(theme),
       tooltip: { ...base(theme).tooltip, trigger: "item", formatter: (params: { dataType: string; data: { source?: string; target?: string; name?: string }; dataIndex: number }) => {
-        if (params.dataType === "edge") {
-          const link = chart.links[params.dataIndex];
-          return tipHead(theme, `${link.from} → ${link.to}`) + tipRow(null, "Amount", formatAmount(link.value, chart.unit));
-        }
+        if (params.dataType === "edge") { const link = chart.links[params.dataIndex]; return tipHead(theme, `${link.from} → ${link.to}`) + tipRow(null, "Amount", formatAmount(link.value, chart.unit)); }
         const name = nodes[params.dataIndex];
         return tipRow(theme.color(params.dataIndex), name, formatAmount(total(name), chart.unit));
       } },
@@ -287,11 +262,7 @@ function CalendarChart({ chart, width }: { chart: CalendarSpec; width: number })
     const available = width - 44;
     const fit = Math.max(1, Math.min(months.length, Math.floor(available / 13 / 4.6)));
     const count = Math.ceil(months.length / fit), rows: string[][] = [];
-    for (let index = 0, row = 0; row < count; row++) {
-      const size = Math.floor(months.length / count) + (row < months.length % count ? 1 : 0);
-      rows.push(months.slice(index, index + size));
-      index += size;
-    }
+    for (let index = 0, row = 0; row < count; row++) { const size = Math.floor(months.length / count) + (row < months.length % count ? 1 : 0); rows.push(months.slice(index, index + size)); index += size; }
     const weeks = (row: string[]) => Math.ceil((dayTime(days.filter(day => row.includes(monthKey(day.date))).at(-1)!.date) - dayTime(`${row[0]}-01`)) / 86_400_000 / 7) + 2;
     const cell = Math.max(10, Math.min(22, Math.floor(available / Math.max(...rows.map(weeks)))));
     return { days, rows, cell, rowHeight: cell * 7 + 30 };
@@ -302,10 +273,7 @@ function CalendarChart({ chart, width }: { chart: CalendarSpec; width: number })
     const values = days.map(day => plotValue(day.value));
     const positive = values.filter(value => value > 0);
     const min = positive.length ? Math.min(...positive) : 1, max = positive.length ? Math.max(...positive) : 1;
-    const ranges = rows.map(row => {
-      const inRow = days.filter(day => row.includes(monthKey(day.date)));
-      return [inRow[0].date, inRow.at(-1)!.date];
-    });
+    const ranges = rows.map(row => { const inRow = days.filter(day => row.includes(monthKey(day.date))); return [inRow[0].date, inRow.at(-1)!.date]; });
     return {
       ...base(theme),
       tooltip: { ...base(theme).tooltip, trigger: "item", formatter: ({ data }: { data: [string, number] }) =>
@@ -328,12 +296,7 @@ function packCircles(radii: number[]) {
   for (const r of radii) {
     const clear = (x: number, y: number) => placed.every(other => Math.hypot(x - other.x, y - other.y) >= r + other.r + 3);
     let angle = 0, x = 0, y = 0;
-    while (placed.length && !clear(x, y)) {
-      angle += 0.05;
-      const distance = angle * 3;
-      x = distance * Math.cos(angle);
-      y = distance * Math.sin(angle);
-    }
+    while (placed.length && !clear(x, y)) { angle += 0.05; const distance = angle * 3; x = distance * Math.cos(angle); y = distance * Math.sin(angle); }
     placed.push({ x, y, r });
   }
   return placed;
@@ -348,8 +311,7 @@ function CircularChart({ chart, width }: { chart: CircularSpec; width: number })
   const share = (value: string) => shareOf(value, total);
   const option = useMemo(() => {
     const short = compact(unit);
-    const data = items.map((item, index) => ({ name: item.label, value: plotValue(item.value), itemStyle: { color: theme.color(index) },
-      label: { color: index < 8 ? inkOn(index) : theme.foreground } }));
+    const data = items.map((item, index) => ({ name: item.label, value: plotValue(item.value), itemStyle: { color: theme.color(index) }, label: { color: index < 8 ? inkOn(index) : theme.foreground } }));
     const describe = (index: number) => tipRow(theme.color(index), items[index].label, `${formatAmount(items[index].value, unit)} · ${shareOf(items[index].value, total)}`);
     return {
       ...base(theme),
@@ -458,9 +420,7 @@ function Chart({ chart }: { chart: ChartSpec }) {
     chart.type === "waterfall" ? <WaterfallChart chart={chart} width={width} />
       : chart.type === "sankey" ? <SankeyChart chart={chart} />
         : chart.type === "scatter" ? <ScatterChart chart={chart} width={width} />
-          : chart.type === "calendar" ? <CalendarChart chart={chart} width={width} />
-            : "items" in chart ? <CircularChart chart={chart} width={width} />
-              : <SeriesChart chart={chart} width={width} />
+          : chart.type === "calendar" ? <CalendarChart chart={chart} width={width} /> : "items" in chart ? <CircularChart chart={chart} width={width} /> : <SeriesChart chart={chart} width={width} />
   }</div>;
 }
 
@@ -484,9 +444,6 @@ export const ChatChart = memo(function ChatChart({ source }: { source: string })
   return <figure className="ai-chart my-4 min-w-0 max-w-full rounded-xl border border-border bg-card p-4" aria-label={chart.title}>
     <figcaption className="mb-3 text-sm font-medium">{chart.title}</figcaption>
     <Chart chart={chart} />
-    <details className="mt-3 border-t border-border pt-2">
-      <summary className="cursor-pointer select-none text-xs text-muted-foreground hover:text-foreground">Show values</summary>
-      <ChartTable chart={chart} />
-    </details>
+    <details className="mt-3 border-t border-border pt-2"> <summary className="cursor-pointer select-none text-xs text-muted-foreground hover:text-foreground">Show values</summary> <ChartTable chart={chart} /> </details>
   </figure>;
 });

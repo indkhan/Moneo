@@ -54,10 +54,7 @@ export function useChatRequest() {
       if (!result.ok) throw new Error(result.body.error ?? "Could not answer");
       setStatus("completed");
       return { ...result.body, requestId: run.requestId, ...(payload.regenerates && { regenerates: payload.regenerates }) } as ChatAnswer & { requestId: string };
-    } catch (cause) {
-      if (active.current === run) { const problem = cause instanceof Error ? cause.message : "Could not answer"; setStatus("failed"); setError(problem); onProblem?.(problem); }
-      return null;
-    } finally { if (active.current === run) active.current = null; }
+    } catch (cause) { if (active.current === run) { const problem = cause instanceof Error ? cause.message : "Could not answer"; setStatus("failed"); setError(problem); onProblem?.(problem); } return null; } finally { if (active.current === run) active.current = null; }
   }
 
   async function cancel() {
@@ -72,11 +69,7 @@ export function useChatRequest() {
       }
       const result = await response!.json();
       if (!response!.ok) throw new Error(result.error ?? "Could not cancel; try again");
-      if (result.status === "canceled" && active.current === run) {
-        active.current = null;
-        run.controller.abort();
-        setStatus("canceled");
-      }
+      if (result.status === "canceled" && active.current === run) { active.current = null; run.controller.abort(); setStatus("canceled"); }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not cancel; try again"); }
   }
 
@@ -97,9 +90,7 @@ function requeueAfterRun(queue: QueuedMessage[], failed: QueuedMessage | null): 
   const back = [...failed ? [failed] : [], ...untaken];
   return [...back, ...queue.filter(item => !item.steering)];
 }
-function nextQueued(queue: QueuedMessage[], conversationId: string) {
-  return queue.find(item => item.conversationId === conversationId && !item.steering) ?? null;
-}
+function nextQueued(queue: QueuedMessage[], conversationId: string) { return queue.find(item => item.conversationId === conversationId && !item.steering) ?? null; }
 export function useChatQueue(chat: ReturnType<typeof useChatRequest>, conversationId: string, start: (message: string) => boolean) {
   const [queue, setQueue] = useState<QueuedMessage[]>([]);
   const consumed = useRef(new Set<string>());
@@ -182,9 +173,7 @@ export function useChatAttachments() {
       })();
     }
   }
-  function remove(id: string) {
-    setItems(current => { const item = current.find(entry => entry.id === id); if (item?.preview) URL.revokeObjectURL(item.preview); return current.filter(entry => entry.id !== id); });
-  }
+  function remove(id: string) { setItems(current => { const item = current.find(entry => entry.id === id); if (item?.preview) URL.revokeObjectURL(item.preview); return current.filter(entry => entry.id !== id); }); }
   const ready = items.flatMap(item => item.file ? [item.file] : []);
   function clear() { for (const item of items) if (item.preview) URL.revokeObjectURL(item.preview); setItems([]); }
   function restore(files: ChatAttachment[]) { setItems(current => current.length ? current : files.map(file => ({ id: crypto.randomUUID(), name: file.name, file }))); }
@@ -197,7 +186,4 @@ export function selectConversation(key: string, id: string, notify = true) {
   document.cookie = `${key}=${encodeURIComponent(id)}; Path=/; Max-Age=${SELECTION_IDLE_SECONDS}; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
   if (notify) window.dispatchEvent(new Event("moneo-conversation-change"));
 }
-export function ConversationSelection({ selectionKey, id }: { selectionKey: string; id: string }) {
-  useEffect(() => { selectConversation(selectionKey, id); }, [selectionKey, id]);
-  return null;
-}
+export function ConversationSelection({ selectionKey, id }: { selectionKey: string; id: string }) { useEffect(() => { selectConversation(selectionKey, id); }, [selectionKey, id]); return null; }

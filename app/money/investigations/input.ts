@@ -18,11 +18,7 @@ export function defaultedChoices(params: Record<string, string | string[] | unde
 
 export function parseInvestigationParams(params: Record<string, string | string[] | undefined>, fallback: { from: string; to: string }) {
   const first = (key: string) => Array.isArray(params[key]) ? params[key][0] : params[key];
-  if (first("query")) {
-    const text = first("query")!;
-    if (text.length > 65_536) throw new Error("Investigation request too large");
-    return investigationSchema.parse(JSON.parse(text));
-  }
+  if (first("query")) { const text = first("query")!; if (text.length > 65_536) throw new Error("Investigation request too large"); return investigationSchema.parse(JSON.parse(text)); }
   const list = (key: string) => (Array.isArray(params[key]) ? params[key] : params[key] ? [params[key]] : []) as string[];
   const labelList = (key: string) => first(key)?.split(",").map(s => s.trim()).filter(Boolean) ?? [];
   const entityFilter = (key: string) => ({ include: list(key).filter(Boolean).map(id => ({ id })), exclude: list(`exclude${key}`).filter(Boolean).map(id => ({ id })) });

@@ -111,8 +111,7 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
     : cashWithdrawal ? <>Added to your cash. <Link href="/money/accounts" className="underline">See it on Accounts</Link></>
     : own ? <>Moved to transfers. {proposal.result?.href && <Link href={proposal.result.href} className="underline">Open transaction</Link>}</>
     : shared ? <>Split. {proposal.result?.href && <Link href={proposal.result.href} className="underline">Open transaction</Link>}</>
-    : organize ? <>Labelled. <Link href="/money/organize" className="underline">See it in the AI organizer</Link></>
-    : <>Added. <Link href="/money/wealth" className="underline">See it in Wealth</Link></>;
+    : organize ? <>Labelled. <Link href="/money/organize" className="underline">See it in the AI organizer</Link></> : <>Added. <Link href="/money/wealth" className="underline">See it in Wealth</Link></>;
   return <section aria-label={agent ? "Agent proposal" : transaction ? "Transaction proposal" : balance ? "Balance proposal" : recurring ? "Recurring proposal" : own ? "Own account proposal" : shared ? "Shared split proposal" : organize ? "Organize proposal" : cashWithdrawal ? "Cash withdrawal proposal" : "Loan proposal"} className={decisionCard}>
     <div className={decisionBody}><div className="min-w-56 flex-1">
     <p className="font-medium">{proposal.title}</p>
@@ -140,10 +139,7 @@ export function IouCard({ id, initial, locale = "en-GB", onAccount, onDecided }:
 const groupRendersNothingForUnreadableSource = () => undefined;
 export function ProposalGroup({ source }: { source: string }) {
   let ids: string[] | null = null;
-  try {
-    const raw = JSON.parse(source);
-    if (Array.isArray(raw) && raw.length >= 2 && raw.length <= 50 && raw.every(isUuid)) ids = raw;
-  } catch { groupRendersNothingForUnreadableSource(); }
+  try { const raw = JSON.parse(source); if (Array.isArray(raw) && raw.length >= 2 && raw.length <= 50 && raw.every(isUuid)) ids = raw; } catch { groupRendersNothingForUnreadableSource(); }
   const [accounts, setAccounts] = useState<Record<string, string | undefined>>({});
   const [round, setRound] = useState(0);
   const [error, setError] = useState<string>();
@@ -205,10 +201,7 @@ export function Questions({ questions, locale, most = Infinity }: { questions: Q
 }
 
 type TradeProposal = Pick<ChatProposal, "id" | "title" | "detail" | "status"> & Partial<ChatProposal> & { trade: TradeReview };
-function useSecondsLeft(expiresAt: string | null) {
-  const now = useNow(1000, !!expiresAt);
-  return expiresAt ? Math.max(0, Math.floor((Date.parse(expiresAt) - now) / 1000)) : null;
-}
+function useSecondsLeft(expiresAt: string | null) { const now = useNow(1000, !!expiresAt); return expiresAt ? Math.max(0, Math.floor((Date.parse(expiresAt) - now) / 1000)) : null; }
 function TradeCard({ id, proposal, locale = "en-GB", onChange }: { id: string; proposal: TradeProposal; locale?: string; onChange: (next: TradeProposal) => void }) {
   const [error, setError] = useState<string>();
   const [pending, start] = useBusy();
@@ -224,8 +217,7 @@ function TradeCard({ id, proposal, locale = "en-GB", onChange }: { id: string; p
     try {
       const [outcome] = await decideAgentProposals([id], decision);
       if (outcome.status === "unknown") onChange({ ...proposal, status: "applying", result: { error: outcome.error, unknown: true } });
-      else if (outcome.error) { setError(outcome.error); onChange({ ...proposal, status: "failed" }); }
-      else onChange({ ...proposal, status: decision === "accept" ? "accepted" : "rejected" });
+      else if (outcome.error) { setError(outcome.error); onChange({ ...proposal, status: "failed" }); } else onChange({ ...proposal, status: decision === "accept" ? "accepted" : "rejected" });
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not reach Moneo. Nothing was sent."); }
   });
   const tone = trade.action === "buy" ? "bg-success-soft text-success" : trade.action === "sell" ? "bg-danger-soft text-danger" : "bg-muted text-foreground";
@@ -253,14 +245,12 @@ function TradeCard({ id, proposal, locale = "en-GB", onChange }: { id: string; p
     </details>}
     {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     {open ? <div className="mt-3 flex flex-wrap items-center gap-2">
-      <button type="button" aria-label={`${verb}: ${proposal.title}`} disabled={pending || expired} onClick={() => decide("accept")}
-        className={primaryButton}>{pending ? "Sending…" : verb}</button>
+      <button type="button" aria-label={`${verb}: ${proposal.title}`} disabled={pending || expired} onClick={() => decide("accept")} className={primaryButton}>{pending ? "Sending…" : verb}</button>
       <button type="button" aria-label={`Dismiss: ${proposal.title}`} disabled={pending} onClick={() => decide("reject")} className={ghostButton}>Dismiss</button>
       {trade.brokerUrl && <a href={trade.brokerUrl} target="_blank" rel="noreferrer" className="min-h-9 content-center px-1 text-sm text-muted-foreground underline hover:text-foreground">Open in Scalable</a>}
       {expired && <p className="w-full text-sm text-muted-foreground">Ask again for a fresh preview; nothing was sent.</p>}
     </div> : <p role="status" className="mt-2 text-sm">{proposal.status === "accepted"
       ? <>{trade.action === "cancel" ? "Cancellation sent to Scalable." : "Order sent to Scalable."}{proposal.result?.reference ? ` Reference ${proposal.result.reference}.` : ""} <Link href="/money/wealth" className="underline">Wealth</Link> shows it after the next sync.</>
-      : proposal.status === "applying" ? <span className="text-warning">{proposal.result?.unknown ? proposal.result.error : "Sending to Scalable…"}</span>
-      : "Dismissed. Nothing was sent."}</p>}
+      : proposal.status === "applying" ? <span className="text-warning">{proposal.result?.unknown ? proposal.result.error : "Sending to Scalable…"}</span> : "Dismissed. Nothing was sent."}</p>}
   </section>;
 }

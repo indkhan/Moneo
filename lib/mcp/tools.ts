@@ -1,17 +1,17 @@
 import { dataQueryDescription, dataQueryInput, dataQueryOutput, runDataQuery } from "@/lib/ai/data-query";
 import { READ_TOOLS } from "@/lib/ai/read-tools";
 import { requireAiScope } from "@/lib/settings";
-import { accounts } from "./areas/accounts";
-import { library } from "./areas/library";
-import { customize } from "./areas/customize";
+import { accounts } from "@/lib/mcp/areas/transactions";
+import { library } from "@/lib/mcp/areas/imports";
+import { customize } from "@/lib/mcp/areas/imports";
 import { imports, sync } from "./areas/imports";
-import { history, inbox } from "./areas/inbox";
-import { investments } from "./areas/investments";
-import { organize } from "./areas/organize";
+import { history, inbox } from "@/lib/mcp/areas/imports";
+import { investments } from "@/lib/mcp/areas/transactions";
+import { organize } from "@/lib/mcp/areas/imports";
 import { forecast, goals, recurring, spending } from "./areas/planning";
-import { settings } from "./areas/settings";
+import { settings } from "@/lib/mcp/areas/imports";
 import { transactions, views } from "./areas/transactions";
-import { people, wealth } from "./areas/wealth";
+import { people, wealth } from "@/lib/mcp/areas/transactions";
 import type { McpArea, McpTool } from "./run";
 
 const snakeCase = (name: string) => name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
@@ -20,10 +20,7 @@ const COVERED_BY_AREAS = new Set(["finance_entities", "finance_scenario", "findi
 const FOR_AGENTS: Record<string, string> = { recurring_list: "Confirmed recurring payments and income, and detected ones to confirm or dismiss with recurring_decide" };
 
 const fromChat: McpArea = Object.fromEntries(Object.entries(READ_TOOLS).filter(([name]) => !COVERED_BY_AREAS.has(name)).map(([name, tool]): [string, McpTool] => [snakeCase(name), { kind: "read", description: FOR_AGENTS[name] ?? tool.description, input: tool.inputSchema, scopes: tool.scopes,
-  run: async (input, context) => {
-    requireAiScope(context.settings, ...tool.scopesFor(input));
-    return tool.run(input, context);
-  } }]));
+  run: async (input, context) => { requireAiScope(context.settings, ...tool.scopesFor(input)); return tool.run(input, context); } }]));
 
 const query: McpArea = {
   data_query: { kind: "read", description: dataQueryDescription, input: dataQueryInput, scopes: [],

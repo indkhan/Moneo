@@ -16,12 +16,10 @@ export const PATCH = withWorkspace(async (context, request: Request) => {
   const table = serviceDb().from("ai_usage");
   const update = data.kind === "audio"
     ? table.update({ audio_seconds: data.seconds }).or(`audio_seconds.is.null,audio_seconds.lte.${data.seconds}`)
-    : table.update({ input_tokens: data.input, output_tokens: data.output, cached_input_tokens: data.cached })
-      .or(`input_tokens.is.null,input_tokens.lte.${data.input}`)
+    : table.update({ input_tokens: data.input, output_tokens: data.output, cached_input_tokens: data.cached }) .or(`input_tokens.is.null,input_tokens.lte.${data.input}`)
       .or(`output_tokens.is.null,output_tokens.lte.${data.output}`)
       .or(`cached_input_tokens.is.null,cached_input_tokens.lte.${data.cached}`);
-  const { error } = await update.eq("id", data.id).eq("workspace_id", context.workspace.id)
-    .eq("source", "openai").eq("status", "succeeded").in("task", ["voice_realtime", "voice_transcription"]);
+  const { error } = await update.eq("id", data.id).eq("workspace_id", context.workspace.id) .eq("source", "openai").eq("status", "succeeded").in("task", ["voice_realtime", "voice_transcription"]);
   if (error) throw error;
   return new Response(null, { status: 204 });
 });

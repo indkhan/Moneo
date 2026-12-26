@@ -47,10 +47,7 @@ function unitLabel(document: ExtractedDocument, unit: DocumentUnit) {
   return locationLabel({ kind: unit.kind, from: unit.n, to: unit.n });
 }
 function nextRange(document: ExtractedDocument, unit: DocumentUnit) {
-  if (unit.kind === "row") {
-    const columns = columnLetters(document.sheets?.[unit.sheet]?.columns || 1);
-    return `${sheetPrefix(document.sheets?.[unit.sheet]?.name)}A${unit.n}:${columns}${unit.n + 299}`;
-  }
+  if (unit.kind === "row") { const columns = columnLetters(document.sheets?.[unit.sheet]?.columns || 1); return `${sheetPrefix(document.sheets?.[unit.sheet]?.name)}A${unit.n}:${columns}${unit.n + 299}`; }
   const step = unit.kind === "para" ? 199 : 9;
   return `${unit.kind === "page" ? "p" : unit.kind}.${unit.n}-${unit.n + step}`;
 }
@@ -128,8 +125,7 @@ export function citedSection(document: ExtractedDocument, locationText: string):
     const sheet = location.sheet === undefined ? 0 : document.sheets!.findIndex(item => item.name.toLowerCase() === location.sheet!.toLowerCase());
     const total = document.sheets?.[sheet]?.columns ?? 0;
     const first = Math.max(1, Math.min(location.fromColumn, total - MAX_COLUMNS + 1)), last = Math.min(Math.max(total, location.toColumn), first + MAX_COLUMNS - 1);
-    const rows = document.units.filter((unit): unit is RowUnit => unit.kind === "row" && unit.sheet === sheet
-      && unit.n >= location.fromRow - CONTEXT_ROWS && unit.n <= Math.min(location.toRow, location.fromRow + MAX_ROWS) + CONTEXT_ROWS);
+    const rows = document.units.filter((unit): unit is RowUnit => unit.kind === "row" && unit.sheet === sheet && unit.n >= location.fromRow - CONTEXT_ROWS && unit.n <= Math.min(location.toRow, location.fromRow + MAX_ROWS) + CONTEXT_ROWS);
     return { kind: "table", sheet: document.sheets?.[sheet]?.name ?? "", columns: Array.from({ length: last - first + 1 }, (_, index) => columnLetters(first + index)),
       rows: rows.map(row => {
         const cells = Array.from({ length: last - first + 1 }, (_, index) => row.cells[first + index - 1] ?? "");
@@ -202,8 +198,7 @@ const TOKEN = /<(\/?)([A-Za-z_][\w.:-]*)([^>]*?)(\/?)>|<!--[\s\S]*?-->|<\?[\s\S]
 function* xmlTokens(xml: string): Generator<Token> {
   for (const match of xml.matchAll(TOKEN)) {
     if (match[2]) yield { tag: match[2], close: match[1] === "/", empty: match[4] === "/", attrs: match[3] };
-    else if (match[5] !== undefined) yield { text: match[5] };
-    else if (match[6] !== undefined) yield { text: decodeEntities(match[6]) };
+    else if (match[5] !== undefined) yield { text: match[5] }; else if (match[6] !== undefined) yield { text: decodeEntities(match[6]) };
   }
 }
 const ENTITIES: Record<string, string> = { lt: "<", gt: ">", amp: "&", quot: "\"", apos: "'" };
@@ -211,11 +206,7 @@ const decodeEntities = (text: string) => text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/
   entity[0] === "#" ? String.fromCodePoint(Number.parseInt(entity.slice(entity[1] === "x" || entity[1] === "X" ? 2 : 1), entity[1] === "x" || entity[1] === "X" ? 16 : 10)) : ENTITIES[entity] ?? whole);
 const attribute = (attrs: string, name: string) => { const match = new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(attrs); return match ? decodeEntities(match[1]) : undefined; };
 const clean = (text: string) => text.replace(/[ \t ]+/g, " ").replace(/ *\n */g, "\n").trim();
-async function zipText(zip: JSZip, path: string) {
-  const file = zip.file(path);
-  if (!file) throw new Error(`The file is missing ${path}`);
-  return file.async("string");
-}
+async function zipText(zip: JSZip, path: string) { const file = zip.file(path); if (!file) throw new Error(`The file is missing ${path}`); return file.async("string"); }
 function headingStyles(stylesXml: string | undefined) {
   const levels = new Map<string, number>();
   for (const match of (stylesXml ?? "").matchAll(/<w:style\b([^>]*)>([\s\S]*?)<\/w:style>/g)) {
@@ -245,8 +236,7 @@ async function extractDocx(bytes: Uint8Array): Promise<ExtractedDocument> {
     else if (tag === "w:p" && close && !tableDepth) push(paragraph, level);
     else if (tag === "w:tbl") tableDepth += close ? -1 : 1;
     else if (tag === "w:tc" && close && tableDepth === 1) { row.push(clean(cell).replace(/\n/g, " ")); cell = ""; }
-    else if (tag === "w:tr" && !close && tableDepth === 1) row = [];
-    else if (tag === "w:tr" && close && tableDepth === 1 && row.some(Boolean)) push(`| ${row.join(" | ")} |`);
+    else if (tag === "w:tr" && !close && tableDepth === 1) row = []; else if (tag === "w:tr" && close && tableDepth === 1 && row.some(Boolean)) push(`| ${row.join(" | ")} |`);
   }
   return { kind: "docx", units };
 }
@@ -265,9 +255,7 @@ function drawingText(xml: string) {
   for (const token of xmlTokens(xml)) {
     if ("text" in token) { if (inText && !field) text += token.text; continue; }
     if (token.tag === "a:t") inText = !token.close && !token.empty;
-    else if (token.tag === "a:fld" && !token.empty) field += token.close ? -1 : 1;
-    else if (token.tag === "a:br" && !token.close) text += "\n";
-    else if (token.tag === "a:p" && token.close) text += "\n";
+    else if (token.tag === "a:fld" && !token.empty) field += token.close ? -1 : 1; else if (token.tag === "a:br" && !token.close) text += "\n"; else if (token.tag === "a:p" && token.close) text += "\n";
   }
   return clean(text).replace(/\n{2,}/g, "\n");
 }
@@ -316,10 +304,7 @@ async function extractXlsx(bytes: Uint8Array): Promise<ExtractedDocument> {
   }
   return { kind: "xlsx", units, sheets };
 }
-function decodeText(bytes: Uint8Array) {
-  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/^﻿/, ""); }
-  catch { return new TextDecoder("windows-1252").decode(bytes); }
-}
+function decodeText(bytes: Uint8Array) { try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/^﻿/, ""); } catch { return new TextDecoder("windows-1252").decode(bytes); } }
 function extractCsv(bytes: Uint8Array, delimiter?: string): ExtractedDocument {
   const parsed = Papa.parse<string[]>(decodeText(bytes), { skipEmptyLines: false, ...(delimiter ? { delimiter } : {}) });
   const units: DocumentUnit[] = [];
@@ -338,11 +323,7 @@ const TEXT_BUDGET = 150_000;
 const MIN_DOCUMENT_BUDGET = 20_000;
 const MAX_PAGE_IMAGES = 10;
 type Part = { type: "text"; text: string } | { type: "file"; data: Uint8Array; mediaType: string; filename?: string };
-const ranges = (pages: number[]) => pages.reduce<[number, number][]>((list, page) => {
-  const last = list.at(-1);
-  if (last && last[1] === page - 1) last[1] = page; else list.push([page, page]);
-  return list;
-}, []).map(([from, to]) => from === to ? `${from}` : `${from}-${to}`).join(", ");
+const ranges = (pages: number[]) => pages.reduce<[number, number][]>((list, page) => { const last = list.at(-1); if (last && last[1] === page - 1) last[1] = page; else list.push([page, page]); return list; }, []).map(([from, to]) => from === to ? `${from}` : `${from}-${to}`).join(", ");
 export async function attachmentParts(supabase: SupabaseClient, files: ChatAttachment[], render = renderPdfPages): Promise<Part[]> {
   const documents = files.filter(file => !isImage(file.type)).length;
   const budget = Math.max(MIN_DOCUMENT_BUDGET, Math.floor(TEXT_BUDGET / Math.max(1, documents)));
@@ -351,16 +332,10 @@ export async function attachmentParts(supabase: SupabaseClient, files: ChatAttac
   for (const file of files) {
     const id = attachmentId(file.path);
     const bytes = await downloadAttachment(supabase, file);
-    if (isImage(file.type)) {
-      parts.push({ type: "text", text: `[Photo "${file.name}" (id ${id}). Cite it as {{cite ${id}}}.]` }, { type: "file", data: bytes, mediaType: file.type, filename: file.name });
-      continue;
-    }
+    if (isImage(file.type)) { parts.push({ type: "text", text: `[Photo "${file.name}" (id ${id}). Cite it as {{cite ${id}}}.]` }, { type: "file", data: bytes, mediaType: file.type, filename: file.name }); continue; }
     let document;
     try { document = await documentText(supabase, file, bytes); }
-    catch {
-      parts.push({ type: "text", text: `[Attached file "${file.name}" (id ${id}) could not be opened; it may be damaged or password-protected. Tell the owner you could not read it.]` });
-      continue;
-    }
+    catch { parts.push({ type: "text", text: `[Attached file "${file.name}" (id ${id}) could not be opened; it may be damaged or password-protected. Tell the owner you could not read it.]` }); continue; }
     const scanned = document.scannedPages ?? [];
     const drawn = scanned.slice(0, images);
     images -= drawn.length;
@@ -412,19 +387,16 @@ export const isDocument = (file: ChatAttachment) => !isImage(file.type);
 export function documentText(supabase: SupabaseClient, file: ChatAttachment, bytes?: Uint8Array): Promise<ExtractedDocument> {
   const cached = cache.get(file.path);
   if (cached) { cache.delete(file.path); cache.set(file.path, cached); return cached; }
-  const pending = Promise.all([import("./read"), bytes ?? downloadAttachment(supabase, file)])
-    .then(([{ extractDocument }, data]) => extractDocument(data, file.type));
+  const pending = Promise.all([import("./read"), bytes ?? downloadAttachment(supabase, file)]) .then(([{ extractDocument }, data]) => extractDocument(data, file.type));
   cache.set(file.path, pending);
   pending.catch(() => cache.delete(file.path));
   while (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!);
   return pending;
 }
 export async function conversationAttachments(supabase: SupabaseClient, workspaceId: string, conversationId: string): Promise<ChatAttachment[]> {
-  const { data, error } = await supabase.from("messages").select("attachments").eq("workspace_id", workspaceId).eq("conversation_id", conversationId)
-    .eq("role", "user").order("created_at", { ascending: true }).limit(1000);
+  const { data, error } = await supabase.from("messages").select("attachments").eq("workspace_id", workspaceId).eq("conversation_id", conversationId) .eq("role", "user").order("created_at", { ascending: true }).limit(1000);
   if (error) throw error;
-  return (data ?? []).flatMap(row => z.array(attachmentSchema).safeParse(row.attachments).data ?? [])
-    .filter(file => file.path.startsWith(`${workspaceId}/`));
+  return (data ?? []).flatMap(row => z.array(attachmentSchema).safeParse(row.attachments).data ?? []) .filter(file => file.path.startsWith(`${workspaceId}/`));
 }
 export const findAttachment = (files: ChatAttachment[], reference: string) =>
   files.findLast(file => attachmentId(file.path) === reference.toLowerCase()) ?? files.findLast(file => file.name.toLowerCase() === reference.trim().toLowerCase());

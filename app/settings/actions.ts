@@ -69,19 +69,14 @@ export async function resetAllData(_previous: { error?: string }, form: FormData
     await revokeBankSessions(context.workspace.id);
     const result = await context.supabase.rpc("reset_workspace");
     if (result.error) throw result.error;
-  } catch {
-    return { error: "Your data could not be reset completely. Some files or bank connections may already be gone, so try again to finish." };
-  }
+  } catch { return { error: "Your data could not be reset completely. Some files or bank connections may already be gone, so try again to finish." }; }
   revalidatePath("/", "layout");
   redirect("/");
 }
 
 export type NewTokenState = SafeState & { token?: string };
 const lifetimes = Object.keys(TOKEN_LIFETIMES) as [TokenLifetime, ...TokenLifetime[]];
-async function ownWorkspace() {
-  if (!trustedOrigin(await headers(), { sameOriginOnly: true })) throw new Error("Open Moneo at its own address to change connections");
-  return (await requireWorkspace()).workspace.id;
-}
+async function ownWorkspace() { if (!trustedOrigin(await headers(), { sameOriginOnly: true })) throw new Error("Open Moneo at its own address to change connections"); return (await requireWorkspace()).workspace.id; }
 export async function createToken(_previous: NewTokenState, form: FormData): Promise<NewTokenState> {
   let token: string | undefined;
   const state = await safely(form, async data => {
@@ -99,10 +94,7 @@ export async function changeAccess(_previous: SafeState, form: FormData): Promis
   });
 }
 export async function revoke(_previous: SafeState, form: FormData): Promise<SafeState> {
-  return safely(form, async data => {
-    await revokeConnection(z.uuid().parse(data.get("id")), await ownWorkspace());
-    revalidatePath("/settings");
-  });
+  return safely(form, async data => { await revokeConnection(z.uuid().parse(data.get("id")), await ownWorkspace()); revalidatePath("/settings"); });
 }
 
 export type PhoneAccessState = PhoneAccess & { error?: string };

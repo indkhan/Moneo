@@ -20,11 +20,7 @@ export type ExpenditureOptions = z.infer<typeof expenditureInput>;
 type Totals = { incomeMinor: bigint; spendingMinor: bigint };
 const empty = (): Totals => ({ incomeMinor: 0n, spendingMinor: 0n });
 const serialize = (totals: Totals) => ({ incomeMinor: totals.incomeMinor.toString(), spendingMinor: totals.spendingMinor.toString(), netMinor: (totals.incomeMinor - totals.spendingMinor).toString() });
-function add(totals: Totals, amount: bigint, kind: string) {
-  if (kind === "refund") totals.spendingMinor -= amount;
-  else if (amount > 0n) totals.incomeMinor += amount;
-  else totals.spendingMinor -= amount;
-}
+function add(totals: Totals, amount: bigint, kind: string) { if (kind === "refund") totals.spendingMinor -= amount; else if (amount > 0n) totals.incomeMinor += amount; else totals.spendingMinor -= amount; }
 export function reportExpenditure(rows: ExpenditurePosting[], rates: StoredRate[], input: ExpenditureOptions) {
   const options = expenditureInput.parse(input);
   const book = rateBook(rates, options.currencyCode);
@@ -51,14 +47,12 @@ export function reportExpenditure(rows: ExpenditurePosting[], rates: StoredRate[
     if (row.id === parentId) { parent.amount = row.amountMinor; parent.kind = row.kind; }
     parent.effectiveAmount += row.amountMinor;
     parent.kinds.add(row.kind);
-    if (row.kind === "transfer" && row.personId) parent.personTransfers += 1;
-    else if (row.kind === "transfer") parent.plainTransfers += 1;
+    if (row.kind === "transfer" && row.personId) parent.personTransfers += 1; else if (row.kind === "transfer") parent.plainTransfers += 1;
     parents.set(parentId, parent);
     const key = `${parentId}:${row.kind}`;
     const group = groups.get(key);
     const source = { id: row.id, originalAmountMinor: row.amountMinor.toString() };
-    if (group) { group.amountMinor += row.amountMinor; group.id = parentId; group.sourcePostings.push(source); }
-    else groups.set(key, { ...row, sourcePostings: [source] });
+    if (group) { group.amountMinor += row.amountMinor; group.id = parentId; group.sourcePostings.push(source); } else groups.set(key, { ...row, sourcePostings: [source] });
   }
   for (const parent of parents.values()) if (parent.kinds.size > 1) {
     const pair = (left: string) => parent.kinds.size === 2 && parent.kinds.has(left) && parent.kinds.has("transfer");
@@ -87,11 +81,7 @@ export function reportExpenditure(rows: ExpenditurePosting[], rates: StoredRate[
     }
     const quote = book.quote(row.currencyCode, row.postedOn);
     const conversion = quote && convertFx({ amountMinor: row.amountMinor, from: row.currencyCode, to: options.currencyCode, rate: quote, source: quote.source, date: quote.date });
-    if (!conversion || conversion.status !== "available") {
-      exclude("missing-rate"); incomplete = true;
-      postings.push({ ...evidence, reportingAmountMinor: null, rate: null, rounding: null });
-      continue;
-    }
+    if (!conversion || conversion.status !== "available") { exclude("missing-rate"); incomplete = true; postings.push({ ...evidence, reportingAmountMinor: null, rate: null, rounding: null }); continue; }
     const converted = conversion.converted.amountMinor;
     add(available, converted, row.kind);
     postings.push({ ...evidence, reportingAmountMinor: converted.toString(), rate: { ids: quote.ids, source: conversion.source, date: conversion.date, numerator: conversion.rate.numerator.toString(), denominator: conversion.rate.denominator.toString() }, rounding: {
@@ -109,10 +99,7 @@ export function reportExpenditure(rows: ExpenditurePosting[], rates: StoredRate[
 }
 
 const MONTHS = 12;
-export const monthStart = (month: string, offset = 0) => {
-  const [year = NaN, number = NaN] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, number - 1 + offset, 1)).toISOString().slice(0, 10);
-};
+export const monthStart = (month: string, offset = 0) => { const [year = NaN, number = NaN] = month.split("-").map(Number); return new Date(Date.UTC(year, number - 1 + offset, 1)).toISOString().slice(0, 10); };
 const monthEnd = (month: string) => daysBefore(monthStart(month, 1), 1);
 const earlier = (a: string, b: string) => a < b ? a : b;
 type Metric = "spendingMinor" | "incomeMinor";
@@ -128,14 +115,9 @@ function summarizeMonth(rows: SpendingRow[], rates: StoredRate[], currency: stri
   const from = monthStart(month), to = monthEnd(month), previous = monthStart(month, -1).slice(0, 7);
   const current = within(from, to), days = (key: string, until: string) => {
     let total = 0n;
-    return Array.from({ length: Number(until.slice(8)) }, (_, index) => {
-      const day = `${key}-${String(index + 1).padStart(2, "0")}`;
-      total += sum(byDay.get(day) ?? [], day, day).spendingMinor;
-      return total.toString();
-    });
+    return Array.from({ length: Number(until.slice(8)) }, (_, index) => { const day = `${key}-${String(index + 1).padStart(2, "0")}`; total += sum(byDay.get(day) ?? [], day, day).spendingMinor; return total.toString(); });
   };
-  const groups = (key: "category_id" | "merchant_id", metric: Metric) => [...Map.groupBy(current, row => row[key])]
-    .map(([id, items]) => ({ id, minor: sum(items, from, to)[metric], count: items.length })).filter(group => group.minor > 0n).sort((a, b) => a.minor < b.minor ? 1 : a.minor > b.minor ? -1 : 0);
+  const groups = (key: "category_id" | "merchant_id", metric: Metric) => [...Map.groupBy(current, row => row[key])] .map(([id, items]) => ({ id, minor: sum(items, from, to)[metric], count: items.length })).filter(group => group.minor > 0n).sort((a, b) => a.minor < b.minor ? 1 : a.minor > b.minor ? -1 : 0);
   const pace = days(month, month > today.slice(0, 7) ? `${month}-00` : earlier(to, today));
   const before = days(previous, monthEnd(previous));
   return { from, to, previous, months, total: sum(current, from, to), pace, before, beforeSoFarMinor: BigInt(before[Math.max(0, Math.min(before.length, pace.length) - 1)] ?? "0"),
@@ -163,8 +145,7 @@ function summarizeSpending(rows: SpendingRow[], rates: StoredRate[], currencyCod
   const total = (from: string, to: string, among = rows) => ({ from, to, ...periodTotal(among, rates, currencyCode, from, to) });
   const thisMonth = total(day(year, month - 1, 1), today);
   const lastMonthToDate = total(day(year, month - 2, 1), min(day(year, month - 2, date), day(year, month - 1, 0)));
-  const categories = [...Map.groupBy(rows.filter(row => row.posted_on >= thisMonth.from), row => row.category_id)]
-    .map(([id, group]) => ({ id, spendingMinor: total(thisMonth.from, today, group).spendingMinor }))
+  const categories = [...Map.groupBy(rows.filter(row => row.posted_on >= thisMonth.from), row => row.category_id)] .map(([id, group]) => ({ id, spendingMinor: total(thisMonth.from, today, group).spendingMinor }))
     .filter(group => group.spendingMinor !== 0n)
     .sort((a, b) => a.spendingMinor === b.spendingMinor ? 0 : a.spendingMinor < b.spendingMinor ? 1 : -1)
     .slice(0, LARGEST);
@@ -180,10 +161,7 @@ async function loadSpendingRows(db: Db, workspaceId: string, currencyCode: strin
 }
 export const loadHomeSpending = cache(async (db: Db, workspaceId: string, currencyCode: string, today: string) => {
   const [year = NaN, month = NaN] = today.split("-").map(Number);
-  const [{ rows, rates }, categories] = await Promise.all([
-    loadSpendingRows(db, workspaceId, currencyCode, day(year, month - 2, 1), today),
-    loadWorkspaceCategories(db, workspaceId),
-  ]);
+  const [{ rows, rates }, categories] = await Promise.all([ loadSpendingRows(db, workspaceId, currencyCode, day(year, month - 2, 1), today), loadWorkspaceCategories(db, workspaceId), ]);
   return { ...summarizeSpending(rows, rates, currencyCode, today), categoryNames: new Map(categories.map(row => [row.id, row.name])) };
 });
 
@@ -191,14 +169,11 @@ export { CARD_SMALLEST, type Cells } from "@/lib/home-pack";
 const CARD_KEY = /^card:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const isWidgetKey = (key: string) => CARD_KEY.test(key);
 const RETIRED_KEY = /^(artifact:[0-9a-f-]{36}|overview|insights|upcoming|spending|budgets|accounts|agents|history|recent|planning|goals)$/i;
-export const dashboardLayoutSchema = z.array(z.string()).max(50)
-  .transform(items => items.filter(key => !RETIRED_KEY.test(key)))
+export const dashboardLayoutSchema = z.array(z.string()).max(50) .transform(items => items.filter(key => !RETIRED_KEY.test(key)))
   .pipe(z.array(z.string().refine(isWidgetKey)).refine(items => new Set(items).size === items.length, "Widgets must be unique"));
 export const cardWidgetKey = (id: string) => `card:${id.toLowerCase()}`;
 export const cardIdFromKey = (key: string) => CARD_KEY.exec(key)?.[1] ?? null;
-function dashboardItems(saved: string[] | null) {
-  return [...new Set(saved ?? [])].filter(isWidgetKey);
-}
+function dashboardItems(saved: string[] | null) { return [...new Set(saved ?? [])].filter(isWidgetKey); }
 export const cellsSchema = z.object({ w: z.number().int().min(1).max(HOME_COLUMNS), h: z.number().int().min(1).max(HOME_ROWS) });
 const LEGACY_CARD_ROWS = 5;
 export function suggestedCells(version: { suggested_w: number | null; suggested_h: number | null } | null): Cells {
@@ -206,10 +181,7 @@ export function suggestedCells(version: { suggested_w: number | null; suggested_
   return saved.success ? saved.data : { w: 6, h: LEGACY_CARD_ROWS };
 }
 export const widgetCellsSchema = z.record(z.string(), z.unknown()).transform(saved =>
-  Object.fromEntries(Object.entries(saved).flatMap(([key, value]) => {
-    const cells = cellsSchema.safeParse(value);
-    return isWidgetKey(key) && cells.success ? [[key, cells.data] as const] : [];
-  })));
+  Object.fromEntries(Object.entries(saved).flatMap(([key, value]) => { const cells = cellsSchema.safeParse(value); return isWidgetKey(key) && cells.success ? [[key, cells.data] as const] : []; })));
 const PART_ID = /^[A-Za-z][\w-]{0,60}$/;
 const widgetCustomSchema = z.object({
   parts: z.record(z.string().regex(PART_ID), z.enum(PART_CHOICES)).refine(parts => Object.keys(parts).length <= 50).optional(),
@@ -229,17 +201,12 @@ export function homeLayout(row: { items: unknown; cells?: unknown; custom?: unkn
   const custom = homeCustomSchema.safeParse(row?.custom ?? {}).data ?? {};
   return { items: shown, cells, custom, version: row?.version ?? 0 };
 }
-export function widgetCells(key: string, cells: Partial<Record<string, Cells>>, fallback?: Cells): Cells {
-  return cells[key] ?? fallback ?? { w: 6, h: LEGACY_CARD_ROWS };
-}
+export function widgetCells(key: string, cells: Partial<Record<string, Cells>>, fallback?: Cells): Cells { return cells[key] ?? fallback ?? { w: 6, h: LEGACY_CARD_ROWS }; }
 
 export type RibbonDay = { date: string; minor: string; low?: string; high?: string };
 type RibbonEvent = { date: string; accountId: string; name: string; minor: string };
 type RibbonSeries = { nowMinor: string; past: RibbonDay[]; future: RibbonDay[]; monthChangeMinor: string | null };
-export type Ribbon = {
-  today: string; currency: string; events: RibbonEvent[]; leftOut: string[];
-  worth: RibbonSeries | null; cash: RibbonSeries | null; free: (RibbonSeries & { limitingDate: string }) | null;
-};
+export type Ribbon = { today: string; currency: string; events: RibbonEvent[]; leftOut: string[]; worth: RibbonSeries | null; cash: RibbonSeries | null; free: (RibbonSeries & { limitingDate: string }) | null; };
 export function buildRibbon({ today, points, book, accountCurrencies, worthNowMinor, worthMonthChangeMinor, plan }: {
   today: string; points: NetWorthPoint[]; book: RateBook; accountCurrencies: Map<string, string>;
   worthNowMinor: bigint | null; worthMonthChangeMinor: bigint | null; plan: ForecastInput | null;
@@ -247,10 +214,7 @@ export function buildRibbon({ today, points, book, accountCurrencies, worthNowMi
   const { currency } = book;
   const known = points.filter(point => point.known && point.date < today);
   const monthStart = monthEndBefore(today, 0);
-  const changeSince = (past: RibbonDay[], now: bigint) => {
-    const base = past.find(day => day.date === monthStart);
-    return base ? (now - BigInt(base.minor)).toString() : null;
-  };
+  const changeSince = (past: RibbonDay[], now: bigint) => { const base = past.find(day => day.date === monthStart); return base ? (now - BigInt(base.minor)).toString() : null; };
   const worth = worthNowMinor === null ? null : {
     nowMinor: worthNowMinor.toString(), monthChangeMinor: worthMonthChangeMinor?.toString() ?? null, future: [],
     past: [...known.map(point => ({ date: point.date, minor: book.total(netWorth(point), point.date).toString() })), { date: today, minor: worthNowMinor.toString() }],

@@ -30,11 +30,7 @@ const NOTHING_LEFT: Awaited<ReturnType<typeof loadUncategorizedGroups>> = { grou
 export default async function InboxPage() {
   let context: Context;
   try { context = await requireWorkspace(); } catch { redirect("/setup"); }
-  return <Page>
-    <PageHeader path="/inbox" />
-    <Inbox context={context} />
-    <Suspense fallback={null}><RecurringDetection supabase={context.supabase} workspace={context.workspace} /></Suspense>
-  </Page>;
+  return <Page> <PageHeader path="/inbox" /> <Inbox context={context} /> <Suspense fallback={null}><RecurringDetection supabase={context.supabase} workspace={context.workspace} /></Suspense> </Page>;
 }
 
 async function loadPaybacks({ supabase, workspace }: Context) {

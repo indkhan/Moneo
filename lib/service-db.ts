@@ -30,13 +30,7 @@ function retryingFetch(delays: number[] = [250, 1000, 3000], base: typeof fetch 
     const read = method === "GET" || method === "HEAD";
     for (let attempt = 0; ; attempt++) {
       const last = attempt >= delays.length || init?.signal?.aborted || init?.body instanceof ReadableStream;
-      try {
-        const response = await base(input, init);
-        if (last || !read || !TRANSIENT_STATUS.has(response.status)) return response;
-        await response.body?.cancel();
-      } catch (error) {
-        if (last || !(read ? isTransientDbError(error) : refused(error))) throw error;
-      }
+      try { const response = await base(input, init); if (last || !read || !TRANSIENT_STATUS.has(response.status)) return response; await response.body?.cancel(); } catch (error) { if (last || !(read ? isTransientDbError(error) : refused(error))) throw error; }
       await wait(delays[attempt]);
     }
   };
@@ -58,9 +52,7 @@ async function timed(name: string, check: () => Promise<boolean>): Promise<Servi
   const ok = await check().catch(countsAsDownWhenItCannotBeReached);
   return { name, ok, ms: Math.round(performance.now() - started) };
 }
-function countsAsDownWhenItCannotBeReached() {
-  return false;
-}
+function countsAsDownWhenItCannotBeReached() { return false; }
 export async function backendHealth(): Promise<ServiceCheck[] | null> {
   if (!hasDatabase()) return null;
   return Promise.all([
@@ -111,11 +103,7 @@ async function ownerId(): Promise<string | null> {
   if (knownId) return knownId;
   if (owner?.email === email) return owner.id;
   if (ownerPending?.email === email) return ownerPending.promise;
-  const promise = systemSql(url)<{ id: string }[]>`select id from auth.users where email = ${email}`
-    .then(([row]) => {
-      if (row) owner = { email, id: row.id };
-      return row?.id ?? null;
-    })
+  const promise = systemSql(url)<{ id: string }[]>`select id from auth.users where email = ${email}` .then(([row]) => { if (row) owner = { email, id: row.id }; return row?.id ?? null; })
     .finally(() => { if (ownerPending?.promise === promise) ownerPending = undefined; });
   ownerPending = { email, promise };
   return promise;

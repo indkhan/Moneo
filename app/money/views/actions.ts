@@ -44,12 +44,6 @@ export async function updateTransactionViewFilters(form: FormData) {
   await editView(form, id, { filters }, `/money/transactions?view=${id}`);
 }
 
-export async function deleteTransactionView(form: FormData) {
-  const viewId = parseViewId(form.get("viewId"));
-  if (!viewId) throw new Error("Invalid view");
-  await editView(form, viewId, { removed: true });
-}
+export async function deleteTransactionView(form: FormData) { const viewId = parseViewId(form.get("viewId")); if (!viewId) throw new Error("Invalid view"); await editView(form, viewId, { removed: true }); }
 
-export async function renameTransactionView(form: FormData) {
-  await editView(form, z.uuid().parse(form.get("viewId")), { name: z.string().trim().min(1).max(80).parse(form.get("name")) });
-}
+export async function renameTransactionView(form: FormData) { await editView(form, z.uuid().parse(form.get("viewId")), { name: z.string().trim().min(1).max(80).parse(form.get("name")) }); }

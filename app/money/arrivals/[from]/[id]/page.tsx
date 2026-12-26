@@ -71,6 +71,4 @@ export default async function ArrivalPage({ params }: { params: Promise<{ from: 
   </Page>;
 }
 
-function FlowFigures({ earned, spent, month }: { earned: string; spent: string; month: string }) {
-  return <><Figure label={`Earned in ${month}`} value={earned} /><Figure label={`Spent in ${month}`} value={spent} /></>;
-}
+function FlowFigures({ earned, spent, month }: { earned: string; spent: string; month: string }) { return <><Figure label={`Earned in ${month}`} value={earned} /><Figure label={`Spent in ${month}`} value={spent} /></>; }

@@ -14,13 +14,7 @@ export default async function DiagnosticsPage({ searchParams }: { searchParams: 
   return <Page>
     <PageHeader path="/settings" title="Diagnostics" back={{ label: "Settings", href: "/settings#data" }} meta={<AppBuild />} />
     <div className="grid grid-cols-1 gap-12">
-      <Section id="health" title="Health">
-        <Columns>
-          <BackendStatus><SetupChecks /></BackendStatus>
-          <Connections />
-          <RecentJobs />
-        </Columns>
-      </Section>
+      <Section id="health" title="Health"> <Columns> <BackendStatus><SetupChecks /></BackendStatus> <Connections /> <RecentJobs /> </Columns> </Section>
       <Section id="usage" title="AI usage" action={<UsagePeriod window={usageWindow} />}><AiUsage window={usageWindow} /></Section>
       <Section id="logs" title="Logs"><Logs filter={logFilter} /></Section>
     </div>

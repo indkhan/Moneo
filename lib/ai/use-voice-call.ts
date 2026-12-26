@@ -64,10 +64,7 @@ export function useVoiceCall(conversationId: string, onAnswer?: (question: strin
     };
     return new VoiceCallController({ conversationId, ask, onChange: render, onAnswer: (question, answer) => live.onAnswer?.(question, answer),
       log: trace,
-      send: event => {
-        trace?.(`sent ${event.type}: ${String(event.content ?? "").slice(0, 100)}`);
-        if (live.channel?.readyState === "open") live.channel.send(JSON.stringify(event));
-      } });
+      send: event => { trace?.(`sent ${event.type}: ${String(event.content ?? "").slice(0, 100)}`); if (live.channel?.readyState === "open") live.channel.send(JSON.stringify(event)); } });
   });
 
   useEffect(() => {
@@ -82,13 +79,7 @@ export function useVoiceCall(conversationId: string, onAnswer?: (question: strin
     async function connect() {
       if (!pc || !navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot make voice calls. Try a recent Chrome, Safari or Firefox.");
       const slot = pc.addTransceiver("audio", { direction: "sendrecv" });
-      pc.ontrack = event => {
-        if (closed) return;
-        const stream = new MediaStream([event.track]);
-        audio.srcObject = stream;
-        live.set({ moneoLevel: analyser(stream) });
-        capture(() => recording?.add(stream));
-      };
+      pc.ontrack = event => { if (closed) return; const stream = new MediaStream([event.track]); audio.srcObject = stream; live.set({ moneoLevel: analyser(stream) }); capture(() => recording?.add(stream)); };
       const dc = pc.createDataChannel("oai-events");
       live.set({ channel: dc });
       let reportVoiceUsage: ((event: unknown) => void) | undefined;
@@ -111,19 +102,14 @@ export function useVoiceCall(conversationId: string, onAnswer?: (question: strin
       live.set({ mic: stream });
       context = new AudioContext();
       const audioContext = context;
-      capture(() => {
-        recording = new VoiceCallAudio(audioContext);
-        recording.add(stream);
-      });
+      capture(() => { recording = new VoiceCallAudio(audioContext); recording.add(stream); });
       live.set({ micLevel: analyser(stream) });
       await slot.sender.replaceTrack(stream.getAudioTracks()[0]);
       const sdp = await answer;
       if (!closed) await pc.setRemoteDescription({ type: "answer", sdp });
     }
     const analyser = (source: MediaStream) => { const node = context!.createAnalyser(); node.fftSize = 512; context!.createMediaStreamSource(source).connect(node); return node; };
-    function capture(action: () => void) {
-      try { action(); } catch (error) { console.warn("Voice call audio could not be captured", error); }
-    }
+    function capture(action: () => void) { try { action(); } catch (error) { console.warn("Voice call audio could not be captured", error); } }
     function saveRecord() {
       if (live.startedAt === null || !live.workspaceId) return;
       const seconds = Math.min(86_400, Math.round((Date.now() - live.startedAt) / 1000));
@@ -136,12 +122,8 @@ export function useVoiceCall(conversationId: string, onAnswer?: (question: strin
       if (!transcript.length) return;
       const finished = live.onEnded;
       live.set({ onAnswer: undefined });
-      const record = { ...metadata,
-        tasks: controller.tasks.slice(-30).map(task => ({ requestId: task.requestId, text: task.text.slice(0, 300), ...(task.title && { title: task.title }), status: task.status })) };
-      void saveOrQueue(indexedDbStore, postCallRecord, record).then(result => {
-        if (result.kind === "saved") finished?.();
-        else announceCallRecord(result);
-      });
+      const record = { ...metadata, tasks: controller.tasks.slice(-30).map(task => ({ requestId: task.requestId, text: task.text.slice(0, 300), ...(task.title && { title: task.title }), status: task.status })) };
+      void saveOrQueue(indexedDbStore, postCallRecord, record).then(result => { if (result.kind === "saved") finished?.(); else announceCallRecord(result); });
     }
     connect().catch(cause => { if (!closed) { setStatus("error"); setError(failure(cause)); } });
     const buffer = new Uint8Array(512);
@@ -172,11 +154,7 @@ export function useVoiceCall(conversationId: string, onAnswer?: (question: strin
     };
   }, [controller, conversationId, live]);
 
-  function toggleMute() {
-    const next = !muted;
-    live.mic?.getAudioTracks().forEach(track => { track.enabled = !next; });
-    setMuted(next);
-  }
+  function toggleMute() { const next = !muted; live.mic?.getAudioTracks().forEach(track => { track.enabled = !next; }); setMuted(next); }
 
   async function cancel(requestId: string) {
     const running = controller.running.some(task => task.requestId === requestId);
@@ -190,10 +168,7 @@ export function useVoiceCall(conversationId: string, onAnswer?: (question: strin
     live.aborts.get(requestId)?.abort();
   }
 
-  const [levels] = useState(() => {
-    const buffer = new Uint8Array(512);
-    return () => ({ mic: level(live.micLevel, buffer), moneo: level(live.moneoLevel, buffer) });
-  });
+  const [levels] = useState(() => { const buffer = new Uint8Array(512); return () => ({ mic: level(live.micLevel, buffer), moneo: level(live.moneoLevel, buffer) }); });
 
   return {
     status, error: error || controller.error, muted, toggleMute, cancel, levels,

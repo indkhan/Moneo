@@ -133,11 +133,7 @@ export function convertedNetWorth(model: NetWorthModel, book: RateBook) {
   missingInputs.push(...model.dated.missingInputs);
   for (const valuation of model.dated.included) add(valuation.amountMinor, valuation.currencyCode, valuation.name, model.kinds.get(valuation.id) === "debt" ? "debts" : "assets");
   for (const [currency, amount] of model.now.transit) add(amount, currency, "Money between your accounts", "transit");
-  for (const [currency, amount] of model.now.people) {
-    const before = totalMinor;
-    add(amount, currency, "Money owed by people", amount > 0n ? "assets" : "debts");
-    parts.people += totalMinor - before;
-  }
+  for (const [currency, amount] of model.now.people) { const before = totalMinor; add(amount, currency, "Money owed by people", amount > 0n ? "assets" : "debts"); parts.people += totalMinor - before; }
   return { totalMinor, parts, missingInputs, convertedCount };
 }
 export const currenciesWithoutRate = (missingInputs: string[]) => [...new Set(missingInputs.flatMap(input => /^rate:([A-Z]{3})->/.exec(input)?.[1] ?? []))];
@@ -279,11 +275,7 @@ export async function loadImportStates(db: Db, workspaceId: string) {
   if (error) throw new Error(error.message);
   return (data ?? []).map(row => ({ ...row, mapping: importAccountName.parse(row.mapping) }));
 }
-export function checksNotice(findings: { title: string }[]) {
-  const [only] = findings;
-  if (!only) return null;
-  return findings.length === 1 ? only.title : `${findings.length} things in your numbers don't add up.`;
-}
+export function checksNotice(findings: { title: string }[]) { const [only] = findings; if (!only) return null; return findings.length === 1 ? only.title : `${findings.length} things in your numbers don't add up.`; }
 
 const TRANSIT_MATCH_DAYS = 3;
 const FOREVER = "9999-12-31";

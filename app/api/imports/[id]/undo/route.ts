@@ -26,26 +26,14 @@ export const GET = withWorkspace(async (context, _request: Request, { params }: 
 export const POST = withWorkspace(async (context, request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Confirmation with counts is required" }, { status: 400 });
-  }
-  if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return Response.json({ error: "Confirm undo with current preview counts" }, { status: 400 });
-  }
+  try { body = await request.json(); } catch { return Response.json({ error: "Confirmation with counts is required" }, { status: 400 }); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) { return Response.json({ error: "Confirm undo with current preview counts" }, { status: 400 }); }
   const input = body as { confirm?: unknown; expectedTransactions?: unknown; expectedBalances?: unknown };
   if (
-    input.confirm !== true ||
-    typeof input.expectedTransactions !== "number" ||
-    !Number.isInteger(input.expectedTransactions) ||
-    input.expectedTransactions < 0 ||
-    typeof input.expectedBalances !== "number" ||
+    input.confirm !== true || typeof input.expectedTransactions !== "number" || !Number.isInteger(input.expectedTransactions) || input.expectedTransactions < 0 || typeof input.expectedBalances !== "number" ||
     !Number.isInteger(input.expectedBalances) ||
     input.expectedBalances < 0
-  ) {
-    return Response.json({ error: "Confirm undo with current preview counts" }, { status: 400 });
-  }
+  ) { return Response.json({ error: "Confirm undo with current preview counts" }, { status: 400 }); }
   try { return Response.json(await undoImport(context, id, { transactions: input.expectedTransactions, balances: input.expectedBalances })); }
   catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Could not undo this import" }, { status: 400 }); }
 });

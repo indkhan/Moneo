@@ -7,9 +7,7 @@ import { loadCustomization } from "@/lib/customize/store";
 type Params = { params: Promise<{ id: string }> };
 const ownPage = async ({ params }: Params) => { const { id } = await params; return (await loadCustomization()).document.own.find(page => page.id === id); };
 
-export async function generateMetadata(props: Params) {
-  return { title: (await ownPage(props))?.title };
-}
+export async function generateMetadata(props: Params) { return { title: (await ownPage(props))?.title }; }
 
 export default async function OwnPage(props: Params) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;

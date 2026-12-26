@@ -41,13 +41,9 @@ function boundedDetails(details: unknown) {
 
 let ownerWorkspace: Promise<string | null> | undefined;
 async function findOwnerWorkspace(): Promise<string | null> {
-  try { return (await serviceDb().from("workspaces").select("id").order("created_at").limit(1).maybeSingle()).data?.id ?? null; }
-  catch (cause) { reportLogWriteFailure(cause); return null; }
+  try { return (await serviceDb().from("workspaces").select("id").order("created_at").limit(1).maybeSingle()).data?.id ?? null; } catch (cause) { reportLogWriteFailure(cause); return null; }
 }
-function ownerWorkspaceId(): Promise<string | null> {
-  ownerWorkspace ??= findOwnerWorkspace().then(id => { if (!id) ownerWorkspace = undefined; return id; });
-  return ownerWorkspace;
-}
+function ownerWorkspaceId(): Promise<string | null> { ownerWorkspace ??= findOwnerWorkspace().then(id => { if (!id) ownerWorkspace = undefined; return id; }); return ownerWorkspace; }
 
 const storeInDatabase: LogStore = async (row, audio) => {
   const db = serviceDb();
@@ -55,19 +51,13 @@ const storeInDatabase: LogStore = async (row, audio) => {
   if (audio) {
     const path = `${row.workspace_id}/${row.id ?? randomUUID()}.${EXTENSIONS[audio.contentType.split(";")[0]?.trim() ?? ""] ?? "bin"}`;
     const uploaded = await db.storage.from(LOG_AUDIO_BUCKET).upload(path, audio.bytes, { contentType: audio.contentType, upsert: true });
-    if (uploaded.error) reportLogWriteFailure(uploaded.error);
-    else audioPath = path;
+    if (uploaded.error) reportLogWriteFailure(uploaded.error); else audioPath = path;
   }
   const inserted = await db.from("app_logs").insert({ ...row, audio_path: audioPath });
-  if (inserted.error) {
-    ownerWorkspace = undefined;
-    reportLogWriteFailure(inserted.error);
-  }
+  if (inserted.error) { ownerWorkspace = undefined; reportLogWriteFailure(inserted.error); }
 };
 
-function reportLogWriteFailure(error: unknown) {
-  console.error("[logs] a log entry could not be stored", error instanceof Error ? error.message : error);
-}
+function reportLogWriteFailure(error: unknown) { console.error("[logs] a log entry could not be stored", error instanceof Error ? error.message : error); }
 
 const PRINT: Record<LogLevel, ((...args: unknown[]) => void) | null> = { error: (...args) => console.error(...args), warn: (...args) => console.warn(...args), info: null };
 

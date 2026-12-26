@@ -15,8 +15,7 @@ export const POST = withWorkspace(async (context, request: Request) => {
     const clientId = await registerClient(redirectUri);
     const { verifier, challenge } = pkcePair();
     const id = randomUUID();
-    const pending = await serviceDb().from("scalable_connections").insert({ id, workspace_id: context.workspace.id, client_id: clientId,
-      redirect_uri: redirectUri, pkce_verifier_encrypted: encryptToken(verifier, id) }).select("auth_state").single();
+    const pending = await serviceDb().from("scalable_connections").insert({ id, workspace_id: context.workspace.id, client_id: clientId, redirect_uri: redirectUri, pkce_verifier_encrypted: encryptToken(verifier, id) }).select("auth_state").single();
     if (pending.error) throw pending.error;
     return Response.json({ url: authorizeUrl({ clientId, redirectUri, state: pending.data.auth_state, challenge }) });
   } catch (error) {

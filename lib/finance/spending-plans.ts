@@ -2,25 +2,14 @@ import { datePart } from "./calendar";
 import type { RateBook } from "./fx";
 import { sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";
 
-export type SpendingPlanTransaction = {
-  amountMinor: bigint;
-  currencyCode: string;
-  status: string;
-  kind: string;
-  reviewReasons?: string[];
-  categoryId: string | null;
-  postedOn: string;
-};
+export type SpendingPlanTransaction = { amountMinor: bigint; currencyCode: string; status: string; kind: string; reviewReasons?: string[]; categoryId: string | null; postedOn: string; };
 
 export function monthPrefix(today: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en", { timeZone, year: "numeric", month: "2-digit" }).formatToParts(today);
   return `${datePart(parts, "year")}-${datePart(parts, "month")}`;
 }
 
-export function nextMonthStart(month: string): string {
-  const [year = NaN, mon = NaN] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 10);
-}
+export function nextMonthStart(month: string): string { const [year = NaN, mon = NaN] = month.split("-").map(Number); return new Date(Date.UTC(year, mon, 1)).toISOString().slice(0, 10); }
 
 export function inPlanCurrency<Row extends SpendingPlanTransaction>(transactions: Row[], book: RateBook): Row[] {
   return transactions.map(row => {
@@ -31,8 +20,7 @@ export function inPlanCurrency<Row extends SpendingPlanTransaction>(transactions
 }
 
 function withoutRate(transactions: SpendingPlanTransaction[], categoryId: string, currency: string, month: string) {
-  return transactions.find(row => row.status === "posted" && row.kind !== "transfer" && row.currencyCode !== currency && row.postedOn.startsWith(month)
-    && row.categoryId === categoryId)?.currencyCode;
+  return transactions.find(row => row.status === "posted" && row.kind !== "transfer" && row.currencyCode !== currency && row.postedOn.startsWith(month) && row.categoryId === categoryId)?.currencyCode;
 }
 
 function spendingForCategory(

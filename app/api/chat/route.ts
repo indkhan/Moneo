@@ -49,9 +49,7 @@ import { jsonBodyOrNull } from "@/lib/database";
 import { modelIdSchema } from "@/lib/ai/provider";
 import { logError } from "@/lib/log";
 
-function withoutCharts(content: string) {
-  return content.replace(/```moneo-chart\n[\s\S]*?```/g, "[chart]").replace(/```moneo-(?:proposals?|decision)\n[\s\S]*?```/g, "[card shown]");
-}
+function withoutCharts(content: string) { return content.replace(/```moneo-chart\n[\s\S]*?```/g, "[chart]").replace(/```moneo-(?:proposals?|decision)\n[\s\S]*?```/g, "[card shown]"); }
 
 export const maxDuration = 300;
 const TITLE_WAIT_MS = 2000;
@@ -77,8 +75,7 @@ export async function POST(request: Request) {
   try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
   const body = await jsonBodyOrNull(request);
   const parsed = inputSchema.safeParse(body);
-  if (!parsed.success || JSON.stringify(parsed.data.context ?? {}).length > (parsed.data.context?.via === "call" ? 8000 : 2000))
-    return Response.json({ error: "Invalid message" }, { status: 400 });
+  if (!parsed.success || JSON.stringify(parsed.data.context ?? {}).length > (parsed.data.context?.via === "call" ? 8000 : 2000)) return Response.json({ error: "Invalid message" }, { status: 400 });
   const { conversationId, requestId, message, regenerates, parent, edits, model: requestedModel, context: capturedContext, attachments = [] } = parsed.data;
   const { supabase, workspace, settings } = context;
   if (attachments.some(file => !file.path.startsWith(`${workspace.id}/`))) return Response.json({ error: "Invalid attachment" }, { status: 400 });
@@ -115,8 +112,7 @@ export async function POST(request: Request) {
   })) : null;
   const historyPromise = awaitedLater(skeletonPromise.then(nodes => branchHistory(supabase, workspace.id, conversationId, nodes, claimedParent)));
   if (attachments.length && !regenerates) {
-    const saved = await supabase.from("messages").update({ attachments }).eq("workspace_id", workspace.id).eq("conversation_id", conversationId)
-      .eq("request_id", requestId).eq("role", "user");
+    const saved = await supabase.from("messages").update({ attachments }).eq("workspace_id", workspace.id).eq("conversation_id", conversationId) .eq("request_id", requestId).eq("role", "user");
     if (saved.error) logError("ai", "saving_chat_attachments_failed", "saving chat attachments failed", saved.error);
   }
   let conversationFiles: ReturnType<typeof conversationAttachments> | undefined;
@@ -204,8 +200,7 @@ export async function POST(request: Request) {
         startTitle();
         const names = namesFor(context).catch((): EntityNames => ({}));
         let output: unknown;
-        try { output = await execute(input, options); }
-        catch (cause) { emit({ type: "tool", id: options?.toolCallId, name, state: "failed" }); throw cause; }
+        try { output = await execute(input, options); } catch (cause) { emit({ type: "tool", id: options?.toolCallId, name, state: "failed" }); throw cause; }
         const [latest, { account, ...labels }] = await Promise.all([requireWorkspace(), names]);
         if (latest.workspace.id !== workspace.id || stop.signal.aborted) throw new Error("Request canceled or workspace changed");
         requireAiScope(latest.settings, ...readScopes);
@@ -384,9 +379,7 @@ ${artifact.briefing}` : ""}`,
             execute: async ({ transactionId, category }) => {
               if (!categoryCommand || transactionId !== categoryCommand.transactionId || category !== categoryCommand.category)
                 throw new Error("Action must match the exact transaction and category selected by the user");
-              const { data, error } = await supabase.rpc("chat_set_category", {
-                p_request_id: requestId, p_transaction_id: transactionId, p_category: category,
-              });
+              const { data, error } = await supabase.rpc("chat_set_category", { p_request_id: requestId, p_transaction_id: transactionId, p_category: category, });
               if (error) throw error;
               return data;
             },
@@ -398,13 +391,7 @@ ${artifact.briefing}` : ""}`,
     const watchCancel = runsItsOwnLoop(model) ? setInterval(() => void stopIfCanceled(), 2000) : undefined;
     try {
       for await (const part of result.fullStream) {
-        if (part.type === "text-delta" && part.text) {
-          const delta = stepBreak && text.trim() ? `\n\n${part.text}` : part.text;
-          stepBreak = false; text += delta;
-          emit({ type: "delta", text: delta });
-          startTitle();
-        } else if (part.type === "finish-step") stepBreak = true;
-        else if (part.type === "error") throw part.error instanceof Error ? part.error : new Error("AI request failed");
+        if (part.type === "text-delta" && part.text) { const delta = stepBreak && text.trim() ? `\n\n${part.text}` : part.text; stepBreak = false; text += delta; emit({ type: "delta", text: delta }); startTitle(); } else if (part.type === "finish-step") stepBreak = true; else if (part.type === "error") throw part.error instanceof Error ? part.error : new Error("AI request failed");
       }
     } finally { clearInterval(watchCancel); }
     const [usage, steps] = await Promise.all([result.totalUsage, result.steps]);
@@ -419,8 +406,7 @@ ${artifact.briefing}` : ""}`,
     const toolsUsed = [...new Set(steps.flatMap(step => step.toolResults.flatMap(toolResult => toolResult ? [moneoToolName(toolResult.toolName)] : [])))];
     const followUps = chatFollowUps(message, toolsUsed, modelFollowUps);
     emit({ type: "answer", conversationId, answer, toolsUsed, followUps, model: model.modelId, parent: claimedParent });
-    const finished = await supabase.rpc("finish_chat_request", { p_request_id: requestId, p_status: "completed", p_content: answer,
-      p_usage: reportedUsage(model.modelId, usage), p_tool_calls: toolCalls });
+    const finished = await supabase.rpc("finish_chat_request", { p_request_id: requestId, p_status: "completed", p_content: answer, p_usage: reportedUsage(model.modelId, usage), p_tool_calls: toolCalls });
     if (finished.error) throw finished.error;
     if (finished.data !== "completed") return [{ status: finished.data, error: `Request is ${finished.data}` }, 409];
     return [{ conversationId, answer, toolsUsed, followUps, model: model.modelId, parent: claimedParent }, 200];
@@ -428,9 +414,7 @@ ${artifact.briefing}` : ""}`,
     const failure = error instanceof Error ? error.message : "AI request failed";
     await supabase.rpc("finish_chat_request", { p_request_id: requestId, p_status: "failed", p_content: failure.slice(0, 500) });
     return stop.signal.aborted ? [{ status: "canceled", error: "Request is canceled" }, 409] : [{ error: failure }, 502];
-  } finally {
-    startTitle();
-  }
+  } finally { startTitle(); }
   }
   if (!streaming) { const run = complete(() => {}); after(() => Promise.all([run, chatTitle])); const [body, status] = await run; return Response.json(body, { status }); }
   const encoder = new TextEncoder();
@@ -447,7 +431,6 @@ ${artifact.briefing}` : ""}`,
     });
   } }), { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
 }
-
 
 export async function PATCH(request: Request) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;

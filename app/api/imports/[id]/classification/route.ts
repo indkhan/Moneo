@@ -3,8 +3,7 @@ import { withWorkspace } from "@/lib/cron";
 import { reviewErrorMessage } from "@/lib/import/propose";
 
 const inputSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("review"), transactionId: z.uuid(), version: z.number().int().nonnegative(),
-    kind: z.enum(["ordinary", "refund", "transfer"]), feeIncluded: z.boolean().default(false) }).strict(),
+  z.object({ action: z.literal("review"), transactionId: z.uuid(), version: z.number().int().nonnegative(), kind: z.enum(["ordinary", "refund", "transfer"]), feeIncluded: z.boolean().default(false) }).strict(),
   z.object({ action: z.literal("undo"), transactionId: z.uuid(), version: z.number().int().nonnegative(), eventId: z.uuid() }).strict(),
 ]);
 
@@ -13,13 +12,11 @@ export const POST = withWorkspace(async (context, request: Request, { params }: 
     const { id } = await params;
     const input = inputSchema.parse(await request.json());
     const { supabase, workspace } = context;
-    const linked = await supabase.from("transaction_sources").select("source_transactions!inner(import_id, workspace_id)")
-      .eq("transaction_id", input.transactionId).eq("source_transactions.import_id", id).eq("source_transactions.workspace_id", workspace.id).limit(1);
+    const linked = await supabase.from("transaction_sources").select("source_transactions!inner(import_id, workspace_id)") .eq("transaction_id", input.transactionId).eq("source_transactions.import_id", id).eq("source_transactions.workspace_id", workspace.id).limit(1);
     if (linked.error) throw linked.error;
     if (!linked.data?.length) return Response.json({ error: "Import transaction not found" }, { status: 404 });
     if (input.action === "undo") {
-      const event = await supabase.from("correction_events").select("id").eq("id", input.eventId)
-        .eq("transaction_id", input.transactionId).eq("workspace_id", workspace.id).maybeSingle();
+      const event = await supabase.from("correction_events").select("id").eq("id", input.eventId) .eq("transaction_id", input.transactionId).eq("workspace_id", workspace.id).maybeSingle();
       if (event.error) throw event.error;
       if (!event.data) return Response.json({ error: "Review history not found" }, { status: 404 });
     }
@@ -28,7 +25,5 @@ export const POST = withWorkspace(async (context, request: Request, { params }: 
       : await supabase.rpc("undo_transaction_classification", { p_event_id: input.eventId, p_expected_version: input.version });
     if (result.error) throw result.error;
     return Response.json(result.data);
-  } catch (error) {
-    return Response.json({ error: reviewErrorMessage((error as { message?: string })?.message ?? "") }, { status: 400 });
-  }
+  } catch (error) { return Response.json({ error: reviewErrorMessage((error as { message?: string })?.message ?? "") }, { status: 400 }); }
 });

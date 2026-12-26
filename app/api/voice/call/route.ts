@@ -20,8 +20,7 @@ export const POST = withWorkspace(async (context, request: Request) => {
   const { supabase, workspace, settings } = context;
   const [existing, messages] = await Promise.all([
     supabase.from("conversations").select("id, deleted_at").eq("workspace_id", workspace.id).eq("id", conversationId).maybeSingle(),
-    supabase.from("messages").select("role, content").eq("workspace_id", workspace.id).eq("conversation_id", conversationId)
-      .order("created_at", { ascending: false }).limit(10),
+    supabase.from("messages").select("role, content").eq("workspace_id", workspace.id).eq("conversation_id", conversationId) .order("created_at", { ascending: false }).limit(10),
   ]);
   if (existing.error) throw existing.error;
   if (existing.data?.deleted_at) return Response.json({ error: "Conversation was deleted" }, { status: 404 });
@@ -38,9 +37,5 @@ export const POST = withWorkspace(async (context, request: Request) => {
     const usageId = await record({ status: "succeeded" });
     logInfo("voice", "voice.call_start", "Voice call started", { model: VOICE_MODEL, voice: settings.voice, earlierTurns: history.length }, { workspaceId: workspace.id, conversationId });
     return Response.json({ sdp: session.sdp, sessionId: session.sessionId, workspaceId: workspace.id, usageId });
-  } catch (error) {
-    void record(outcomeOf(error));
-    logError("voice", "voice_session_failed", "voice session failed", error);
-    return Response.json({ error: "Could not start the call" }, { status: 502 });
-  }
+  } catch (error) { void record(outcomeOf(error)); logError("voice", "voice_session_failed", "voice session failed", error); return Response.json({ error: "Could not start the call" }, { status: 502 }); }
 });

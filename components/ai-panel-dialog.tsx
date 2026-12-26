@@ -32,25 +32,12 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
     if (!open) { panel.close(); return; }
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const covering = matchMedia("(max-width: 1023px)");
-    const present = () => {
-      panel.close();
-      if (covering.matches) panel.showModal();
-      else panel.show();
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog:modal:not(#moneo-ai-panel)")) return;
-      event.preventDefault();
-      close.current();
-    };
+    const present = () => { panel.close(); if (covering.matches) panel.showModal(); else panel.show(); };
+    const escape = (event: KeyboardEvent) => { if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog:modal:not(#moneo-ai-panel)")) return; event.preventDefault(); close.current(); };
     present();
     covering.addEventListener("change", present);
     document.addEventListener("keydown", escape);
-    return () => {
-      covering.removeEventListener("change", present);
-      document.removeEventListener("keydown", escape);
-      panel.close();
-      opener?.focus();
-    };
+    return () => { covering.removeEventListener("change", present); document.removeEventListener("keydown", escape); panel.close(); opener?.focus(); };
   }, [open]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [question, setQuestion] = useState("");
@@ -84,9 +71,7 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
       if (!cursor) setRequests(result.requests ?? []);
       setOlder(result.messagesCursor);
       if (!cursor) setRunning(Boolean(result.running));
-    } catch (cause) {
-      if (run === generation.current) setHistoryError(cause instanceof Error ? cause.message : "Could not load conversation");
-    } finally { if (run === generation.current) setLoading(false); }
+    } catch (cause) { if (run === generation.current) setHistoryError(cause instanceof Error ? cause.message : "Could not load conversation"); } finally { if (run === generation.current) setLoading(false); }
   }, []);
   useTimeout(() => { void load(); }, open ? 0 : null);
   useEffect(() => {
@@ -101,8 +86,7 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
   const chat = useChatRequest();
   const files = useChatAttachments();
   const { send, cancel, busy, error, status } = chat;
-  usePolling(signal => fetch(`/api/conversations/${conversationId}`, { cache: "no-store", signal }).then(response => response.json())
-    .then(result => { if (!result.running) void load(); }), 3000, open && running && !busy && !!conversationId);
+  usePolling(signal => fetch(`/api/conversations/${conversationId}`, { cache: "no-store", signal }).then(response => response.json()) .then(result => { if (!result.running) void load(); }), 3000, open && running && !busy && !!conversationId);
   useAppEvent<{ prompt?: string; compact: boolean }>(DRAFT_EVENT, detail => { if (detail.compact && detail.prompt) { setQuestion(detail.prompt); document.getElementById("panel-question")?.focus(); } });
 
   function ask(event: React.FormEvent<HTMLFormElement>) {
@@ -143,18 +127,10 @@ export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose:
     } else if (!result && !queued) { setQuestion(current => current || typed); files.restore(attachments); }
   }
 
-  function startQueued(message: string) {
-    if (busy || loading || historyError) return false;
-    void sendMessage(message, true);
-    return true;
-  }
+  function startQueued(message: string) { if (busy || loading || historyError) return false; void sendMessage(message, true); return true; }
   const { queue, enqueue, remove, steer, withSteers, canSteer } = useChatQueue(chat, conversationId ?? "", startQueued);
   const [sentSeed, setSentSeed] = useState<number | null>(null);
-  useTimeout(() => {
-    if (!seed) return;
-    setSentSeed(seed.nonce);
-    if (busy) { enqueue(seed.question); setQuestion(""); } else void sendMessage(seed.question);
-  }, open && seed?.send && seed.nonce !== sentSeed && selectionKey && !loading && !historyError ? 60 : null, seed?.nonce);
+  useTimeout(() => { if (!seed) return; setSentSeed(seed.nonce); if (busy) { enqueue(seed.question); setQuestion(""); } else void sendMessage(seed.question); }, open && seed?.send && seed.nonce !== sentSeed && selectionKey && !loading && !historyError ? 60 : null, seed?.nonce);
 
   return <dialog ref={dialog} id="moneo-ai-panel" aria-label="AI assistant" onCancel={event => { event.preventDefault(); onClose(); }} className="fixed inset-y-0 right-0 left-auto z-40 m-0 h-dvh max-h-none w-full max-w-md bg-background p-0 text-foreground lg:bottom-2 lg:right-2 lg:top-(--sheet-top) lg:h-[calc(100dvh-0.5rem-var(--sheet-top))] lg:w-110 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-border">
     <div className="flex h-full flex-col">

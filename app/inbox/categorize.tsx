@@ -58,11 +58,7 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
       }
     } catch (cause) { failed = cause instanceof Error ? cause.message : "Could not save"; }
     const unsaved = groups.filter(group => !settled.has(group.key));
-    if (unsaved.length) setDone(current => {
-      const next = { ...current };
-      for (const { key } of unsaved) { const previous = before[key]; if (previous) next[key] = previous; else delete next[key]; }
-      return next;
-    });
+    if (unsaved.length) setDone(current => { const next = { ...current }; for (const { key } of unsaved) { const previous = before[key]; if (previous) next[key] = previous; else delete next[key]; } return next; });
     setError(failed);
     startTransition(refreshAfterReview);
   });
@@ -76,11 +72,7 @@ export function Categorize({ initial, locale }: { initial: Loaded; locale: strin
   });
   const skipAll = () => start(async () => {
     setError(undefined);
-    try {
-      const before = await skippedUncategorized(), failed = await skipUncategorized();
-      if (failed) { setError(failed); return; }
-      setSkipped({ before, keys: open.map(group => group.key) });
-    } catch { setError("Could not save. Try again."); return; }
+    try { const before = await skippedUncategorized(), failed = await skipUncategorized(); if (failed) { setError(failed); return; } setSkipped({ before, keys: open.map(group => group.key) }); } catch { setError("Could not save. Try again."); return; }
     setDone(current => ({ ...current, ...Object.fromEntries(open.map(group => [group.key, "skipped" as const])) }));
     startTransition(refreshAfterReview);
   });
@@ -167,10 +159,7 @@ export function Findings({ findings, locale }: { findings: HomeFinding[]; locale
 
 function groupRepeats(proposals: OpenProposal[]) {
   const groups = new Map<string, OpenProposal[]>();
-  for (const proposal of proposals) {
-    const key = proposal.kind === "transaction_create" ? `${proposal.title}|${proposal.detail}` : proposal.id;
-    groups.set(key, [...(groups.get(key) ?? []), proposal]);
-  }
+  for (const proposal of proposals) { const key = proposal.kind === "transaction_create" ? `${proposal.title}|${proposal.detail}` : proposal.id; groups.set(key, [...(groups.get(key) ?? []), proposal]); }
   return [...groups.values()];
 }
 
@@ -179,8 +168,7 @@ function Repeats({ proposals, locale, onDecided }: { proposals: OpenProposal[]; 
   const [error, setError] = useState<string>();
   const dismiss = () => start(async () => {
     setError(undefined);
-    try { setError((await decideAgentProposals(proposals.map(proposal => proposal.id), "reject")).find(outcome => outcome.error)?.error); }
-    catch { setError("Could not dismiss these. Try again."); }
+    try { setError((await decideAgentProposals(proposals.map(proposal => proposal.id), "reject")).find(outcome => outcome.error)?.error); } catch { setError("Could not dismiss these. Try again."); }
   });
   return <details aria-label="Similar proposals" className="py-3 text-sm">
     <summary className="cursor-pointer font-medium">{proposals[0]?.title} <span className="font-normal text-muted-foreground">×{proposals.length}</span></summary>

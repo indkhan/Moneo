@@ -113,11 +113,7 @@ export default async function TransactionsPage({ searchParams }: { searchParams:
   const byDay = !by && filters.sort.startsWith("date");
   const summaries = by && grouped?.data ? summarizeGroups(grouped.data, by, book, !!filters.kind) : new Map();
   const groupLabel = (key: string) => by === "month" ? date(`${key}-01`, { month: "long", year: "numeric" }) : key === "transfer" ? "Transfers" : key === "none" ? (by === "category" ? "Uncategorized" : "Unknown merchant") : (by === "category" ? categoryNames : merchantNames)[key] ?? "Unknown";
-  const dayTotals = (day: string) => {
-    const totals: Record<string, string> = {};
-    for (const row of rows) if (row.posted_on === day && counts(row)) addConverted(totals, row, book);
-    return totals;
-  };
+  const dayTotals = (day: string) => { const totals: Record<string, string> = {}; for (const row of rows) if (row.posted_on === day && counts(row)) addConverted(totals, row, book); return totals; };
   const cutDays = new Set([page > 1 ? rows[0]?.posted_on : undefined, page < pageCount ? rows.at(-1)?.posted_on : undefined]);
   const headings = rows.map((row, index): LedgerHeading | null => {
     const previous = rows[index - 1];

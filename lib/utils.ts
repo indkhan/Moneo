@@ -3,15 +3,10 @@ import { twMerge } from "tailwind-merge";
 import type { PreviewGrid } from "./home-pack";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
+export function cn(...inputs: ClassValue[]) { return twMerge(clsx(inputs)); }
 
 const reportedWhereAwaited = () => undefined;
-export function awaitedLater<T>(promise: Promise<T>): Promise<T> {
-  promise.catch(reportedWhereAwaited);
-  return promise;
-}
+export function awaitedLater<T>(promise: Promise<T>): Promise<T> { promise.catch(reportedWhereAwaited); return promise; }
 
 export function niceTicks(low: number, high: number) {
   const span = high - low || Math.abs(high) || 1, raw = span / 3, power = 10 ** Math.floor(Math.log10(raw));
@@ -31,26 +26,14 @@ export const isDraftCardPreview = (pathname: string) => /^\/ai\/library\/[^/]+\/
 export function serialSave<T>(read: () => T, save: (value: T) => Promise<unknown>) {
   let running: Promise<void> | null = null;
   let again = false;
-  async function drain() {
-    try {
-      do { again = false; await save(read()); } while (again);
-    } finally { running = null; }
-  }
-  return () => {
-    if (running) { again = true; return running; }
-    running = drain();
-    return running;
-  };
+  async function drain() { try { do { again = false; await save(read()); } while (again); } finally { running = null; } }
+  return () => { if (running) { again = true; return running; } running = drain(); return running; };
 }
 
 type Connection = { name: string; status: string; last_error: string | null; historyMissing?: boolean; accountsMissing?: boolean; neverSynced?: boolean };
 export const LINK_ACCOUNTS = "Link your accounts to your application in Enable Banking, then sign in again.";
 const AGENTIC_INVESTING = "Check that Agentic Investing is on in Scalable under Profile → Security";
-export const SCALABLE_RESULTS: Record<string, string> = {
-  connected: "Connected.",
-  error: `Scalable didn’t connect. ${AGENTIC_INVESTING}, then try again.`,
-  invalid: "That sign-in expired. Try again.",
-};
+export const SCALABLE_RESULTS: Record<string, string> = { connected: "Connected.", error: `Scalable didn’t connect. ${AGENTIC_INVESTING}, then try again.`, invalid: "That sign-in expired. Try again.", };
 export function syncProblems(connections: Connection[]) {
   const active = new Set(connections.filter(row => row.status === "active").map(row => row.name));
   return [...new Set(connections.flatMap(({ name, status, last_error, historyMissing, accountsMissing, neverSynced }) => {
@@ -71,8 +54,7 @@ export async function loadSyncProblems(db: SupabaseClient, workspaceId: string) 
     ({ ...row, name: aspsp_name, accountsMissing: !accounts.length, historyMissing: accounts.some(account => account.last_error && !account.last_booked_on) })), ...(scalable.data ?? []).map(({ last_synced_at, ...row }) => ({ ...row, name: "Scalable", neverSynced: !last_synced_at }))]);
 }
 
-export const INSIGHT_TYPES = ["spending_changes", "budget_pressure", "unusual_activity", "recurring_changes", "upcoming_obligations",
-  "cash_shortfall", "goal_progress", "asset_debt", "data_quality"] as const;
+export const INSIGHT_TYPES = ["spending_changes", "budget_pressure", "unusual_activity", "recurring_changes", "upcoming_obligations", "cash_shortfall", "goal_progress", "asset_debt", "data_quality"] as const;
 
 export const AI_DATA_SCOPES = ["accounts", "transactions", "planning", "imports"] as const;
 export type AiDataScope = typeof AI_DATA_SCOPES[number];

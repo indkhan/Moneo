@@ -39,16 +39,12 @@ export async function syncScalable(connectionId: string, workspaceId: string) {
       if (charts.failed) logError("sync", "scalable_charts_missing_for_requests", `Scalable charts missing for ${charts.failed} requests`);
       await saveCharts(connectionId, { charts: charts.rows, trades: recent === undefined ? [] : tradeRows(recent), held: charts.held });
     } catch (cause) { logError("sync", "scalable_charts_were_not_saved", "Scalable charts were not saved", cause); }
-    if (access) {
-      const saved = await db.from("scalable_connections").update({ trading_access: access }).eq("id", connectionId);
-      if (saved.error) throw new Error(saved.error.message);
-    }
+    if (access) { const saved = await db.from("scalable_connections").update({ trading_access: access }).eq("id", connectionId); if (saved.error) throw new Error(saved.error.message); }
     logInfo("sync", "scalable.sync_finish", `Scalable sync updated ${data as number} items`, { connectionId, holdings: items.length }, { workspaceId });
     return { changed: data as number, portfolio };
   } catch (error) {
     logError("sync", "scalable.sync_failed", "Scalable sync failed", { connectionId, error }, { workspaceId });
-    if (!(error instanceof ScalableError && error.expired))
-      await db.from("scalable_connections").update({ last_error: "The Scalable sync failed. It retries on the next sync." }).eq("id", connectionId);
+    if (!(error instanceof ScalableError && error.expired)) await db.from("scalable_connections").update({ last_error: "The Scalable sync failed. It retries on the next sync." }).eq("id", connectionId);
     throw error;
   }
 }
@@ -82,9 +78,7 @@ export async function rebuildScalableHistory(connection: { id: string; workspace
       p_rows: result.days.map(day => ({ on_date: day.date, currency_code: "EUR", securities_minor: day.securitiesMinor.toString(), crypto_minor: day.cryptoMinor.toString(), cash_minor: day.cashMinor.toString(), total_minor: day.totalMinor.toString() })) });
     if (saved.error) throw new Error(saved.error.message);
     return "saved";
-  } catch (error) {
-    return failed(error instanceof Error ? error.message : "Scalable could not be read");
-  }
+  } catch (error) { return failed(error instanceof Error ? error.message : "Scalable could not be read"); }
 }
 
 export function scalablePortfolioHistory({ evidence, model, portfolio, today, timeZone }: {
@@ -99,10 +93,7 @@ export function scalablePortfolioHistory({ evidence, model, portfolio, today, ti
     .flatMap(point => { const value = netWorth(point).get(portfolio.currency); return value === undefined ? [] : [{ date: point.date, value: withReturns(point.date, value, portfolio.currency) }]; });
   const before = model.calculated.before;
   const calculated = before ? evidence.scalable.rows.filter(row => row.on_date < before && row.currency_code === portfolio.currency) : [];
-  return {
-    points: [...calculated.map(row => ({ date: row.on_date, value: withReturns(row.on_date, BigInt(row.total_minor), row.currency_code) })), ...synced],
-    calculatedBefore: calculated.length ? before : null,
-  };
+  return { points: [...calculated.map(row => ({ date: row.on_date, value: withReturns(row.on_date, BigInt(row.total_minor), row.currency_code) })), ...synced], calculatedBefore: calculated.length ? before : null, };
 }
 
 type Format = { money: (minor: bigint | string, currency: string) => string; date: (value: string) => string };
@@ -124,10 +115,7 @@ function rows(entries: ValueEntry[], currency: string, format: Format): ValueRow
 }
 function lastOfEachMonth(entries: ValueEntry[]) {
   const months = new Map<string, ValueEntry>();
-  for (const entry of entries) {
-    const month = entry.date.slice(0, 7);
-    months.set(month, { ...entry, trades: [...months.get(month)?.trades ?? [], ...entry.trades] });
-  }
+  for (const entry of entries) { const month = entry.date.slice(0, 7); months.set(month, { ...entry, trades: [...months.get(month)?.trades ?? [], ...entry.trades] }); }
   return [...months.values()];
 }
 export function valueHistoryView(entries: ValueEntry[], currency: string, format: Format): ValueHistoryView {

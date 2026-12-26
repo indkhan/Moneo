@@ -20,10 +20,7 @@ export function AiPanel() {
   const [seed, setSeed] = useState<(AskSeed & { nonce: number }) | null>(null);
   useAppEvent<AskSeed>(ASK_EVENT, asked => { setSeed({ ...asked, nonce: Date.now() }); setLoaded(true); setOpen(true); });
   useAppEvent(CUSTOMIZED_EVENT, () => { if (matchMedia("(max-width: 1023px)").matches) setOpen(false); });
-  useEffect(() => {
-    document.documentElement.toggleAttribute("data-ai-panel", open);
-    return () => document.documentElement.removeAttribute("data-ai-panel");
-  }, [open]);
+  useEffect(() => { document.documentElement.toggleAttribute("data-ai-panel", open); return () => document.documentElement.removeAttribute("data-ai-panel"); }, [open]);
   return <>
     <button type="button" onClick={() => { setLoaded(true); setOpen(!open); }} aria-expanded={open} aria-haspopup="dialog" aria-controls={loaded ? "moneo-ai-panel" : undefined} aria-label="Ask Moneo" title="Open or close the assistant"
       className={cn("grid size-7 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground", open && "bg-foreground/10 text-foreground")}><PanelRight className="size-[17px]" strokeWidth={1.8} aria-hidden="true" /></button>

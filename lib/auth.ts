@@ -25,10 +25,7 @@ export const workspaceOf = (ownerId: string) => loadWorkspace(ownerDb(ownerId), 
 
 export const requireWorkspace = cache(async () => {
   const userId = await currentUserId();
-  if (!userId) {
-    logWarn("server", "workspace_access_owner_unknown", "[workspace-access] owner-unknown");
-    throw new Error("Unauthorized");
-  }
+  if (!userId) { logWarn("server", "workspace_access_owner_unknown", "[workspace-access] owner-unknown"); throw new Error("Unauthorized"); }
   return { ...await loadWorkspace(ownerDb(userId), userId), user: { id: userId } };
 });
 

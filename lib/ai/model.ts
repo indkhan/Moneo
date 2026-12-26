@@ -37,8 +37,7 @@ async function sourceModel(modelId: string): Promise<{ model: SourceModel; sourc
     return { model: await claudeModel(modelId), source: "claude" };
   }
   if (await usesChatGPT()) {
-    return { model: wrapLanguageModel({ model: createOpenAI({ apiKey: "chatgpt", fetch: chatgptFetch })(modelId),
-      middleware: defaultSettingsMiddleware({ settings: { providerOptions: { openai: { store: false } } } }) }), source: "chatgpt" };
+    return { model: wrapLanguageModel({ model: createOpenAI({ apiKey: "chatgpt", fetch: chatgptFetch })(modelId), middleware: defaultSettingsMiddleware({ settings: { providerOptions: { openai: { store: false } } } }) }), source: "chatgpt" };
   }
   const apiKey = await serviceKey("openai_api_key");
   if (apiKey) return { model: createOpenAI({ apiKey })(modelId), source: "openai" };
@@ -47,10 +46,7 @@ async function sourceModel(modelId: string): Promise<{ model: SourceModel; sourc
   throw new Error("No AI is set up. Sign in with ChatGPT, Claude or Antigravity, or add an API key under Settings → AI access.");
 }
 
-export async function buildModel(modelId: string, scope: UsageScope) {
-  const { model, source } = await sourceModel(modelId);
-  return recorded(model, scope, source);
-}
+export async function buildModel(modelId: string, scope: UsageScope) { const { model, source } = await sourceModel(modelId); return recorded(model, scope, source); }
 
 export async function withOwnTools<T extends ToolSet>(model: Exclude<LanguageModel, string>, tools: T, steering?: ClaudeSteering): Promise<{ model: LanguageModel; tools: T | undefined }> {
   const withMcp = model.provider === ANTIGRAVITY_PROVIDER ? antigravityModel(model.modelId, tools) : await claudeModel(model.modelId, tools, steering);

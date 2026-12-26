@@ -25,9 +25,7 @@ export async function BackendStatus({ children }: { children: ReactNode }) {
     {children}
   </ul></HealthList>;
 }
-export function AppBuild() {
-  return <>{isDesktopRuntime() ? "Desktop app" : "Source installation"}{moneoVersion() ? ` · ${moneoVersion()}` : ""}</>;
-}
+export function AppBuild() { return <>{isDesktopRuntime() ? "Desktop app" : "Source installation"}{moneoVersion() ? ` · ${moneoVersion()}` : ""}</>; }
 export async function RecentJobs() {
   const { supabase, workspace, settings } = await requireWorkspace();
   const { dateTime } = displayFormat(workspace.locale, settings.timezone);
@@ -54,12 +52,7 @@ export async function Connections() {
   </HealthList>;
 }
 
-const ITEMS = [
-  ["Database access", ["DATABASE_URL"]],
-  ["Owner", ["MONEO_OWNER_EMAIL"]],
-  ["Encryption", ["BANK_TOKEN_ENCRYPTION_KEY"]],
-  ["Background jobs", ["CRON_SECRET"]],
-] as const;
+const ITEMS = [ ["Database access", ["DATABASE_URL"]], ["Owner", ["MONEO_OWNER_EMAIL"]], ["Encryption", ["BANK_TOKEN_ENCRYPTION_KEY"]], ["Background jobs", ["CRON_SECRET"]], ] as const;
 export function SetupSecrets() {
   const missing = ITEMS.filter(([, keys]) => !keys.every(key => isSetupVariableSet(key))).map(([label]) => label);
   if (!missing.length) return null;
@@ -139,8 +132,7 @@ const sourceLabel = (source: string) => SOURCES[source as UsageSource] ?? source
 export async function Logs({ filter }: { filter: LogFilter }) {
   const { supabase, workspace, settings } = await requireWorkspace();
   let entries;
-  try { entries = await listLogs(supabase, workspace.id, filter, new Date()); }
-  catch { return <p role="alert" className="text-sm text-danger">Logs could not be loaded</p>; }
+  try { entries = await listLogs(supabase, workspace.id, filter, new Date()); } catch { return <p role="alert" className="text-sm text-danger">Logs could not be loaded</p>; }
   return <LogList key={JSON.stringify(filter)} initial={entries} more={entries.length === LOG_PAGE} filter={filter} timeZone={settings.timezone} locale={workspace.locale} retention={<LogRetentionSetting value={settings.log_retention} />} />;
 }
 

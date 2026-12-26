@@ -11,10 +11,7 @@ export const CardFrame = dynamic(() => import("@/components/widget-frame").then(
 export type CardCellsProps = { label: string; cells: Cells; column: number; defaults?: Cells; smallest?: boolean; onFit?: (fit: WidgetFit) => void; resetSize?: () => void; children: ReactNode };
 export function CardCells({ label, cells, column, defaults, smallest, onFit, resetSize, children }: CardCellsProps) {
   const [fit, setFit] = useState<WidgetFit>({});
-  const report = useCallback((next: WidgetFit) => {
-    setFit(current => current.smallest === next.smallest && current.hint === next.hint ? current : next);
-    onFit?.(next);
-  }, [onFit]);
+  const report = useCallback((next: WidgetFit) => { setFit(current => current.smallest === next.smallest && current.hint === next.hint ? current : next); onFit?.(next); }, [onFit]);
   const least = Math.max(CARD_SMALLEST.h, fit.smallest ?? CARD_SMALLEST.h);
   const { w } = cells, h = smallest ? least : Math.max(cells.h, least);
   const slot = useMemo<WidgetSlot>(() => ({ label, cells: { w, h }, smallest: { w: CARD_SMALLEST.w, h: least }, defaults: defaults ?? { w, h }, report, resetSize }), [label, w, h, least, defaults, report, resetSize]);

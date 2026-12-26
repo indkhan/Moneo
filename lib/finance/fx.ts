@@ -14,35 +14,13 @@ export function minorDigits(currencyCode: string): number {
 
 type ExactRate = { numerator: bigint; denominator: bigint } | string;
 
-export type FxInput = {
-  amountMinor: bigint;
-  from: string;
-  to: string;
-  rate: ExactRate | null | undefined;
-  source: string;
-  date: string;
-};
+export type FxInput = { amountMinor: bigint; from: string; to: string; rate: ExactRate | null | undefined; source: string; date: string; };
 
 export type FxResult =
-  | {
-      status: "available";
-      amountMinor: bigint;
-      currencyCode: string;
-      converted: { amountMinor: bigint; currencyCode: string };
-      rate: { numerator: bigint; denominator: bigint };
-      source: string;
-      date: string;
-    }
-  | {
-      status: "unavailable";
-      missingInputs: string[];
-      amountMinor: bigint;
-      currencyCode: string;
-    };
+  | { status: "available"; amountMinor: bigint; currencyCode: string; converted: { amountMinor: bigint; currencyCode: string }; rate: { numerator: bigint; denominator: bigint }; source: string; date: string; }
+  | { status: "unavailable"; missingInputs: string[]; amountMinor: bigint; currencyCode: string; };
 
-function pow10(exponent: number): bigint {
-  return 10n ** BigInt(exponent);
-}
+function pow10(exponent: number): bigint { return 10n ** BigInt(exponent); }
 
 function parseRate(rate: ExactRate): { numerator: bigint; denominator: bigint } {
   if (typeof rate === "string") {
@@ -55,34 +33,25 @@ function parseRate(rate: ExactRate): { numerator: bigint; denominator: bigint } 
   return { numerator: rate.numerator, denominator: rate.denominator };
 }
 
-function divRoundHalfUp(num: bigint, den: bigint): bigint {
-  const sign = num < 0n ? -1n : 1n;
-  const abs = absMinor(num);
-  return sign * ((abs * 2n + den) / (den * 2n));
-}
+function divRoundHalfUp(num: bigint, den: bigint): bigint { const sign = num < 0n ? -1n : 1n; const abs = absMinor(num); return sign * ((abs * 2n + den) / (den * 2n)); }
 
 export function convertFx(input: FxInput): FxResult {
   const { amountMinor, from, to, rate, source, date } = input;
   let fromDigits: number;
   let toDigits: number;
-  try { fromDigits = minorDigits(from); }
-  catch { return { status: "unavailable", missingInputs: [`currency:${from}`], amountMinor, currencyCode: from }; }
-  try { toDigits = minorDigits(to); }
-  catch { return { status: "unavailable", missingInputs: [`currency:${to}`], amountMinor, currencyCode: from }; }
+  try { fromDigits = minorDigits(from); } catch { return { status: "unavailable", missingInputs: [`currency:${from}`], amountMinor, currencyCode: from }; }
+  try { toDigits = minorDigits(to); } catch { return { status: "unavailable", missingInputs: [`currency:${to}`], amountMinor, currencyCode: from }; }
   if (typeof amountMinor !== "bigint") throw new Error("Invalid amount: bigint minor units required");
   checkedDayTime(date);
   if (!source) throw new Error("Invalid source");
-  if (from === to) return { status: "available", amountMinor, currencyCode: from,
-    converted: { amountMinor, currencyCode: to }, rate: { numerator: 1n, denominator: 1n }, source, date };
+  if (from === to) return { status: "available", amountMinor, currencyCode: from, converted: { amountMinor, currencyCode: to }, rate: { numerator: 1n, denominator: 1n }, source, date };
   if (rate === null || rate === undefined) return { status: "unavailable", missingInputs: [`rate:${from}->${to}`], amountMinor, currencyCode: from };
   const { numerator, denominator } = parseRate(rate);
   if (denominator <= 0n) throw new Error("Invalid rate: denominator must be positive");
   if (numerator <= 0n) throw new Error("Invalid rate: numerator must be positive");
   const scaled = amountMinor * numerator * pow10(toDigits);
   const divisor = denominator * pow10(fromDigits);
-  return { status: "available", amountMinor, currencyCode: from,
-    converted: { amountMinor: divRoundHalfUp(scaled, divisor), currencyCode: to },
-    rate: { numerator, denominator }, source, date };
+  return { status: "available", amountMinor, currencyCode: from, converted: { amountMinor: divRoundHalfUp(scaled, divisor), currencyCode: to }, rate: { numerator, denominator }, source, date };
 }
 
 export function impliedRate(fromMinor: bigint, from: string, toMinor: bigint, to: string): string {
@@ -161,11 +130,7 @@ export function rateBook(rates: StoredRate[], currency: string): RateBook {
   };
   const book: RateBook = { currency, quote, convert, total(amounts, date, missing) {
     let sum = 0n;
-    for (const [from, amountMinor] of amounts) {
-      if (amountMinor === 0n) continue;
-      const converted = convert(amountMinor, from, date);
-      if (converted === null) missing?.add(from); else sum += converted;
-    }
+    for (const [from, amountMinor] of amounts) { if (amountMinor === 0n) continue; const converted = convert(amountMinor, from, date); if (converted === null) missing?.add(from); else sum += converted; }
     return sum;
   } };
   const books = booksByRates.get(rates) ?? new Map<string, RateBook>();

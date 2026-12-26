@@ -12,8 +12,7 @@ export async function openExternal(url: string) {
   if (!isExternalAllowed(url, appPort)) { log("Blocked opening an address that is neither https nor Moneo"); return; }
   if (isBankConsent(url) && !readSettings().bankCertificateTrusted) await offerBankTrust();
   const testLog = process.env.MONEO_DESKTOP_OPEN_EXTERNAL_LOG;
-  if (testLog) appendFileSync(testLog, `${url}\n`);
-  else await shell.openExternal(url);
+  if (testLog) appendFileSync(testLog, `${url}\n`); else await shell.openExternal(url);
 }
 async function offerBankTrust() {
   if (process.env.MONEO_DESKTOP_OPEN_EXTERNAL_LOG) return;
@@ -31,27 +30,18 @@ export function lockDownSession() {
     const audioOnly = permission === "media" && "mediaTypes" in details && (details.mediaTypes ?? []).every(type => type === "audio");
     callback(ours(details.requestingUrl) && (audioOnly || permission === "clipboard-sanitized-write"));
   });
-  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) =>
-    ours(origin) && (permission === "media" || permission === "clipboard-sanitized-write"));
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin) => ours(origin) && (permission === "media" || permission === "clipboard-sanitized-write"));
   app.on("web-contents-created", (_event, contents) => {
     contents.setWindowOpenHandler(({ url }) => { void openExternal(url); return { action: "deny" }; });
     contents.on("will-attach-webview", event => event.preventDefault());
   });
 }
 function guardNavigation(contents: WebContents) {
-  const leave = (event: Electron.Event, url: string) => {
-    if (isAppUrl(url, appPort)) return;
-    event.preventDefault();
-    reloadOnFocus = true;
-    void openExternal(url);
-  };
+  const leave = (event: Electron.Event, url: string) => { if (isAppUrl(url, appPort)) return; event.preventDefault(); reloadOnFocus = true; void openExternal(url); };
   contents.on("will-navigate", event => leave(event, event.url));
   contents.on("will-redirect", event => { if (event.isMainFrame) leave(event, event.url); });
 }
-const isDark = (color: string) => {
-  const [red = 0, green = 0, blue = 0] = color.match(/[\da-f]{2}/gi)?.map(part => parseInt(part, 16)) ?? [];
-  return red * 0.3 + green * 0.59 + blue * 0.11 < 128;
-};
+const isDark = (color: string) => { const [red = 0, green = 0, blue = 0] = color.match(/[\da-f]{2}/gi)?.map(part => parseInt(part, 16)) ?? []; return red * 0.3 + green * 0.59 + blue * 0.11 < 128; };
 const BAR_HEIGHT = 36, ROUNDING = 12;
 const windowButtons = (background: string) => ({ color: background, symbolColor: isDark(background) ? "#ececee" : "#14161a", height: BAR_HEIGHT });
 function lastFrame() {
@@ -85,17 +75,10 @@ export function createAppWindow(hooks: { onClose(event: Electron.Event): void; o
   window.on("close", rememberFrame);
   window.on("close", hooks.onClose);
   window.on("session-end", hooks.onSessionEnd);
-  window.on("focus", () => {
-    if (!reloadOnFocus) return;
-    reloadOnFocus = false;
-    window.webContents.reload();
-  });
+  window.on("focus", () => { if (!reloadOnFocus) return; reloadOnFocus = false; window.webContents.reload(); });
   return window;
 }
-export async function showStart(window: BrowserWindow, firstRun: boolean) {
-  await window.loadFile(path.join(__dirname, "..", "setup", "start.html"), { hash: firstRun ? "new" : "" });
-  window.show();
-}
+export async function showStart(window: BrowserWindow, firstRun: boolean) { await window.loadFile(path.join(__dirname, "..", "setup", "start.html"), { hash: firstRun ? "new" : "" }); window.show(); }
 export const setAppPort = (port: number) => { appPort = port; };
 export async function showReturn(window: BrowserWindow, returnPath: string) {
   reloadOnFocus = false;
@@ -108,44 +91,22 @@ export async function showReturn(window: BrowserWindow, returnPath: string) {
 }
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1"]);
-function parse(url: string) {
-  try { return new URL(url); } catch { return null; }
-}
-export function isAppUrl(url: string, port: number) {
-  const parsed = parse(url);
-  return parsed?.protocol === "http:" && LOOPBACK.has(parsed.hostname) && parsed.port === String(port);
-}
-export function isExternalAllowed(url: string, port: number) {
-  return parse(url)?.protocol === "https:" || isAppUrl(url, port);
-}
-function isBankConsent(url: string) {
-  const host = parse(url)?.hostname ?? "";
-  return host === "enablebanking.com" || host.endsWith(".enablebanking.com");
-}
+function parse(url: string) { try { return new URL(url); } catch { return null; } }
+export function isAppUrl(url: string, port: number) { const parsed = parse(url); return parsed?.protocol === "http:" && LOOPBACK.has(parsed.hostname) && parsed.port === String(port); }
+export function isExternalAllowed(url: string, port: number) { return parse(url)?.protocol === "https:" || isAppUrl(url, port); }
+function isBankConsent(url: string) { const host = parse(url)?.hostname ?? ""; return host === "enablebanking.com" || host.endsWith(".enablebanking.com"); }
 
-export type SetupState = {
-  phase: "failed" | "restoring";
-  version: string;
-  error?: { summary: string; detail?: string };
-};
+export type SetupState = { phase: "failed" | "restoring"; version: string; error?: { summary: string; detail?: string }; };
 const page = () => path.join(__dirname, "..", "setup", "index.html");
 let window: BrowserWindow | undefined;
 let state: SetupState = { phase: "failed", version: "" };
 export function showSetup(patch: Omit<SetupState, "version">) {
   state = { ...patch, version: state.version || app.getVersion() };
-  if (window && !window.isDestroyed()) {
-    window.webContents.send("setup:state", state);
-    window.show();
-    window.focus();
-    return;
-  }
+  if (window && !window.isDestroyed()) { window.webContents.send("setup:state", state); window.show(); window.focus(); return; }
   const created = window = new BrowserWindow({
     width: 520, height: 400, resizable: false, maximizable: false, show: false, title: "Moneo", icon: iconPath(),
     autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, devTools: devToolsAllowed(),
-    },
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, devTools: devToolsAllowed(), },
   });
   created.webContents.on("will-navigate", event => event.preventDefault());
   created.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -153,17 +114,10 @@ export function showSetup(patch: Omit<SetupState, "version">) {
   void created.loadFile(page());
 }
 export const focusSetup = () => showSetup(state);
-export function closeSetup() {
-  if (window && !window.isDestroyed()) window.destroy();
-  window = undefined;
-}
+export function closeSetup() { if (window && !window.isDestroyed()) window.destroy(); window = undefined; }
 export function registerSetupIpc(actions: { retry(): void; restore(): Promise<void>; quit(): void }) {
-  const fromSetup = (event: IpcMainInvokeEvent) =>
-    Boolean(window && event.sender === window.webContents && event.senderFrame?.url === pathToFileURL(page()).href);
-  const handle = (channel: string, run: () => unknown) => ipcMain.handle(channel, async event => {
-    if (!fromSetup(event)) throw new Error("Not allowed");
-    return run();
-  });
+  const fromSetup = (event: IpcMainInvokeEvent) => Boolean(window && event.sender === window.webContents && event.senderFrame?.url === pathToFileURL(page()).href);
+  const handle = (channel: string, run: () => unknown) => ipcMain.handle(channel, async event => { if (!fromSetup(event)) throw new Error("Not allowed"); return run(); });
   handle("setup:state", () => state);
   handle("setup:retry", () => actions.retry());
   handle("setup:open-logs", () => shell.openPath(logsDir()));
@@ -171,14 +125,7 @@ export function registerSetupIpc(actions: { retry(): void; restore(): Promise<vo
   handle("setup:quit", () => actions.quit());
 }
 
-export type TrayActions = {
-  open(): void;
-  openInBrowser(): void;
-  backUp(): void;
-  openBackups(): void;
-  restore(): void;
-  quit(): void;
-};
+export type TrayActions = { open(): void; openInBrowser(): void; backUp(): void; openBackups(): void; restore(): void; quit(): void; };
 let tray: Tray | undefined;
 export function createTray(actions: TrayActions) {
   const size = process.platform === "darwin" ? 18 : 16;
@@ -192,13 +139,7 @@ export function createTray(actions: TrayActions) {
     { label: "Open backups folder", click: actions.openBackups },
     { label: "Restore from backup…", click: actions.restore },
     { type: "separator" },
-    {
-      label: "Start Moneo when I sign in", type: "checkbox", checked: startsAtLogin(),
-      click: item => {
-        setStartAtLogin(item.checked);
-        tray?.setContextMenu(build());
-      },
-    },
+    { label: "Start Moneo when I sign in", type: "checkbox", checked: startsAtLogin(), click: item => { setStartAtLogin(item.checked); tray?.setContextMenu(build()); }, },
     { type: "separator" },
     { label: "Quit Moneo", click: actions.quit },
   ]);

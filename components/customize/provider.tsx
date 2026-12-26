@@ -52,17 +52,9 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
   const latest = useRef(state), waiting = useRef<Change[]>([]), saving = useRef(0), queue = useRef(Promise.resolve()), drafted = useRef<Change[] | null>(null), hushed = useRef(false);
   const [later, cancelLater] = useDelay();
 
-  if (initial !== seen) {
-    setSeen(initial);
-    if (initial.version > state.version || initial.safe !== state.safe) setState(initial);
-    if (!steps.back && !steps.ahead) setOrigin(initial.version);
-  }
+  if (initial !== seen) { setSeen(initial); if (initial.version > state.version || initial.safe !== state.safe) setState(initial); if (!steps.back && !steps.ahead) setOrigin(initial.version); }
   useEffect(() => { if (state.version >= latest.current.version) latest.current = state; }, [state]);
-  const show = useCallback((next: CustomizeState, still?: boolean) => {
-    latest.current = next;
-    const update = () => { setState(next); setTrial(null); };
-    if (still) update(); else glide(update);
-  }, []);
+  const show = useCallback((next: CustomizeState, still?: boolean) => { latest.current = next; const update = () => { setState(next); setTrial(null); }; if (still) update(); else glide(update); }, []);
   const say = useCallback((text: string, undo?: () => void, error?: boolean) => setToast({ key: Date.now(), text, undo, error }), []);
 
   const save = useCallback((run: () => Promise<ActionResult>) => {
@@ -79,44 +71,25 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
       if (!saving.current && !waiting.current.length) { latest.current = result.state; setState(result.state); }
     });
   }, [say, show]);
-  const flush = useCallback(() => {
-    cancelLater();
-    const changes = waiting.current;
-    if (!changes.length) return;
-    waiting.current = [];
-    save(() => changeApp(changes, changes.some(change => REDRAWS.has(change.op))));
-  }, [cancelLater, save]);
+  const flush = useCallback(() => { cancelLater(); const changes = waiting.current; if (!changes.length) return; waiting.current = []; save(() => changeApp(changes, changes.some(change => REDRAWS.has(change.op)))); }, [cancelLater, save]);
 
-  const remember = useCallback((past: Customization[], future: Customization[]) => {
-    trail.current = { past: past.slice(-50), future };
-    setSteps({ back: past.length, ahead: future.length });
-  }, []);
+  const remember = useCallback((past: Customization[], future: Customization[]) => { trail.current = { past: past.slice(-50), future }; setSteps({ back: past.length, ahead: future.length }); }, []);
   const step = useCallback((back: boolean) => {
     flush();
     const { past, future } = trail.current, target = (back ? past : future).at(-1);
     setToast(null);
     const now = latest.current.document;
     if (!target) {
-      if (back && origin > 0) save(async () => {
-        const result = await restoreApp(origin - 1);
-        if (!("error" in result)) { setOrigin(origin - 1); remember([], [...future, now]); show(result.state); }
-        return result;
-      });
+      if (back && origin > 0) save(async () => { const result = await restoreApp(origin - 1); if (!("error" in result)) { setOrigin(origin - 1); remember([], [...future, now]); show(result.state); } return result; });
       return;
     }
     if (back) remember(past.slice(0, -1), [...future, now]); else remember([...past, now], future.slice(0, -1));
-    void engine().then(({ compileLook }) => {
-      show({ ...latest.current, document: target, css: compileLook(target.look).css });
-      save(() => putBackApp(target, back ? "Undid the last change" : "Redid the last change"));
-    });
+    void engine().then(({ compileLook }) => { show({ ...latest.current, document: target, css: compileLook(target.look).css }); save(() => putBackApp(target, back ? "Undid the last change" : "Redid the last change")); });
   }, [flush, origin, remember, save, show]);
   const putBack = useCallback((target: Customization) => {
     flush();
     remember([...trail.current.past, latest.current.document], []);
-    void engine().then(({ compileLook }) => {
-      show({ ...latest.current, document: target, css: compileLook(target.look).css });
-      save(() => putBackApp(target, "Undid the last change"));
-    });
+    void engine().then(({ compileLook }) => { show({ ...latest.current, document: target, css: compileLook(target.look).css }); save(() => putBackApp(target, "Undid the last change")); });
   }, [flush, remember, save, show]);
   const now = useCallback(() => latest.current.document, []);
   const hush = useCallback((on: boolean) => { hushed.current = on; }, []);
@@ -147,17 +120,8 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
   }, []);
   const settle = useCallback(() => { const changes = drafted.current; if (changes) change(changes); }, [change]);
 
-  const adopt = useCallback((next: CustomizeState) => {
-    const now = latest.current;
-    if (next.version === now.version) return;
-    remember([...trail.current.past, now.document], []);
-    show(next);
-    router.refresh();
-  }, [remember, router, show]);
-  const restore = useCallback((version: number) => {
-    flush();
-    save(async () => { const result = await restoreApp(version); if (!("error" in result)) adopt(result.state); return result; });
-  }, [adopt, flush, save]);
+  const adopt = useCallback((next: CustomizeState) => { const now = latest.current; if (next.version === now.version) return; remember([...trail.current.past, now.document], []); show(next); router.refresh(); }, [remember, router, show]);
+  const restore = useCallback((version: number) => { flush(); save(async () => { const result = await restoreApp(version); if (!("error" in result)) adopt(result.state); return result; }); }, [adopt, flush, save]);
 
   const sync = useCallback(async () => {
     flush();
@@ -175,12 +139,7 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
   useWindowEvent("visibilitychange", () => { if (document.hidden) flush(); });
 
   const asked = useRef("");
-  const askForNodes = useCallback((missing: string) => {
-    const key = `${latest.current.version}:${missing}`;
-    if (asked.current === key) return;
-    asked.current = key;
-    void queue.current.then(() => router.refresh());
-  }, [router]);
+  const askForNodes = useCallback((missing: string) => { const key = `${latest.current.version}:${missing}`; if (asked.current === key) return; asked.current = key; void queue.current.then(() => router.refresh()); }, [router]);
   const edit = useCallback((on: boolean) => { if (on) void engine(); point(null); setPanel(null); setTrial(null); setEditing(on); }, []);
   const openPanel = useCallback((next: Panel | null) => { if (next) { void engine(); setEditing(true); } setPanel(next); }, []);
 
@@ -191,12 +150,7 @@ export function CustomizeProvider({ initial = STOCK_STATE, children }: { initial
   const { document: shownDocument } = shown, { safe, problems, version } = state;
   const value = useMemo<Customize>(() => ({ document: shownDocument, safe, problems, version, editing: active, pointed, notes, panel, openPanel, setEditing: edit, point, change, draft, settle, undo, redo, canUndo: steps.back > 0 || origin > 0, canRedo: steps.ahead > 0, restore, adopt, now, hush, sync, putBack, askForNodes, say }),
     [shownDocument, safe, problems, version, active, pointed, notes, panel, openPanel, edit, change, draft, settle, undo, redo, steps, origin, restore, adopt, now, hush, sync, putBack, askForNodes, say]);
-  return <Context value={value}>
-    <style id="moneo-look" dangerouslySetInnerHTML={{ __html: shown.css }} />
-    {children}
-    {active && <Editor />}
-    <Toast message={toast} onDone={() => setToast(null)} />
-  </Context>;
+  return <Context value={value}> <style id="moneo-look" dangerouslySetInnerHTML={{ __html: shown.css }} /> {children} {active && <Editor />} <Toast message={toast} onDone={() => setToast(null)} /> </Context>;
 }
 const hash = (text: string) => { let value = 0; for (let at = 0; at < text.length; at++) value = (value * 31 + text.charCodeAt(at)) | 0; return value; };
 
@@ -271,8 +225,7 @@ export function PageCanvas({ page, nodes, left, titles }: { page: string; nodes:
     {bandsOf(sections).map(band => {
       if (band.kind === "wide") return slot(band.section);
       const first = [...band.left, ...band.right][0];
-      return <div key={`columns:${first?.id}`} data-columns={document.pages[page]?.split ?? "even"}>
-        <div data-column="left">{band.left.map(slot)}</div><div data-column="right">{band.right.map(slot)}</div></div>;
+      return <div key={`columns:${first?.id}`} data-columns={document.pages[page]?.split ?? "even"}> <div data-column="left">{band.left.map(slot)}</div><div data-column="right">{band.right.map(slot)}</div></div>;
     })}
     {!editing && !sections.length && <Empty action={<button type="button" onClick={() => openPanel("add")} className={outlineButton}>Add a card</button>}>Nothing here yet.</Empty>}
     {editing && <CanvasEmpty empty={!sections.length} />}

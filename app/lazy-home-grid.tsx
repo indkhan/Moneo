@@ -5,6 +5,4 @@ import type { HomeGridProps } from "./home-grid";
 
 const Grid = dynamic(() => import("./home-grid").then(module => module.HomeGrid));
 
-export function LazyHomeGrid(props: HomeGridProps) {
-  return <Grid {...props} />;
-}
+export function LazyHomeGrid(props: HomeGridProps) { return <Grid {...props} />; }

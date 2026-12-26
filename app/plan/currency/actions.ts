@@ -28,19 +28,10 @@ function parseRateText(raw: unknown): string {
 
 async function refreshIfDaily({ supabase, workspace, settings }: Pick<Awaited<ReturnType<typeof requireWorkspace>>, "supabase" | "workspace" | "settings">) {
   if (settings.exchange_rates !== "daily") return { added: 0 };
-  try {
-    return await refreshExchangeRates(supabase, workspace.id);
-  } catch (error) {
-    logWarn("server", "exchange_rates_unavailable", "Exchange rates could not be read", error instanceof Error ? error.message : error);
-    return { added: 0 };
-  }
+  try { return await refreshExchangeRates(supabase, workspace.id); } catch (error) { logWarn("server", "exchange_rates_unavailable", "Exchange rates could not be read", error instanceof Error ? error.message : error); return { added: 0 }; }
 }
 
-export async function getMissingRates() {
-  const { added } = await refreshIfDaily(await requireWorkspace());
-  if (added) revalidatePath("/", "layout");
-  return { added };
-}
+export async function getMissingRates() { const { added } = await refreshIfDaily(await requireWorkspace()); if (added) revalidatePath("/", "layout"); return { added }; }
 
 export async function setDailyRatesSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace, settings } = await requireWorkspace();

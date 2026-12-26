@@ -50,8 +50,7 @@ export function expandSchedule(item: Scheduled, start: string, days: number, unc
     if (date >= end || (item.ends_on && date.toISOString().slice(0, 10) > item.ends_on)) break;
     if (date < horizon || date.toISOString().slice(0, 10) < item.starts_on) continue;
     const amount = BigInt(item.amount_minor);
-    events.push({ date: date.toISOString().slice(0, 10), accountId: item.account_id,
-      ...forecastCases(amount, uncertaintyBps) });
+    events.push({ date: date.toISOString().slice(0, 10), accountId: item.account_id, ...forecastCases(amount, uncertaintyBps) });
   }
   return events;
 }
@@ -78,10 +77,8 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
       allRows(supabase.from("financial_assumptions").select("id, name, source, account_id, amount_minor::text, currency_code, cadence, starts_on, schedule_anchor_on, recurring_evidence_eligible, ends_on, enabled, confirmed, version")
         .eq("workspace_id", workspace.id).eq("enabled", true).eq("confirmed", true).is("removed_at", null).order("id")),
       loadRates(supabase, workspace.id, workspace.display_currency, { from: calendarDate(new Date(), workspace.timezone), to: calendarDate(new Date(), workspace.timezone) }),
-      allRows(supabase.from("recurring_series").select("id, assumption_id, recurring_series_transactions(transaction_id)")
-        .eq("workspace_id", workspace.id).in("status", ["confirmed", "dismissed"]).eq("evidence_invalidated", false).order("id")),
-      allRows<OccurrenceSettlement>(supabase.from("recurring_occurrence_settlements")
-        .select("id, assumption_id, scheduled_on, transaction_id, completes_occurrence, receipt, undone_at, version")
+      allRows(supabase.from("recurring_series").select("id, assumption_id, recurring_series_transactions(transaction_id)") .eq("workspace_id", workspace.id).in("status", ["confirmed", "dismissed"]).eq("evidence_invalidated", false).order("id")),
+      allRows<OccurrenceSettlement>(supabase.from("recurring_occurrence_settlements") .select("id, assumption_id, scheduled_on, transaction_id, completes_occurrence, receipt, undone_at, version")
         .eq("workspace_id", workspace.id).order("id")),
       sourceMetadataPromise,
       evidence?.people ?? loadSharedPeopleMovements(supabase, workspace.id),
@@ -104,9 +101,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
     .filter(account => !account.archived_at && ["checking", "savings", "cash", "wallet"].includes(account.type ?? ""));
   const startDate = calendarDate(balanceEvidence.asOf, workspace.timezone);
   const accountIds = new Set(spendable.map(account => account.id));
-  const missingInputs = (assumptions ?? []).flatMap(item =>
-    !item.account_id || !accountIds.has(item.account_id) ? [`assumption account`] :
-      []);
+  const missingInputs = (assumptions ?? []).flatMap(item => !item.account_id || !accountIds.has(item.account_id) ? [`assumption account`] : []);
   const debts = buildDebtForecast(wealth, balanceEvidence.accounts, balanceEvidence.ledger, assumptions ?? [], startDate, horizonDays);
   missingInputs.push(...debts.missingInputs);
   const events: ForecastEvent[] = (assumptions ?? []).filter(item => item.account_id && accountIds.has(item.account_id) && !debts.excludedAssumptionIds.includes(item.id)).flatMap(item => {
@@ -119,8 +114,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
       const explicit = settlements.filter(link => link.assumption_id === item.id && link.scheduled_on === event.date);
       if (!explicit.some(link => !link.undone_at) && (item.source === "recurring_confirmed" || item.recurring_evidence_eligible === true) && recurringSeries.some(series =>
         series.assumption_id === item.id && series.recurring_series_transactions.some((link: { transaction_id: string }) =>
-          balanceEvidence.ledger.some(row => row.id === link.transaction_id && row.account_id === item.account_id &&
-            row.currency_code === item.currency_code && row.status === "posted" && row.kind === "ordinary" && !row.review_reasons?.length && row.posted_on <= startDate &&
+          balanceEvidence.ledger.some(row => row.id === link.transaction_id && row.account_id === item.account_id && row.currency_code === item.currency_code && row.status === "posted" && row.kind === "ordinary" && !row.review_reasons?.length && row.posted_on <= startDate &&
             Math.abs(dayTime(row.posted_on) - dayTime(event.date)) <= recurringDateTolerance(item.cadence) * 86400000 &&
             (!row.posted_at || Date.parse(row.posted_at) <= Date.parse(balanceEvidence.asOf)))))) return [];
       for (const link of explicit) if (!link.undone_at && !settlementPosting(item, link, balanceEvidence.ledger))
@@ -166,9 +160,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
   if (scenarioId) {
     const { data: scenario } = await supabase.from("scenarios").select("id, version").eq("workspace_id", workspace.id).eq("id", scenarioId).is("removed_at", null).maybeSingle();
     if (!scenario) throw new Error("Scenario not found");
-    const overrides = await allRows(supabase.from("scenario_overrides")
-      .select("id, name, account_id, amount_delta_minor::text, currency_code, cadence, starts_on, ends_on, version")
-      .eq("workspace_id", workspace.id).eq("scenario_id", scenarioId).is("removed_at", null).order("id"));
+    const overrides = await allRows(supabase.from("scenario_overrides") .select("id, name, account_id, amount_delta_minor::text, currency_code, cadence, starts_on, ends_on, version") .eq("workspace_id", workspace.id).eq("scenario_id", scenarioId).is("removed_at", null).order("id"));
     scenarioEvidence = { scenario, overrides };
     missingInputs.push(...(overrides ?? []).flatMap(item => !item.account_id || !accountIds.has(item.account_id) ? ["scenario account"] : []));
     scenarioEvents = (overrides ?? []).flatMap(item => item.account_id && accountIds.has(item.account_id)
@@ -186,8 +178,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
       const snapshot = account.balance;
       const balanceMinor = snapshot.amount_minor !== null ? convert(BigInt(snapshot.amount_minor), snapshot.currency_code, startDate) : null;
       const reservedMinor = convert(reserved.get(account.id) ?? 0n, account.currency_code, startDate);
-      if (snapshot.amount_minor === null) missingInputs.push(`balance:${account.id}:${snapshot.status}`);
-      else if (balanceMinor === null) missingInputs.push(`fx:balance:${account.id}`);
+      if (snapshot.amount_minor === null) missingInputs.push(`balance:${account.id}:${snapshot.status}`); else if (balanceMinor === null) missingInputs.push(`fx:balance:${account.id}`);
       if (reservedMinor === null) missingInputs.push(`fx:allocation:${account.id}`);
       let pendingHoldMinor = 0n;
       for (const row of balanceEvidence.ledger) {
@@ -195,12 +186,9 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
         const outstanding = -BigInt(row.amount_minor) - BigInt(row.pending_released_minor ?? "0");
         if (outstanding < 0n) throw new Error("Pending releases exceed the recorded hold");
         const hold = convert(outstanding, row.currency_code, startDate);
-        if (hold === null) missingInputs.push(`fx:pending:${account.id}`);
-        else pendingHoldMinor += hold;
+        if (hold === null) missingInputs.push(`fx:pending:${account.id}`); else pendingHoldMinor += hold;
       }
-      return { id: account.id, currencyCode: workspace.display_currency, balanceMinor,
-        pendingHoldMinor,
-        reservedMinor: reservedMinor ?? 0n };
+      return { id: account.id, currencyCode: workspace.display_currency, balanceMinor, pendingHoldMinor, reservedMinor: reservedMinor ?? 0n };
     }),
     events, scenarioEvents, missingInputs,
   };
@@ -219,8 +207,7 @@ export async function evaluatePlanForWorkspace(supabase: ReadonlyDb, workspace: 
     currencyCode: workspace.display_currency,
     byCurrency: peopleCurrencies,
     byPerson: peopleByPerson,
-    netConvertedMinor: peopleCurrencies.length && peopleCurrencies.every(row => row.convertedNetMinor !== null)
-      ? peopleCurrencies.reduce((sum, row) => sum + BigInt(row.convertedNetMinor ?? "0"), 0n).toString() : null,
+    netConvertedMinor: peopleCurrencies.length && peopleCurrencies.every(row => row.convertedNetMinor !== null) ? peopleCurrencies.reduce((sum, row) => sum + BigInt(row.convertedNetMinor ?? "0"), 0n).toString() : null,
     missingCurrencies: peopleCurrencies.filter(row => row.convertedNetMinor === null).map(row => row.currencyCode),
     countedInUsableCash: false as const,
   };

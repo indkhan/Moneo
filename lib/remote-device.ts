@@ -1,8 +1,6 @@
 import { appUrl } from "@/lib/env";
 
-export function fromRemoteDevice(headers: Headers) {
-  return (headers.get("x-forwarded-host") ?? headers.get("host") ?? "").split(":")[0].toLowerCase().endsWith(".ts.net");
-}
+export function fromRemoteDevice(headers: Headers) { return (headers.get("x-forwarded-host") ?? headers.get("host") ?? "").split(":")[0].toLowerCase().endsWith(".ts.net"); }
 
 export function requestOrigin(request: Request) {
   return fromRemoteDevice(request.headers) ? `https://${request.headers.get("x-forwarded-host") ?? request.headers.get("host")}` : new URL(request.url).origin;

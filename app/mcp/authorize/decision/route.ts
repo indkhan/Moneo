@@ -28,8 +28,5 @@ export async function POST(request: Request) {
     if (!choice.success) return refused(400, "invalid_request", "Choose what this app may do");
     const code = await issueCode({ workspaceId: workspace.id, clientId: client.id, name: choice.data.name, access: choice.data.access, redirectUri, codeChallenge, resource });
     return back(answerTo(redirectUri, origin, fields.state, { code }));
-  } catch (cause) {
-    logError("server", "mcp_consent_failed", "agent connection was not saved", cause);
-    return refused(500, "server_error", "Moneo could not connect this app. Try again");
-  }
+  } catch (cause) { logError("server", "mcp_consent_failed", "agent connection was not saved", cause); return refused(500, "server_error", "Moneo could not connect this app. Try again"); }
 }

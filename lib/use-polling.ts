@@ -14,10 +14,7 @@ export function usePolling(task: PollTask, ms: number, active: boolean, options:
       if (running) return;
       const controller = running = new AbortController();
       const release = () => { if (running === controller) running = undefined; };
-      try {
-        const result = latest.current(controller.signal);
-        if (result) result.catch(taskReportsItsOwnFailure).finally(release); else release();
-      } catch { release(); }
+      try { const result = latest.current(controller.signal); if (result) result.catch(taskReportsItsOwnFailure).finally(release); else release(); } catch { release(); }
     };
     const stop = () => { clearInterval(timer); timer = undefined; running?.abort(); running = undefined; };
     const start = () => { if (!timer && !document.hidden) timer = setInterval(run, ms); };
@@ -30,33 +27,20 @@ export function usePolling(task: PollTask, ms: number, active: boolean, options:
 }
 
 const neverChanges = () => () => {};
-export function useHydrated() {
-  return useSyncExternalStore(neverChanges, () => true, () => false);
-}
+export function useHydrated() { return useSyncExternalStore(neverChanges, () => true, () => false); }
 
-export function useNow(ms: number, active = true) {
-  const [now, setNow] = useState(() => Date.now());
-  usePolling(() => setNow(Date.now()), ms, active, { immediate: true });
-  return now;
-}
+export function useNow(ms: number, active = true) { const [now, setNow] = useState(() => Date.now()); usePolling(() => setNow(Date.now()), ms, active, { immediate: true }); return now; }
 
 export function useTimeout(callback: () => void, delayMs: number | null, restartKey?: unknown) {
   const latest = useRef(callback);
   useEffect(() => { latest.current = callback; });
-  useEffect(() => {
-    if (delayMs === null) return;
-    const timer = setTimeout(() => latest.current(), delayMs);
-    return () => clearTimeout(timer);
-  }, [delayMs, restartKey]);
+  useEffect(() => { if (delayMs === null) return; const timer = setTimeout(() => latest.current(), delayMs); return () => clearTimeout(timer); }, [delayMs, restartKey]);
 }
 export function useDelay() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const cancel = useCallback(() => clearTimeout(timer.current), []);
   useEffect(() => cancel, [cancel]);
-  const after = useCallback((run: () => void, delayMs: number) => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(run, delayMs);
-  }, []);
+  const after = useCallback((run: () => void, delayMs: number) => { clearTimeout(timer.current); timer.current = setTimeout(run, delayMs); }, []);
   return [after, cancel] as const;
 }
 
@@ -73,11 +57,7 @@ export function useWindowEvent<K extends keyof Events>(type: K, handler: (event:
 }
 export function useAppEvent<Detail = undefined>(type: string, handler: (detail: Detail) => void) {
   const handle = useEffectEvent(handler);
-  useEffect(() => {
-    const listen = (event: Event) => handle((event as CustomEvent<Detail>).detail);
-    window.addEventListener(type, listen);
-    return () => window.removeEventListener(type, listen);
-  }, [type]);
+  useEffect(() => { const listen = (event: Event) => handle((event as CustomEvent<Detail>).detail); window.addEventListener(type, listen); return () => window.removeEventListener(type, listen); }, [type]);
 }
 
 export function subscribeTheme(onChange: () => void) {

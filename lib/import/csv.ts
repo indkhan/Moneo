@@ -6,9 +6,7 @@ import { absMinor } from "@/lib/finance/minor";
 import { maskAccountNumber } from "@/lib/iban";
 import { properName } from "@/lib/database";
 
-const timezoneSchema = z.string().max(100).refine(value => {
-  try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }
-}, "Invalid timestamp timezone");
+const timezoneSchema = z.string().max(100).refine(value => { try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; } }, "Invalid timestamp timezone");
 
 export type SourceRow = Record<string, string>;
 const NAIVE_TIMESTAMP = /[ T]\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?$/;
@@ -21,10 +19,7 @@ export function assertStorageCompatible(value: unknown): void {
     const codePoint = character.codePointAt(0)!;
     if (codePoint >= 0xd800 && codePoint <= 0xdfff) throw new Error("Source or reviewed mapping contains an unpaired Unicode surrogate; use valid Unicode text before continuing");
   }
-  if (value && typeof value === "object") for (const [key, item] of Object.entries(value)) {
-    assertStorageCompatible(key);
-    assertStorageCompatible(item);
-  }
+  if (value && typeof value === "object") for (const [key, item] of Object.entries(value)) { assertStorageCompatible(key); assertStorageCompatible(item); }
 }
 
 export const workbookScopeSchema = z.object({
@@ -61,12 +56,7 @@ export const mappingSchema = z.object({
   calendarTimezone: timezoneSchema.optional(),
   accountColumn: z.string().min(1).optional(),
   productColumn: z.string().min(1).optional(),
-  accountRoutes: z.array(z.object({
-    accountValue: z.string().optional(),
-    productValue: z.string().optional(),
-    currencyCode: z.string().regex(/^[A-Z]{3}$/),
-    accountName: z.string().trim().min(1).max(100),
-  }).strict()).max(1000).optional(),
+  accountRoutes: z.array(z.object({ accountValue: z.string().optional(), productValue: z.string().optional(), currencyCode: z.string().regex(/^[A-Z]{3}$/), accountName: z.string().trim().min(1).max(100), }).strict()).max(1000).optional(),
   dateFormat: z.enum(["iso", "dmy", "mdy"]),
   amountSign: z.enum(["signed", "outflow-positive"]),
   debitsNegative: z.literal(true).optional(),
@@ -75,8 +65,7 @@ export const mappingSchema = z.object({
   rowContractVersion: z.literal("normalized-row-v1").optional(),
   workbookScope: workbookScopeSchema.optional(),
   rowDecisions: z.array(z.discriminatedUnion("action", [
-    z.object({ rowNumber: z.number().int().min(2), action: z.literal("correct"),
-      values: z.record(z.string(), z.string().max(100_000)).refine(value => Object.keys(value).length > 0, "Correction needs source values") }).strict(),
+    z.object({ rowNumber: z.number().int().min(2), action: z.literal("correct"), values: z.record(z.string(), z.string().max(100_000)).refine(value => Object.keys(value).length > 0, "Correction needs source values") }).strict(),
     z.object({ rowNumber: z.number().int().min(2), action: z.literal("exclude"), reason: z.string().trim().min(1).max(500) }).strict(),
   ])).max(100_000).optional(),
 }).strict().refine(
@@ -111,9 +100,7 @@ export function provenNumericConvention(rows: SourceRow[], mapping: ImportMappin
     const currency = ((mapping.currencyColumn ? row[mapping.currencyColumn] : mapping.currencyCode) ?? "").trim().toUpperCase();
     return columns.flatMap(column => row[column]?.trim() ? [{ value: row[column], currency: /^[A-Z]{3}$/.test(currency) ? currency : "EUR" }] : []);
   });
-  const readsAll = (convention: NonNullable<ImportMapping["numericConvention"]>) => cells.every(cell => {
-    try { parseAmountMinor(cell.value, cell.currency, convention); return true; } catch { return false; }
-  });
+  const readsAll = (convention: NonNullable<ImportMapping["numericConvention"]>) => cells.every(cell => { try { parseAmountMinor(cell.value, cell.currency, convention); return true; } catch { return false; } });
   const valid = cells.length ? (["decimal-dot", "decimal-comma"] as const).filter(readsAll) : [];
   return valid.length === 1 ? valid[0] : undefined;
 }
@@ -122,8 +109,7 @@ export function validateImportConfirmation(rows: SourceRow[], input: unknown): I
   const mapping = validateMapping(input, rows);
   if (!mapping.numericConvention) throw new Error("Review and select the source numeric convention before importing");
   const naive = reviewedSourceRows(rows, mapping).some(row => row && NAIVE_TIMESTAMP.test(row[mapping.dateColumn]?.trim() ?? ""));
-  if (naive && (!mapping.timestampTimezone || !mapping.timestampTimezoneConfirmed))
-    throw new Error("Review and confirm the source timestamp timezone before importing");
+  if (naive && (!mapping.timestampTimezone || !mapping.timestampTimezoneConfirmed)) throw new Error("Review and confirm the source timestamp timezone before importing");
   mapRows(rows, mapping);
   return { ...mapping, parserVersion: "numeric-convention-v2", rowContractVersion: "normalized-row-v1" };
 }
@@ -133,33 +119,26 @@ export const ZONE_OF_IMPORTS_SAVED_WITHOUT_ONE = "Europe/Berlin";
 export function proposeStatementTimezones(rows: SourceRow[], mapping: ImportMapping, workspaceTimezone: string): ImportMapping {
   const naive = rows.some(row => NAIVE_TIMESTAMP.test(row[mapping.dateColumn]?.trim() ?? ""));
   return { ...mapping, calendarTimezone: workspaceTimezone,
-    ...(naive ? { timestampTimezone: mapping.timestampTimezone ?? workspaceTimezone,
-      timestampTimezoneConfirmed: mapping.timestampTimezoneConfirmed ?? false } : {}) };
+    ...(naive ? { timestampTimezone: mapping.timestampTimezone ?? workspaceTimezone, timestampTimezoneConfirmed: mapping.timestampTimezoneConfirmed ?? false } : {}) };
 }
 
 export const NO_TRANSACTIONS = "There are no transactions in this file";
 
 export function parseCsv(text: string): SourceRow[] {
   assertStorageCompatible(text);
-  const result = Papa.parse<SourceRow>(text.replace(/^\uFEFF/, ""), {
-    header: true,
-    skipEmptyLines: "greedy",
-  });
+  const result = Papa.parse<SourceRow>(text.replace(/^\uFEFF/, ""), { header: true, skipEmptyLines: "greedy", });
   const repeated = Object.entries(result.meta.renamedHeaders ?? {});
-  if (new Set(result.meta.fields).size !== result.meta.fields?.length || repeated.some(([copy, original]) => result.data.some(row => row[copy] !== row[original])))
-    throw new Error("Duplicate CSV headers");
+  if (new Set(result.meta.fields).size !== result.meta.fields?.length || repeated.some(([copy, original]) => result.data.some(row => row[copy] !== row[original]))) throw new Error("Duplicate CSV headers");
   const headers = (result.meta.fields ?? []).filter(header => !repeated.some(([copy]) => copy === header));
   if (headers.some(header => header.startsWith("__moneo_csv_") || header === "__parsed_extra")) throw new Error("Reserved CSV evidence header");
-  const fatal = result.errors.find(error => error.type !== "FieldMismatch" || !["TooFewFields", "TooManyFields"].includes(error.code)
-    || !Number.isInteger(error.row) || error.row! < 0 || error.row! >= result.data.length);
+  const fatal = result.errors.find(error => error.type !== "FieldMismatch" || !["TooFewFields", "TooManyFields"].includes(error.code) || !Number.isInteger(error.row) || error.row! < 0 || error.row! >= result.data.length);
   if (fatal?.type === "Delimiter") throw new Error(NO_TRANSACTIONS);
   if (fatal) throw new Error(`CSV parse error: ${fatal.message}`);
   const issues = new Map(result.errors.map(error => [error.row!, error.code]));
   return result.data.map((row, index) => {
     const extra = (row as unknown as { __parsed_extra?: string[] }).__parsed_extra;
     return { ...Object.fromEntries(headers.map(header => [header, row[header] ?? ""])),
-      ...(issues.has(index) ? { [csvIssueColumn]: issues.get(index)!,
-        __moneo_csv_field_count: String(headers.filter(header => Object.hasOwn(row, header)).length + (extra?.length ?? 0)) } : {}),
+      ...(issues.has(index) ? { [csvIssueColumn]: issues.get(index)!, __moneo_csv_field_count: String(headers.filter(header => Object.hasOwn(row, header)).length + (extra?.length ?? 0)) } : {}),
       ...(extra?.length ? { [csvExtraColumn]: JSON.stringify(extra) } : {}) };
   });
 }
@@ -174,8 +153,7 @@ export function validateMapping(input: unknown, rows: SourceRow[]): ImportMappin
   for (const decision of mapping.rowDecisions ?? []) {
     if (decision.rowNumber > rows.length + 1 || decisions.has(decision.rowNumber)) throw new Error("Invalid or duplicate source row decision");
     decisions.add(decision.rowNumber);
-    if (decision.action === "correct" && Object.keys(decision.values).some(key => !Object.hasOwn(rows[decision.rowNumber - 2], key)))
-      throw new Error("Correction contains an unknown source column");
+    if (decision.action === "correct" && Object.keys(decision.values).some(key => !Object.hasOwn(rows[decision.rowNumber - 2], key))) throw new Error("Correction contains an unknown source column");
   }
   for (const column of [mapping.dateColumn, mapping.descriptionColumn, mapping.amountColumn,
     mapping.debitColumn, mapping.creditColumn, mapping.currencyColumn, mapping.balanceColumn,
@@ -223,11 +201,7 @@ export function proposeAccountRoutes(rows: SourceRow[], input: unknown): ImportM
   return mappingSchema.parse({ ...mapping, accountColumn, productColumn, statusColumn, accountRoutes: distinctRouteNames([...routes.values()]) });
 }
 
-function databaseMinor(amount: bigint): bigint {
-  if (amount > 9223372036854775807n || amount < -9223372036854775808n)
-    throw new Error("Amount exceeds database range");
-  return amount;
-}
+function databaseMinor(amount: bigint): bigint { if (amount > 9223372036854775807n || amount < -9223372036854775808n) throw new Error("Amount exceeds database range"); return amount; }
 
 export function parseAmountMinor(input: string, currencyCode: string = "EUR", convention?: ImportMapping["numericConvention"]): bigint {
   const digits = minorDigits(currencyCode);
@@ -237,16 +211,12 @@ export function parseAmountMinor(input: string, currencyCode: string = "EUR", co
   value = value.replace(/[()\-+]/g, "");
   const comma = value.lastIndexOf(",");
   const dot = value.lastIndexOf(".");
-  if (!convention && (comma < 0 || dot < 0) && /^\d{1,3}([.,]\d{3})+$/.test(value))
-    throw new Error("Review the source numeric convention: separator could represent decimals or grouping");
+  if (!convention && (comma < 0 || dot < 0) && /^\d{1,3}([.,]\d{3})+$/.test(value)) throw new Error("Review the source numeric convention: separator could represent decimals or grouping");
   const decimal = convention ? (convention === "decimal-dot" ? "." : ",") : comma > dot ? "," : ".";
   const grouping = decimal === "." ? "," : ".";
   const parts = value.split(decimal);
   const wholePattern = grouping === "," ? /^(\d{1,3}(,\d{3})+|\d+)$/ : /^(\d{1,3}(\.\d{3})+|\d+)$/;
-  if (parts.length > 2 || !wholePattern.test(parts[0]) ||
-      (parts[1] !== undefined && (!/^\d+$/.test(parts[1]) || parts[1].length > digits))) {
-    throw new Error(`Invalid amount: ${input}`);
-  }
+  if (parts.length > 2 || !wholePattern.test(parts[0]) || (parts[1] !== undefined && (!/^\d+$/.test(parts[1]) || parts[1].length > digits))) { throw new Error(`Invalid amount: ${input}`); }
   const whole = parts[0].replace(/[.,]/g, "");
   const fraction = (parts[1] ?? "").padEnd(digits, "0").slice(0, digits);
   const minor = BigInt(whole) * 10n ** BigInt(digits) + BigInt(fraction || "0");
@@ -255,27 +225,20 @@ export function parseAmountMinor(input: string, currencyCode: string = "EUR", co
 
 function parseDate(input: string, format: ImportMapping["dateFormat"]): string {
   const value = input.trim();
-  const match = format === "iso"
-    ? /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d{2}:[0-5]\d)?)?$/.exec(value)
-    : /^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})$/.exec(value);
+  const match = format === "iso" ? /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-]\d{2}:[0-5]\d)?)?$/.exec(value) : /^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})$/.exec(value);
   if (!match) throw new Error(`Invalid date: ${input}`);
   const [year, month, day] = format === "iso"
     ? [Number(match[1]), Number(match[2]), Number(match[3])]
     : [Number(match[3]) + (match[3].length === 2 ? 2000 : 0), Number(match[format === "dmy" ? 2 : 1]), Number(match[format === "dmy" ? 1 : 2])];
   const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
-    throw new Error(`Invalid date: ${input}`);
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) throw new Error(`Invalid date: ${input}`);
   return date.toISOString().slice(0, 10);
 }
 
 function parseTimestamp(value: string, timeZone?: string): string | undefined {
   const match = /^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|[+-]\d{2}:\d{2})?$/.exec(value.trim());
   if (!match) return undefined;
-  if (match[7]) {
-    const instant = new Date(value.trim().replace(" ", "T"));
-    if (!Number.isFinite(instant.getTime())) throw new Error("Invalid timestamp offset");
-    return instant.toISOString();
-  }
+  if (match[7]) { const instant = new Date(value.trim().replace(" ", "T")); if (!Number.isFinite(instant.getTime())) throw new Error("Invalid timestamp offset"); return instant.toISOString(); }
   if (!timeZone) return undefined;
   return reviewedLocalTimestamp(value, timeZone);
 }
@@ -311,43 +274,19 @@ export function parseTransactionStatus(input: string | undefined): "posted" | "p
   throw new Error(`Invalid status: ${input}`);
 }
 
-const MERCHANT_CANONICALS: Record<string, string> = {
-  amazon: "Amazon",
-  amzn: "Amazon",
-  spotify: "Spotify",
-  netflix: "Netflix",
-  uber: "Uber",
-  ikea: "IKEA",
-};
+const MERCHANT_CANONICALS: Record<string, string> = { amazon: "Amazon", amzn: "Amazon", spotify: "Spotify", netflix: "Netflix", uber: "Uber", ikea: "IKEA", };
 
-function canonicalizeFragment(lower: string): string | null {
-  for (const [fragment, canonical] of Object.entries(MERCHANT_CANONICALS)) {
-    if (new RegExp(`\\b${fragment}\\b`).test(lower)) return canonical;
-  }
-  return null;
-}
+function canonicalizeFragment(lower: string): string | null { for (const [fragment, canonical] of Object.entries(MERCHANT_CANONICALS)) { if (new RegExp(`\\b${fragment}\\b`).test(lower)) return canonical; } return null; }
 
-function normalizeMerchantDisplay(value: string): string {
-  return properName(Array.from(value.trim().replace(/\s+/g, " ")).slice(0, 100).join(""));
-}
+function normalizeMerchantDisplay(value: string): string { return properName(Array.from(value.trim().replace(/\s+/g, " ")).slice(0, 100).join("")); }
 
 export function resolveMerchantName(explicit: string | undefined, description: string): string | null {
   const cleaned = explicit?.trim().replace(/\s+/g, " ");
-  if (cleaned) {
-    const display = normalizeMerchantDisplay(cleaned);
-    const lower = display.toLowerCase();
-    if (MERCHANT_CANONICALS[lower]) return MERCHANT_CANONICALS[lower];
-    return canonicalizeFragment(lower) ?? display;
-  }
+  if (cleaned) { const display = normalizeMerchantDisplay(cleaned); const lower = display.toLowerCase(); if (MERCHANT_CANONICALS[lower]) return MERCHANT_CANONICALS[lower]; return canonicalizeFragment(lower) ?? display; }
   return canonicalizeFragment(description.toLowerCase());
 }
 
-export function normalizeCategoryName(input: string | undefined): string | null {
-  if (!input) return null;
-  const trimmed = input.trim();
-  if (!trimmed || Array.from(trimmed).length > 100) return null;
-  return trimmed;
-}
+export function normalizeCategoryName(input: string | undefined): string | null { if (!input) return null; const trimmed = input.trim(); if (!trimmed || Array.from(trimmed).length > 100) return null; return trimmed; }
 
 export function mapRows(rows: SourceRow[], input: unknown): MappedRow[] {
   const result = inspectRows(rows, input);
@@ -366,10 +305,7 @@ export function mapImportReviewRow(sourceRow: SourceRow, rowNumber: number, inpu
 
 function reviewedSourceRows(rows: SourceRow[], mapping: ImportMapping): (SourceRow | null)[] {
   const decisions = new Map((mapping.rowDecisions ?? []).map(decision => [decision.rowNumber, decision]));
-  return rows.map((row, index) => {
-    const decision = decisions.get(index + 2);
-    return decision?.action === "exclude" ? null : decision?.action === "correct" ? { ...row, ...decision.values } : row;
-  });
+  return rows.map((row, index) => { const decision = decisions.get(index + 2); return decision?.action === "exclude" ? null : decision?.action === "correct" ? { ...row, ...decision.values } : row; });
 }
 
 export function inspectRows(rows: SourceRow[], input: unknown) {
@@ -378,11 +314,7 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
   const excludedRows: { rowNumber: number; sourceRow: SourceRow; reason: string }[] = [];
   const unresolvedRows: { rowNumber: number; sourceRow: SourceRow; reason: "invalid_row"; message: string }[] = [];
   const mapped: MappedRow[] = reviewedSourceRows(rows, mapping).flatMap((sourceRow, index): MappedRow[] => {
-    if (!sourceRow) {
-      const decision = decisions.get(index + 2)!;
-      if (decision.action === "exclude") excludedRows.push({ rowNumber: index + 2, sourceRow: rows[index], reason: decision.reason });
-      return [];
-    }
+    if (!sourceRow) { const decision = decisions.get(index + 2)!; if (decision.action === "exclude") excludedRows.push({ rowNumber: index + 2, sourceRow: rows[index], reason: decision.reason }); return []; }
     try {
       const header = (name: string) => Object.keys(sourceRow).find(key => key.trim().toLowerCase() === name);
       const typeColumn = mapping.paymentTextColumn ?? mapping.typeColumn ?? header("type");
@@ -399,10 +331,7 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
         const decision = decisions.get(index + 2);
         if (decision?.action !== "correct") throw new Error(`Source field mismatch (${rows[index][csvIssueColumn]}): explicitly review mapped cells or exclude this observation`);
         const columns = Object.entries(mapping).filter(([key, value]) => key.endsWith("Column") && typeof value === "string").map(([, value]) => value as string);
-        for (const name of ["type", "fee"]) {
-          const column = Object.keys(rows[index]).find(key => key.trim().toLowerCase() === name);
-          if (column) columns.push(column);
-        }
+        for (const name of ["type", "fee"]) { const column = Object.keys(rows[index]).find(key => key.trim().toLowerCase() === name); if (column) columns.push(column); }
         if (columns.some(column => !Object.hasOwn(decision.values, column))) throw new Error("Source field mismatch: review all mapped cells before accepting the corrected interpretation");
       }
       if (evidence) {
@@ -418,31 +347,24 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
       const description = cell(mapping.descriptionColumn) ?? cell(mapping.merchantColumn) ?? cell(mapping.payerColumn) ?? cell(mapping.paymentTextColumn);
       if (!description) throw new Error("Missing description");
       if (Array.from(description).length > 500) throw new Error("Description exceeds 500 characters");
-      if (new TextEncoder().encode(JSON.stringify({ originalRow: rows[index],
-        externalId: mapping.externalIdColumn ? sourceRow[mapping.externalIdColumn] : null })).byteLength + 2 * Object.keys(rows[index]).length > 10_000_000)
+      if (new TextEncoder().encode(JSON.stringify({ originalRow: rows[index], externalId: mapping.externalIdColumn ? sourceRow[mapping.externalIdColumn] : null })).byteLength + 2 * Object.keys(rows[index]).length > 10_000_000)
         throw new Error("Source evidence exceeds the import record limit; review an explicit exclusion");
       const currencyCode = (mapping.currencyColumn ? sourceRow[mapping.currencyColumn] : mapping.currencyCode).trim().toUpperCase();
       if (!/^[A-Z]{3}$/.test(currencyCode)) throw new Error("Invalid currency");
       const accountValue = mapping.accountColumn ? sourceRow[mapping.accountColumn]?.trim() : undefined;
       const productValue = mapping.productColumn ? sourceRow[mapping.productColumn]?.trim() : undefined;
-      const routes = mapping.accountRoutes?.filter(route => route.currencyCode === currencyCode &&
-        route.accountValue === accountValue && route.productValue === productValue);
-      if ((mapping.accountColumn || mapping.productColumn || mapping.accountRoutes) && routes?.length !== 1)
-        throw new Error("Review account routing: each account/product/currency requires exactly one route");
+      const routes = mapping.accountRoutes?.filter(route => route.currencyCode === currencyCode && route.accountValue === accountValue && route.productValue === productValue);
+      if ((mapping.accountColumn || mapping.productColumn || mapping.accountRoutes) && routes?.length !== 1) throw new Error("Review account routing: each account/product/currency requires exactly one route");
       const accountName = routes?.[0]?.accountName ?? mapping.accountName;
       const money = (column: string) => parseAmountMinor(sourceRow[column] ?? "", currencyCode, numericCell(column) === undefined ? mapping.numericConvention : "decimal-dot");
       let amountMinor: bigint;
-      if (mapping.amountColumn) {
-        amountMinor = money(mapping.amountColumn);
-        if (mapping.amountSign === "outflow-positive") amountMinor = -amountMinor;
-      } else {
+      if (mapping.amountColumn) { amountMinor = money(mapping.amountColumn); if (mapping.amountSign === "outflow-positive") amountMinor = -amountMinor; } else {
         const debit = sourceRow[mapping.debitColumn!] ?? "";
         const credit = sourceRow[mapping.creditColumn!] ?? "";
         if (Boolean(debit.trim()) === Boolean(credit.trim())) throw new Error("Expected exactly one debit or credit value");
         const out = mapping.debitsNegative ? 1n : -1n;
         amountMinor = credit.trim() ? money(mapping.creditColumn!) : out * money(mapping.debitColumn!);
-        if ((credit.trim() && amountMinor < 0n) || (debit.trim() && amountMinor > 0n))
-          throw new Error("Debit and credit values must be positive");
+        if ((credit.trim() && amountMinor < 0n) || (debit.trim() && amountMinor > 0n)) throw new Error("Debit and credit values must be positive");
         if (amountMinor === 0n) throw new Error("Zero debit or credit");
       }
       databaseMinor(amountMinor);
@@ -450,21 +372,13 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
       const type = sourceType?.toLowerCase();
       const reviewReasons: string[] = [];
       let kind: MappedRow["kind"] = "ordinary";
-      if (type === "card refund") {
-        if (amountMinor > 0n) kind = "refund";
-        else reviewReasons.push("refund_sign");
-      } else if (!mapping.paymentTextColumn) {
+      if (type === "card refund") { if (amountMinor > 0n) kind = "refund"; else reviewReasons.push("refund_sign"); } else if (!mapping.paymentTextColumn) {
         if (type === "transfer" || type === "transfer (realtime)") reviewReasons.push("source_transfer");
-        else if (type === "exchange") reviewReasons.push("source_exchange");
-        else if (type && type !== "card payment" && !(type === "debit" && amountMinor < 0n)) reviewReasons.push("source_type");
+        else if (type === "exchange") reviewReasons.push("source_exchange"); else if (type && type !== "card payment" && !(type === "debit" && amountMinor < 0n)) reviewReasons.push("source_type");
       }
       let feeMinor: bigint | undefined;
       if (feeColumn && sourceRow[feeColumn]?.trim()) {
-        try { feeMinor = money(feeColumn); }
-        catch (error) {
-          if (error instanceof Error && error.message.includes("numeric convention")) throw error;
-          reviewReasons.push("fee_semantics");
-        }
+        try { feeMinor = money(feeColumn); } catch (error) { if (error instanceof Error && error.message.includes("numeric convention")) throw error; reviewReasons.push("fee_semantics"); }
       }
       if (feeMinor !== undefined && feeMinor !== 0n) reviewReasons.push("fee_semantics");
       const counterparty = (amountMinor > 0n ? cell(mapping.payerColumn) : undefined) ?? cell(mapping.merchantColumn);
@@ -490,11 +404,7 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
         ...(mapping.externalIdColumn && sourceRow[mapping.externalIdColumn]?.trim() ? { externalId: sourceRow[mapping.externalIdColumn].trim() } : {}),
         ...(mapping.balanceColumn && sourceRow[mapping.balanceColumn]?.trim() ? { balanceMinor: money(mapping.balanceColumn) } : {}),
       }];
-    } catch (error) {
-      unresolvedRows.push({ rowNumber: index + 2, sourceRow: rows[index], reason: "invalid_row",
-        message: `Row ${index + 2}: ${error instanceof Error ? error.message : String(error)}` });
-      return [];
-    }
+    } catch (error) { unresolvedRows.push({ rowNumber: index + 2, sourceRow: rows[index], reason: "invalid_row", message: `Row ${index + 2}: ${error instanceof Error ? error.message : String(error)}` }); return []; }
   });
   const groups = new Map<string, MappedRow[]>();
   for (const row of mapped) {
@@ -510,8 +420,7 @@ export function inspectRows(rows: SourceRow[], input: unknown) {
     group.sort((a, b) => a.postedAt!.localeCompare(b.postedAt!));
     for (let index = 1; index < group.length; index++) {
       const row = group[index], previous = group[index - 1], next = group[index + 1];
-      if (!row.feeEvidence || row.status !== "posted" || previous.status !== "posted" || row.balanceMinor === undefined || previous.balanceMinor === undefined ||
-          row.postedAt === previous.postedAt || row.postedAt === next?.postedAt) continue;
+      if (!row.feeEvidence || row.status !== "posted" || previous.status !== "posted" || row.balanceMinor === undefined || previous.balanceMinor === undefined || row.postedAt === previous.postedAt || row.postedAt === next?.postedAt) continue;
       const deltaMinor = row.balanceMinor - previous.balanceMinor;
       const fee = absMinor(row.feeMinor!);
       row.feeEvidence = { treatment: deltaMinor === row.amountMinor ? "included" : deltaMinor === row.amountMinor - fee ? "additional" : "unknown", deltaMinor, previousRowNumber: previous.rowNumber };

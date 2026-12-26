@@ -26,16 +26,8 @@ export function RecurringCards({ cards, onDecided, deferRefresh = false, locale,
     if (!missingIds) return;
     let cancelled = false;
     loadRecurringCards(missingIds.split(",")).then(
-      next => {
-        if (cancelled) return;
-        setFailed(false);
-        setLoaded(current => ({ details: { ...current?.details, ...next.details }, categories: next.categories, locale: next.locale }));
-      },
-      () => {
-        if (cancelled) return;
-        setLoaded(current => current ?? { details: {}, categories: [], locale: undefined });
-        setFailed(true);
-      },
+      next => { if (cancelled) return; setFailed(false); setLoaded(current => ({ details: { ...current?.details, ...next.details }, categories: next.categories, locale: next.locale })); },
+      () => { if (cancelled) return; setLoaded(current => current ?? { details: {}, categories: [], locale: undefined }); setFailed(true); },
     );
     return () => { cancelled = true; };
   }, [missingIds, attempt]);
@@ -58,10 +50,7 @@ function RecurringCard({ card, loaded, locale, deferRefresh, onDecided, onNaviga
     setOutcome("dismissed");
     onDecided?.(card.id);
     const fail = (message: string) => { setOutcome(undefined); setError(message); onDecided?.(card.id, true); };
-    try {
-      const [result] = await decideAgentProposals([card.id], "reject", undefined, deferRefresh);
-      if (result?.error) fail(result.error);
-    } catch (cause) { fail(cause instanceof Error ? cause.message : "Could not save"); }
+    try { const [result] = await decideAgentProposals([card.id], "reject", undefined, deferRefresh); if (result?.error) fail(result.error); } catch (cause) { fail(cause instanceof Error ? cause.message : "Could not save"); }
   });
   const reopen = () => start(async () => {
     setError(undefined);
@@ -90,9 +79,7 @@ function RecurringCard({ card, loaded, locale, deferRefresh, onDecided, onNaviga
 }
 
 type Action = (state: ActionState, form: FormData) => Promise<ActionState>;
-function Hidden({ values }: { values: Record<string, string> }) {
-  return <>{Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}</>;
-}
+function Hidden({ values }: { values: Record<string, string> }) { return <>{Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}</>; }
 export function ActionForm({ action, hidden = {}, className, children, onDone }: { action: Action; hidden?: Record<string, string>; className?: string; children: ReactNode; onDone?: () => void }) {
   const form = useRef<HTMLFormElement>(null);
   const [state, submit, pending] = useActionState<ActionState, FormData>(async (previous, data) => {

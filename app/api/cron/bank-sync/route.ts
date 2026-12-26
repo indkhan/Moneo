@@ -17,9 +17,6 @@ export const GET = cronRoute(async () => {
   const due = new Map<string, string>();
   for (const row of rows) if (workspaces.has(row.workspace_id) && accountDue(row, false, now, ALIGNED_SPACING_MS)) due.set(row.connection_id, row.workspace_id);
   let started = 0, busy = 0, failed = 0;
-  for (const [connectionId, workspaceId] of due) {
-    try { if (await startBankSync(connectionId, workspaceId, undefined, true)) started++; else busy++; }
-    catch { failed++; }
-  }
+  for (const [connectionId, workspaceId] of due) { try { if (await startBankSync(connectionId, workspaceId, undefined, true)) started++; else busy++; } catch { failed++; } }
   return Response.json({ started, busy, failed });
 });

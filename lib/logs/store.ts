@@ -39,8 +39,7 @@ export async function knownNames(db: Db, workspaceId: string): Promise<string[]>
     db.from("bank_transaction_raw").select("counterparty_name").eq("workspace_id", workspaceId).not("counterparty_name", "is", null).limit(5000),
   ]);
   for (const result of [accounts, merchants, wealth, counterparties]) if (result.error) throw new Error(`Names for redaction could not be read: ${result.error.message}`);
-  return [...(accounts.data ?? []), ...(merchants.data ?? []), ...(wealth.data ?? [])].map(row => row.name)
-    .concat((counterparties.data ?? []).flatMap(row => row.counterparty_name ? [row.counterparty_name] : []));
+  return [...(accounts.data ?? []), ...(merchants.data ?? []), ...(wealth.data ?? [])].map(row => row.name) .concat((counterparties.data ?? []).flatMap(row => row.counterparty_name ? [row.counterparty_name] : []));
 }
 async function removeAudio(db: Db, paths: string[]) {
   for (let start = 0; start < paths.length; start += 1000) {
@@ -95,10 +94,7 @@ const NAME_KEY = /name$|^name|merchant|counterpart|payee|payer|creditor|debtor|d
 const FREE_TEXT_KEY = /^(text|reasoning|thinking|prompt|content|transcript|messages|reply|input|output|instructions|system|query|body|words)$/i;
 const SAFE_KEY = /^(model|modelId|model_id|engine|task|status|stage|kind|finishReason|finish_reason|toolName|tool_name|level|area|event|code|errorName|error_kind|durationMs|duration_ms|chars)$/i;
 const CURRENCY = String.raw`(?:[€$£¥₹₣]|\b(?:EUR|USD|GBP|CHF|JPY|SEK|NOK|DKK|PLN|CZK|HUF|INR|CAD|AUD)\b)`;
-const PROTECTED = [
-  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
-  /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g,
-];
+const PROTECTED = [ /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/g, ];
 const REPLACEMENTS: [RegExp, string][] = [
   [/\b[A-Za-z]:(\\{1,2}|\/)(?:Users|Documents and Settings)\1[^\\/\s"']+/gi, "~"],
   [/(?<![\w.])\/(?:Users|home)\/[^/\s"']+/g, "~"],
@@ -137,8 +133,7 @@ export function redactValue(value: unknown, names: readonly string[] = [], key =
   if (typeof value === "number") return value;
   if (typeof value === "string") return redactText(value, names);
   if (Array.isArray(value)) return value.map(item => redactValue(item, names, key));
-  if (typeof value === "object" && "truncated" in value && value.truncated === true
-    && "size" in value && typeof value.size === "number" && "start" in value && typeof value.start === "string")
+  if (typeof value === "object" && "truncated" in value && value.truncated === true && "size" in value && typeof value.size === "number" && "start" in value && typeof value.start === "string")
     return { truncated: true, size: value.size };
   if (typeof value === "object") return Object.fromEntries(Object.entries(value).map(([field, item]) => [field, redactValue(item, names, field)]));
   return "[value]";
@@ -157,11 +152,7 @@ export function redactEntries(entries: readonly LogEntryView[], names: readonly 
 }
 export function reportText(entries: readonly ReportEntry[], header: string): string {
   const lines = entries.map(entry => {
-    const extra = [
-      entry.details === undefined ? null : `  details: ${JSON.stringify(entry.details)}`,
-      entry.links ? `  links: ${JSON.stringify(entry.links)}` : null,
-      entry.audio ? "  audio: not included" : null,
-    ].filter((line): line is string => line !== null);
+    const extra = [ entry.details === undefined ? null : `  details: ${JSON.stringify(entry.details)}`, entry.links ? `  links: ${JSON.stringify(entry.links)}` : null, entry.audio ? "  audio: not included" : null, ].filter((line): line is string => line !== null);
     return [`${entry.time} ${entry.level.toUpperCase()} [${entry.area}] ${entry.event}: ${entry.message}`, ...extra].join("\n");
   });
   return [header, "", ...lines].join("\n");

@@ -29,10 +29,8 @@ const relabelled = ({ before, after }: Correction) => {
 };
 export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<OrganizeInput> {
   const [targets, recent, corrections, rules, memory, categories, merchants, accounts, suppressedOps, questions, loans] = await Promise.all([
-    pages<Row>(offset => db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").is("organized_by", null)
-      .or("merchant_id.is.null,category_id.is.null").order("posted_on", { ascending: false }).order("id").range(offset, offset + 999)),
-    db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").or(NOT_AI).not("category_id", "is", null)
-      .order("posted_on", { ascending: false }).order("id", { ascending: false }).limit(2000),
+    pages<Row>(offset => db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").is("organized_by", null) .or("merchant_id.is.null,category_id.is.null").order("posted_on", { ascending: false }).order("id").range(offset, offset + 999)),
+    db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").or(NOT_AI).not("category_id", "is", null) .order("posted_on", { ascending: false }).order("id", { ascending: false }).limit(2000),
     pages<Correction>(offset => db.from("correction_events").select("transaction_id, before, after").eq("workspace_id", workspaceId).eq("undone", false).eq("origin", "owner").order("id").range(offset, offset + 999)),
     db.from("organization_rules").select("id,version,description_key,merchant_id,category_id,approved_by,enabled").eq("workspace_id", workspaceId).order("description_key").limit(MAX_ORGANIZATION_RULES),
     db.from("organize_memory").select("identity_id, category_id, merchant_id, purpose, suppressed").eq("workspace_id", workspaceId).eq("source", "owner").limit(5000),
@@ -45,9 +43,7 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
   ]);
   const corrected = new Set(corrections.filter(relabelled).map(row => row.transaction_id));
   const asked = new Set((checked(questions) as { transaction_ids: string[] }[]).flatMap(row => row.transaction_ids));
-  const paybackDeferred = targets.some(row => row.kind === "ordinary" && BigInt(row.amount_minor) > 0n)
-    ? deferredPaybackIds(await listSharedPaybackReviews(db, workspaceId))
-    : new Set<string>();
+  const paybackDeferred = targets.some(row => row.kind === "ordinary" && BigInt(row.amount_minor) > 0n) ? deferredPaybackIds(await listSharedPaybackReviews(db, workspaceId)) : new Set<string>();
   const eligible = targets.filter(row => row.kind !== "transfer" && !(row.review_reasons ?? []).length && !corrected.has(row.id) && !loans.has(row.id) && !asked.has(row.id) && !paybackDeferred.has(row.id));
 
   const identityIds = [...new Set(eligible.map(row => row.identity_id).filter((id): id is string => !!id))];
@@ -55,8 +51,7 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
   for (const ids of chunks(identityIds)) {
     const [found, labelled] = await Promise.all([
       db.from("organize_identities").select("id, kind, display_name, merchant_id").eq("workspace_id", workspaceId).in("id", ids),
-      pages<Row>(offset => db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").in("identity_id", ids)
-        .not("category_id", "is", null).order("posted_on", { ascending: false }).order("id").range(offset, offset + 999)),
+      pages<Row>(offset => db.from("transactions").select(COLUMNS).eq("workspace_id", workspaceId).eq("status", "posted").in("identity_id", ids) .not("category_id", "is", null).order("posted_on", { ascending: false }).order("id").range(offset, offset + 999)),
     ]);
     for (const row of checked(found) as { id: string; kind: Identity["kind"]; display_name: string; merchant_id: string | null }[])
       identities.set(row.id, { id: row.id, kind: row.kind, displayName: row.display_name, merchantId: row.merchant_id });
@@ -64,8 +59,7 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
   }
   const habits = payeeHabits(labelledRows.map(row => ({ identityId: row.identity_id, categoryId: row.category_id, merchantId: row.merchant_id, byOwner: row.organized_by !== "ai" })), identities);
   const ownHistory = labelledRows.filter(row => row.organized_by !== "ai");
-  const history = [...new Map([...checked(recent) as Row[], ...ownHistory].map(row => [row.id, toHistory(row)])).values()]
-    .sort((a, b) => b.date.localeCompare(a.date));
+  const history = [...new Map([...checked(recent) as Row[], ...ownHistory].map(row => [row.id, toHistory(row)])).values()] .sort((a, b) => b.date.localeCompare(a.date));
 
   const purchases = new Map<string, string | null>();
   for (const ids of chunks(eligible.flatMap(row => row.refund_of_id ?? [])))
@@ -92,8 +86,7 @@ export async function loadOrganizeInput(db: Db, workspaceId: string): Promise<Or
   };
 }
 export async function loadJudgedLabels(db: Db, workspaceId: string, now = new Date()) {
-  const ops = checked(await db.from("organizer_ops").select("id, created_at, undone_at, category_id, merchant_id, transactions(category_id, merchant_id, organized_by, organize_op_id)")
-    .eq("workspace_id", workspaceId).eq("after->>organized_by", "ai").order("created_at", { ascending: false }).limit(1000));
+  const ops = checked(await db.from("organizer_ops").select("id, created_at, undone_at, category_id, merchant_id, transactions(category_id, merchant_id, organized_by, organize_op_id)") .eq("workspace_id", workspaceId).eq("after->>organized_by", "ai").order("created_at", { ascending: false }).limit(1000));
   return ops.map(op => {
     const label: AiLabel = { id: op.id, createdAt: op.created_at, undoneAt: op.undone_at, categoryId: op.category_id, merchantId: op.merchant_id };
     const row: LabelledRow | null = op.transactions && { categoryId: op.transactions.category_id, merchantId: op.transactions.merchant_id, organizedBy: op.transactions.organized_by, organizeOpId: op.transactions.organize_op_id };
@@ -132,8 +125,7 @@ export async function resolveNewIdentities(db: Db, workspaceId: string) {
   const ownIbans = new Set([...own.tracked.keys(), ...own.untracked.keys()]);
   let after = "00000000-0000-0000-0000-000000000000", resolved = 0, created = 0;
   for (let scanned = 0; scanned < MAX_ROWS; scanned += PAGE) {
-    const { data, error } = await db.from("transactions").select("id, description").eq("workspace_id", workspaceId).is("identity_id", null)
-      .gt("id", after).order("id").limit(PAGE);
+    const { data, error } = await db.from("transactions").select("id, description").eq("workspace_id", workspaceId).is("identity_id", null) .gt("id", after).order("id").limit(PAGE);
     if (error) throw new Error(error.message);
     const rows = data ?? [];
     if (!rows.length) break;
@@ -172,8 +164,7 @@ export async function loadNames(db: ReadonlyDb, workspaceId: string) {
 }
 export type Answered = { id: string; question: string; identityName: string | null; batchId: string; applied: number };
 export async function loadRecentAnswers(db: Db, workspaceId: string, limit = 5): Promise<Answered[]> {
-  const rows = ok(await db.from("organize_questions").select("id, question, identity_id, answer").eq("workspace_id", workspaceId).eq("status", "answered")
-    .not("answer->>batchId", "is", null).order("answered_at", { ascending: false }).limit(limit)) as { id: string; question: string; identity_id: string | null; answer: { batchId: string; applied?: number } }[];
+  const rows = ok(await db.from("organize_questions").select("id, question, identity_id, answer").eq("workspace_id", workspaceId).eq("status", "answered") .not("answer->>batchId", "is", null).order("answered_at", { ascending: false }).limit(limit)) as { id: string; question: string; identity_id: string | null; answer: { batchId: string; applied?: number } }[];
   if (!rows.length) return [];
   const identityIds = rows.map(row => row.identity_id).filter((id): id is string => !!id);
   const [batches, identities] = await Promise.all([
@@ -200,16 +191,9 @@ export async function loadDecisions(db: ReadonlyDb, workspaceId: string, options
   return { decisions, total: count ?? decisions.length };
 }
 export async function loadRunGroups(db: Db, workspaceId: string, limit = 5): Promise<RunGroup[]> {
-  const ops = ok(await db.from("organizer_ops").select("id, run_id, proposal_id, created_at").eq("workspace_id", workspaceId).is("undone_at", null)
-    .order("created_at", { ascending: false }).limit(1000)) as { id: string; run_id: string | null; proposal_id: string | null; created_at: string }[];
+  const ops = ok(await db.from("organizer_ops").select("id, run_id, proposal_id, created_at").eq("workspace_id", workspaceId).is("undone_at", null) .order("created_at", { ascending: false }).limit(1000)) as { id: string; run_id: string | null; proposal_id: string | null; created_at: string }[];
   const groups = new Map<string, RunGroup>();
-  for (const op of ops) {
-    const key = op.proposal_id ?? op.run_id;
-    if (!key) continue;
-    const group = groups.get(key) ?? { key, createdAt: op.created_at, opIds: [] };
-    group.opIds.push(op.id);
-    groups.set(key, group);
-  }
+  for (const op of ops) { const key = op.proposal_id ?? op.run_id; if (!key) continue; const group = groups.get(key) ?? { key, createdAt: op.created_at, opIds: [] }; group.opIds.push(op.id); groups.set(key, group); }
   return [...groups.values()].slice(0, limit);
 }
 export type MemoryEntry = { id: string; identityId: string; identityName: string; categoryId: string | null; merchantId: string | null; purpose: string | null; incoming: string | null; source: string; covered: number; examples: string[] };
@@ -220,8 +204,7 @@ export async function loadMemory(db: ReadonlyDb, workspaceId: string): Promise<M
   const covered = new Map<string, { count: number; examples: string[] }>();
   const ids = memory.map(item => item.identity_id);
   for (let offset = 0; offset < ids.length; offset += 100) {
-    const rows = ok(await db.from("transactions").select("identity_id, description").eq("workspace_id", workspaceId).in("identity_id", ids.slice(offset, offset + 100))
-      .order("posted_on", { ascending: false }).limit(2000)) as { identity_id: string; description: string }[];
+    const rows = ok(await db.from("transactions").select("identity_id, description").eq("workspace_id", workspaceId).in("identity_id", ids.slice(offset, offset + 100)) .order("posted_on", { ascending: false }).limit(2000)) as { identity_id: string; description: string }[];
     for (const row of rows) {
       const entry = covered.get(row.identity_id) ?? { count: 0, examples: [] };
       entry.count++;

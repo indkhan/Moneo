@@ -9,33 +9,17 @@ import { skipAiSetup } from "./dashboard-actions";
 
 export type HomeNotice = { text: string; href: string; action: string };
 const WAIT_MS = 15_000, SHOW_MS = 10_000, SEEN_KEY = "moneo-seen-notices";
-function nextNotices(notices: HomeNotice[], seen: string[]) {
-  const fresh = notices.filter(notice => !seen.includes(notice.text));
-  return { fresh, seen: notices.map(notice => notice.text) };
-}
+function nextNotices(notices: HomeNotice[], seen: string[]) { const fresh = notices.filter(notice => !seen.includes(notice.text)); return { fresh, seen: notices.map(notice => notice.text) }; }
 const noticesShowAgainWhenStorageIsBlocked = () => undefined;
 function readSeen(): string[] {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
-    return Array.isArray(stored) ? stored.filter(item => typeof item === "string") : [];
-  } catch { return []; }
+  try { const stored: unknown = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]"); return Array.isArray(stored) ? stored.filter(item => typeof item === "string") : []; } catch { return []; }
 }
-function writeSeen(seen: string[]) {
-  try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { noticesShowAgainWhenStorageIsBlocked(); }
-}
+function writeSeen(seen: string[]) { try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { noticesShowAgainWhenStorageIsBlocked(); } }
 export function HomeNotices({ notices }: { notices: HomeNotice[] }) {
   const [shown, setShown] = useState<HomeNotice[]>([]);
   const signature = JSON.stringify(notices);
-  useEffect(() => {
-    const texts = (JSON.parse(signature) as HomeNotice[]).map(notice => notice.text);
-    writeSeen(readSeen().filter(text => texts.includes(text)));
-  }, [signature]);
-  useTimeout(() => {
-    const { fresh, seen } = nextNotices(JSON.parse(signature), readSeen());
-    if (!fresh.length) return;
-    writeSeen(seen);
-    setShown(fresh);
-  }, WAIT_MS, signature);
+  useEffect(() => { const texts = (JSON.parse(signature) as HomeNotice[]).map(notice => notice.text); writeSeen(readSeen().filter(text => texts.includes(text))); }, [signature]);
+  useTimeout(() => { const { fresh, seen } = nextNotices(JSON.parse(signature), readSeen()); if (!fresh.length) return; writeSeen(seen); setShown(fresh); }, WAIT_MS, signature);
   useTimeout(() => setShown([]), shown.length ? SHOW_MS : null, shown);
   if (!shown.length) return null;
   return <div role="status" className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-50 flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2 lg:bottom-6 lg:right-6">

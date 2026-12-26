@@ -13,8 +13,7 @@ export async function saveOwnRate(db: Db | SupabaseClient, workspaceId: string, 
   const { error } = await (db as Db).from("fx_rates").insert({ id, workspace_id: workspaceId, ...rate });
   if (!error) return id;
   if (error.code !== "23505") throw error;
-  const replaced = await (db as Db).from("fx_rates").update({ rate_text: rate.rate_text, source: rate.source }).eq("workspace_id", workspaceId)
-    .eq("from_currency", rate.from_currency).eq("to_currency", rate.to_currency).eq("rate_date", rate.rate_date).eq("source", OFFICIAL_RATE_SOURCE).select("id");
+  const replaced = await (db as Db).from("fx_rates").update({ rate_text: rate.rate_text, source: rate.source }).eq("workspace_id", workspaceId) .eq("from_currency", rate.from_currency).eq("to_currency", rate.to_currency).eq("rate_date", rate.rate_date).eq("source", OFFICIAL_RATE_SOURCE).select("id");
   if (replaced.error) throw replaced.error;
   return replaced.data[0]?.id ?? null;
 }

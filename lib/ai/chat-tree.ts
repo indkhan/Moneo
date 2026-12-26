@@ -19,10 +19,7 @@ export function visiblePath(nodes: ChatNode[], picks: ChatPicks = {}): PathStep[
   const sorted = [...nodes].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   const known = new Set(sorted.map(node => node.id));
   const children = new Map<string | null, ChatNode[]>();
-  for (const node of sorted) {
-    const key = node.parent && known.has(node.parent) ? node.parent : null;
-    children.set(key, [...children.get(key) ?? [], node]);
-  }
+  for (const node of sorted) { const key = node.parent && known.has(node.parent) ? node.parent : null; children.set(key, [...children.get(key) ?? [], node]); }
   const newest = new Map<string, string>();
   const latest = (node: ChatNode): string => {
     const value = newest.get(node.id) ?? (children.get(node.id) ?? []).map(latest).reduce((max, time) => time > max ? time : max, node.created_at);
@@ -37,8 +34,7 @@ export function visiblePath(nodes: ChatNode[], picks: ChatPicks = {}): PathStep[
     if (!questions.length) return steps;
     const versionsOf = (question: ChatNode) => here.filter(node => node.id === question.id || node.regenerates === question.id);
     const ids = questions.map(node => node.id);
-    const question = questions.find(node => node.id === picks[questionPick({ after, questions: ids })])
-      ?? newestOf(questions, node => versionsOf(node).map(latest).reduce((max, time) => time > max ? time : max));
+    const question = questions.find(node => node.id === picks[questionPick({ after, questions: ids })]) ?? newestOf(questions, node => versionsOf(node).map(latest).reduce((max, time) => time > max ? time : max));
     const versions = versionsOf(question);
     const answers = versions.map(node => node.id);
     const answer = versions.find(node => node.id === picks[answerPick({ question: question.id, answers })]) ?? newestOf(versions, latest);
@@ -100,15 +96,9 @@ export const MAX_ATTACHMENT_LABEL = "25 MB";
 export const isImage = (type: AttachmentType) => type.startsWith("image/");
 export const attachmentId = (path: string) => path.slice(37, 45);
 
-export type DocumentLocation =
-  | { kind: "page" | "slide" | "para"; from: number; to: number }
-  | { kind: "cells"; sheet?: string; fromRow: number; toRow: number; fromColumn: number; toColumn: number };
+export type DocumentLocation = | { kind: "page" | "slide" | "para"; from: number; to: number } | { kind: "cells"; sheet?: string; fromRow: number; toRow: number; fromColumn: number; toColumn: number };
 const columnNumber = (letters: string) => [...letters.toUpperCase()].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0);
-export function columnLetters(column: number) {
-  let letters = "";
-  for (let rest = column; rest > 0; rest = Math.floor((rest - 1) / 26)) letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters;
-  return letters;
-}
+export function columnLetters(column: number) { let letters = ""; for (let rest = column; rest > 0; rest = Math.floor((rest - 1) / 26)) letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters; return letters; }
 export const sheetPrefix = (sheet: string | undefined) => !sheet ? "" : /^[A-Za-z_][\w.]*$/.test(sheet) ? `${sheet}!` : `'${sheet.replace(/'/g, "''")}'!`;
 const MAX_INDEX = 1_000_000;
 const RANGE = /^(p|page|slide|para|¶)\.?\s?(\d{1,7})(?:\s?[-–]\s?(\d{1,7}))?$/i;

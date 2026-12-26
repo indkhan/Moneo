@@ -28,14 +28,10 @@ export function readSettings(stored: unknown): WorkspaceSettings {
   if (whole.success) return whole.data;
   console.warn("[workspace-access] settings-invalid");
   const row = stored && typeof stored === "object" ? stored as Record<string, unknown> : {};
-  const fields = Object.entries(settingsSchema.shape).map(([name, field]) => {
-    const read = field.safeParse(row[name]);
-    return [name, read.success ? read.data : DEFAULT_SETTINGS[name as keyof WorkspaceSettings]];
-  });
+  const fields = Object.entries(settingsSchema.shape).map(([name, field]) => { const read = field.safeParse(row[name]); return [name, read.success ? read.data : DEFAULT_SETTINGS[name as keyof WorkspaceSettings]]; });
   return Object.fromEntries(fields) as WorkspaceSettings;
 }
 
 export function requireAiScope(settings: WorkspaceSettings | undefined, ...scopes: AiDataScope[]) {
-  for (const scope of scopes) if (!(settings ?? DEFAULT_SETTINGS).ai_data_scopes.includes(scope))
-    throw new Error(`AI access to ${scope} is disabled in Settings`);
+  for (const scope of scopes) if (!(settings ?? DEFAULT_SETTINGS).ai_data_scopes.includes(scope)) throw new Error(`AI access to ${scope} is disabled in Settings`);
 }

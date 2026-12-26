@@ -25,12 +25,7 @@ function linkInput(form: FormData) {
   if (!uuidPattern.test(id) || !Number.isSafeInteger(version)) throw new Error("Invalid correction");
   return { id, version };
 }
-function returnPath(form: FormData) {
-  const query = String(form.get("query") ?? "");
-  const params = new URLSearchParams(query);
-  params.delete("transaction");
-  return `/money/transactions?${params}`;
-}
+function returnPath(form: FormData) { const query = String(form.get("query") ?? ""); const params = new URLSearchParams(query); params.delete("transaction"); return `/money/transactions?${params}`; }
 
 const quickEdit = z.object({
   id: z.uuid(), version: z.coerce.number().int().min(0).max(2147483647), requestId: z.uuid(),
@@ -41,36 +36,27 @@ const quickEdit = z.object({
 
 export async function quickEditTransactionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
-  const input = quickEdit.parse(Object.fromEntries(["id", "version", "requestId", "category", "originalCategory", "note", "originalNote", "merchant", "originalMerchant"]
-    .map(key => [key, String(form.get(key) ?? "")])));
+  const input = quickEdit.parse(Object.fromEntries(["id", "version", "requestId", "category", "originalCategory", "note", "originalNote", "merchant", "originalMerchant"] .map(key => [key, String(form.get(key) ?? "")])));
   let version = input.version;
   if (input.category !== input.originalCategory || input.note !== input.originalNote) {
-    const { data, error } = await supabase.rpc("correct_transaction", {
-      p_transaction_id: input.id, p_expected_version: version, p_category_name: input.category, p_note: input.note,
-    });
+    const { data, error } = await supabase.rpc("correct_transaction", { p_transaction_id: input.id, p_expected_version: version, p_category_name: input.category, p_note: input.note, });
     if (error) throw new Error(error.message);
     version = z.number().int().parse((data as { version: number }).version);
   }
   if (input.merchant !== input.originalMerchant) {
-    const { error } = await supabase.rpc("bulk_edit_transactions", {
-      p_rows: [{ id: input.id, version }], p_patch: { merchant_id: input.merchant || null }, p_request_id: input.requestId,
-    });
+    const { error } = await supabase.rpc("bulk_edit_transactions", { p_rows: [{ id: input.id, version }], p_patch: { merchant_id: input.merchant || null }, p_request_id: input.requestId, });
     if (error) throw new Error(error.message);
   }
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${input.id}`);
 }); }
 
-const categoryChange = z.object({
-  id: z.uuid(), version: z.number().int().min(0).max(2147483647), category: z.string().trim().max(100), note: z.string().max(2000),
-});
+const categoryChange = z.object({ id: z.uuid(), version: z.number().int().min(0).max(2147483647), category: z.string().trim().max(100), note: z.string().max(2000), });
 
 export async function setTransactionCategory(change: z.input<typeof categoryChange>): Promise<{ version: number } | { error: string }> {
   const { supabase } = await requireWorkspace();
   const input = categoryChange.parse(change);
-  const { data, error } = await supabase.rpc("correct_transaction", {
-    p_transaction_id: input.id, p_expected_version: input.version, p_category_name: input.category, p_note: input.note,
-  });
+  const { data, error } = await supabase.rpc("correct_transaction", { p_transaction_id: input.id, p_expected_version: input.version, p_category_name: input.category, p_note: input.note, });
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return z.object({ version: z.number().int() }).parse(data);
@@ -82,8 +68,7 @@ export async function undoCorrectionSafely(_: SafeState, form: FormData) { retur
   const transactionId = String(form.get("transactionId") ?? "");
   const version = Number(form.get("version"));
   if (!/^[0-9a-f-]{36}$/i.test(eventId) || !/^[0-9a-f-]{36}$/i.test(transactionId) || !Number.isSafeInteger(version)) throw new Error("Invalid correction");
-  const { data: event, error: lookupError } = await supabase.from("correction_events").select("after")
-    .eq("workspace_id", workspace.id).eq("id", eventId).maybeSingle();
+  const { data: event, error: lookupError } = await supabase.from("correction_events").select("after") .eq("workspace_id", workspace.id).eq("id", eventId).maybeSingle();
   if (lookupError || !event) throw new Error("Correction not found");
   const operation = (event.after as { operation?: string }).operation;
   const procedure = operation === "metadata" ? "undo_transaction_metadata" : operation === "classification_review" ? "undo_transaction_classification" : "undo_transaction_correction";
@@ -123,8 +108,7 @@ export async function undoVerifiedLinkSafely(_: SafeState, form: FormData) { ret
 export async function createManualTransactionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const accountId = z.uuid().parse(form.get("accountId"));
-  const { data: account, error: accountError } = await supabase.from("accounts").select("currency_code")
-    .eq("workspace_id", workspace.id).eq("id", accountId).maybeSingle();
+  const { data: account, error: accountError } = await supabase.from("accounts").select("currency_code") .eq("workspace_id", workspace.id).eq("id", accountId).maybeSingle();
   if (accountError || !account) throw new Error("Account not found");
   const amount = directedAmount(z.string().parse(form.get("amount")), z.enum(["out", "in"]).parse(form.get("direction")), account.currency_code);
   if (!amount) throw new Error("Enter an amount above zero");
@@ -138,12 +122,7 @@ export async function createManualTransactionSafely(_: SafeState, form: FormData
   if (error) throw new Error(error.message);
   let refreshFailed = false;
   if (data.id) {
-    try {
-      await refreshSharedPaybacksAfterOwnerChange(workspace.id, { paymentId: data.id });
-    } catch (error) {
-      refreshFailed = true;
-      logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a transaction", error, { workspaceId: workspace.id });
-    }
+    try { await refreshSharedPaybacksAfterOwnerChange(workspace.id, { paymentId: data.id }); } catch (error) { refreshFailed = true; logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a transaction", error, { workspaceId: workspace.id }); }
   }
   revalidatePath("/", "layout");
   redirect(data.id ? `/money/transactions?transaction=${z.uuid().parse(data.id)}${refreshFailed ? "&paybackRefresh=failed" : ""}` : "/money/transactions");
@@ -161,9 +140,7 @@ export async function undoManualTransactionSafely(_: SafeState, form: FormData) 
 
 export async function restoreManualTransactionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
-  const { data, error } = await supabase.rpc("restore_manual_transaction", {
-    p_entry_id: z.uuid().parse(form.get("entryId")), p_entry_version: version.parse(form.get("entryVersion")),
-  });
+  const { data, error } = await supabase.rpc("restore_manual_transaction", { p_entry_id: z.uuid().parse(form.get("entryId")), p_entry_version: version.parse(form.get("entryVersion")), });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`/money/transactions?transaction=${z.uuid().parse(data)}`);
@@ -191,11 +168,8 @@ export async function bulkEditInPlaceSafely(_: SafeState, form: FormData) { retu
   const { supabase, workspace } = await requireWorkspace();
   let value = form.get("value");
   const newCategory = z.string().trim().max(100).parse(form.get("newCategory") ?? "");
-  if (form.get("mode") === "category" && newCategory && form.get("confirmed") === "true") {
-    value = (await categoryByName(supabase, workspace.id, newCategory)).id;
-  }
-  const input = bulkInput({ rows: JSON.parse(z.string().max(10000).parse(form.get("rows"))),
-    requestId: form.get("requestId"), confirmed: form.get("confirmed"), mode: form.get("mode"), value });
+  if (form.get("mode") === "category" && newCategory && form.get("confirmed") === "true") { value = (await categoryByName(supabase, workspace.id, newCategory)).id; }
+  const input = bulkInput({ rows: JSON.parse(z.string().max(10000).parse(form.get("rows"))), requestId: form.get("requestId"), confirmed: form.get("confirmed"), mode: form.get("mode"), value });
   const { error } = await supabase.rpc("bulk_edit_transactions", { p_rows: input.rows, p_patch: input.patch, p_request_id: input.requestId });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
@@ -227,11 +201,7 @@ export async function markRefundSafely(_: SafeState, form: FormData) { return sa
   const rawOriginal = String(form.get("originalId") ?? "");
   const originalId = rawOriginal === "" ? null : rawOriginal;
   if (originalId !== null && (!uuidPattern.test(originalId) || originalId === id)) throw new Error("Select a valid original transaction");
-  const { error } = await supabase.rpc("mark_transaction_refund", {
-    p_transaction_id: id,
-    p_expected_version: version,
-    p_original_id: originalId,
-  });
+  const { error } = await supabase.rpc("mark_transaction_refund", { p_transaction_id: id, p_expected_version: version, p_original_id: originalId, });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${id}`);
@@ -263,10 +233,7 @@ export async function clearLinkSafely(_: SafeState, form: FormData) { return saf
     if(error) throw new Error(error.message);
     revalidatePath("/", "layout"); redirect(`${returnPath(form)}&transaction=${id}`);
   }
-  const { error } = await supabase.rpc("clear_transaction_link", {
-    p_transaction_id: id,
-    p_expected_version: version,
-  });
+  const { error } = await supabase.rpc("clear_transaction_link", { p_transaction_id: id, p_expected_version: version, });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${id}`);
@@ -293,10 +260,7 @@ function savedCompany(rows: Company[], people: ExpensePerson[]) {
 
 async function lookForPaybacks(workspaceId: string, personIds: string[]): Promise<boolean> {
   try { await refreshSharedPaybacksAfterOwnerChange(workspaceId, { personIds }); return true; }
-  catch (error) {
-    logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a split", error, { workspaceId });
-    return false;
-  }
+  catch (error) { logError("server", "payback_review_could_not_refresh", "Could not refresh payback review after saving a split", error, { workspaceId }); return false; }
 }
 
 export async function splitTransactionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
@@ -305,8 +269,7 @@ export async function splitTransactionSafely(_: SafeState, form: FormData) { ret
   if (form.get("confirmed") !== "true") throw new Error("Preview the allocations before confirming");
   const expectedVersion = version.parse(form.get("version"));
   const requestId = z.uuid().parse(form.get("requestId"));
-  const { data: parent, error: lookupError } = await supabase.from("transactions").select("amount_minor::text, currency_code")
-    .eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
+  const { data: parent, error: lookupError } = await supabase.from("transactions").select("amount_minor::text, currency_code") .eq("workspace_id", workspace.id).eq("id", id).maybeSingle();
   if (lookupError || !parent) throw new Error("Transaction not found");
   const rawRows = z.array(splitRow).min(1).max(20).parse(JSON.parse(z.string().max(30000).parse(form.get("children"))));
   const parentMinor = BigInt(parent.amount_minor), withPeople = rawRows.filter(row => row.personId || row.personName);
@@ -317,8 +280,7 @@ export async function splitTransactionSafely(_: SafeState, form: FormData) { ret
   splitInput(rawRows.map(({ amount, categoryId, note }) => ({ amount, categoryId, note })), parent.currency_code, parentMinor);
   const personIds = await Promise.all(contacts.map(async contact => contact.id ?? (await createSharedExpensePerson(supabase, contact.name)).id));
   const allocations = splitInput(rawRows.map(row => ({ amount: row.amount, categoryId: row.categoryId, note: row.note, personId: personIds[withPeople.indexOf(row)] ?? null })), parent.currency_code, parentMinor);
-  const { error } = await supabase.rpc("split_transaction", { p_transaction_id: id, p_expected_version: expectedVersion,
-    p_children: allocations, p_request_id: requestId });
+  const { error } = await supabase.rpc("split_transaction", { p_transaction_id: id, p_expected_version: expectedVersion, p_children: allocations, p_request_id: requestId });
   if (error) throw new Error(error.message);
   const refreshFailed = personIds.length > 0 && !await lookForPaybacks(workspace.id, personIds);
   revalidatePath("/", "layout");

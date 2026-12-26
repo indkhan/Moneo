@@ -22,8 +22,7 @@ export async function saveSpendingPlanSafely(_: SafeState, form: FormData) { ret
   const { supabase, workspace } = await requireWorkspace();
   if (form.get("planId")) {
     const planId = z.uuid().parse(form.get("planId"));
-    const { data: plan, error } = await supabase.from("spending_plans").select("currency_code")
-      .eq("workspace_id", workspace.id).eq("id", planId).maybeSingle();
+    const { data: plan, error } = await supabase.from("spending_plans").select("currency_code") .eq("workspace_id", workspace.id).eq("id", planId).maybeSingle();
     if (error || !plan) throw new Error("Spending plan not found");
     const limit = parseManualAmount(String(form.get("amount") ?? ""), plan.currency_code);
     if (limit <= 0n) throw new Error("Spending limit must be positive");
@@ -34,8 +33,7 @@ export async function saveSpendingPlanSafely(_: SafeState, form: FormData) { ret
   const currency = z.string().regex(/^[A-Z]{3}$/, "Choose a currency from the list").parse(form.get("currency"));
   const limit = parseManualAmount(String(form.get("amount") ?? ""), currency);
   if (limit <= 0n) throw new Error("Spending limit must be positive");
-  const { data: category } = await supabase.from("categories").select("id")
-    .eq("workspace_id", workspace.id).eq("id", categoryId).maybeSingle();
+  const { data: category } = await supabase.from("categories").select("id") .eq("workspace_id", workspace.id).eq("id", categoryId).maybeSingle();
   if (!category) throw new Error("Category not found");
   const { error } = await supabase.from("spending_plans").insert({
     workspace_id: workspace.id, category_id: categoryId, currency_code: currency,

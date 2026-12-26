@@ -27,12 +27,9 @@ export default async function OrganizePage({ searchParams }: { searchParams: Pro
   const source = SOURCES.find(item => item === params.source);
   const page = count(params.page) ?? 0;
   const names = await loadNames(supabase, workspace.id);
-  const flash = { undone: count(params.undone), skipped: count(params.skipped), confirmed: count(params.confirmed),
-    answer: count(params.undoneAnswer), saved: count(params.saved), removed: count(params.removed) };
+  const flash = { undone: count(params.undone), skipped: count(params.skipped), confirmed: count(params.confirmed), answer: count(params.undoneAnswer), saved: count(params.saved), removed: count(params.removed) };
   const message = flash.undone !== null ? `Undid ${plural(flash.undone, "label", "labels")}${flash.skipped ? `, kept ${flash.skipped} you changed since` : ""}.`
-    : flash.confirmed !== null ? `Kept ${plural(flash.confirmed, "label", "labels")} as yours.`
-    : flash.answer !== null ? "Undone."
-    : flash.saved !== null ? "Saved." : flash.removed !== null ? "Forgotten." : null;
+    : flash.confirmed !== null ? `Kept ${plural(flash.confirmed, "label", "labels")} as yours.` : flash.answer !== null ? "Undone." : flash.saved !== null ? "Saved." : flash.removed !== null ? "Forgotten." : null;
   const groups = tab === "decided" ? await loadRunGroups(supabase, workspace.id) : [];
   return <Page>
     <PageHeader path="/money/organize" actions={<>

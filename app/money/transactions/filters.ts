@@ -81,19 +81,13 @@ export function addConverted(totals: Record<string, string>, row: Pick<GroupRow,
 }
 export function summarizeGroups(rows: GroupRow[], by: TransactionGroup, book: RateBook, all = false): Map<string, GroupSummary> {
   const groups = new Map<string, GroupSummary>();
-  for (const row of rows) {
-    const key = groupKey(row, by), group = groups.get(key) ?? { count: 0, totals: {} };
-    group.count += 1;
-    if (all || counts(row)) addConverted(group.totals, row, book);
-    groups.set(key, group);
-  }
+  for (const row of rows) { const key = groupKey(row, by), group = groups.get(key) ?? { count: 0, totals: {} }; group.count += 1; if (all || counts(row)) addConverted(group.totals, row, book); groups.set(key, group); }
   return groups;
 }
 export function orderByGroup<T extends Parameters<typeof groupKey>[0]>(rows: T[], by: TransactionGroup): T[] {
   const order = new Map<string, number>();
   for (const row of rows) { const key = groupKey(row, by); if (!order.has(key)) order.set(key, order.size); }
-  return rows.map((row, index) => ({ row, index, group: order.get(groupKey(row, by))! }))
-    .sort((a, b) => a.group - b.group || a.index - b.index).map(item => item.row);
+  return rows.map((row, index) => ({ row, index, group: order.get(groupKey(row, by))! })) .sort((a, b) => a.group - b.group || a.index - b.index).map(item => item.row);
 }
 
 type FlowRow = { posted_on: string; amount_minor: string; currency_code: string; kind: string };
@@ -142,14 +136,10 @@ export function scopeLedger<Q extends Filterable<Q>>(query: Q, filters: ParsedTr
   if (filters.to) q = q.lte(date, filters.to);
   if (filters.accountId) q = q.eq("account_id", filters.accountId);
   if (filters.status) q = q.eq("status", filters.status);
-  if (filters.kind) q = q.or(KINDS[filters.kind]);
-  else if (filters.direction) q = q.neq("kind", "transfer");
-  if (filters.direction === "income") q = q.gt("amount_minor", 0);
-  else if (filters.direction === "outflow") q = q.lt("amount_minor", 0);
-  if (filters.categoryId) q = q.eq("category_id", filters.categoryId);
-  else if (filters.uncategorized) q = filters.kind ? q.is("category_id", null) : needsCategory(q);
-  if (filters.merchantId) q = q.eq("merchant_id", filters.merchantId);
-  else if (filters.merchantUnknown) q = q.is("merchant_id", null);
+  if (filters.kind) q = q.or(KINDS[filters.kind]); else if (filters.direction) q = q.neq("kind", "transfer");
+  if (filters.direction === "income") q = q.gt("amount_minor", 0); else if (filters.direction === "outflow") q = q.lt("amount_minor", 0);
+  if (filters.categoryId) q = q.eq("category_id", filters.categoryId); else if (filters.uncategorized) q = filters.kind ? q.is("category_id", null) : needsCategory(q);
+  if (filters.merchantId) q = q.eq("merchant_id", filters.merchantId); else if (filters.merchantUnknown) q = q.is("merchant_id", null);
   if (filters.minAmountMinor !== undefined) q = q.gte("amount_minor", filters.minAmountMinor);
   if (filters.maxAmountMinor !== undefined) q = q.lte("amount_minor", filters.maxAmountMinor);
   return q;
@@ -160,8 +150,7 @@ export async function similarRows(supabase: SupabaseClient, workspaceId: string,
   const key = organizationDescriptionKey(row.description);
   if (key.length < 3 || !row.category_id) return { key, rows: [] as SimilarRow[] };
   const word = key.split(" ").reduce((longest, next) => next.length > longest.length ? next : longest);
-  const { data, error } = await supabase.from("transactions").select("id, version, description, category_id").eq("workspace_id", workspaceId)
-    .eq("status", "posted").eq("kind", "ordinary").neq("id", row.id).ilike("description", containingText(word)).limit(2000);
+  const { data, error } = await supabase.from("transactions").select("id, version, description, category_id").eq("workspace_id", workspaceId) .eq("status", "posted").eq("kind", "ordinary").neq("id", row.id).ilike("description", containingText(word)).limit(2000);
   if (error) throw error;
   return { key, rows: (data as SimilarRow[]).filter(other => other.category_id !== row.category_id && organizationDescriptionKey(other.description) === key) };
 }

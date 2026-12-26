@@ -20,8 +20,7 @@ export const cardTransactions = (evidence: unknown): CardTransaction[] => {
 };
 type AccountRow = { id: string; name: string; type: string; currency_code: string };
 export async function openStandaloneProposals(supabase: SupabaseClient, workspaceId: string): Promise<OpenProposal[]> {
-  const { data, error } = await supabase.from("agent_proposals").select("id, kind, title, detail, status, conflict_key, payload, evidence").eq("workspace_id", workspaceId).is("run_id", null)
-    .or(WAITING_CARDS).in("status", ["proposed", "failed"]).order("created_at").limit(100);
+  const { data, error } = await supabase.from("agent_proposals").select("id, kind, title, detail, status, conflict_key, payload, evidence").eq("workspace_id", workspaceId).is("run_id", null) .or(WAITING_CARDS).in("status", ["proposed", "failed"]).order("created_at").limit(100);
   if (error) throw new Error(error.message);
   const rows = data ?? [];
   const needsAccounts = rows.some(row => row.kind === "cash_withdrawal" || row.kind === "transaction_create");
@@ -54,15 +53,12 @@ export async function openStandaloneProposals(supabase: SupabaseClient, workspac
 export type HomeFinding = { ids: string[]; title: string; detail: string; href: string | null; transactions: CardTransaction[] };
 export type HomeReview = { uncategorized: number; findings: HomeFinding[] };
 type FindingRow = { id: string; conflict_key: string; title: string; detail: string; evidence: { links?: { href: string }[]; transactions?: { id: string }[] } | null };
-function readSkippedAt(value: unknown) {
-  return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
-}
+function readSkippedAt(value: unknown) { return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null; }
 export const loadHomeReview = cache(async (supabase: Db, workspaceId: string): Promise<HomeReview> => {
   const [loans, skipped, findings] = await Promise.all([
     loadLoanPayoutIds(supabase, workspaceId),
     supabase.from("workspace_settings").select("uncategorized_skipped_at").eq("workspace_id", workspaceId).maybeSingle(),
-    supabase.from("agent_proposals").select("id, conflict_key, title, detail, evidence").eq("workspace_id", workspaceId).eq("kind", "finding").eq("status", "proposed")
-      .not("run_id", "is", null).order("created_at", { ascending: false }).limit(300),
+    supabase.from("agent_proposals").select("id, conflict_key, title, detail, evidence").eq("workspace_id", workspaceId).eq("kind", "finding").eq("status", "proposed") .not("run_id", "is", null).order("created_at", { ascending: false }).limit(300),
   ]);
   const uncategorizedSince = (since: string | null) => {
     let count = needsCategory(supabase.from("transactions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("status", "posted"));
@@ -71,10 +67,7 @@ export const loadHomeReview = cache(async (supabase: Db, workspaceId: string): P
     return count;
   };
   const skippedAt = skipped.error ? null : readSkippedAt(skipped.data?.uncategorized_skipped_at);
-  const [uncategorized, arrived] = await Promise.all([
-    uncategorizedSince(null),
-    skippedAt ? uncategorizedSince(skippedAt) : null,
-  ]);
+  const [uncategorized, arrived] = await Promise.all([ uncategorizedSince(null), skippedAt ? uncategorizedSince(skippedAt) : null, ]);
   if (uncategorized.error) throw new Error(uncategorized.error.message);
   if (arrived?.error) throw new Error(arrived.error.message);
   if (findings.error) throw new Error(findings.error.message);

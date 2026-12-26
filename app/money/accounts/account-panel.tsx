@@ -64,8 +64,7 @@ export function balanceTrend(snapshots: BalanceSnapshot[], accountId: string, cu
   const days = [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, { value }]) => ({ date, value }));
   const start = days.findIndex(point => point.date >= from);
   const points = start === -1 ? days.slice(-1) : days.slice(Math.max(0, start - 1));
-  if (current && (!points.length || points.at(-1)!.date < current.date)) points.push(current);
-  else if (current && points.at(-1)!.date === current.date) points[points.length - 1] = current;
+  if (current && (!points.length || points.at(-1)!.date < current.date)) points.push(current); else if (current && points.at(-1)!.date === current.date) points[points.length - 1] = current;
   return points;
 }
 

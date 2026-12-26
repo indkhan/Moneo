@@ -19,21 +19,14 @@ export const usageWindows = ["7d", "30d", "all"] as const;
 export type UsageWindow = (typeof usageWindows)[number];
 const DAY_MS = 86_400_000;
 const windowDays = { "7d": 7, "30d": 30 } as const;
-export function parseUsageWindow(value: unknown): UsageWindow {
-  return z.enum(usageWindows).catch("30d").parse(value);
-}
-export function usageSince(window: UsageWindow, now = new Date()) {
-  return window === "all" ? null : new Date(now.getTime() - windowDays[window] * DAY_MS).toISOString();
-}
+export function parseUsageWindow(value: unknown): UsageWindow { return z.enum(usageWindows).catch("30d").parse(value); }
+export function usageSince(window: UsageWindow, now = new Date()) { return window === "all" ? null : new Date(now.getTime() - windowDays[window] * DAY_MS).toISOString(); }
 export type UsageLedgerRow = {
   created_at: string; task: string; model_id: string; source: string; status: string;
   input_tokens: number | null; output_tokens: number | null; reasoning_tokens: number | null; cached_input_tokens: number | null;
   audio_seconds: number | string | null; duration_ms: number | null;
 };
-export type UsageGroup = {
-  key: string; requests: number; failures: number; input_tokens: number; output_tokens: number; reasoning_tokens: number;
-  audio_seconds: number; average_duration_ms: number | null;
-};
+export type UsageGroup = { key: string; requests: number; failures: number; input_tokens: number; output_tokens: number; reasoning_tokens: number; audio_seconds: number; average_duration_ms: number | null; };
 type UsageDay = { day: string; requests: number; input_tokens: number; output_tokens: number };
 export type UsageSummary = { totals: UsageGroup & { unreported: number }; byModel: UsageGroup[]; byTask: UsageGroup[]; bySource: UsageGroup[]; byDay: UsageDay[] };
 type Tally = UsageGroup & { timed: number; durationTotal: number };
@@ -51,21 +44,13 @@ const finished = ({ timed, durationTotal, ...group }: Tally): UsageGroup => ({ .
 const tokens = (group: UsageGroup) => group.input_tokens + group.output_tokens;
 function grouped(rows: UsageLedgerRow[], keyOf: (row: UsageLedgerRow) => string) {
   const groups = new Map<string, Tally>();
-  for (const row of rows) {
-    const key = keyOf(row);
-    const tally = groups.get(key) ?? emptyTally(key);
-    add(tally, row);
-    groups.set(key, tally);
-  }
+  for (const row of rows) { const key = keyOf(row); const tally = groups.get(key) ?? emptyTally(key); add(tally, row); groups.set(key, tally); }
   return [...groups.values()].map(finished).sort((a, b) => tokens(b) - tokens(a) || b.requests - a.requests || a.key.localeCompare(b.key));
 }
 export function summarizeUsage(rows: UsageLedgerRow[], timeZone: string): UsageSummary {
   const total = emptyTally("all");
   let unreported = 0;
-  for (const row of rows) {
-    add(total, row);
-    if (row.status === "succeeded" && row.audio_seconds === null && (row.input_tokens === null || row.output_tokens === null)) unreported++;
-  }
+  for (const row of rows) { add(total, row); if (row.status === "succeeded" && row.audio_seconds === null && (row.input_tokens === null || row.output_tokens === null)) unreported++; }
   const days = new Map<string, UsageDay>();
   for (const row of rows) {
     const day = calendarDate(row.created_at, timeZone);
@@ -100,10 +85,7 @@ function errorKind(error: unknown): string {
   }
   return "unknown";
 }
-export function outcomeOf(error: unknown): UsageOutcome {
-  const aborted = error instanceof Error && error.name === "AbortError";
-  return { status: aborted ? "canceled" : "failed", error };
-}
+export function outcomeOf(error: unknown): UsageOutcome { const aborted = error instanceof Error && error.name === "AbortError"; return { status: aborted ? "canceled" : "failed", error }; }
 function usageRow(scope: UsageScope, call: UsageCall): AiUsageRow {
   return {
     ...(call.id ? { id: call.id } : {}), workspace_id: scope.workspaceId, task: scope.task, model_id: call.modelId.slice(0, 200), source: call.source,
@@ -116,16 +98,12 @@ function usageRow(scope: UsageScope, call: UsageCall): AiUsageRow {
   };
 }
 const insertUsage: UsageWriter = row => serviceDb().from("ai_usage").insert(row);
-function reportUsageWriteFailure(error: unknown) {
-  logError("ai", "ai_usage_an_ai_call_could_not_be_recorded", "[ai-usage] an AI call could not be recorded", error);
-}
+function reportUsageWriteFailure(error: unknown) { logError("ai", "ai_usage_an_ai_call_could_not_be_recorded", "[ai-usage] an AI call could not be recorded", error); }
 export function recordUsage(scope: UsageScope, call: UsageCall, write: UsageWriter = insertUsage): Promise<void> {
   return Promise.resolve().then(() => write(usageRow(scope, call))).then(({ error }) => { if (error) reportUsageWriteFailure(error); }, reportUsageWriteFailure);
 }
 type ModelUsage = { inputTokens: { total?: number; cacheRead?: number }; outputTokens: { total?: number; reasoning?: number } };
-const tokensOf = (usage: ModelUsage): UsageTokens => ({
-  input: usage.inputTokens.total, output: usage.outputTokens.total, reasoning: usage.outputTokens.reasoning, cachedInput: usage.inputTokens.cacheRead,
-});
+const tokensOf = (usage: ModelUsage): UsageTokens => ({ input: usage.inputTokens.total, output: usage.outputTokens.total, reasoning: usage.outputTokens.reasoning, cachedInput: usage.inputTokens.cacheRead, });
 type PromptMessage = { role: string; content: unknown };
 type AiReply = { text: string; reasoning: string; toolCalls: { toolName: string; input: unknown }[]; finishReason: string | null };
 export type AiTrace = (entry: { usageId: string; scope: UsageScope; modelId: string; outcome: UsageOutcome; prompt: readonly PromptMessage[]; reply: AiReply; durationMs: number }) => void;
@@ -163,44 +141,22 @@ export function usageMiddleware(scope: UsageScope, source: UsageSource, write: U
   return {
     wrapGenerate: async ({ doGenerate, model, params }) => {
       const started = performance.now();
-      try {
-        const result = await doGenerate();
-        record(model.modelId, started, tokensOf(result.usage), { status: "succeeded" }, params.prompt, replyOf(result.content, result.finishReason.unified));
-        return result;
-      } catch (error) {
-        record(model.modelId, started, null, outcomeOf(error), params.prompt, EMPTY_REPLY);
-        throw error;
-      }
+      try { const result = await doGenerate(); record(model.modelId, started, tokensOf(result.usage), { status: "succeeded" }, params.prompt, replyOf(result.content, result.finishReason.unified)); return result; } catch (error) { record(model.modelId, started, null, outcomeOf(error), params.prompt, EMPTY_REPLY); throw error; }
     },
     wrapStream: async ({ doStream, model, params }) => {
       const started = performance.now();
       let streamed: Awaited<ReturnType<typeof doStream>>;
-      try { streamed = await doStream(); } catch (error) {
-        record(model.modelId, started, null, outcomeOf(error), params.prompt, EMPTY_REPLY);
-        throw error;
-      }
+      try { streamed = await doStream(); } catch (error) { record(model.modelId, started, null, outcomeOf(error), params.prompt, EMPTY_REPLY); throw error; }
       let tokens: UsageTokens | null = null, failure: UsageOutcome | null = null, recorded = false, finishReason: string | null = null;
       const parts: ContentPart[] = [];
-      const finish = (outcome: UsageOutcome) => {
-        if (recorded) return;
-        recorded = true;
-        record(model.modelId, started, tokens, outcome, params.prompt, replyOf(parts, finishReason));
-      };
+      const finish = (outcome: UsageOutcome) => { if (recorded) return; recorded = true; record(model.modelId, started, tokens, outcome, params.prompt, replyOf(parts, finishReason)); };
       type Part = typeof streamed.stream extends ReadableStream<infer P> ? P : never;
       const reader = streamed.stream.getReader();
       const stream = new ReadableStream<Part>({
         async pull(controller) {
           let next: ReadableStreamReadResult<Part>;
-          try { next = await reader.read(); } catch (error) {
-            finish(outcomeOf(error));
-            controller.error(error);
-            return;
-          }
-          if (next.done) {
-            finish(failure ?? { status: "succeeded" });
-            controller.close();
-            return;
-          }
+          try { next = await reader.read(); } catch (error) { finish(outcomeOf(error)); controller.error(error); return; }
+          if (next.done) { finish(failure ?? { status: "succeeded" }); controller.close(); return; }
           const part = next.value;
           if (part.type === "text-delta") parts.push({ type: "text", text: part.delta });
           if (part.type === "reasoning-delta") parts.push({ type: "reasoning", text: part.delta });
@@ -209,10 +165,7 @@ export function usageMiddleware(scope: UsageScope, source: UsageSource, write: U
           if (next.value.type === "error") failure = outcomeOf(next.value.error);
           controller.enqueue(next.value);
         },
-        cancel(reason: unknown) {
-          finish({ status: "canceled", error: reason });
-          return reader.cancel(reason);
-        },
+        cancel(reason: unknown) { finish({ status: "canceled", error: reason }); return reader.cancel(reason); },
       });
       return { ...streamed, stream };
     },

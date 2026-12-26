@@ -121,11 +121,7 @@ function LookPanel() {
   const [theme, setTheme] = useState(themeNow);
   const { data } = useEditData();
   const file = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const watcher = new MutationObserver(() => setTheme(themeNow()));
-    watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => watcher.disconnect();
-  }, []);
+  useEffect(() => { const watcher = new MutationObserver(() => setTheme(themeNow())); watcher.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); return () => watcher.disconnect(); }, []);
   const set = (changes: LookChange, still?: boolean) => change([{ op: "look", set: changes }], { still });
   const { palette } = buildPalette(look, theme);
   const pick = <Value extends string>(key: "corners" | "density" | "text" | "numbers" | "charts", choices: readonly Value[], standard: Value) => choices.map(choice => <Choice key={choice} on={(look[key] ?? standard) === choice} onClick={() => set({ [key]: choice === standard ? null : choice } as LookChange)}>{title(choice)}</Choice>);

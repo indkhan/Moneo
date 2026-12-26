@@ -7,17 +7,14 @@ import { z } from "zod";
 import { minorDigits } from "@/lib/finance/fx";
 
 export const scalableRedirectUri = () => new URL("/api/scalable/callback", getEnv().NEXT_PUBLIC_APP_URL).toString();
-export function scalableConfigured() {
-  return hasBankTokenKey() && hasDatabase();
-}
+export function scalableConfigured() { return hasBankTokenKey() && hasDatabase(); }
 export const sealTokens = (tokens: ScalableTokens, connectionId: string) => encryptToken(JSON.stringify(tokens), connectionId);
 const openTokens = (sealed: string, connectionId: string) => JSON.parse(decryptToken(sealed, connectionId)) as ScalableTokens;
 const CLAIM_RETRIES = 40, CLAIM_WAIT_MS = 500;
 export async function withScalable<T>(connectionId: string, workspaceId: string, work: (mcp: ScalableMcp) => Promise<T>, fetcher: typeof fetch = fetch, needsMs = 60_000): Promise<T> {
   const db = serviceDb();
   const read = async () => {
-    const row = await db.from("scalable_connections").select("client_id, tokens_encrypted, token_version").eq("id", connectionId)
-      .eq("workspace_id", workspaceId).eq("status", "active").single();
+    const row = await db.from("scalable_connections").select("client_id, tokens_encrypted, token_version").eq("id", connectionId) .eq("workspace_id", workspaceId).eq("status", "active").single();
     if (row.error || !row.data?.tokens_encrypted) throw new ScalableError("Scalable is not connected", 404);
     return { clientId: row.data.client_id as string, version: row.data.token_version as number, tokens: openTokens(row.data.tokens_encrypted, connectionId) };
   };
@@ -31,13 +28,7 @@ export async function withScalable<T>(connectionId: string, workspaceId: string,
     current = await read();
   }
   const mcp = scalableMcp(current.tokens.accessToken, fetcher);
-  try {
-    await mcp.connect();
-    return await work(mcp);
-  } catch (error) {
-    if (error instanceof ScalableError && error.expired) return expire(connectionId, current.version, "Scalable rejected the login. Connect again.");
-    throw error;
-  }
+  try { await mcp.connect(); return await work(mcp); } catch (error) { if (error instanceof ScalableError && error.expired) return expire(connectionId, current.version, "Scalable rejected the login. Connect again."); throw error; }
 }
 async function renew(current: { clientId: string; version: number; tokens: ScalableTokens }, connectionId: string, fetcher: typeof fetch) {
   const db = serviceDb();
@@ -60,9 +51,7 @@ async function expire(connectionId: string, version: number, message: string): P
 
 const READS = new Set(["get_portfolio_holdings", "get_portfolio_overview", "get_portfolio_cash_breakdown", "list_portfolio_transactions",
   "get_transaction_details", "list_watchlist_items", "get_security_quote", "search_securities", "get_security_chart", "get_security_news"]);
-export async function scalableReadTools(mcp: ScalableMcp) {
-  return (await mcp.listTools()).filter(tool => READS.has(tool.name));
-}
+export async function scalableReadTools(mcp: ScalableMcp) { return (await mcp.listTools()).filter(tool => READS.has(tool.name)); }
 export async function scalableRead(mcp: ScalableMcp, name: string, args: Record<string, unknown>) {
   if (!READS.has(name)) throw new Error("This Scalable operation is not an approved read; financial writes require an approval card");
   if (!(await scalableReadTools(mcp)).some(tool => tool.name === name)) throw new Error("Scalable does not offer this read operation");
@@ -72,8 +61,7 @@ export async function scalableRead(mcp: ScalableMcp, name: string, args: Record<
 export const READ_ONLY_TRADING = "Your Scalable connection only allows read access, so Moneo can't buy or sell for you. To trade from Moneo, turn on full access for AI agents in the Scalable app under Profile → Security.";
 export async function activeScalableConnection(workspaceId: string): Promise<{ id: string; tradingAccess: "full" | "read" | null } | null> {
   if (!scalableConfigured()) return null;
-  const { data, error } = await serviceDb().from("scalable_connections").select("id, trading_access").eq("workspace_id", workspaceId).eq("status", "active")
-    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await serviceDb().from("scalable_connections").select("id, trading_access").eq("workspace_id", workspaceId).eq("status", "active") .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw new Error(error.message);
   return data ? { id: data.id, tradingAccess: data.trading_access === "full" || data.trading_access === "read" ? data.trading_access : null } : null;
 }

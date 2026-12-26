@@ -24,8 +24,7 @@ export const loadCustomization = cache(async (): Promise<CustomizeState> => {
   if ((await cookies()).has(SAFE_COOKIE)) return { ...STOCK_STATE, safe: true };
   const owner = await currentUserId();
   if (!owner) return STOCK_STATE;
-  try { return await readStored(ownerDb(owner)); }
-  catch (cause) { logError("server", "customization_unavailable", "customization unavailable; showing the standard app", cause); return STOCK_STATE; }
+  try { return await readStored(ownerDb(owner)); } catch (cause) { logError("server", "customization_unavailable", "customization unavailable; showing the standard app", cause); return STOCK_STATE; }
 });
 export async function cardNames(db: Db, sections: readonly string[]) {
   const ids = [...new Set(sections.flatMap(section => cardOfSection(section.toLowerCase()) ?? []))];
@@ -58,10 +57,7 @@ export async function changeStored(db: Db, changes: readonly Change[], source: C
   throw new Error("The app is being customized somewhere else; try again");
 }
 export async function replaceStored(db: Db, document: Customization, summary: string, source: ChangeSource): Promise<CustomizeState> {
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const state = await write(db, await readStored(db), { document, summary }, source);
-    if (state) return state;
-  }
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) { const state = await write(db, await readStored(db), { document, summary }, source); if (state) return state; }
   throw new Error("The app is being customized somewhere else; try again");
 }
 export async function listVersions(db: Db): Promise<Version[]> {

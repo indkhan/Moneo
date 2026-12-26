@@ -27,11 +27,7 @@ const SORTS: Record<string, string> = { "absolute-delta-desc": "Biggest change",
 const DIMENSIONS: Record<string, string> = { account: "Account", category: "Category", merchant: "Merchant", tag: "Tag", event: "Trip", date: "Day", month: "Month", kind: "Type", status: "Status" };
 const CLASSIFICATIONS: Record<string, string> = { resolved: "Reviewed only", all: "Everything", unresolved: "Needs review only" };
 
-function shift(date: string, months: number) {
-  const value = new Date(dayTime(date));
-  value.setUTCMonth(value.getUTCMonth() + months);
-  return value.toISOString().slice(0, 10);
-}
+function shift(date: string, months: number) { const value = new Date(dayTime(date)); value.setUTCMonth(value.getUTCMonth() + months); return value.toISOString().slice(0, 10); }
 const endOfMonth = (date: string) => daysBefore(shift(`${date.slice(0, 7)}-01`, 1), 1);
 
 const sameDay = (date: string, months: number) => { const last = endOfMonth(shift(`${date.slice(0, 7)}-01`, months)); return `${last.slice(0, 8)}${date.slice(8) > last.slice(8) ? last.slice(8) : date.slice(8)}`; };
@@ -60,11 +56,7 @@ export default async function InvestigationPage({ searchParams }: { searchParams
   const asked = await searchParams;
   const { from, to, comparisonFrom, comparisonTo } = presets[0];
   const params = Object.keys(asked).length ? asked : { from, to, comparisonFrom, comparisonTo, groupBy: "category" };
-  try {
-    spec = parseInvestigationParams(params, { from: monthStart, to: today });
-    result = await runInvestigation(spec, context, { entities: entitiesRead });
-    spec = { ...result.interpretedFilters, page: spec.page };
-  } catch (e) { error = e instanceof z.ZodError ? periodProblem(params) : "This comparison couldn’t run. Try again."; }
+  try { spec = parseInvestigationParams(params, { from: monthStart, to: today }); result = await runInvestigation(spec, context, { entities: entitiesRead }); spec = { ...result.interpretedFilters, page: spec.page }; } catch (e) { error = e instanceof z.ZodError ? periodProblem(params) : "This comparison couldn’t run. Try again."; }
   const entities = await entitiesRead.catch(() => { error ??= "Your accounts and categories couldn’t load. Try again."; return { accounts: [], categories: [], merchants: [] } as unknown as Awaited<typeof entitiesRead>; });
   const typed = (key: string) => { const raw = params[key]; return Array.isArray(raw) ? raw[0] : raw; };
   const defaulted = defaultedChoices(params);

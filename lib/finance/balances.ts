@@ -29,12 +29,8 @@ function boundaryEvidence(snapshot: BalanceSnapshot) {
   return JSON.stringify([snapshot.boundary_kind, snapshot.source_transaction_id ?? null,
     [...(snapshot.covered_transactions ?? [])].map(row => coveredTransaction({ ...row, account_id: snapshot.account_id, status: "posted" })).sort((a, b) => a.id.localeCompare(b.id))]);
 }
-function exactMinor(value: string | number): bigint {
-  if (typeof value === "number" && !Number.isSafeInteger(value)) throw new Error("Unsafe numeric balance evidence");
-  return BigInt(value);
-}
-export const latestSnapshotFirst = (a: BalanceSnapshot, b: BalanceSnapshot) => Date.parse(b.as_of) - Date.parse(a.as_of)
-  || (Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? "") || 0) || (b.id ?? "").localeCompare(a.id ?? "");
+function exactMinor(value: string | number): bigint { if (typeof value === "number" && !Number.isSafeInteger(value)) throw new Error("Unsafe numeric balance evidence"); return BigInt(value); }
+export const latestSnapshotFirst = (a: BalanceSnapshot, b: BalanceSnapshot) => Date.parse(b.as_of) - Date.parse(a.as_of) || (Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? "") || 0) || (b.id ?? "").localeCompare(a.id ?? "");
 const conflictingSnapshots = (snapshot: BalanceSnapshot, candidates: BalanceSnapshot[]) => candidates.filter(item => Date.parse(item.as_of) === Date.parse(snapshot.as_of)
   && (item.currency_code !== snapshot.currency_code || exactMinor(item.amount_minor) !== exactMinor(snapshot.amount_minor) || boundaryEvidence(item) !== boundaryEvidence(snapshot)));
 export function rowAgainstSnapshot(row: BalanceTransaction, postingDate: string, snapshot: BalanceSnapshot, boundaryDate: string, observedDuringDay: boolean): "inside" | "after" {
@@ -82,11 +78,7 @@ export function resolveBalances<T extends BalanceAccount>(accounts: T[], snapsho
     list.push(snapshot);
   }
   const ledgerByAccount = new Map<string, BalanceTransaction[]>();
-  for (const row of ledger) {
-    let list = ledgerByAccount.get(row.account_id);
-    if (!list) ledgerByAccount.set(row.account_id, list = []);
-    list.push(row);
-  }
+  for (const row of ledger) { let list = ledgerByAccount.get(row.account_id); if (!list) ledgerByAccount.set(row.account_id, list = []); list.push(row); }
   const resolved = accounts.map(account => {
     const candidates = (snapshotsByAccount.get(account.id) ?? []).sort(latestSnapshotFirst);
     const snapshot = candidates[0];
@@ -112,8 +104,7 @@ export function resolveBalances<T extends BalanceAccount>(accounts: T[], snapsho
       for (const row of accountLedger) {
         if (row.status !== "posted" || covered.has(row.id)) continue;
         const postingDate = row.posted_at ? calendarDate(row.posted_at, timeZone) : row.posted_on;
-        if (postingDate < boundaryDate || postingDate > today ||
-            (row.posted_at && Date.parse(row.posted_at) > asOfMs)) continue;
+        if (postingDate < boundaryDate || postingDate > today || (row.posted_at && Date.parse(row.posted_at) > asOfMs)) continue;
         const delta = exactMinor(row.amount_minor);
         if (delta === 0n) continue;
         if (rowAgainstSnapshot(row, postingDate, snapshot, boundaryDate, observedDuringDay) === "inside") {
@@ -128,11 +119,7 @@ export function resolveBalances<T extends BalanceAccount>(accounts: T[], snapsho
       balance.status = boundaryDate === today ? "current" : "stale";
       if (balance.unconfirmed_rows) balance.warnings.push(`Not confirmed to include today's ${balance.unconfirmed_rows === 1 ? "posting" : `${balance.unconfirmed_rows} postings`}; confirm today's activity when you set the balance`);
       balance.amount_minor = estimate.toString();
-    } catch (error) {
-      balance.status = "ambiguous";
-      balance.estimated_amount_minor = null;
-      balance.warnings.push(error instanceof Error ? error.message : "Invalid balance evidence");
-    }
+    } catch (error) { balance.status = "ambiguous"; balance.estimated_amount_minor = null; balance.warnings.push(error instanceof Error ? error.message : "Invalid balance evidence"); }
     return { ...account, balance };
   });
   return resolved.map(account => ({ ...account, sourceCoverage: buildSourceCoverage({
@@ -161,14 +148,11 @@ type ResolutionRow = { pending_transaction_id: string | null; released_minor: st
 const tableRows = <T>(db: ReadonlyDb, workspaceId: string, table: WorkspaceRelation, columns: string) =>
   allPages<T>((from, to, count) => db.from(table).select(columns, count ? { count } : undefined).eq("workspace_id", workspaceId).order("id").range(from, to));
 export const requestNow = cache(() => new Date().toISOString());
-export const loadBalanceAccounts = cache((db: ReadonlyDb, workspaceId: string) =>
-  tableRows<BalanceAccount>(db, workspaceId, "accounts", "id, name, type, currency_code, archived_at, version"));
+export const loadBalanceAccounts = cache((db: ReadonlyDb, workspaceId: string) => tableRows<BalanceAccount>(db, workspaceId, "accounts", "id, name, type, currency_code, archived_at, version"));
 const loadBalanceSnapshots = cache((db: ReadonlyDb, workspaceId: string) =>
   tableRows<BalanceSnapshot>(db, workspaceId, "balance_snapshots", "id, account_id, amount_minor::text, currency_code, as_of, provenance, boundary_kind, balance_type, source_transaction_id, covered_transactions, actor_id, undone_at, version, created_at"));
-const loadLinkFees = cache((db: ReadonlyDb, workspaceId: string) =>
-  tableRows<LinkFeeRow>(db, workspaceId, "transaction_link_fees", "id, transaction_id, fee_minor::text, treatment, transaction_links!inner(undone_at)"));
-const loadBalancePendingResolutions = cache((db: ReadonlyDb, workspaceId: string) =>
-  tableRows<ResolutionRow>(db, workspaceId, "pending_hold_resolutions", "id, pending_transaction_id, released_minor::text, undone_at"));
+const loadLinkFees = cache((db: ReadonlyDb, workspaceId: string) => tableRows<LinkFeeRow>(db, workspaceId, "transaction_link_fees", "id, transaction_id, fee_minor::text, treatment, transaction_links!inner(undone_at)"));
+const loadBalancePendingResolutions = cache((db: ReadonlyDb, workspaceId: string) => tableRows<ResolutionRow>(db, workspaceId, "pending_hold_resolutions", "id, pending_transaction_id, released_minor::text, undone_at"));
 const loadFullLedger = cache((db: ReadonlyDb, workspaceId: string) =>
   allPages<RawLedgerRow>((from, to, count) => db.from("transactions")
     .select("id, account_id, amount_minor::text, currency_code, posted_on, posted_at, status, version, description, kind, review_reasons, transaction_sources(source_transaction_id)", count ? { count } : undefined)
@@ -181,9 +165,7 @@ export async function loadBalanceEvidence(db: ReadonlyDb, workspaceId: string, a
       .eq("workspace_id", workspaceId)
       .or(windows.map(({ accountId, from: day }) => `and(account_id.eq.${accountId},or(posted_on.gte.${day},posted_at.gte.${day}))`).join(","))
       .order("id").range(from, to));
-  const [[accounts, snapshots], ledger, fees, resolutions] = await Promise.all([dated, windows?.length === 0 ? [] : ledgerRows(),
-    loadLinkFees(db, workspaceId), loadBalancePendingResolutions(db, workspaceId),
-  ]);
+  const [[accounts, snapshots], ledger, fees, resolutions] = await Promise.all([dated, windows?.length === 0 ? [] : ledgerRows(), loadLinkFees(db, workspaceId), loadBalancePendingResolutions(db, workspaceId), ]);
   const released = new Map<string, bigint>();
   for (const resolution of resolutions) if (!resolution.undone_at && resolution.pending_transaction_id) {
     released.set(resolution.pending_transaction_id, (released.get(resolution.pending_transaction_id) ?? 0n) + exactMinor(resolution.released_minor));
@@ -221,10 +203,7 @@ export function closingPlan(account: Account, balanceMinor: bigint, answer: Clos
   if (answer.outcome === "gone") return { out: { amountMinor: -balanceMinor, description: "Closing balance gone" }, into: null, target: null, createCash: false };
   let target: Account | null;
   let createCash = false;
-  if (answer.outcome === "moved") {
-    target = targets.find(other => other.id === answer.targetAccountId) ?? null;
-    if (!target) throw new Error(`Choose another ${account.currency_code} account`);
-  } else {
+  if (answer.outcome === "moved") { target = targets.find(other => other.id === answer.targetAccountId) ?? null; if (!target) throw new Error(`Choose another ${account.currency_code} account`); } else {
     const cash = targets.filter(other => other.type === "cash");
     target = answer.targetAccountId ? cash.find(other => other.id === answer.targetAccountId) ?? null : cash.length === 1 ? cash[0] ?? null : null;
     if (!target && (answer.targetAccountId || cash.length > 1)) throw new Error("Choose a Cash account");
@@ -250,14 +229,11 @@ export const pendingSettlementSchema = z.object({
   note: z.string().trim().min(1).max(500), requestId: z.uuid(),
 }).strict();
 export type PendingResolution = { id: string; released_minor: string; operation: string; note: string; undone_at: string | null };
-export function releasedPendingMinor(resolutions: PendingResolution[]): bigint {
-  return resolutions.reduce((total, row) => total + (row.undone_at ? 0n : BigInt(row.released_minor)), 0n);
-}
+export function releasedPendingMinor(resolutions: PendingResolution[]): bigint { return resolutions.reduce((total, row) => total + (row.undone_at ? 0n : BigInt(row.released_minor)), 0n); }
 export async function loadPendingResolutions(db: Db, workspaceId: string, pendingId: string): Promise<PendingResolution[]> {
   const rows: PendingResolution[] = [];
   for (let offset = 0; ; offset += 500) {
-    const page = await db.from("pending_hold_resolutions").select("id, released_minor::text, operation, note, undone_at")
-      .eq("workspace_id", workspaceId).eq("pending_transaction_id", pendingId).order("id").range(offset, offset + 499);
+    const page = await db.from("pending_hold_resolutions").select("id, released_minor::text, operation, note, undone_at") .eq("workspace_id", workspaceId).eq("pending_transaction_id", pendingId).order("id").range(offset, offset + 499);
     if (page.error) throw page.error;
     rows.push(...page.data as PendingResolution[]);
     if (page.data.length < 500) return rows;

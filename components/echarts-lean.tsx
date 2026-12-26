@@ -9,6 +9,4 @@ import { CanvasRenderer } from "echarts/renderers";
 
 echarts.use([BarChart, LineChart, ScatterChart, PieChart, TreemapChart, SankeyChart, HeatmapChart, CalendarComponent, VisualMapContinuousComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, CanvasRenderer]);
 
-export default function LeanECharts(props: Omit<EChartsReactProps, "echarts">) {
-  return <ReactEChartsCore echarts={echarts} {...props} />;
-}
+export default function LeanECharts(props: Omit<EChartsReactProps, "echarts">) { return <ReactEChartsCore echarts={echarts} {...props} />; }

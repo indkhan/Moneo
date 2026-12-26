@@ -15,19 +15,12 @@ export function DismissAttention({ kind, id }: { kind: "import" | "analysis" | "
   return <div className="flex shrink-0 flex-col items-end gap-1">
     <button type="button" disabled={pending} onClick={() => start(async () => {
       setError(undefined);
-      try {
-        const result = await dismissAttentionItem(kind, id);
-        if (result.error) setError(result.error);
-        else setDismissed(true);
-      } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not dismiss"); }
+      try { const result = await dismissAttentionItem(kind, id); if (result.error) setError(result.error); else setDismissed(true); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not dismiss"); }
     })} aria-label="Dismiss" title="Dismiss" className={iconButton}><X className="size-4" aria-hidden="true" /></button>
     {error && <span role="alert" className="text-xs text-danger">{error}</span>}
   </div>;
 }
 
 export function UndoAgentChange({ id }: { id: string }) {
-  return <SafeForm action={undoAgentChange} className="flex shrink-0 flex-col items-end gap-1">
-    <input type="hidden" name="id" value={id} />
-    <button className={ghostButton}>Undo</button>
-  </SafeForm>;
+  return <SafeForm action={undoAgentChange} className="flex shrink-0 flex-col items-end gap-1"> <input type="hidden" name="id" value={id} /> <button className={ghostButton}>Undo</button> </SafeForm>;
 }

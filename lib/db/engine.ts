@@ -21,17 +21,11 @@ type Engine = { pools: Map<string, Pool>; catalogs: Map<string, Promise<Catalog>
 const shared = globalThis as typeof globalThis & { __moneoEngine?: Engine };
 const engine = (shared.__moneoEngine ??= { pools: new Map(), catalogs: new Map() });
 
-const POOL_LIMITS = {
-  authenticated: { max: 3, idle_timeout: 300 },
-  service_role: { max: 2, idle_timeout: 8 },
-  system: { max: 1, idle_timeout: 5 },
-} as const;
+const POOL_LIMITS = { authenticated: { max: 3, idle_timeout: 300 }, service_role: { max: 2, idle_timeout: 8 }, system: { max: 1, idle_timeout: 5 }, } as const;
 const OPEN_IDENTITIES = 4;
 const STATEMENT_TIMEOUT = { authenticated: 8_000, service_role: 60_000 };
 
-function claimsOf(identity: Identity) {
-  return JSON.stringify(identity.role === "authenticated" ? { role: identity.role, sub: identity.userId, aud: "authenticated" } : { role: identity.role });
-}
+function claimsOf(identity: Identity) { return JSON.stringify(identity.role === "authenticated" ? { role: identity.role, sub: identity.userId, aud: "authenticated" } : { role: identity.role }); }
 
 function pool(url: string, identity: Identity | null): Pool {
   const key = `${url} ${identity ? claimsOf(identity) : "system"}`;
@@ -69,9 +63,7 @@ function parseCatalog(text: string): Catalog {
   return { relations, foreignKeys: raw.foreignKeys ?? [], routines };
 }
 
-function catalogCacheFile() {
-  return path.join(dataDir(), CATALOG_CACHE_FILE);
-}
+function catalogCacheFile() { return path.join(dataDir(), CATALOG_CACHE_FILE); }
 
 function readCachedCatalog(): Catalog | undefined {
   const version = schemaVersion();
@@ -87,9 +79,7 @@ function writeCachedCatalog(catalogText: string) {
   const version = schemaVersion();
   if (!version) return;
   const file = catalogCacheFile();
-  void mkdir(path.dirname(file), { recursive: true })
-    .then(() => writeFile(file, JSON.stringify({ version, catalog: catalogText })))
-    .catch(catalogCacheRebuildsOnNextStart);
+  void mkdir(path.dirname(file), { recursive: true }) .then(() => writeFile(file, JSON.stringify({ version, catalog: catalogText }))) .catch(catalogCacheRebuildsOnNextStart);
 }
 
 async function readCatalog(url: string): Promise<Catalog> {
@@ -103,14 +93,7 @@ async function readCatalog(url: string): Promise<Catalog> {
 function catalog(url: string, refresh = false): Promise<Catalog> {
   const known = refresh ? undefined : engine.catalogs.get(url);
   if (known) return known;
-  if (!refresh) {
-    const cached = readCachedCatalog();
-    if (cached) {
-      const resolved = Promise.resolve(cached);
-      engine.catalogs.set(url, resolved);
-      return resolved;
-    }
-  }
+  if (!refresh) { const cached = readCachedCatalog(); if (cached) { const resolved = Promise.resolve(cached); engine.catalogs.set(url, resolved); return resolved; } }
   const loading = readCatalog(url);
   engine.catalogs.set(url, loading);
   loading.catch(() => engine.catalogs.delete(url));
@@ -138,9 +121,7 @@ function splitTop(source: string, separator = ","): string[] {
     const char = source[at];
     if (quoted) { if (char === "\\") at++; else if (char === "\"") quoted = false; }
     else if (char === "\"") quoted = true;
-    else if (char === "(" || char === "{") depth++;
-    else if (char === ")" || char === "}") depth--;
-    else if (char === separator && !depth) { parts.push(source.slice(start, at)); start = at + 1; }
+    else if (char === "(" || char === "{") depth++; else if (char === ")" || char === "}") depth--; else if (char === separator && !depth) { parts.push(source.slice(start, at)); start = at + 1; }
   }
   return [...parts, source.slice(start)].map(part => part.trim()).filter(Boolean);
 }
@@ -176,10 +157,7 @@ function columnSql(source: Source, field: { name: string; path: string[] }): { s
   const type = source.columns.get(field.name);
   if (!type) throw new UnknownName(400, "42703", `column ${source.label}.${field.name} does not exist`);
   let sql = `${source.alias}.${ident(field.name)}`;
-  for (let at = 0; at < field.path.length; at += 2) {
-    const key = field.path[at + 1] ?? "";
-    sql += `${field.path[at]}${/^-?\d+$/.test(key) ? key : `'${key.replaceAll("'", "''")}'`}`;
-  }
+  for (let at = 0; at < field.path.length; at += 2) { const key = field.path[at + 1] ?? ""; sql += `${field.path[at]}${/^-?\d+$/.test(key) ? key : `'${key.replaceAll("'", "''")}'`}`; }
   if (!field.path.length) return { sql, type };
   return { sql: `(${sql})`, type: field.path.at(-2) === "->>" ? "pg_catalog.text" : "pg_catalog.jsonb" };
 }
@@ -229,16 +207,9 @@ function readShape(query: URLSearchParams): Shape {
     const path = key.includes("->") ? [key] : key.split(".");
     const last = path.pop() ?? "";
     let shape = root;
-    for (const step of path) {
-      const next = shape.nested.get(step) ?? emptyShape();
-      shape.nested.set(step, next);
-      shape = next;
-    }
+    for (const step of path) { const next = shape.nested.get(step) ?? emptyShape(); shape.nested.set(step, next); shape = next; }
     if (last === "or" || last === "and") shape.logic.push([last, value]);
-    else if (last === "order") shape.order = value;
-    else if (last === "limit") shape.limit = value;
-    else if (last === "offset") shape.offset = value;
-    else shape.filters.push([last, value]);
+    else if (last === "order") shape.order = value; else if (last === "limit") shape.limit = value; else if (last === "offset") shape.offset = value; else shape.filters.push([last, value]);
   }
   return root;
 }
@@ -300,10 +271,7 @@ function build(known: Catalog, source: Source, relation: string | null, items: I
     if (link.many) {
       const join = ` left join lateral (select json_agg(r) as v from (${rows}${orderSql(child, childShape.order)}${pageSql(childShape)}) r) ${joined} on true`;
       built.joins.push(join);
-      if (item.inner) {
-        built.countJoins.push(join);
-        built.where.push(`${joined}.v is not null`);
-      }
+      if (item.inner) { built.countJoins.push(join); built.where.push(`${joined}.v is not null`); }
       built.fields.push(`coalesce(${joined}.v, '[]') as ${ident(name)}`);
     } else {
       const join = ` ${item.inner ? "inner" : "left"} join lateral (${rows}) ${joined} on true`;
@@ -330,8 +298,7 @@ function readPlan(known: Catalog, relation: string, query: URLSearchParams, coun
     const limit = Math.max(0, Math.trunc(Number(shape.limit)) || 0);
     const offset = shape.offset === null ? 0 : Math.max(0, Math.trunc(Number(shape.offset)) || 0);
     return {
-      sql: `with page as (select ${fields.join(", ")}${body}${orderSql(source, shape.order)}${pageSql(shape)}) `
-        + `select (select coalesce(json_agg(r), '[]')::text from page r) as body, `
+      sql: `with page as (select ${fields.join(", ")}${body}${orderSql(source, shape.order)}${pageSql(shape)}) ` + `select (select coalesce(json_agg(r), '[]')::text from page r) as body, `
         + `case when (select count(*) from page) < ${limit} and (${offset} = 0 or (select count(*) from page) > 0) `
         + `then ((select count(*) from page) + ${offset})::text else (select count(*)${countBody})::text end as total`,
       params, outcome: "rows",
@@ -354,9 +321,7 @@ function returned(known: Catalog, relation: string, query: URLSearchParams, para
   const built = build(known, source, relation, items, emptyShape(), params, next);
   const needed = new Set<string>();
   for (const item of items) {
-    if (item.kind === "embed") relate(known, relation, item).mine.forEach(column => needed.add(column));
-    else if (item.name === "*") source.columns.forEach((_, name) => needed.add(name));
-    else needed.add(item.name);
+    if (item.kind === "embed") relate(known, relation, item).mine.forEach(column => needed.add(column)); else if (item.name === "*") source.columns.forEach((_, name) => needed.add(name)); else needed.add(item.name);
   }
   return {
     returning: ` returning ${[...needed].map(name => `${ident(relation)}.${ident(name)}`).join(", ")}`,
@@ -377,9 +342,7 @@ function writePlan(known: Catalog, relation: string, method: string, query: URLS
     if (!rows.length) return { sql: "select '[]' as body, null as total", params, outcome: wanted ? "rows" : "none", created: true };
     checkColumns(relation, columns, names);
     const list = names.map(ident).join(", ");
-    statement = names.length
-      ? `insert into ${table} (${list}) select ${list} from json_populate_recordset(null::${table}, ${params.text(JSON.stringify(rows))}::json)`
-      : `insert into ${table} default values`;
+    statement = names.length ? `insert into ${table} (${list}) select ${list} from json_populate_recordset(null::${table}, ${params.text(JSON.stringify(rows))}::json)` : `insert into ${table} default values`;
     const resolution = /resolution=(merge|ignore)-duplicates/.exec(prefer)?.[1];
     if (resolution) {
       const target = query.has("on_conflict") ? splitTop(query.get("on_conflict") ?? "").map(unquote) : primaryKey;
@@ -446,13 +409,7 @@ const STATUS: [RegExp, number][] = [
   [/^(09|40|53|54|55|57|58|F0|HV|XX|2[5D]|38|39|3B)/, 500], [/^08/, 503],
 ];
 
-function statusOf(code: string) {
-  for (const [pattern, status] of STATUS) {
-    const match = pattern.exec(code);
-    if (match) return status || Number(match[1]);
-  }
-  return 400;
-}
+function statusOf(code: string) { for (const [pattern, status] of STATUS) { const match = pattern.exec(code); if (match) return status || Number(match[1]); } return 400; }
 
 const failure = (status: number, code: string, message: string, details: string | null, hint: string | null) => Response.json({ code, message, details, hint }, { status });
 
@@ -479,16 +436,11 @@ const isDatabaseError = (error: unknown): error is postgres.PostgresError => err
 async function execute(url: string, identity: Identity, plan: Plan, signal: AbortSignal | null | undefined) {
   signal?.throwIfAborted();
   const sql = pool(url, identity);
-  if (plan.timeout) return sql.begin(async tx => {
-    await tx`select set_config('statement_timeout', ${plan.timeout ?? ""}, true)`;
-    return tx.unsafe<Row[]>(plan.sql, plan.params.values);
-  });
+  if (plan.timeout) return sql.begin(async tx => { await tx`select set_config('statement_timeout', ${plan.timeout ?? ""}, true)`; return tx.unsafe<Row[]>(plan.sql, plan.params.values); });
   const query = sql.unsafe<Row[]>(plan.sql, plan.params.values, { prepare: true });
   const cancel = () => query.cancel();
   signal?.addEventListener("abort", cancel, { once: true });
-  try { return await query; }
-  catch (error) { signal?.throwIfAborted(); throw error; }
-  finally { signal?.removeEventListener("abort", cancel); }
+  try { return await query; } catch (error) { signal?.throwIfAborted(); throw error; } finally { signal?.removeEventListener("abort", cancel); }
 }
 
 export function databaseFetch(url: string, identity: Identity): typeof fetch {
@@ -502,15 +454,10 @@ export function databaseFetch(url: string, identity: Identity): typeof fetch {
     const [name = "", routine] = address.pathname.replace(/^.*\/rest\/v1\//, "").split("/").map(decodeURIComponent);
     const body = typeof init?.body === "string" ? init.body : "";
     const plan = (known: Catalog): Plan => routine ? { ...callPlan(known, routine, address.searchParams, method === "POST" ? body : JSON.stringify(Object.fromEntries(address.searchParams)), counted, request.head), timeout: timeoutOf(known, routine) }
-      : method === "GET" || request.head ? readPlan(known, name, address.searchParams, counted, request.head)
-      : writePlan(known, name, method, address.searchParams, prefer, body, counted);
+      : method === "GET" || request.head ? readPlan(known, name, address.searchParams, counted, request.head) : writePlan(known, name, method, address.searchParams, prefer, body, counted);
     try {
       let planned: Plan;
-      try { planned = plan(await catalog(url)); }
-      catch (error) {
-        if (!(error instanceof UnknownName)) throw error;
-        planned = plan(await catalog(url, true));
-      }
+      try { planned = plan(await catalog(url)); } catch (error) { if (!(error instanceof UnknownName)) throw error; planned = plan(await catalog(url, true)); }
       const [row] = await execute(url, identity, planned, init?.signal);
       return answer(planned, row, request);
     } catch (error) {

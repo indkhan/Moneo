@@ -12,8 +12,7 @@ import { changeStored, readStored, replaceStored, restoreVersion } from "./store
 export type ActionResult = { state: CustomizeState; notes: string[] } | { error: string };
 
 async function result(run: () => Promise<{ state: CustomizeState; notes: string[] }>): Promise<ActionResult> {
-  try { return await run(); }
-  catch (cause) { return { error: cause instanceof z.ZodError ? cause.issues[0]?.message ?? "That change is not allowed" : readableError(cause) }; }
+  try { return await run(); } catch (cause) { return { error: cause instanceof z.ZodError ? cause.issues[0]?.message ?? "That change is not allowed" : readableError(cause) }; }
 }
 
 export async function changeApp(changes: unknown, rerender: boolean): Promise<ActionResult> {
@@ -44,12 +43,7 @@ export async function makeReadyCard(id: string): Promise<{ section: string } | {
 }
 
 export async function restoreApp(version: number): Promise<ActionResult> {
-  return result(async () => {
-    const { supabase } = await requireWorkspace();
-    const state = await restoreVersion(supabase, z.number().int().min(0).parse(version), "owner");
-    refresh();
-    return { state, notes: [] };
-  });
+  return result(async () => { const { supabase } = await requireWorkspace(); const state = await restoreVersion(supabase, z.number().int().min(0).parse(version), "owner"); refresh(); return { state, notes: [] }; });
 }
 
 export async function nameVersion(version: number, name: string | null): Promise<{ error?: string }> {

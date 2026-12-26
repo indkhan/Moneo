@@ -35,11 +35,5 @@ export async function GET(request: Request) {
   if (!apiKey) return Response.json({ error: VOICE_NEEDS_OPENAI_KEY }, { status: 503 });
   const { voice } = parsed.data;
   if (!clips.has(voice)) clips.set(voice, makeClip(voice, apiKey, workspaceId));
-  try {
-    return new Response(await clips.get(voice)!, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" } });
-  } catch (error) {
-    clips.delete(voice);
-    logError("voice", "voice_sample_failed", "voice sample failed", error);
-    return Response.json({ error: "Could not play the sample" }, { status: 502 });
-  }
+  try { return new Response(await clips.get(voice)!, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=86400" } }); } catch (error) { clips.delete(voice); logError("voice", "voice_sample_failed", "voice sample failed", error); return Response.json({ error: "Could not play the sample" }, { status: 502 }); }
 }
