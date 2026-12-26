@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { connectedDefault, modelIsConnected, modelOptions } from "./model-options";
+import { connectedDefault, modelIsConnected, modelOptions } from "./chat-tree";
 
 test("Claude-only installs offer and default to Claude without OpenAI", () => {
   const connections = { openai: false, claude: true, openrouter: false };

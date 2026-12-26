@@ -4,9 +4,9 @@ import { useActionState, useEffect, useRef } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 import { control, ghostButton, primaryButton } from "@/components/form-styles";
 import { iconButton } from "@/components/ui/inspector";
-import { saveAiKey, type AiKeyState } from "@/lib/ai/key-actions";
+import { saveAiKey, type AiKeyState } from "@/lib/ai/agent-actions";
 import { refreshAiAccess } from "@/lib/ai/use-ai-access";
-import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-access";
+import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-call-controller";
 
 export function VoiceKey({ onClose }: { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null), key = useRef<HTMLInputElement>(null);

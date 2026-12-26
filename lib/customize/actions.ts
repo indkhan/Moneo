@@ -4,9 +4,9 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { readableError } from "@/lib/readable-error";
-import type { CustomizeState } from "./document";
-import { changesSchema, customizationSchema, lookFileSchema } from "./schema";
-import { READY_CARD_IDS } from "./ready-cards";
+import type { CustomizeState } from "./layout";
+import { changesSchema, customizationSchema, lookFileSchema } from "./store";
+import { READY_CARD_IDS } from "./layout";
 import { changeStored, readStored, replaceStored, restoreVersion } from "./store";
 
 export type ActionResult = { state: CustomizeState; notes: string[] } | { error: string };

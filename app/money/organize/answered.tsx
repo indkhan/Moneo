@@ -1,5 +1,5 @@
 import { Section, listRow } from "@/components/ui/page";
-import type { Answered } from "@/lib/organize/surfaces";
+import type { Answered } from "@/lib/organize/pass";
 import { undoAnswerSafely } from "./actions";
 import { Action } from "./parts";
 

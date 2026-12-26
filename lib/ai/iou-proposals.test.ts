@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { proposeIou } from "@/lib/ai/iou-proposals";
+import { proposeIou } from "@/lib/ai/proposals";
 
 type Rows = Record<string, unknown[]>;
 function fakeDb(rows: Rows) {

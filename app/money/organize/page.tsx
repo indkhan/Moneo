@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { SOURCES, type Source, loadAiCreated, loadDecisions, loadMemory, loadNames, loadRecentAnswers, loadRunGroups } from "@/lib/organize/surfaces";
+import { SOURCES, type Source, loadAiCreated, loadDecisions, loadMemory, loadNames, loadRecentAnswers, loadRunGroups } from "@/lib/organize/pass";
 import { RecentlyAnswered } from "./answered";
 import { outlineButton } from "@/components/form-styles";
 import { Drawer } from "@/components/ui/drawer";

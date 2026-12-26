@@ -1,6 +1,6 @@
 import { ArrowUp, FileText, LoaderCircle, Paperclip, Square, X } from "lucide-react";
-import type { ChatAttachments } from "@/lib/ai/use-chat-attachments";
-import { ATTACHMENT_ACCEPT, ATTACHMENT_HINT, MAX_ATTACHMENTS, MAX_ATTACHMENT_LABEL } from "@/lib/ai/chat-attachments";
+import type { ChatAttachments } from "@/lib/ai/use-chat-request";
+import { ATTACHMENT_ACCEPT, ATTACHMENT_HINT, MAX_ATTACHMENTS, MAX_ATTACHMENT_LABEL } from "@/lib/ai/chat-tree";
 import { VoiceInput } from "./voice-input";
 
 const ATTACH_HINT = `Attach ${ATTACHMENT_HINT}: up to ${MAX_ATTACHMENTS} files of ${MAX_ATTACHMENT_LABEL} each`;

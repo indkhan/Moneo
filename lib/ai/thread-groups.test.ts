@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { HistoryThread } from "./conversation-history";
-import { threadGroups } from "./thread-groups";
+import { threadGroups } from "./chat-tree";
 
 it("groups chats by the owner's day, so a chat just after midnight in Berlin is today's", () => {
   const thread = (id: string, created_at: string) => ({ id, created_at }) as unknown as HistoryThread;

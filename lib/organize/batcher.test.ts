@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { APICallError } from "ai";
-import { StopWork, retryLeftoversAt, runAdaptive, tokenBatches } from "./batcher";
+import { StopWork, retryLeftoversAt, runAdaptive, tokenBatches } from "./organizer";
 
 const throttled = (body: string) => new APICallError({ message: "Too Many Requests", url: "https://synthetic.invalid", requestBodyValues: {}, statusCode: 429, responseBody: body });
 afterEach(() => vi.useRealTimers());

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { start } from "workflow/api";
-import { backlogDue, PASS_DEBOUNCE_MS, startPass } from "./start-pass";
+import { backlogDue, PASS_DEBOUNCE_MS, startPass } from "./pass";
 
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
 vi.mock("@/workflows/helper", () => ({ helper: () => undefined }));

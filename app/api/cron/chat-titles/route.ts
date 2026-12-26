@@ -1,6 +1,6 @@
 import { cronRoute } from "@/lib/cron";
 import { serviceDb } from "@/lib/service-db";
-import { aiConfigured } from "@/lib/ai/configured";
+import { aiConfigured } from "@/lib/ai/provider";
 import { conversationWords, saveTitle, writeTitle } from "@/lib/ai/chat-title";
 import { modelForSettings } from "@/lib/ai/provider";
 import { loadWorkspaceSettings } from "@/lib/settings";

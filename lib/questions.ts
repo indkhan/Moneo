@@ -11,7 +11,7 @@ import { absMinor } from "@/lib/finance/minor";
 import { loadMoveCards, readOwnTransferPayload } from "@/lib/finance/own-transfers";
 import { undoImport } from "@/lib/import/undo";
 import { MEANING_LABELS, type Meaning, type MeaningAnswer } from "@/lib/organize/meaning-labels";
-import { readMeanings } from "@/lib/organize/meanings";
+import { readMeanings } from "@/lib/organize/meaning";
 import { loadGuesses } from "@/lib/organize/pass";
 import { serviceDb } from "@/lib/service-db";
 

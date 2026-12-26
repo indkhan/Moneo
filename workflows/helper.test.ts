@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { banksSyncing, beginPass, finishPass, moreArrived, sortRest } from "@/lib/organize/pass";
-import { startPass } from "@/lib/organize/start-pass";
+import { startPass } from "@/lib/organize/pass";
 import { helper } from "./helper";
 
 const calls = vi.hoisted(() => [] as string[]);
 vi.mock("workflow", async original => ({ ...await original<typeof import("workflow")>(), getWorkflowMetadata: () => ({ workflowRunId: "wf" }), sleep: vi.fn(async (until: Date) => { calls.push("sleep"); vi.setSystemTime(until); }) }));
-vi.mock("@/lib/organize/start-pass", () => ({ startPass: vi.fn() }));
 vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => "db" }));
 vi.mock("@/lib/organize/pass", () => {
   const note = (name: string) => vi.fn(async () => { calls.push(name); });
-  return { beginPass: vi.fn(async () => true), sortKnown: note("known"), sortRest: note("rest"), readRest: note("read"), lookAround: note("look"), banksSyncing: vi.fn(async () => false), finishPass: vi.fn(async () => null), moreArrived: vi.fn(async () => false) };
+  return { startPass: vi.fn(), beginPass: vi.fn(async () => true), sortKnown: note("known"), sortRest: note("rest"), readRest: note("read"), lookAround: note("look"), banksSyncing: vi.fn(async () => false), finishPass: vi.fn(async () => null), moreArrived: vi.fn(async () => false) };
 });
 beforeEach(() => { calls.length = 0; vi.clearAllMocks(); vi.useFakeTimers({ toFake: ["Date"] }).setSystemTime(Date.parse("2026-11-14T06:00:00Z")); });
 afterEach(() => { vi.useRealTimers(); });

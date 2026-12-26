@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useCustomize } from "@/components/customize/provider";
 import { IntentLink } from "@/components/intent-link";
 import { activeItem, sectionOf, settings } from "@/components/nav-items";
-import { ownPageId } from "@/lib/customize/document";
+import { ownPageId } from "@/lib/customize/layout";
 import { isTab } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { ScrollToCurrent } from "./scroll-to-current";

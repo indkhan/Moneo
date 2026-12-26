@@ -6,9 +6,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { flushSync } from "react-dom";
 import { Toast, type ToastMessage } from "@/components/ui/toast";
 import { changeApp, putBackApp, restoreApp, type ActionResult } from "@/lib/customize/actions";
-import { ownPageHref, STOCK_STATE, type Customization, type CustomizeState } from "@/lib/customize/document";
-import { CUSTOMIZED_EVENT } from "@/lib/customize/event";
-import type { Change } from "@/lib/customize/patch";
+import { ownPageHref, STOCK_STATE, type Customization, type CustomizeState } from "@/lib/customize/layout";
+import { CUSTOMIZED_EVENT } from "@/lib/customize/look";
+import type { Change } from "@/lib/customize/store";
 import { useDelay } from "@/lib/use-timeout";
 import { useAppEvent, useWindowEvent } from "@/lib/use-window-event";
 
@@ -26,7 +26,7 @@ const nothing = () => undefined;
 const STANDARD: Customize = { document: STOCK_STATE.document, safe: false, problems: [], version: 0, editing: false, pointed: null, notes: [], panel: null, openPanel: nothing, setEditing: nothing, point: nothing, change: nothing, draft: nothing, settle: nothing,
   undo: nothing, redo: nothing, canUndo: false, canRedo: false, restore: nothing, adopt: nothing, now: () => STOCK_STATE.document, hush: nothing, sync: async () => undefined, putBack: nothing, askForNodes: nothing, say: nothing };
 const Context = createContext<Customize>(STANDARD);
-const engine = () => import("@/lib/customize/engine");
+const engine = () => import("@/lib/customize/store");
 const Editor = dynamic(() => import("./editor").then(module => module.Editor), { ssr: false });
 const keepsTheAppAsItIsUntilTheNextChange = () => undefined;
 const REDRAWS = new Set<Change["op"]>(["options", "show", "place", "remove_page", "reset"]);

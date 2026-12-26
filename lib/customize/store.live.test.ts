@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ownerDb } from "@/lib/service-db";
 import postgres from "postgres";
 import { expect, it } from "vitest";
-import { STOCK } from "./document";
+import { STOCK } from "./layout";
 import { changeStored, listVersions, readStored, restoreVersion, undoStored } from "./store";
 
 const enabled = process.env.RUN_CUSTOMIZE_DB_TESTS === "1";

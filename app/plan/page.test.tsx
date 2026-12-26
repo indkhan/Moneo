@@ -8,7 +8,7 @@ import { evaluatePlanForWorkspace } from "@/lib/finance/model";
 import { accountLiquidity, availableToSpend, forecastDaily, type ForecastInput } from "@/lib/finance/calculations";
 import { evaluateForecast } from "@/lib/finance/tools";
 import { requireWorkspace } from "@/lib/auth";
-import { STOCK_STATE } from "@/lib/customize/document";
+import { STOCK_STATE } from "@/lib/customize/layout";
 
 vi.mock("@/components/currency-select", () => ({ CurrencySelect: () => null }));
 vi.mock("@/components/safe-form", () => ({ SafeForm: ({ children }: { children: React.ReactNode }) => children }));

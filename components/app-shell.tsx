@@ -13,7 +13,7 @@ import { CustomizeNotice } from "@/components/customize/notice";
 import { useCustomize } from "@/components/customize/provider";
 import { IntentLink } from "@/components/intent-link";
 import { activeItem, activity, allItems, ask, inbox, navIcon, plan, sectionOf, sections, settings, today, type NavItem } from "@/components/nav-items";
-import { ownPageHref } from "@/lib/customize/document";
+import { ownPageHref } from "@/lib/customize/layout";
 import { resolveNav, type NavRow } from "@/lib/customize/layout";
 import { isTab, navEntry } from "@/lib/navigation";
 import { UpdatePill, useAppUpdate } from "@/components/update-pill";

@@ -1,4 +1,4 @@
-import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-access";
+import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-call-controller";
 import { beforeEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
 import { requireWorkspace } from "@/lib/auth";

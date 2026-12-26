@@ -1,13 +1,13 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { saveAiKey } from "./key-actions";
-import { checkAiKey } from "@/lib/ai/keys";
+import { saveAiKey } from "./agent-actions";
+import { checkAiKey } from "@/lib/ai/provider";
 import { removeServiceKeys, saveServiceKeys } from "@/lib/service-keys";
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn(async () => ({ workspace: { id: "w1" } })) }));
-vi.mock("@/lib/organize/start-pass", () => ({ sortWithNewAi: vi.fn() }));
+vi.mock("@/lib/organize/pass", async original => ({ ...await original<typeof import("@/lib/organize/pass")>(), sortWithNewAi: vi.fn() }));
 vi.mock("@/lib/service-keys", () => ({ saveServiceKeys: vi.fn(), removeServiceKeys: vi.fn() }));
-vi.mock("@/lib/ai/keys", async original => ({ ...await original<typeof import("@/lib/ai/keys")>(), checkAiKey: vi.fn() }));
+vi.mock("@/lib/ai/provider", async original => ({ ...await original<typeof import("@/lib/ai/provider")>(), checkAiKey: vi.fn() }));
 
 const form = (values: Record<string, string>) => { const data = new FormData(); for (const [key, value] of Object.entries(values)) data.set(key, value); return data; };
 beforeEach(() => vi.clearAllMocks());

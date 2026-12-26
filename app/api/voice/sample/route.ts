@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { VOICES } from "@/lib/settings";
-import { voiceApiKey } from "@/lib/ai/configured";
-import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-access";
-import { outcomeOf, recordUsage, type UsageOutcome } from "@/lib/ai/usage-ledger";
+import { voiceApiKey } from "@/lib/ai/provider";
+import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-call-controller";
+import { outcomeOf, recordUsage, type UsageOutcome } from "@/lib/ai/usage";
 import { log, logError } from "@/lib/log";
 
 const querySchema = z.object({ voice: z.enum(VOICES) }).strict();

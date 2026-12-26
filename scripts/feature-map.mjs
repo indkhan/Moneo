@@ -71,7 +71,7 @@ for (const page of pages) {
   page.nav = navItems.filter(item => item.href.split("?")[0] === bare && !page.path.includes("["));
 }
 
-const sectionsFile = "lib/customize/registry.ts";
+const sectionsFile = "lib/customize/layout.ts";
 const pageSections = [];
 walk(parse(sectionsFile), node => {
   if (!ts.isVariableDeclaration(node) || nameOf(node.name) !== "PAGES" || !node.initializer) return;

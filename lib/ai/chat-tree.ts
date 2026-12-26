@@ -1,17 +1,19 @@
+import { calendarDate, daysBefore } from "@/lib/finance/calendar";
+import type { HistoryThread } from "./conversation-history";
+import { z } from "zod";
+import { AI_AGENTS, type AiAgent } from "@/lib/workspace-settings-options";
+
 export type ChatNode = { id: string; parent: string | null; regenerates: string | null; created_at: string };
 export type PathStep = { after: string | null; question: string; answer: string; questions: string[]; answers: string[] };
 export type ChatPicks = Record<string, string>;
-
 export const questionPick = (step: Pick<PathStep, "after" | "questions">) => `after:${step.after ?? "start"}:${step.questions.length}`;
 export const answerPick = (step: Pick<PathStep, "question" | "answers">) => `of:${step.question}:${step.answers.length}`;
-
 export function ancestors(nodes: ChatNode[], leaf: string | null): ChatNode[] {
   const byId = new Map(nodes.map(node => [node.id, node]));
   const path: ChatNode[] = [];
   for (let node = leaf ? byId.get(leaf) : undefined; node; node = node.parent ? byId.get(node.parent) : undefined) path.push(node);
   return path.reverse();
 }
-
 export function visiblePath(nodes: ChatNode[], picks: ChatPicks = {}): PathStep[] {
   const sorted = [...nodes].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   const known = new Set(sorted.map(node => node.id));
@@ -43,7 +45,6 @@ export function visiblePath(nodes: ChatNode[], picks: ChatPicks = {}): PathStep[
     after = answer.id;
   }
 }
-
 export function branchOf(nodes: ChatNode[], end: string | null): Set<string> {
   const branch = new Set(ancestors(nodes, end).map(node => node.id));
   if (!end || !branch.has(end)) return branch;
@@ -51,12 +52,10 @@ export function branchOf(nodes: ChatNode[], end: string | null): Set<string> {
   for (let frontier = [end]; frontier.length;) frontier = frontier.flatMap(id => (children.get(id) ?? []).map(child => (branch.add(child.id), child.id)));
   return branch;
 }
-
 type BranchVersion = { version: number; request_id: string | null };
 const newest = <T extends BranchVersion>(rows: T[]) => rows.reduce<T | undefined>((found, row) => !found || row.version > found.version ? row : found, undefined);
 export const versionsOnBranch = <T extends BranchVersion>(rows: T[], branch: Set<string>) => rows.filter(row => !row.request_id || branch.has(row.request_id));
 export const newestOnBranch = <T extends BranchVersion>(rows: T[], branch: Set<string>) => newest(versionsOnBranch(rows, branch));
-
 export function picksTo(nodes: ChatNode[], end: string | null): ChatPicks {
   const picks: ChatPicks = {};
   ancestors(nodes, end).forEach((node, index) => {
@@ -67,4 +66,108 @@ export function picksTo(nodes: ChatNode[], end: string | null): ChatPicks {
     if (chosen) picks[answerPick(chosen)] = node.id;
   });
   return picks;
+}
+
+export function threadGroups(threads: HistoryThread[], today: string, timeZone: string, locale: string) {
+  const yesterday = daysBefore(today, 1), week = daysBefore(today, 7);
+  const month = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone });
+  const groups: { label: string; threads: HistoryThread[] }[] = [];
+  for (const thread of threads) {
+    const at = new Date(thread.created_at), day = calendarDate(at, timeZone);
+    const label = day >= today ? "Today" : day === yesterday ? "Yesterday" : day > week ? "Last 7 days" : month.format(at);
+    const group = groups.find(item => item.label === label);
+    if (group) group.threads.push(thread); else groups.push({ label, threads: [thread] });
+  }
+  return groups;
+}
+
+export const ATTACHMENT_TYPES = {
+  "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "text/csv": "csv", "text/tab-separated-values": "tsv",
+} as const;
+export type AttachmentType = keyof typeof ATTACHMENT_TYPES;
+export type ChatAttachment = { path: string; name: string; type: AttachmentType };
+export const ATTACHMENT_ACCEPT = [...Object.keys(ATTACHMENT_TYPES), ...Object.values(ATTACHMENT_TYPES).map(extension => `.${extension}`)].join(",");
+export const ATTACHMENT_HINT = "a photo (JPEG, PNG, WebP), PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX) or CSV file";
+export const MAX_ATTACHMENTS = 4;
+export const ATTACHMENT_ONLY_MESSAGE = "Here is a file I attached.";
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+export const MAX_ATTACHMENT_LABEL = "25 MB";
+export const isImage = (type: AttachmentType) => type.startsWith("image/");
+export const attachmentId = (path: string) => path.slice(37, 45);
+
+export type DocumentLocation =
+  | { kind: "page" | "slide" | "para"; from: number; to: number }
+  | { kind: "cells"; sheet?: string; fromRow: number; toRow: number; fromColumn: number; toColumn: number };
+const columnNumber = (letters: string) => [...letters.toUpperCase()].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0);
+export function columnLetters(column: number) {
+  let letters = "";
+  for (let rest = column; rest > 0; rest = Math.floor((rest - 1) / 26)) letters = String.fromCharCode(65 + ((rest - 1) % 26)) + letters;
+  return letters;
+}
+export const sheetPrefix = (sheet: string | undefined) => !sheet ? "" : /^[A-Za-z_][\w.]*$/.test(sheet) ? `${sheet}!` : `'${sheet.replace(/'/g, "''")}'!`;
+const MAX_INDEX = 1_000_000;
+const RANGE = /^(p|page|slide|para|¶)\.?\s?(\d{1,7})(?:\s?[-–]\s?(\d{1,7}))?$/i;
+const CELL = /^([A-Z]{1,3})(\d{1,7})$/i;
+export function parseLocation(text: string): DocumentLocation | null {
+  const value = text.trim();
+  const range = RANGE.exec(value);
+  if (range) {
+    const kind = range[1].toLowerCase();
+    const from = Number(range[2]), to = Number(range[3] ?? range[2]);
+    if (from < 1 || to < from || to > MAX_INDEX) return null;
+    return { kind: kind === "p" || kind === "page" ? "page" : kind === "slide" ? "slide" : "para", from, to };
+  }
+  const sheetMatch = /^(?:'((?:[^']|'')+)'|([^!'\s]+))!(.+)$/.exec(value);
+  const sheet = sheetMatch ? (sheetMatch[1]?.replace(/''/g, "'") ?? sheetMatch[2]) : undefined;
+  const cells = (sheetMatch ? sheetMatch[3] : value).split(":");
+  if (cells.length > 2) return null;
+  const [start, end] = cells.map(cell => CELL.exec(cell));
+  if (!start || (cells.length === 2 && !end)) return null;
+  const last = end ?? start;
+  const fromColumn = columnNumber(start[1]), toColumn = columnNumber(last[1]), fromRow = Number(start[2]), toRow = Number(last[2]);
+  if (fromRow < 1 || toRow < fromRow || toColumn < fromColumn || toRow > MAX_INDEX || toColumn > 16_384) return null;
+  return { kind: "cells", ...(sheet ? { sheet } : {}), fromRow, toRow, fromColumn, toColumn };
+}
+export function locationLabel(location: DocumentLocation) {
+  if (location.kind === "cells") {
+    const start = `${columnLetters(location.fromColumn)}${location.fromRow}`, end = `${columnLetters(location.toColumn)}${location.toRow}`;
+    return `${sheetPrefix(location.sheet)}${start}${end === start ? "" : `:${end}`}`;
+  }
+  const span = location.to === location.from ? `${location.from}` : `${location.from}–${location.to}`;
+  return location.kind === "page" ? `p.${span}` : location.kind === "slide" ? `slide ${span}` : `¶${span}`;
+}
+const citationSchema = z.object({
+  id: z.string().regex(/^[0-9a-f]{8}$/),
+  location: z.string().max(140).optional(),
+  quote: z.string().trim().min(1).max(300).optional(),
+}).strict();
+export type Citation = z.infer<typeof citationSchema> & { parsed?: DocumentLocation };
+export const CITATION_PATTERN = /\{\{cite\s+([0-9a-f]{8})(?:\s+('(?:[^'\n]|'')+'![^\s"{}]+|[^\s"{}]+))?(?:\s+"([^"\n{}]{1,300})")?\s*\}\}/gi;
+export function parseCitation(match: RegExpMatchArray): Citation | null {
+  const parsed = citationSchema.safeParse({ id: match[1].toLowerCase(), location: match[2], quote: match[3] });
+  if (!parsed.success) return null;
+  const location = parsed.data.location ? parseLocation(parsed.data.location) : null;
+  return location ? { ...parsed.data, parsed: location } : { id: parsed.data.id, ...(parsed.data.quote ? { quote: parsed.data.quote } : {}) };
+}
+export const citations = (text: string) => [...text.matchAll(CITATION_PATTERN)].flatMap(match => parseCitation(match) ?? []);
+
+export type ModelConnections = { openai: boolean; claude: boolean; openrouter: boolean };
+export function modelIsConnected(id: string, connections: ModelConnections) {
+  return id.includes("/") ? connections.openrouter : id.startsWith("claude-") ? connections.claude : connections.openai;
+}
+export function modelOptions(connections: ModelConnections) {
+  return [
+    ...(connections.openai ? ["gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-astra", "gpt-6-luna"] : []),
+    ...(connections.claude ? ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] : []),
+    ...(connections.openrouter ? ["openai/gpt-6.1-sol", "anthropic/claude-opus-5.5", "nvidia/nemotron-3.5-lightning:free"] : []),
+  ];
+}
+export function connectedDefault(agent: AiAgent, connections: ModelConnections, preferClaude: boolean) {
+  if (connections.claude && (preferClaude || !connections.openai && !connections.openrouter)) return AI_AGENTS[agent].claude;
+  if (!connections.openai && connections.openrouter) return `openai/${AI_AGENTS[agent].model}`;
+  return AI_AGENTS[agent].model;
 }

@@ -5,7 +5,7 @@ import { Amount } from "@/components/ui/amount";
 import { CategoryTile } from "@/components/ui/category";
 import { Empty, listRow } from "@/components/ui/page";
 import { displayFormat } from "@/lib/display-format";
-import { PAGE_SIZE, SOURCES, SOURCE_LABEL, type Decision, type RunGroup } from "@/lib/organize/surfaces";
+import { PAGE_SIZE, SOURCES, SOURCE_LABEL, type Decision, type RunGroup } from "@/lib/organize/pass";
 import { confirmSafely, undoSafely } from "./actions";
 import { Action, Chips } from "./parts";
 

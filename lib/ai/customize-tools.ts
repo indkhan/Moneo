@@ -3,14 +3,14 @@ import { z } from "zod";
 import type { requireWorkspace } from "@/lib/auth";
 import type { ScalableArtifactAccess } from "@/lib/ai/artifact-data";
 import type { Session } from "@/lib/ai/artifact-preview";
-import { CSS_PARTS, CSS_PROPERTIES } from "@/lib/customize/css";
-import { cardSection, CHART_STYLES, COLOR_ROLES, CORNERS, DENSITIES, FONTS, NUMBER_SIZES, PAGE_ICON_NAMES, PLACES, TEXT_SIZES, type Customization } from "@/lib/customize/document";
+import { CSS_PARTS, CSS_PROPERTIES } from "@/lib/customize/look";
+import { cardSection, CHART_STYLES, COLOR_ROLES, CORNERS, DENSITIES, FONTS, NUMBER_SIZES, PAGE_ICON_NAMES, PLACES, TEXT_SIZES, type Customization } from "@/lib/customize/layout";
 import { pagePlaces, resolveNav, resolvePage, sectionOption } from "@/lib/customize/layout";
-import type { Change } from "@/lib/customize/patch";
-import { PRESETS } from "@/lib/customize/presets";
-import { READY_CARDS, type ReadyCardId } from "@/lib/customize/ready-cards";
-import { pageIds, pageInfo, pageOfPath, sectionInfo } from "@/lib/customize/registry";
-import { changesSchema, looseChangesSchema } from "@/lib/customize/schema";
+import type { Change } from "@/lib/customize/store";
+import { PRESETS } from "@/lib/customize/look";
+import { READY_CARDS, type ReadyCardId } from "@/lib/customize/layout";
+import { pageIds, pageInfo, pageOfPath, sectionInfo } from "@/lib/customize/layout";
+import { changesSchema, looseChangesSchema } from "@/lib/customize/store";
 import { cardNames, changeStored, listVersions, readStored, restoreVersion, undoStored } from "@/lib/customize/store";
 import { NAVIGATION } from "@/lib/navigation";
 
@@ -112,7 +112,7 @@ async function change(run: CustomizeRun, input: z.infer<typeof customizeChangeIn
   if (cards.length) {
     const spots = cards.map(card => ({ op: "place" as const, page: card.page ?? page ?? "", place: card.place ?? "wide" as const, before: card.before, after: card.after, rows: card.rows }));
     if (spots.some(spot => !spot.page)) return refused(["Name the page the cards go on"]);
-    const { applyChanges } = await import("@/lib/customize/patch");
+    const { applyChanges } = await import("@/lib/customize/store");
     const trial = applyChanges((await readStored(supabase)).document, [...changes, ...spots.map(spot => ({ ...spot, section: `card:${crypto.randomUUID()}` }))]);
     if (trial.errors.length) return refused(trial.errors);
     const made: { section: string; discard: () => Promise<unknown> }[] = [];

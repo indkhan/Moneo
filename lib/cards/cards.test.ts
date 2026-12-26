@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { compileCard, runCard } from "./sandbox";
-import { SIZE_PROP_GONE } from "./engine";
+import { compileCard, runCard } from "./render";
+import { SIZE_PROP_GONE } from "./render";
 import { CardTreeError, sanitizeTree, scopeCss } from "./tree";
-import { cardParts, declaredParts } from "./parts";
-import { resolveParams } from "./params";
+import { cardParts, declaredParts } from "./fit";
+import { resolveParams } from "./render";
 import { PRESETS, checkPresetBindings, presetSource } from "./presets";
 import { checkCard } from "./render";
-import { rowGaps } from "./coverage";
+import { rowGaps } from "./render";
 import { format as chartValue } from "@/components/cards/card-chart";
 
 const render = async (source: string, data: unknown = {}, params: Record<string, string> = {}) =>

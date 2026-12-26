@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatMoney, minorFromMajor } from "@/lib/finance/format";
-import { linkHref, type LinkTarget } from "@/lib/cards/links";
+import { linkHref, type LinkTarget } from "@/lib/cards/fit";
 import { CHART_COLORS, ChartTooltip } from "@/components/chart-tooltip";
 
 type Series = { name: string; values: (number | null)[]; color?: string; to?: LinkTarget };

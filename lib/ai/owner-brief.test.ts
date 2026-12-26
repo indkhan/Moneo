@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ownerBrief } from "./owner-brief";
+import { ownerBrief } from "./conversation-history";
 
 const rows: Record<string, unknown[]> = {
   accounts: [{ name: "Commerzbank", type: "checking", currency_code: "EUR" }],

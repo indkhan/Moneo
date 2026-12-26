@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { CALL_RECORD_EVENT, flushQueue, indexedDbStore, postCallRecord, type CallRecordEventDetail } from "@/lib/ai/voice-record-queue";
+import { CALL_RECORD_EVENT, flushQueue, indexedDbStore, postCallRecord, type CallRecordEventDetail } from "@/lib/ai/voice-call-controller";
 import { useTimeout } from "@/lib/use-timeout";
 import { useAppEvent, useWindowEvent } from "@/lib/use-window-event";
 

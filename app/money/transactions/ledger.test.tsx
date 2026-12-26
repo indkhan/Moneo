@@ -5,7 +5,7 @@ import { prerenderToNodeStream } from "react-dom/static";
 import TransactionsPage from "./page";
 import { TransactionDrawer } from "./drawer";
 import { requireWorkspace } from "@/lib/auth";
-import { STOCK_STATE } from "@/lib/customize/document";
+import { STOCK_STATE } from "@/lib/customize/layout";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));

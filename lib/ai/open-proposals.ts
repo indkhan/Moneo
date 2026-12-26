@@ -1,26 +1,24 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { transactionCreateSchema } from "@/lib/ai/transaction-proposals";
-import { cashWithdrawalSchema } from "@/lib/ai/cash-proposals";
+import { transactionCreateSchema, cashWithdrawalSchema } from "./proposals";
 import { TRADE_KINDS, type TradeReview } from "@/lib/scalable/orders";
+import { needsCategory } from "@/lib/finance/transaction-input";
+import type { Db } from "@/lib/database";
+import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";
+import { cache } from "react";
 
 export const STANDALONE_KINDS = ["iou_create", "transaction_create", "balance_set", "recurring_edit", "own_transfer", "cash_withdrawal", "organize_answer", "shared_split", "mcp_action", "budget"];
 export const WAITING_CARDS = `kind.in.(${STANDALONE_KINDS.join(",")}),and(agent.eq.mcp,kind.in.(${TRADE_KINDS.join(",")}))`;
-
 export function answerCardIds(content: string | null | undefined): string[] {
   return [...(content ?? "").matchAll(/```moneo-proposals?\n([\s\S]*?)```/g)].flatMap(match => match[1].match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? []);
 }
-
 export type CardTransaction = { id: string; date: string; description: string; amountMinor: string; currency: string };
 export type OpenProposal = { id: string; kind: string; title: string; detail: string; status: string; conflict_key?: string; accounts?: { id: string; name: string }[]; selected?: string | null; createsCash?: boolean;
   transactions?: CardTransaction[]; trade?: TradeReview };
-
 export const cardTransactions = (evidence: unknown): CardTransaction[] => {
   const rows = (evidence as { transactions?: unknown } | null)?.transactions;
   return Array.isArray(rows) ? rows.filter((row): row is CardTransaction => typeof row?.id === "string" && typeof row?.amountMinor === "string").slice(0, 8) : [];
 };
-
 type AccountRow = { id: string; name: string; type: string; currency_code: string };
-
 export async function openStandaloneProposals(supabase: SupabaseClient, workspaceId: string): Promise<OpenProposal[]> {
   const { data, error } = await supabase.from("agent_proposals").select("id, kind, title, detail, status, conflict_key, payload, evidence").eq("workspace_id", workspaceId).is("run_id", null)
     .or(WAITING_CARDS).in("status", ["proposed", "failed"]).order("created_at").limit(100);
@@ -52,3 +50,45 @@ export async function openStandaloneProposals(supabase: SupabaseClient, workspac
     return proposal;
   });
 }
+
+export type HomeFinding = { ids: string[]; title: string; detail: string; href: string | null; transactions: CardTransaction[] };
+export type HomeReview = { uncategorized: number; findings: HomeFinding[] };
+type FindingRow = { id: string; conflict_key: string; title: string; detail: string; evidence: { links?: { href: string }[]; transactions?: { id: string }[] } | null };
+function readSkippedAt(value: unknown) {
+  return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
+}
+export async function loadHomeReview(supabase: Db, workspaceId: string): Promise<HomeReview> {
+  const loans = await loadLoanPayoutIds(supabase, workspaceId);
+  const uncategorizedSince = (since: string | null) => {
+    let count = needsCategory(supabase.from("transactions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("status", "posted"));
+    if (since) count = count.gt("created_at", since);
+    if (loans.size) count = count.not("id", "in", `(${[...loans].join(",")})`);
+    return count;
+  };
+  const skipped = await supabase.from("workspace_settings").select("uncategorized_skipped_at").eq("workspace_id", workspaceId).maybeSingle();
+  const skippedAt = skipped.error ? null : readSkippedAt(skipped.data?.uncategorized_skipped_at);
+  const [uncategorized, arrived, findings] = await Promise.all([
+    uncategorizedSince(null),
+    skippedAt ? uncategorizedSince(skippedAt) : null,
+    supabase.from("agent_proposals").select("id, conflict_key, title, detail, evidence").eq("workspace_id", workspaceId).eq("kind", "finding").eq("status", "proposed")
+      .not("run_id", "is", null).order("created_at", { ascending: false }).limit(300),
+  ]);
+  if (uncategorized.error) throw new Error(uncategorized.error.message);
+  if (arrived?.error) throw new Error(arrived.error.message);
+  if (findings.error) throw new Error(findings.error.message);
+  const byKey = new Map<string, HomeFinding>();
+  for (const row of (findings.data ?? []) as FindingRow[]) {
+    if (row.evidence?.transactions?.length && row.evidence.transactions.every(item => loans.has(item.id))) continue;
+    const known = byKey.get(row.conflict_key);
+    if (known) { known.ids.push(row.id); continue; }
+    const transaction = row.evidence?.transactions?.[0]?.id;
+    byKey.set(row.conflict_key, { ids: [row.id], title: row.title, detail: row.detail, transactions: cardTransactions(row.evidence),
+      href: transaction ? `/money/transactions?transaction=${transaction}` : row.evidence?.links?.[0]?.href ?? null });
+  }
+  const hidden = arrived !== null && !arrived.count;
+  return { uncategorized: hidden ? 0 : uncategorized.count ?? 0, findings: [...byKey.values()] };
+}
+
+const shownAsUnavailable = () => null;
+export const loadWaitingCards = cache((db: SupabaseClient, workspaceId: string) => openStandaloneProposals(db, workspaceId).catch(shownAsUnavailable));
+export const loadReview = cache((db: SupabaseClient, workspaceId: string): Promise<HomeReview | null> => loadHomeReview(db, workspaceId).catch(shownAsUnavailable));

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { ChevronRight, LoaderCircle, Phone } from "lucide-react";
 import { IouCard } from "@/components/iou-card";
-import type { CallCard } from "@/lib/ai/voice-call-history";
+import type { CallCard } from "@/lib/ai/voice-call";
 
 const AiMessage = dynamic(() => import("./ai-message").then(module => module.AiMessage), {
   loading: () => <div className="h-5 w-2/3 animate-pulse rounded bg-muted" aria-hidden="true" />,

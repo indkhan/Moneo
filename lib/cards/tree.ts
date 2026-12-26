@@ -1,7 +1,7 @@
 import postcss from "postcss";
 import { z } from "zod";
-import type { CardNode } from "./sandbox";
-import { isLoose, isPart, topLevel } from "./parts";
+import type { CardNode } from "./render";
+import { isLoose, isPart, topLevel } from "./fit";
 
 const HTML = ["div", "span", "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "strong", "em", "b", "i", "small", "br", "hr",
   "table", "thead", "tbody", "tfoot", "tr", "th", "td", "section", "header", "footer", "article", "figure", "figcaption", "time", "abbr",

@@ -4,7 +4,7 @@ import postgres from "postgres";
 import { expect, it } from "vitest";
 import { buildReadyCard } from "@/lib/ai/customize-tools";
 import { AI_DATA_SCOPES } from "@/lib/workspace-settings";
-import { READY_CARD_IDS } from "./ready-cards";
+import { READY_CARD_IDS } from "./layout";
 
 const enabled = process.env.RUN_CUSTOMIZE_DB_TESTS === "1";
 

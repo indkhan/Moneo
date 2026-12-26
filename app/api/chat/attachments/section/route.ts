@@ -1,8 +1,8 @@
 import { requireWorkspace } from "@/lib/auth";
-import { ATTACHMENT_TYPES, type AttachmentType } from "@/lib/ai/chat-attachments";
-import { attachmentSchema } from "@/lib/ai/chat-attachment-schema";
+import { ATTACHMENT_TYPES, type AttachmentType } from "@/lib/ai/chat-tree";
+import { attachmentSchema } from "@/lib/ai/conversation-history";
 import { citedSection } from "@/lib/ai/documents/read";
-import { documentText, isDocument } from "@/lib/ai/documents/store";
+import { documentText, isDocument } from "@/lib/ai/documents/read";
 
 export async function GET(request: Request) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;

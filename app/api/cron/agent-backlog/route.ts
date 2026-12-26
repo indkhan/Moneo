@@ -1,6 +1,6 @@
 import { cronRoute } from "@/lib/cron";
 import { serviceDb } from "@/lib/service-db";
-import { startBacklogPass } from "@/lib/organize/start-pass";
+import { startBacklogPass } from "@/lib/organize/pass";
 import { hasDatabase } from "@/lib/env";
 
 export const maxDuration = 60;

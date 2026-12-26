@@ -5,7 +5,7 @@ import { defaultForecastPreferences, forecastPreferencesSchema } from "@/lib/fin
 import { saveOwnRate } from "@/lib/exchange-rates";
 import { createSchedule } from "@/lib/finance/recurring";
 import { loadSuggestions, seriesDecision } from "@/lib/finance/recurring";
-import { decideCurrentSeries } from "@/lib/ai/recurring-proposals";
+import { decideCurrentSeries } from "@/lib/ai/proposals";
 import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
 import { accountOf, amount, byName, categoryOf, changed, checked, currency, day, direction, done, found, given, id, insertedOnce, listInput, minor, money, named, noInput, notInFuture, page, positive, signed, today, undoEvent, version } from "../support";
 

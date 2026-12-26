@@ -1,4 +1,4 @@
-import { compileCard, runCard } from "../lib/cards/sandbox.ts";
+import { compileCard, runCard } from "@/lib/cards/render";
 
 const source = `
 type Row = { name: string; total_minor: string; total_formatted: string };

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ConversationSelection } from "@/lib/ai/selected-conversation";
+import { ConversationSelection } from "@/lib/ai/use-chat-request";
 import { cookies } from "next/headers";
 import { loadConversationHistory } from "@/lib/ai/conversation-history";
 import { redirect } from "next/navigation";

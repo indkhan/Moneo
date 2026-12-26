@@ -14,7 +14,7 @@ import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-pay
 import { logError } from "@/lib/log";
 import { similarRows } from "./similar";
 import { categoryByName } from "@/lib/category-by-name";
-import { undoAnswer } from "@/lib/organize/owner";
+import { undoAnswer } from "@/lib/organize/load";
 import { readableError } from "@/lib/readable-error";
 
 const uuidPattern = /^[0-9a-f-]{36}$/i;

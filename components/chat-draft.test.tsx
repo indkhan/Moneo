@@ -22,8 +22,7 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
   useMemo: (factory: () => unknown) => factory(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => "/money/transactions" }));
-vi.mock("@/lib/ai/use-chat-request", () => ({ useChatRequest: () => ({ send: host.send, cancel: vi.fn(), busy: false, error: "", status: "idle" }) }));
-vi.mock("@/lib/ai/selected-conversation", () => ({ selectConversation: vi.fn() }));
+vi.mock("@/lib/ai/use-chat-request", async original => ({ ...await original<typeof import("@/lib/ai/use-chat-request")>(), useChatRequest: () => ({ send: host.send, cancel: vi.fn(), busy: false, error: "", status: "idle" }), selectConversation: vi.fn() }));
 beforeEach(() => {
   host.index = 0; host.slots = []; host.effects = []; vi.clearAllMocks();
   vi.stubGlobal("window", { location: { pathname: "/money/transactions", search: "" } });

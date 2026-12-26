@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readableToolOutput, toolOutputPreview } from "./tool-output";
+import { readableToolOutput, toolOutputPreview } from "./conversation-history";
 
 describe("toolOutputPreview", () => {
   it("leaves out internal fields", () => {
