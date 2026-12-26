@@ -32,7 +32,7 @@ import { loadWealthItems } from "@/lib/finance/wealth";
 import { loadFirstRun } from "@/lib/first-run";
 import { loadInboxCount, loadOpenPaybacks } from "@/lib/inbox-count";
 import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
-import { loadBalanceAccounts, loadBalanceEvidence } from "@/lib/finance/balances";
+import { loadBalanceAccounts, loadBalanceEvidence, requestNow } from "@/lib/finance/balances";
 import { loadLatestScalablePortfolio } from "@/lib/shell-data";
 import { loadSyncProblems } from "@/lib/sync-problems";
 import { FirstSteps } from "./first-steps";
@@ -59,24 +59,25 @@ export default async function Today({ searchParams }: { searchParams?: Promise<{
       <h1 className="page-title">{weekday(today)}{" "}<span className="ml-1.5 font-normal text-muted-foreground/80"><span className="sm:hidden">{dayMonth(today)}</span><span className="max-sm:hidden">{longDate(today)}</span></span></h1>
       <IntentLink href="/ai?conversation=new&call=1" aria-label="Call Moneo" title="Call Moneo" className="grid size-9 place-items-center rounded-full border border-input text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"><Phone className="size-4" aria-hidden="true" /></IntentLink>
     </header>
-    <TodayBody context={context} today={today} resetLayout={resetLayout} />
+    <Suspense fallback={null}><TodayBody context={context} today={today} resetLayout={resetLayout} /></Suspense>
     <Suspense fallback={null}><RecurringDetection supabase={supabase} workspace={workspace} /></Suspense>
   </Page>;
 }
 
 async function TodayBody({ context, today, resetLayout }: { context: Context; today: string; resetLayout: boolean }) {
-  const { supabase, workspace } = context;
+  const { supabase, workspace, aiSkipped } = context;
   const { display_currency: currency, locale } = workspace;
-  const stepsPromise = awaitedLater(loadFirstRun(supabase, workspace.id, aiConfigured().catch(() => true)));
+  const aiPromise = awaitedLater(aiConfigured().catch(() => true));
   const cachedAccounts = await loadBalanceAccounts(supabase, workspace.id);
   const hasActiveAccount = cachedAccounts.some(account => !account.archived_at);
+  const stepsPromise = awaitedLater(loadFirstRun(supabase, workspace.id, aiPromise, { money: hasActiveAccount || undefined, aiSkipped }));
   if (!hasActiveAccount) {
     const steps = await stepsPromise;
     if (!steps.money) return <FirstSteps steps={steps} />;
   }
   const since = monthEnds(today, 12)[0] ?? today;
   const ratesPromise = awaitedLater(loadRates(supabase, workspace.id, currency, { from: since, to: today }));
-  const balances = awaitedLater(loadBalanceEvidence(supabase, workspace.id, new Date().toISOString()));
+  const balances = awaitedLater(loadBalanceEvidence(supabase, workspace.id, requestNow()));
   const allWealth = awaitedLater(loadWealthItems(supabase, workspace.id, true));
   const people = awaitedLater(loadSharedPeopleMovements(supabase, workspace.id));
   const activeWealth = awaitedLater(allWealth.then(items => items.filter(item => !item.removed_at)));

@@ -12,6 +12,7 @@ import { CategoryTile, hue } from "@/components/ui/category";
 import { Ring } from "@/components/ui/ring";
 import { rateBook } from "@/lib/finance/fx";
 import { goalProgress } from "@/lib/finance/goals";
+import { loadWorkspaceGoals } from "@/lib/finance/home-queries";
 import { loadRates } from "@/lib/finance/rates";
 import { Empty, quietAction, Section, listRow } from "@/components/ui/page";
 import { absMinor } from "@/lib/finance/minor";
@@ -82,18 +83,20 @@ export async function Latest({ db, workspaceId, locale, today, count }: { db: Db
 }
 
 export async function GoalsList({ db, workspaceId, currency, today, locale }: { db: Db; workspaceId: string; currency: string; today: string; locale: string }) {
-  const [goals, allocations, rates] = await Promise.all([
-    db.from("goals").select("id, name, target_minor::text, currency_code, target_date, recorded_saved_minor::text").eq("workspace_id", workspaceId).eq("status", "active").order("priority").limit(6),
+  const activeGoals = (await loadWorkspaceGoals(db, workspaceId))
+    .filter(goal => goal.status === "active")
+    .sort((a, b) => a.priority - b.priority)
+    .slice(0, 6);
+  if (!activeGoals.length) return null;
+  const [allocations, rates] = await Promise.all([
     db.from("goal_allocations").select("goal_id, amount_minor::text, accounts(currency_code)").eq("workspace_id", workspaceId),
     loadRates(db, workspaceId, currency, { from: today, to: today }),
   ]);
-  if (goals.error) throw goals.error;
   if (allocations.error) throw allocations.error;
-  if (!goals.data.length) return null;
   const { money, monthYear } = displayFormat(locale);
   const reservations = allocations.data as unknown as { goal_id: string; amount_minor: string; accounts: { currency_code: string } | null }[];
   return <Section title="Goals" action={more("/plan/goals", "All goals")}>
-    <ul>{(goals.data as unknown as { id: string; name: string; target_minor: string; currency_code: string; target_date: string | null; recorded_saved_minor: string | null }[]).map(goal => {
+    <ul>{activeGoals.map(goal => {
       const withoutRate = new Set<string>(), reserved = rateBook(rates, goal.currency_code).total(reservations.filter(item => item.goal_id === goal.id).map(item => [item.accounts?.currency_code ?? goal.currency_code, BigInt(item.amount_minor)]), today, withoutRate);
       const { savedMinor, share } = goalProgress(goal, withoutRate.size ? null : reserved);
       return <li key={goal.id}><Link href="/plan/goals" className={listRow}>

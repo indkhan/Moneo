@@ -170,6 +170,8 @@ type ResolutionRow = { pending_transaction_id: string | null; released_minor: st
 const tableRows = <T>(db: ReadonlyDb, workspaceId: string, table: WorkspaceRelation, columns: string) =>
   allPages<T>((from, to, count) => db.from(table).select(columns, count ? { count } : undefined).eq("workspace_id", workspaceId).order("id").range(from, to));
 
+export const requestNow = cache(() => new Date().toISOString());
+
 export const loadBalanceAccounts = cache((db: ReadonlyDb, workspaceId: string) =>
   tableRows<BalanceAccount>(db, workspaceId, "accounts", "id, name, type, currency_code, archived_at, version"));
 const loadBalanceSnapshots = cache((db: ReadonlyDb, workspaceId: string) =>
