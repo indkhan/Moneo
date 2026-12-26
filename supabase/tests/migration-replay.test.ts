@@ -9,18 +9,19 @@ it("keeps application changes while excluding Supabase storage from fresh replay
   for (const [file, text] of migrationText) {
     const sql = applicationMigrationSql(file, text);
     expect(sql, file).not.toMatch(/\bstorage\./);
-    if (file === "202610270003_chat_attachments.sql") expect(sql).toContain("messages_attachments_check");
-    if (file === "202610200003_remove_artifacts_and_library.sql") expect(sql).toContain("function public.reset_workspace()");
+    if (file.endsWith("_initial.sql")) {
+      expect(sql).toContain("messages_attachments_check");
+      expect(sql).toContain("function public.reset_workspace()");
+    }
   }
-  expect(() => applicationMigrationSql("202610270003_chat_attachments.sql", "changed")).toThrow(/boundary changed/);
+  expect(() => applicationMigrationSql("202612240006_initial.sql", "changed")).toThrow(/boundary changed/);
 });
 
 it("keeps catalog-driven migration rewrites inside the disposable schema", () => {
-  for (const file of ["202610200003_remove_artifacts_and_library.sql", "202610310001_conflict_errors_as_409.sql"]) {
-    const sql = applicationMigrationSql(file, migrationText.get(file)!, "qa_replay");
-    expect(sql).toMatch(/n\.nspname\s*=\s*'qa_replay'/);
-    expect(sql).not.toMatch(/n\.nspname\s*=\s*'public'/);
-  }
+  const initial = [...migrationText.entries()].find(([file]) => file.endsWith("_initial.sql"))!;
+  const sql = applicationMigrationSql(initial[0], initial[1], "qa_replay");
+  expect(sql).toMatch(/n\.nspname\s*=\s*'qa_replay'/);
+  expect(sql).not.toMatch(/n\.nspname\s*=\s*'public'/);
 });
 
 it("identifies a missing upgrade constraint without treating unrecorded SQL as applied", async () => {
