@@ -39,7 +39,7 @@ const quickEdit = z.object({
   merchant: z.union([z.uuid(), z.literal("")]), originalMerchant: z.union([z.uuid(), z.literal("")]),
 });
 
-export async function quickEditTransaction(form: FormData) {
+async function quickEditTransaction(form: FormData) {
   const { supabase } = await requireWorkspace();
   const input = quickEdit.parse(Object.fromEntries(["id", "version", "requestId", "category", "originalCategory", "note", "originalNote", "merchant", "originalMerchant"]
     .map(key => [key, String(form.get(key) ?? "")])));
@@ -201,11 +201,6 @@ async function saveBulkEdit(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function bulkEditTransactions(form: FormData) {
-  await saveBulkEdit(form);
-  redirect(returnPath(form));
-}
-
 export async function undoBulkEdit(requestId: string): Promise<{ error?: string }> {
   try {
     const { supabase, workspace } = await requireWorkspace();
@@ -304,7 +299,7 @@ async function lookForPaybacks(workspaceId: string, personIds: string[]): Promis
   }
 }
 
-export async function splitTransaction(form: FormData) {
+async function splitTransaction(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const id = z.uuid().parse(form.get("id"));
   if (form.get("confirmed") !== "true") throw new Error("Preview the allocations before confirming");

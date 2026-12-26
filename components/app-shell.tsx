@@ -40,7 +40,7 @@ export function navIcon(id: string, own: readonly OwnPage[]): LucideIcon {
   if (page) return PAGE_ICONS[own.find(item => item.id === page)?.icon ?? "grid"];
   return groups.find(section => section.id === id)?.icon ?? TAB_ICONS[id] ?? LayoutGrid;
 }
-export function activeItem(pathname: string): NavItem | undefined {
+function activeItem(pathname: string): NavItem | undefined {
   return allItems.filter(item => pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`)))
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
@@ -370,7 +370,7 @@ export function ServiceWorker() {
   return null;
 }
 
-export async function syncIfVisible(refresh: () => void, failed: () => void = () => {}) {
+async function syncIfVisible(refresh: () => void, failed: () => void = () => {}) {
   if (document.visibilityState !== "visible") return;
   const response = await fetch("/api/sync/open", { method: "POST" }).catch(() => null);
   if (!response?.ok) return failed();

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export type Command = { id: string; label: string; group: string; keywords?: string; hint?: string; run: () => void };
 
-export function filterCommands(commands: Command[], query: string) {
+function filterCommands(commands: Command[], query: string) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return commands.filter(command => {
     const haystack = `${command.label} ${command.group} ${command.keywords ?? ""}`.toLowerCase();

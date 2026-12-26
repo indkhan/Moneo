@@ -215,7 +215,7 @@ export async function banksSyncing(workspaceId: string) {
   return !held.error && held.data.length > 0;
 }
 
-export const PASS_DEBOUNCE_MS = 3 * 60_000;
+const PASS_DEBOUNCE_MS = 3 * 60_000;
 type Trigger = "import" | "sync" | "backlog";
 export async function startPass(db: Db, workspaceId: string, trigger: Trigger) {
   const arrived = trigger !== "backlog";
@@ -253,7 +253,7 @@ async function dispatch(db: Db, runId: string, workspaceId: string, notBefore?: 
   }
 }
 export type Backlog = { unsorted: number; recentRuns: string[]; unsortedSinceLatestRun: boolean; aiArrived: boolean; retryAt: string | null; now: number };
-export function backlogDue({ unsorted, recentRuns, unsortedSinceLatestRun, aiArrived, retryAt, now }: Backlog) {
+function backlogDue({ unsorted, recentRuns, unsortedSinceLatestRun, aiArrived, retryAt, now }: Backlog) {
   const [latest] = recentRuns;
   if (!unsorted || recentRuns.some(status => status === "queued" || status === "running")) return false;
   if (!latest) return true;

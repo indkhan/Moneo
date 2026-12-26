@@ -108,7 +108,7 @@ export function resolveToken(value: string, today: string, params: ResolvedParam
   }
 }
 
-export function resolveQueryInput(input: unknown, today: string, params?: ResolvedParams): unknown {
+function resolveQueryInput(input: unknown, today: string, params?: ResolvedParams): unknown {
   if (typeof input === "string") return input.startsWith("@") ? resolveToken(input, today, params) : input;
   if (Array.isArray(input)) return input.map(item => resolveQueryInput(item, today, params));
   if (!input || typeof input !== "object") return input;

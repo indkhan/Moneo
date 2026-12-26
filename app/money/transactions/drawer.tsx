@@ -273,7 +273,7 @@ export async function LedgerFlow({ db, workspaceId, filters, today, currency, lo
   </div>;
 }
 
-export function pageWindow(page: number, pageCount: number, size = 5): number[] {
+function pageWindow(page: number, pageCount: number, size = 5): number[] {
   const start = Math.max(1, Math.min(page - Math.floor(size / 2), pageCount - size + 1));
   return Array.from({ length: Math.min(size, pageCount) }, (_, index) => start + index);
 }

@@ -5,7 +5,6 @@ import type { BalanceTransaction } from "./balances";
 import { z } from "zod";
 import type { Db, ReadonlyDb } from "@/lib/database";
 import { categoryByName } from "@/lib/database";
-import { formatMoney as formatCurrency } from "./format";
 import { cache } from "react";
 import { isCash } from "./own-transfers";
 import { expandSchedule } from "./model";
@@ -303,7 +302,7 @@ export async function decideSeries(context: Context, series: SeriesDecision, dec
   return assumptionId ?? null;
 }
 
-export function normalizeLabel(label: string): string {
+function normalizeLabel(label: string): string {
   return label.trim().replace(/\s+/g, " ").toLowerCase();
 }
 export function seriesKey(args: {
@@ -314,14 +313,6 @@ export function seriesKey(args: {
   runAnchorId?: string;
 }): string {
   return [args.accountId, args.currencyCode, args.cadence, args.runAnchorId ? `run:${args.runAnchorId}` : normalizeLabel(args.label)].join("\0");
-}
-export function formatMoney(minor: string | bigint, currency: string, locale?:string): string {
-  const value = typeof minor === "bigint" ? minor : BigInt(minor);
-  const abs = absMinor(value);
-  return `${value < 0n ? "−" : ""}${formatCurrency(abs,currency,locale)}`;
-}
-export function confidenceToPercent(confidence: number): number {
-  return Math.round(confidence * 100);
 }
 const perYear: Record<string, bigint> = { weekly: 52n, biweekly: 26n, monthly: 12n, quarterly: 4n, yearly: 1n };
 export function monthlyEquivalent(amountMinor: bigint, cadence: string): bigint {
@@ -359,7 +350,7 @@ export function rankSuggestions<T extends Ranked>(pending: T[]) {
   return { likely, sure: likely.filter(item => mostOfThePayee(item) && (spread(item) === 0 || item.series.occurrences >= PROVEN)), lessLikely };
 }
 type Schedule = Pick<Parameters<typeof expandSchedule>[0], "account_id" | "amount_minor" | "currency_code" | "cadence" | "starts_on" | "ends_on" | "schedule_anchor_on"> & { id: string; name: string };
-export function plannedByHand({ series, evidence }: { series: Pick<RecurringSeries, "accountId" | "currencyCode" | "cadence" | "label">; evidence: Pick<TxRow, "posted_on" | "amount_minor" | "description">[] }, schedules: Schedule[]) {
+function plannedByHand({ series, evidence }: { series: Pick<RecurringSeries, "accountId" | "currencyCode" | "cadence" | "label">; evidence: Pick<TxRow, "posted_on" | "amount_minor" | "description">[] }, schedules: Schedule[]) {
   const latest = evidence.at(-1);
   if (!latest) return null;
   const next = (item: Omit<Schedule, "id" | "name">) => expandSchedule(item, latest.posted_on, 400, 0).map(event => ({ accountId: event.accountId, date: event.date, amountMinor: event.expectedMinor }));

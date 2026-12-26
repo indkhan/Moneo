@@ -21,7 +21,7 @@ function signedAmount(form: FormData, typed: bigint) {
   const size = absMinor(typed);
   return form.get("direction") === "in" ? size : form.get("direction") === "out" ? -size : typed;
 }
-export async function updateGoalPlan(form: FormData) {
+async function updateGoalPlan(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const id = z.uuid().parse(form.get("goalId"));
   const { data: goal, error: lookupError } = await supabase.from("goals").select("currency_code").eq("workspace_id", workspace.id).eq("id", id).single();
@@ -73,7 +73,7 @@ async function editAssumption(form: FormData, patch: Record<string, unknown>) {
   revalidatePath("/", "layout");
   redirect(BILLS);
 }
-export async function createGoal(form: FormData) {
+async function createGoal(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const name = z.string().trim().min(1).max(120).parse(form.get("name"));
   const currency = currencyCode.parse(form.get("currency"));
@@ -87,7 +87,7 @@ export async function createGoal(form: FormData) {
   revalidatePath("/", "layout");
   redirect("/plan/goals");
 }
-export async function setAllocation(form: FormData) {
+async function setAllocation(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const goalId = z.uuid().parse(form.get("goalId"));
   const accountId = z.uuid().parse(form.get("accountId"));
@@ -133,7 +133,7 @@ async function addAssumption(form: FormData) {
   revalidatePath("/", "layout");
   redirect(BILLS);
 }
-export async function updateAssumption(form: FormData) {
+async function updateAssumption(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const id = assumptionId.parse(form.get("assumptionId"));
   const name = z.string().trim().min(1).max(120).parse(form.get("name"));
@@ -149,11 +149,11 @@ export async function updateAssumption(form: FormData) {
     cadence, ends_on: endsOn, ...(sameStart ? {} : { starts_on: startsOn }), ...(form.has("category") ? { category_id: await categoryId(supabase, workspace.id, form) } : {}),
   });
 }
-export async function toggleAssumption(form: FormData) {
+async function toggleAssumption(form: FormData) {
   const enabled = z.enum(["true", "false"]).parse(form.get("enabled")) === "true";
   await editAssumption(form, { enabled });
 }
-export async function deleteAssumption(form: FormData) {
+async function deleteAssumption(form: FormData) {
   await editAssumption(form, { removed: true });
 }
 async function undoPlanningEvent(form: FormData) {

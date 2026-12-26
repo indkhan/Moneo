@@ -57,7 +57,7 @@ export const dataQueryInput = z.object({
     .describe('To chart the result: the result columns a chart uses and their kind, e.g. {"columns": {"month": {"kind": "text"}, "spent": {"kind": "money", "currencyColumn": "currency_code"}, "currency_code": {"kind": "text"}}}. Kinds: text, date, count, or money with a fixed "currency" or a "currencyColumn". The result then has a datasetId for the moneo-chart block.'),
 }).strict();
 
-export function dataQuerySchema(scopes: readonly AiDataScope[]) {
+function dataQuerySchema(scopes: readonly AiDataScope[]) {
   return Object.entries(DATA_QUERY_TABLES as Record<string, Table>).filter(([, table]) => scopes.includes(table.scope))
     .map(([name, table]) => `${name}: ${table.about}\n  ${Object.entries(table.columns).map(([column, note]) => note ? `${column} (${note})` : column).join(", ")}`)
     .join("\n");
@@ -76,7 +76,7 @@ const rawResult = z.union([
 export type DataQueryResult = { columns: string[]; rows: Record<string, unknown>[]; truncated: "rows" | "size" | null };
 export class DataQueryError extends Error {}
 
-export function shapeDataQuery(raw: unknown): DataQueryResult {
+function shapeDataQuery(raw: unknown): DataQueryResult {
   const parsed = rawResult.parse(raw);
   if ("error" in parsed) throw new DataQueryError(parsed.error);
   const seen = new Map<string, number>();

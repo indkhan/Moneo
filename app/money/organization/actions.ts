@@ -21,7 +21,7 @@ async function addRule(form: FormData) {
   revalidatePath('/money/organization');
 }
 
-export async function toggleRule(form: FormData) {
+async function toggleRule(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.rpc('save_organization_rule', {
     p_workspace: workspace.id,

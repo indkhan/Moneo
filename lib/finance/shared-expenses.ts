@@ -306,7 +306,7 @@ export type IouDirection = "lent" | "borrowed";
 const prefixes = { lent: "Lent to ", borrowed: "Owed to " } as const;
 export const iouCreateSchema = z.object({ direction: z.enum(["lent", "borrowed"]), person: z.string().trim().min(1).max(100),
   amountMinor: z.string().regex(/^[1-9]\d{0,17}$/), currencyCode: z.string().regex(/^[A-Z]{3}$/), date: z.iso.date() }).strict();
-export const iouName = (direction: IouDirection, person: string) => `${prefixes[direction]}${person.trim()}`.slice(0, 120);
+const iouName = (direction: IouDirection, person: string) => `${prefixes[direction]}${person.trim()}`.slice(0, 120);
 export function parseIouName(name: string): { direction: IouDirection; person: string } | null {
   for (const direction of ["lent", "borrowed"] as const) if (name.startsWith(prefixes[direction]) && name.length > prefixes[direction].length) return { direction, person: name.slice(prefixes[direction].length) };
   return null;
@@ -325,7 +325,7 @@ function mentions(description: string, person: string) {
   return new RegExp(`(^|[^\\p{L}\\p{N}])${name}($|[^\\p{L}\\p{N}])`, "u").test(normalize(description));
 }
 export type LoanStart = { person: string; direction: IouDirection; amountMinor: bigint; currencyCode: string; date: string };
-export function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) {
+function loanPayouts(loans: LoanStart[], transactions: IouTransaction[]) {
   const ids = new Set<string>();
   for (const loan of loans) {
     const signed = loan.direction === "lent" ? -loan.amountMinor : loan.amountMinor;

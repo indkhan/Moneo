@@ -23,7 +23,7 @@ const shares = z.array(z.object({
 }).strict()).max(50);
 const loans = z.array(z.object({ itemId: z.uuid(), amountMinor: positive }).strict()).max(50);
 
-export async function decidePayback(form: FormData) {
+async function decidePayback(form: FormData) {
   const { supabase } = await requireWorkspace();
   const base = {
     paymentId: z.uuid().parse(form.get("paymentId")),
@@ -40,7 +40,7 @@ export async function decidePayback(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function undoPaybackAllocation(form: FormData) {
+async function undoPaybackAllocation(form: FormData) {
   const { supabase } = await requireWorkspace();
   await undoSharedPayback(
     supabase,

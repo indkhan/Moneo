@@ -18,7 +18,7 @@ async function editPlan(form: FormData, patch: Record<string, unknown>) {
   redirect("/plan/spending");
 }
 
-export async function saveSpendingPlan(form: FormData) {
+async function saveSpendingPlan(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   if (form.get("planId")) {
     const planId = z.uuid().parse(form.get("planId"));
@@ -47,7 +47,7 @@ export async function saveSpendingPlan(form: FormData) {
   redirect("/plan/spending");
 }
 
-export async function toggleSpendingPlan(form: FormData) {
+async function toggleSpendingPlan(form: FormData) {
   const enabled = z.enum(["true", "false"]).parse(form.get("enabled")) === "true";
   await editPlan(form, { enabled });
 }

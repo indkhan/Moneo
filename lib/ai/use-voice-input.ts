@@ -59,7 +59,7 @@ type VoiceStatus = "idle" | "starting" | "recording" | "finishing";
 export type VoiceAction = "send" | "done";
 export type VoiceState = { status: VoiceStatus; text: string; level: number; error: string; startedAt: number };
 const IDLE_VOICE: VoiceState = { status: "idle", text: "", level: 0, error: "", startedAt: 0 };
-export function createVoiceInput({ record, onFinish, onChange, maxSeconds = VOICE_MAX_SECONDS, now = Date.now }: {
+function createVoiceInput({ record, onFinish, onChange, maxSeconds = VOICE_MAX_SECONDS, now = Date.now }: {
   record: (handlers: VoiceHandlers) => Promise<VoiceRecording>; onFinish: (action: VoiceAction, text: string) => void;
   onChange: (state: VoiceState) => void; maxSeconds?: number; now?: () => number;
 }) {
@@ -141,13 +141,13 @@ function pcm16(samples: Float32Array, sampleRate: number) {
   }
   return pcm;
 }
-export function pcm16Base64(samples: Float32Array, sampleRate: number) {
+function pcm16Base64(samples: Float32Array, sampleRate: number) {
   const bytes = new Uint8Array(pcm16(samples, sampleRate).buffer);
   let binary = "";
   for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
   return btoa(binary);
 }
-export function level(samples: Float32Array) {
+function level(samples: Float32Array) {
   let sum = 0;
   for (const sample of samples) sum += sample * sample;
   return Math.min(1, Math.sqrt(sum / (samples.length || 1)) * 4);
@@ -172,7 +172,7 @@ async function openMicrophone(): Promise<Microphone> {
   } catch (cause) { release(); throw cause; }
   return { audio, stream, release };
 }
-export async function startVoiceRecording(handlers: VoiceHandlers): Promise<VoiceRecording> {
+async function startVoiceRecording(handlers: VoiceHandlers): Promise<VoiceRecording> {
   if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.WebSocket)
     throw new Error("Voice input isn't supported in this browser.");
   const microphone = await openMicrophone();

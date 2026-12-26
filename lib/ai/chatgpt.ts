@@ -109,7 +109,7 @@ export async function chatgptStatus() {
 }
 
 let refreshing: Promise<string> | null = null;
-export async function chatgptAccessToken(): Promise<string> {
+async function chatgptAccessToken(): Promise<string> {
   if (refreshing) return refreshing;
   const account = (await load()).account;
   if (!account) throw new ChatGPTError("Not signed in with ChatGPT");
@@ -150,7 +150,7 @@ export async function chatgptFetch(input: RequestInfo | URL, init: RequestInit =
   return new Response(JSON.stringify(final), { status: 200, headers: { "content-type": "application/json" } });
 }
 
-export async function finalResponse(stream: ReadableStream<Uint8Array>) {
+async function finalResponse(stream: ReadableStream<Uint8Array>) {
   const reader = stream.pipeThrough(new TextDecoderStream() as unknown as ReadableWritablePair<string, Uint8Array>).getReader();
   let buffer = "", last: unknown = null;
   for (;;) {

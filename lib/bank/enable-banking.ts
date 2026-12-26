@@ -172,7 +172,7 @@ const CALLBACK = "/api/bank/callback";
 function certificatePaths(dir = dataDir()) {
   return { key: path.join(dir, "localhost-key.pem"), cert: path.join(dir, "localhost.pem") };
 }
-export function forwardTarget(requestUrl: string, appUrl: string) {
+function forwardTarget(requestUrl: string, appUrl: string) {
   const url = new URL(requestUrl, "https://localhost");
   return url.pathname === CALLBACK ? new URL(`${CALLBACK}${url.search}`, appUrl).toString() : null;
 }
