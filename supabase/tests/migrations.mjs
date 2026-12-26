@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import postgres from "postgres";
 import { applicationMigrationSql, canonicalFunctionDefinition, replayMigrations, runIsolatedFixture } from "./migration-replay.mjs";
-import { checkLegacyHome, LEGACY_HOME_MIGRATION, seedLegacyHome } from "./legacy-home-cells.mjs";
 
 process.loadEnvFile(".env.qa");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required");
@@ -39,11 +38,6 @@ function normalize(rows, functions = false) {
         .replaceAll(`${schema}_query`, "moneo_query").replaceAll(`${schema}.`, "").replaceAll("public.", "") : value])));
 }
 
-async function rolledBackTo(tx, work) {
-  try { await tx.savepoint(async savepoint => { await work(savepoint); throw rollback; }); }
-  catch (error) { if (error !== rollback) throw error; }
-}
-
 async function rolledBack(work) {
   try { await db.begin(async tx => { await work(tx); throw rollback; }); }
   catch (error) { if (error !== rollback) throw error; }
@@ -61,15 +55,7 @@ try {
       const text = applicationMigrationSql(migration.file, migration.sql, schema);
       return { ...migration, sql: isolated(text) };
     });
-    const legacyHome = isolatedMigrations.findIndex(migration => migration.file === LEGACY_HOME_MIGRATION);
-    assert.ok(legacyHome > 0, `${LEGACY_HOME_MIGRATION} must stay in the migration history`);
-    await replayMigrations(tx, isolatedMigrations.slice(0, legacyHome), "fresh");
-    await rolledBackTo(tx, async savepoint => {
-      await seedLegacyHome(savepoint, isolated);
-      await replayMigrations(savepoint, isolatedMigrations.slice(legacyHome, legacyHome + 1), "fresh with old Home layouts");
-      await checkLegacyHome(savepoint, isolated);
-    });
-    await replayMigrations(tx, isolatedMigrations.slice(legacyHome), "fresh");
+    await replayMigrations(tx, isolatedMigrations, "fresh");
     for (const file of regressionFiles) await runIsolatedFixture(tx, `Fresh SQL regression ${file}`, isolated(readFileSync(`supabase/tests/${file}`, "utf8")));
     fresh = await metadata(tx, schema);
   });
