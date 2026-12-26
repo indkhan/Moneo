@@ -3,7 +3,7 @@ import type { ForecastInput } from "./calculations";
 import { rateBook } from "./fx";
 import { defined } from "@/lib/testing";
 import type { NetWorthPoint } from "./net-worth";
-import { buildRibbon } from "./ribbon";
+import { buildRibbon } from "./expenditure";
 
 const plan: ForecastInput = { startDate: "2026-10-07", horizonDays: 3, currencyCode: "EUR",
   accounts: [{ id: "checking", balanceMinor: 60000n, currencyCode: "EUR" }, { id: "savings", balanceMinor: 100000n, currencyCode: "EUR", reservedMinor: 30000n }],

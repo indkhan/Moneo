@@ -11,8 +11,8 @@ import { stillRunning } from "@/lib/finance/recurring";
 import { logWarn } from "@/lib/log";
 import { wealthAmount } from "@/lib/finance/wealth";
 import { liveAccounts } from "@/lib/ai/transaction-proposals";
-import { createSchedule, decideSeries, editSchedule, removeSchedule, scheduleFields, seriesSchema, type ScheduleFields, type SeriesDecision } from "@/lib/recurring/schedules";
-import { loadSuggestions, olderRuns, priceChanges, rankSuggestions, seriesDecision } from "@/lib/recurring/suggestions";
+import { createSchedule, decideSeries, editSchedule, removeSchedule, scheduleFields, seriesSchema, type ScheduleFields, type SeriesDecision } from "@/lib/finance/recurring";
+import { loadSuggestions, olderRuns, priceChanges, rankSuggestions, seriesDecision } from "@/lib/finance/recurring";
 import { absMinor } from "@/lib/finance/minor";
 
 const supersededRunsAreAlreadyHiddenFromPending = () => undefined;

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatInputAmount, formatMoney, parseManualAmount } from "@/lib/finance/format";
 import { amountControl, control, fieldLabel, ghostButton, primaryButton } from "@/components/form-styles";
-import type { PendingResolution } from "@/lib/finance/pending-holds";
+import type { PendingResolution } from "@/lib/finance/balances";
 
 export type PendingPosting = { id: string; version: number; description: string; posted_on: string; amount_minor: string };
 export function PendingHoldEditor({ pending, currency, releasedMinor, postings = [], resolutions = [], importId, sourceId }: {
@@ -22,7 +22,7 @@ export function PendingHoldEditor({ pending, currency, releasedMinor, postings =
   async function submit(resolutionId?: string) {
     setBusy(true); setError("");
     try {
-      const { pendingSettlementSchema } = await import("@/lib/finance/pending-holds");
+      const { pendingSettlementSchema } = await import("@/lib/finance/balances");
       const settlement = resolutionId ? null : pendingSettlementSchema.parse({ pendingId: pending.id, pendingVersion: pending.version,
         expectedReleasedMinor: releasedMinor, releasedMinor: parseManualAmount(amount, currency).toString(), note, requestId });
       const posting = postings.find(row => row.id === postedId);

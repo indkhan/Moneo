@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closingMovedTo, closingPlan, closingTargets } from "./account-closing";
+import { closingMovedTo, closingPlan, closingTargets } from "./balances";
 import { defined } from "@/lib/testing";
 
 const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;

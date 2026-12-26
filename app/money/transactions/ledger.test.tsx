@@ -9,7 +9,8 @@ import { STOCK_STATE } from "@/lib/customize/document";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 const shared = vi.hoisted(() => ({ people: [] as { id: string; name: string }[], shares: [] as Record<string, unknown>[], reviews: [] as Record<string, unknown>[], allocations: [] as Record<string, unknown>[] }));
-vi.mock("@/lib/finance/shared-expenses", () => ({
+vi.mock("@/lib/finance/shared-expenses", async original => ({
+  ...await original<typeof import("@/lib/finance/shared-expenses")>(),
   listSharedExpensePeople: async () => shared.people,
   listExpensePersonAccounts: async () => ({}),
   sharedWith: async () => ({}),

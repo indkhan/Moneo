@@ -5,12 +5,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { calendarDate } from "@/lib/finance/calendar";
-import { settleInCash } from "@/lib/finance/cash-payback";
+import { settleInCash } from "@/lib/finance/shared-expenses";
 import { parseManualAmount } from "@/lib/finance/format";
 import { decideSharedPayback, setExpensePersonAccount, undoSharedPayback } from "@/lib/finance/shared-expenses";
 import { refreshPaybacksAfterPersonChange } from "@/lib/organize/shared-payback-review";
 import { checkedIban } from "@/lib/iban";
-import type { SharedPaybackDecision } from "@/lib/finance/shared-expense-types";
+import type { SharedPaybackDecision } from "@/lib/finance/paybacks";
 
 const version = z.coerce.number().int().min(0).max(2147483647);
 const optionalPerson = (value: FormDataEntryValue | null) => value ? z.uuid().parse(value) : undefined;

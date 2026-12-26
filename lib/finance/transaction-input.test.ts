@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountBounds, shownBounds } from "./amount-bounds";
+import { amountBounds, shownBounds } from "./minor";
 import { bulkInput, directedAmount, parseManualAmount, splitInput } from "./transaction-input";
 
 describe("plain amounts with a direction", () => {

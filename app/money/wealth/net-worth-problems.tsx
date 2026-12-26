@@ -3,8 +3,8 @@ import Link from "next/link";
 import { SafeForm } from "@/components/safe-form";
 import { quietAction, Section } from "@/components/ui/page";
 import { displayFormat } from "@/lib/display-format";
-import type { Discrepancy } from "@/lib/finance/net-worth-checks";
-import type { UnresolvedTransfer } from "@/lib/finance/transit";
+import type { Discrepancy } from "@/lib/finance/net-worth-source";
+import type { UnresolvedTransfer } from "@/lib/finance/net-worth-source";
 import { keepRepaymentSafely } from "./actions";
 
 export function NetWorthProblems({ findings, unresolved, unbalanced, missing, locale }: { findings: Discrepancy[]; unresolved: UnresolvedTransfer[]; unbalanced: number; missing: string[]; locale: string }) {

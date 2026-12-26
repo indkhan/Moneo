@@ -16,7 +16,7 @@ import { loadBalanceEvidence, resolveBalances, shownBalance } from "@/lib/financ
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
 import { rateBook } from "@/lib/finance/fx";
-import { loadRates } from "@/lib/finance/rates";
+import { loadRates } from "@/lib/finance/balances";
 import { maskAccountNumber } from "@/lib/iban";
 import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
 import { cn } from "@/lib/utils";

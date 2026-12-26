@@ -12,9 +12,9 @@ import { accountTypes } from "./naming";
 import { minorDigits } from "@/lib/finance/fx";
 import { linkOwnTransfers } from "@/lib/finance/own-transfers";
 import { normalizeIban } from "@/lib/iban";
-import { syncedAccounts } from "@/lib/finance/bank-synced";
+import { syncedAccounts } from "@/lib/finance/balances";
 import { loadBalanceEvidence, resolveBalances } from "@/lib/finance/balances";
-import { closingAnswerSchema, closingPlan } from "@/lib/finance/account-closing";
+import { closingAnswerSchema, closingPlan } from "@/lib/finance/balances";
 import { stableId } from "@/lib/import/row";
 
 const transfersPageLinksThemOnRequest = () => undefined;

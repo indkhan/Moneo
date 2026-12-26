@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { chip, control } from "@/components/form-styles";
-import type { ExpensePerson } from "@/lib/finance/shared-expense-types";
+import type { ExpensePerson } from "@/lib/finance/paybacks";
 import { nameList } from "./name-list";
 import { Avatar } from "./people-ui";
 import type { PeopleParticipant } from "./share-view";

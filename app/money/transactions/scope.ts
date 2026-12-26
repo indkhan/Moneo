@@ -1,5 +1,5 @@
 import type { ParsedTransactionParams, TransactionKind } from "./filters";
-import { needsCategory } from "@/lib/finance/needs-category";
+import { needsCategory } from "@/lib/finance/transaction-input";
 import { containingText } from "@/lib/like-pattern";
 
 interface Filterable<Q> {

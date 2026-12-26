@@ -7,7 +7,7 @@ import { Drawer } from "@/components/ui/drawer";
 import { iconButton } from "@/components/ui/inspector";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
-import type { ForecastPreferences } from "@/lib/finance/preferences";
+import type { ForecastPreferences } from "@/lib/finance/calculations";
 import { formatInputAmount } from "@/lib/finance/format";
 import type { SourceCoverage } from "@/lib/finance/source-coverage";
 import { HistoryList } from "./history";

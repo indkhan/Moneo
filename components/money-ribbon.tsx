@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { displayFormat } from "@/lib/display-format";
 import { formatWholeMoney } from "@/lib/finance/format";
 import { minorDigits } from "@/lib/finance/fx";
-import type { Ribbon, RibbonDay } from "@/lib/finance/ribbon";
+import type { Ribbon, RibbonDay } from "@/lib/finance/expenditure";
 import { dayTime } from "@/lib/finance/calendar";
 
 type Key = "cash" | "worth" | "free";

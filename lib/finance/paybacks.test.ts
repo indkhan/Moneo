@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rateBook } from "./fx";
 import { linesPaidBack, paybackParts, settledBy, type Payback } from "./paybacks";
-import type { PersonLine, PersonLoan, SharedExpenseShare } from "./shared-expense-types";
+import type { PersonLine, PersonLoan, SharedExpenseShare } from "./paybacks";
 
 const share = (id: string, openMinor: string, postedOn: string, currencyCode = "EUR"): SharedExpenseShare => ({
   id, personId: "lena", personName: "Lena", transactionId: `t-${id}`, transactionVersion: 1, description: id, postedOn, currencyCode, originalMinor: openMinor.replace("-", ""), openMinor });

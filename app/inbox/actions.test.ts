@@ -13,7 +13,7 @@ vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ supabase: { rpc:
     upsert: (...args: unknown[]) => { fixture.upsert(table, ...args); return { select: () => ({ single: async () => ({ data: { id: "00000000-0000-4000-8000-000000000009", name: (args[0] as { name: string }).name }, error: null }) }) }; },
   }) }, workspace: { id: "owned" } }) }));
 vi.mock("@/lib/import/organization-loader", () => ({ loadOrganizationSuggestions: fixture.suggestions }));
-vi.mock("@/lib/finance/iou", () => ({ loadLoanPayoutIds: vi.fn() }));
+vi.mock("@/lib/finance/shared-expenses", () => ({ loadLoanPayoutIds: vi.fn() }));
 
 const row = { id: "00000000-0000-4000-8000-000000000001", version: 1 };
 const group = { rows: [row], categoryId: "00000000-0000-4000-8000-000000000002", key: "coffee shop" };

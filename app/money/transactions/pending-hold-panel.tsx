@@ -1,6 +1,6 @@
 import { requireWorkspace } from "@/lib/auth";
 import { PendingHoldEditor, type PendingPosting } from "./pending-hold-editor";
-import { loadPendingResolutions, releasedPendingMinor } from "@/lib/finance/pending-holds";
+import { loadPendingResolutions, releasedPendingMinor } from "@/lib/finance/balances";
 
 export async function PendingHoldPanel({ transaction }: { transaction: PendingPosting & { account_id: string; currency_code: string } }) {
   const { supabase, workspace } = await requireWorkspace();

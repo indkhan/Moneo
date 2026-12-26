@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bankBalanceFindings, brokerFindings, checksNotice, historyBoundaryFindings, importFindings, repaymentFindings } from "./net-worth-checks";
+import { bankBalanceFindings, brokerFindings, checksNotice, historyBoundaryFindings, importFindings, repaymentFindings } from "./net-worth-source";
 import { calendarDayBoundary } from "./calendar";
 
 const timeZone = "Europe/Berlin";

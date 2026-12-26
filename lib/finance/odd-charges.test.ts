@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import type { LedgerRow } from "./ledger-rows";
-import { limitIdeas } from "./limit-ideas";
-import { oddCharges } from "./odd-charges";
+import type { LedgerRow } from "./transaction-input";
+import { limitIdeas } from "./insights";
+import { oddCharges } from "./insights";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const row = (n: number, date: string, description: string, amountMinor: bigint, categoryId: string | null = null): LedgerRow =>

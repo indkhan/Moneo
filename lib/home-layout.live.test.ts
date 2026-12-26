@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ownerDb } from "@/lib/service-db";
 import postgres from "postgres";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { homeLayout } from "@/lib/finance/dashboard";
+import { homeLayout } from "@/lib/finance/expenditure";
 
 const enabled = process.env.RUN_HOME_LAYOUT_DB_TESTS === "1";
 let db: ReturnType<typeof postgres>;

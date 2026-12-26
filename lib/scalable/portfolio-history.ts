@@ -1,6 +1,6 @@
 import { dayRange, netWorth, netWorthSeries } from "@/lib/finance/net-worth";
 import type { netWorthModel, NetWorthEvidence } from "@/lib/finance/net-worth-source";
-import { transitOn } from "@/lib/finance/transit";
+import { transitOn } from "@/lib/finance/net-worth-source";
 import type { ScalablePortfolio } from "./portfolio";
 
 export function scalablePortfolioHistory({ evidence, model, portfolio, today, timeZone }: {
