@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { maybeStartFirstReview } from "@/lib/import/follow-up";
 import { banksSyncing, beginPass, finishPass, moreArrived, sortRest } from "@/lib/organize/pass";
 import { startPass } from "@/lib/organize/start-pass";
 import { helper } from "./helper";
@@ -7,7 +6,6 @@ import { helper } from "./helper";
 const calls = vi.hoisted(() => [] as string[]);
 vi.mock("workflow", async original => ({ ...await original<typeof import("workflow")>(), getWorkflowMetadata: () => ({ workflowRunId: "wf" }), sleep: vi.fn(async (until: Date) => { calls.push("sleep"); vi.setSystemTime(until); }) }));
 vi.mock("@/lib/organize/start-pass", () => ({ startPass: vi.fn() }));
-vi.mock("@/lib/import/follow-up", () => ({ maybeStartFirstReview: vi.fn() }));
 vi.mock("@/lib/service-db", async original => ({ ...await original<object>(), serviceDb: () => "db" }));
 vi.mock("@/lib/organize/pass", () => {
   const note = (name: string) => vi.fn(async () => { calls.push(name); });
@@ -21,7 +19,6 @@ it("sorts what is known first, then asks the AI, then reads meanings, then looks
   expect(beginPass).toHaveBeenCalledWith("run", "ws", "wf");
   expect(calls).toEqual(["known", "rest", "read", "look"]);
   expect(finishPass).toHaveBeenCalledWith("run", "ws", []);
-  expect(maybeStartFirstReview).toHaveBeenCalledWith("db", "ws");
 });
 
 it("a part that fails does not stop the others, and the pass says so", async () => {

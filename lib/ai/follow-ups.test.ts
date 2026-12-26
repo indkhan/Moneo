@@ -3,7 +3,7 @@ import { chatFollowUps, planInput } from "./follow-ups";
 
 it("puts the model's questions first, then deterministic app actions, at most four", () => {
   const items = chatFollowUps("Why did I spend more in September?", ["finance_investigate"], ["Which merchant grew most?"]);
-  expect(items.map(item => item.label)).toEqual(["Which merchant grew most?", "Break this down by merchant", "Compare with the same period last year", "Start a deep review"]);
+  expect(items.map(item => item.label)).toEqual(["Which merchant grew most?", "Break this down by merchant", "Compare with the same period last year"]);
   expect(items.every(item => item.prompt)).toBe(true);
 });
 

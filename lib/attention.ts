@@ -2,7 +2,7 @@ import { cache } from "react";
 import { STANDALONE_KINDS } from "@/lib/ai/open-proposals";
 import type { Db } from "@/lib/database";
 
-export type AttentionItem = { key: string; kind: "import" | "analysis" | "chat"; id: string; at: string; title: string; detail: string; href: string; action: string; dismissible: boolean };
+export type AttentionItem = { key: string; kind: "import" | "chat"; id: string; at: string; title: string; detail: string; href: string; action: string; dismissible: boolean };
 
 const UNRESOLVED = "and(status.eq.failed,attention_dismissed_at.is.null)";
 const UNFINISHED_IMPORTS = `${UNRESOLVED},and(status.eq.completed,review_rows.gt.0),and(status.eq.completed,classification_review_rows.gt.0)`;
@@ -40,20 +40,17 @@ async function loadChats(db: Db, workspaceId: string): Promise<AttentionItem[]> 
 }
 
 export const loadAttention = cache(async (db: Db, workspaceId: string): Promise<AttentionItem[]> => {
-  const [imports, jobs, chats] = await Promise.all([
+  const [imports, chats] = await Promise.all([
     db.from("imports").select("id, filename, status, review_rows, classification_review_rows, error, created_at").eq("workspace_id", workspaceId).neq("status", "undone").or(UNFINISHED_IMPORTS).order("created_at", { ascending: false }).limit(LIMIT),
-    db.from("background_jobs").select("id, updated_at").eq("workspace_id", workspaceId).eq("kind", "financial_review").eq("status", "failed").is("attention_dismissed_at", null).order("created_at", { ascending: false }).limit(LIMIT),
     loadChats(db, workspaceId),
   ]);
   if (imports.error) throw imports.error;
-  if (jobs.error) throw jobs.error;
   return [
     ...imports.data.map(row => {
       const failed = row.status === "failed", rows = row.review_rows + row.classification_review_rows;
       return { key: `import:${row.id}`, kind: "import" as const, id: row.id, at: row.created_at, title: row.filename, detail: failed ? short(row.error) || "Import failed" : `${rows} ${rows === 1 ? "row" : "rows"} to check`,
         href: failed ? "/import" : `/import/${row.id}/review`, action: failed ? "Retry" : "Check", dismissible: failed };
     }),
-    ...jobs.data.map(row => ({ key: `analysis:${row.id}`, kind: "analysis" as const, id: row.id, at: row.updated_at, title: "Financial review stopped", detail: "", href: `/ai/activity/${row.id}?from=attention`, action: "Open", dismissible: true })),
     ...chats,
   ].sort((a, b) => b.at.localeCompare(a.at));
 });

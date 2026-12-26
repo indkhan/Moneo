@@ -69,11 +69,6 @@
       "count": 1
     }
   },
-  "components/analysis-panel.tsx": {
-    "moneo/no-effect": {
-      "count": 1
-    }
-  },
   "components/artifact-frame.tsx": {
     "moneo/no-effect": {
       "count": 1

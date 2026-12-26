@@ -21,8 +21,8 @@ type Deps = {
 const STEPS: Record<string, string> = {
   finance_investigate: "searching transactions", transactions_search: "searching transactions", finance_detail: "reading a transaction", finance_entities: "looking up names",
   finance_scenario: "comparing a what-if", analytics_cashflow: "adding up income and spending", accounts_list: "checking accounts", accounts_getBalances: "checking balances", net_worth: "working out your net worth",
-  forecast_evaluate: "running the forecast", goals_list: "checking goals", wealth_list: "checking what you lent and own", recurring_list: "checking recurring payments", reviews_investigate: "reviewing finances",
-  reviews_start: "starting a deep review", imports_status: "checking imports", findings_list: "checking what stood out", findings_decide: "making a confirmation card",
+  forecast_evaluate: "running the forecast", goals_list: "checking goals", wealth_list: "checking what you lent and own", recurring_list: "checking recurring payments",
+  imports_status: "checking imports", findings_list: "checking what stood out", findings_decide: "making a confirmation card",
   transaction_propose: "making a card", iou_propose: "making a loan card", balance_propose: "making a balance card", recurring_propose: "making a recurring card",
   organize_review: "checking what the organizer did", organize_propose: "making a labelling card",
   iou_findRepayments: "looking for repayments", investments_portfolio: "checking your Scalable portfolio", investments_transactions: "checking your Scalable trades",

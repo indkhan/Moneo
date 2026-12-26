@@ -6,8 +6,7 @@ import { useFollowOutput } from "@/lib/use-follow-output";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronLeft, Menu, MoreHorizontal, Pencil, Phone, RefreshCw, ScanSearch, Search, ShieldCheck, SquarePen, Trash2, X } from "lucide-react";
-import { Drawer } from "@/components/ui/drawer";
+import { Check, ChevronLeft, Menu, MoreHorizontal, Pencil, Phone, RefreshCw, Search, ShieldCheck, SquarePen, Trash2, X } from "lucide-react";
 import { iconButton } from "@/components/ui/inspector";
 import { Empty, PageHeader, quietAction } from "@/components/ui/page";
 import { outlineButton } from "@/components/form-styles";
@@ -26,9 +25,6 @@ import type { HistoryThread } from "@/lib/ai/conversation-history";
 import type { ChatAnswer, ChatStreamEvent } from "@/lib/ai/use-chat-request";
 import type { ChatAttachment } from "@/lib/ai/chat-attachments";
 
-const AnalysisPanel = dynamic(() => import("@/components/analysis-panel").then(module => module.AnalysisPanel), {
-  ssr: false, loading: () => <p role="status" className="text-sm text-muted-foreground">Loading…</p>,
-});
 const VoiceCall = dynamic(() => import("./voice-call").then(module => module.VoiceCall), { ssr: false });
 
 type Entry = { conversation: HistoryThread; messages: ChatItem[]; requests: ChatNode[]; cursor: string | null; running?: string | null };
@@ -258,19 +254,18 @@ export function ChatWorkspace({ initial, newConversationId, selectionKey, locale
   const empty = !entry?.messages.length && !active;
   const unavailable = selectedId && !entry ? errors[selectedId] : undefined;
   const call = (className: string, words: string) => <button type="button" onClick={() => setCalling(true)} aria-label="Call" className={className}><Phone className="size-5 lg:size-4" aria-hidden="true" />{words}</button>;
-  const review = (className: string, words: string) => <Drawer wide title="Deep review" hash="review" triggerLabel="Deep review" triggerClassName={className} trigger={<><ScanSearch className="size-5 lg:size-4" aria-hidden="true" />{words}</>}><AnalysisPanel locale={locale} timezone={timezone} /></Drawer>;
   const dataAccess = <Link href="/settings#ai-access" title={reads ? `Reads ${reads}` : "Reads nothing yet"} aria-label={`AI data access: ${reads || "none"}`} className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"><ShieldCheck className="size-4" aria-hidden="true" /></Link>;
 
   return <main className="flex h-full flex-col lg:mx-auto lg:w-full lg:max-w-[1180px]">
     <ConversationSelection selectionKey={selectionKey} id={selectedId ?? "new"} />
     {calling && !callBlocked ? <VoiceCall key={activeId} conversationId={activeId} onAnswer={(question, answer) => onDone(activeId, question, answer, [], VOICE_CALL_TITLE)} onEnded={() => void callEnded(activeId)} onClose={() => setCalling(false)} /> : <>
-    <div className="hidden px-10 pt-9 lg:block"><PageHeader path="/ai" actions={<>{review(quietAction, "Deep review")}{call(quietAction, "Call")}</>} /></div>
+    <div className="hidden px-10 pt-9 lg:block"><PageHeader path="/ai" actions={call(quietAction, "Call")} /></div>
     <div className="relative flex items-center border-b border-border px-1 pb-1 pt-[calc(var(--top-inset)+0.25rem)] lg:hidden">
       <button type="button" onClick={() => { if (window.history.length > 1) router.back(); else router.push("/"); }} aria-label="Back" className={barButton}><ChevronLeft className="size-6" aria-hidden="true" /></button>
       <h1 title={title} className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight">{title}</h1>
       <details ref={menu}><summary className={barButton} aria-label="Show conversations"><Menu className="size-5" aria-hidden="true" /></summary><div className="absolute inset-x-2 top-full z-20 mt-1 max-h-[75dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-3 shadow-lg">{sidebar("mobile")}</div></details>
       <Link href={href("new")} onClick={event => open(event, null)} aria-label="New chat" className={barButton}><SquarePen className="size-5" aria-hidden="true" /></Link>
-      {review(barButton, "")}{call(barButton, "")}
+      {call(barButton, "")}
     </div>
     <div className="flex min-h-0 flex-1">
       <aside className="scroll-fade hidden h-full w-66 shrink-0 overflow-y-auto overscroll-contain pb-6 pl-7.5 pr-2 lg:block">{sidebar("desktop")}</aside>
