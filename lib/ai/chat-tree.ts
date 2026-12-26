@@ -1,7 +1,7 @@
 import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import type { HistoryThread } from "./conversation-history";
 import { AI_AGENTS, type AiAgent } from "@/lib/utils";
-import { ANTIGRAVITY_PREFIX, antigravityModelId, isAntigravityModel } from "./antigravity-ids";
+import { ANTIGRAVITY_PREFIX, antigravityModelId } from "./antigravity-ids";
 import type { AiSource } from "./chatgpt";
 
 export type ChatNode = { id: string; parent: string | null; regenerates: string | null; created_at: string };
@@ -153,12 +153,8 @@ export function parseCitation(match: RegExpMatchArray): Citation | null {
   const location = rawLocation ? parseLocation(rawLocation) : null;
   return location ? { id, location: rawLocation, ...(quote ? { quote } : {}), parsed: location } : { id, ...(quote ? { quote } : {}) };
 }
-export const citations = (text: string) => [...text.matchAll(CITATION_PATTERN)].flatMap(match => parseCitation(match) ?? []);
 
 export type ModelConnections = { openai: boolean; claude: boolean; antigravity: readonly string[] | null; openrouter: boolean };
-export function modelIsConnected(id: string, connections: ModelConnections) {
-  return isAntigravityModel(id) ? connections.antigravity !== null : id.includes("/") ? connections.openrouter : id.startsWith("claude-") ? connections.claude : connections.openai;
-}
 export function modelOptions(connections: ModelConnections) {
   return [
     ...(connections.openai ? ["gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-astra", "gpt-6-luna"] : []),

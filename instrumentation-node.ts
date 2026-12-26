@@ -5,10 +5,10 @@ import { logInfo } from "@/lib/log";
 
 type DesktopParent = { on(event: "message", listener: (message: { data: unknown }) => void): void; postMessage?(message: unknown): void };
 
-export const DESKTOP_BACKEND_READY = "moneo:backend-ready";
+const DESKTOP_BACKEND_READY = "moneo:backend-ready";
 const DESKTOP_WARM_HOME = "moneo:warm-home";
-export const DESKTOP_FLUSH_CACHE = "moneo:flush-cache";
-export const DESKTOP_CACHE_FLUSHED = "moneo:cache-flushed";
+const DESKTOP_FLUSH_CACHE = "moneo:flush-cache";
+const DESKTOP_CACHE_FLUSHED = "moneo:cache-flushed";
 const firstRequestLoadsHomeNormally = () => undefined;
 
 type BackendReady = { type?: unknown; startup?: { totalMs: number } };

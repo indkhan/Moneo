@@ -9,7 +9,7 @@ import { skipAiSetup } from "./dashboard-actions";
 
 export type HomeNotice = { text: string; href: string; action: string };
 const WAIT_MS = 15_000, SHOW_MS = 10_000, SEEN_KEY = "moneo-seen-notices";
-export function nextNotices(notices: HomeNotice[], seen: string[]) {
+function nextNotices(notices: HomeNotice[], seen: string[]) {
   const fresh = notices.filter(notice => !seen.includes(notice.text));
   return { fresh, seen: notices.map(notice => notice.text) };
 }

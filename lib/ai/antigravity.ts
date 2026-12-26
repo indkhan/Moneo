@@ -38,7 +38,7 @@ function agyExecutable(): string | null {
 }
 
 const PAID_ROUTES = ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION", "AGY_ADC_AUTH"];
-export function antigravityEnv(env: Record<string, string | undefined> = childProcessEnv()) {
+function antigravityEnv(env: Record<string, string | undefined> = childProcessEnv()) {
   return { ...env, ...Object.fromEntries(PAID_ROUTES.map(key => [key, undefined])) } as NodeJS.ProcessEnv;
 }
 
@@ -60,14 +60,14 @@ function collect(child: ChildProcess, timeoutMs: number) {
 export type AntigravityAccount = { installed: boolean; signedIn: boolean; email: string | null; models: string[]; problem: string | null };
 const NOT_INSTALLED: AntigravityAccount = { installed: false, signedIn: false, email: null, models: [], problem: null };
 
-export function statusFrom(code: number | null, output: string): Pick<AntigravityAccount, "signedIn" | "email" | "problem"> {
+function statusFrom(code: number | null, output: string): Pick<AntigravityAccount, "signedIn" | "email" | "problem"> {
   if (code !== 0) return { signedIn: false, email: null, problem: code === null ? "Antigravity did not answer. Try again." : null };
   const match = output.match(/Signed in as (\S+) \(([^)]+)\)/);
   if (match && !/google/i.test(match[2])) return { signedIn: false, email: null, problem: "agy is signed in with a key, not your Antigravity plan. Sign in with Google to use your plan." };
   return { signedIn: true, email: match?.[1] ?? null, problem: null };
 }
 
-export const modelsFrom = (output: string) => output.split(/\r?\n/).flatMap(line => line.match(/^([a-z0-9][\w.-]*)\t/i)?.[1] ?? []);
+const modelsFrom = (output: string) => output.split(/\r?\n/).flatMap(line => line.match(/^([a-z0-9][\w.-]*)\t/i)?.[1] ?? []);
 
 const cache = globalThis as typeof globalThis & { moneoAntigravityAccount?: { at: number; value: Promise<AntigravityAccount> }; moneoAgyExecutable?: { at: number; configured: string | undefined; value: string | null } };
 const connectionFile = () => path.join(dataDir(), "antigravity-connected");
@@ -117,7 +117,7 @@ const DENIED = ["command(*)", "read_file(*)", "write_file(*)", "read_url(*)", "e
 const OWN_SERVER = "moneo";
 
 const UNREADABLE_SERVERS = "Moneo could not read agy's MCP server list, so it won't run Antigravity. Try again.";
-export const serverNamesFrom = (output: string) => {
+const serverNamesFrom = (output: string) => {
   const lines = output.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   if (lines.length === 1 && /^No MCP servers configured\.?$/i.test(lines[0])) return [];
   if (!lines.length) throw new Error(UNREADABLE_SERVERS);
@@ -128,14 +128,14 @@ export const serverNamesFrom = (output: string) => {
   }))];
 };
 
-export function runSettings(ownTools: boolean, ownerServers: string[]) {
+function runSettings(ownTools: boolean, ownerServers: string[]) {
   return { toolPermission: "request-review", permissions: {
     allow: ownTools ? [`mcp(${OWN_SERVER}/*)`] : [],
     deny: [...DENIED, ...ownTools ? ownerServers.filter(name => name !== OWN_SERVER).map(name => `mcp(${name}/*)`) : ["mcp(*)"]],
   } };
 }
 
-export function agentFile(system: string) {
+function agentFile(system: string) {
   return `---
 name: moneo
 description: Moneo, the owner's personal finance assistant
@@ -162,7 +162,7 @@ function topLevelObjects(text: string) {
   }
   return found;
 }
-export const jsonIn = (response: string) => topLevelObjects(response).find(parses) ?? response;
+const jsonIn = (response: string) => topLevelObjects(response).find(parses) ?? response;
 const osTempCleanerRemovesLeftovers = () => undefined;
 const plain = (value: unknown) => JSON.stringify(value ?? null, (_key, item) => typeof item === "bigint" ? item.toString() : item);
 
@@ -204,7 +204,7 @@ async function moneoServer(tools: ToolSet, signal: AbortSignal | undefined) {
 
 const decode = (data: unknown) => typeof data === "string" ? Buffer.from(data, "base64").toString("utf8") : data instanceof Uint8Array ? Buffer.from(data).toString("utf8") : null;
 
-export function promptText(prompt: LanguageModelV4Prompt) {
+function promptText(prompt: LanguageModelV4Prompt) {
   const system = prompt.flatMap(message => message.role === "system" ? [message.content] : []).join("\n\n");
   const turns = prompt.flatMap(message => {
     if (message.role === "system") return [];
@@ -227,7 +227,7 @@ export function promptText(prompt: LanguageModelV4Prompt) {
   return { system, text: `Earlier in this conversation:\n\n${earlier}\n\nThe owner's new message:\n${last!.text}` };
 }
 
-export function readableAgyError(message: string) {
+function readableAgyError(message: string) {
   if (/auth|sign.?in|log.?in|credential|unauthenticated/i.test(message)) return "Antigravity is signed out. Sign in again under Settings → AI.";
   if (/quota|exhaust|rate.?limit|429|too many/i.test(message)) return "Your Antigravity quota is used up for now. Try again later, or pick another AI under Settings → AI.";
   if (/invalid model/i.test(message)) return "Antigravity doesn't offer this model. Pick another under Settings → AI.";

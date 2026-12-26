@@ -35,7 +35,7 @@ function withoutRate(transactions: SpendingPlanTransaction[], categoryId: string
     && row.categoryId === categoryId)?.currencyCode;
 }
 
-export function spendingForCategory(
+function spendingForCategory(
   transactions: SpendingPlanTransaction[],
   categoryId: string,
   currencyCode: string,
@@ -76,7 +76,7 @@ export function budgetProgress(transactions: SpendingPlanTransaction[], category
 }
 
 export type MonthlyLimit = { effective_month: string; limit_minor: string; enabled: boolean; version: number };
-export function rolloverBudget(transactions: SpendingPlanTransaction[], categoryId: string, currency: string, startsMonth: string, month: string, currentLimit: bigint, history: MonthlyLimit[]):
+function rolloverBudget(transactions: SpendingPlanTransaction[], categoryId: string, currency: string, startsMonth: string, month: string, currentLimit: bigint, history: MonthlyLimit[]):
   | { status: "unavailable"; missingInput: string; reason: "classification" | "history" }
   | { status: "available"; carriedMinor: bigint; allowanceMinor: bigint; spentMinor: bigint; remainingMinor: bigint } {
   if (![startsMonth, month].every(value => /^\d{4}-(0[1-9]|1[0-2])$/.test(value))) throw new Error("Invalid budget month");

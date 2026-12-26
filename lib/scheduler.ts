@@ -1,10 +1,10 @@
 import { cronSecret, loopbackUrl } from "@/lib/env";
 import { log, logWarn } from "@/lib/log";
 
-export const CRON_JOBS = ["/api/cron/agent-backlog", "/api/cron/bank-sync", "/api/cron/scalable-sync", "/api/cron/scalable-history", "/api/cron/chat-titles", "/api/cron/log-cleanup", "/api/cron/exchange-rates"] as const;
+const CRON_JOBS = ["/api/cron/agent-backlog", "/api/cron/bank-sync", "/api/cron/scalable-sync", "/api/cron/scalable-history", "/api/cron/chat-titles", "/api/cron/log-cleanup", "/api/cron/exchange-rates"] as const;
 const HOUR = 3_600_000, FIRST_RUN = 60_000;
 
-export async function runCronJobs(baseUrl: string, secret: string, fetcher: typeof fetch = fetch) {
+async function runCronJobs(baseUrl: string, secret: string, fetcher: typeof fetch = fetch) {
   for (const path of CRON_JOBS) {
     try {
       const response = await fetcher(new URL(path, baseUrl), { headers: { authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(300_000) });

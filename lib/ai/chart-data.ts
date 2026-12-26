@@ -34,7 +34,7 @@ type Context = { supabase: ReadonlyDb; workspace: { id: string; timezone: string
 const DAY = 86_400_000;
 const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / DAY + 1;
 
-export function monthRange(from: string, to: string) {
+function monthRange(from: string, to: string) {
   const months: string[] = [];
   let [year, month] = from.slice(0, 7).split("-").map(Number);
   for (let key = from.slice(0, 7); key <= to.slice(0, 7); key = `${year}-${String(month).padStart(2, "0")}`) {
@@ -44,13 +44,13 @@ export function monthRange(from: string, to: string) {
   return months;
 }
 
-export function monthEnd(month: string, cap: string) {
+function monthEnd(month: string, cap: string) {
   const [year, number] = month.split("-").map(Number);
   const last = new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
   return last < cap ? last : cap;
 }
 
-export function topWithOther<T extends { label: string; amount: bigint }>(groups: T[], limit: number, other: (amount: bigint) => T) {
+function topWithOther<T extends { label: string; amount: bigint }>(groups: T[], limit: number, other: (amount: bigint) => T) {
   const sorted = [...groups].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : a.label.localeCompare(b.label)));
   if (sorted.length <= limit) return sorted;
   const rest = sorted.slice(limit - 1).reduce((sum, group) => sum + group.amount, 0n);

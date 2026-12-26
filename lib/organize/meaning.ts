@@ -33,7 +33,7 @@ function regular(dates: string[]) {
   }
   return false;
 }
-export function readPayments(payments: Payment[], answers: ReadonlyMap<string, Meaning>): Reading[] {
+function readPayments(payments: Payment[], answers: ReadonlyMap<string, Meaning>): Reading[] {
   const sorted = [...payments].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   const out = sorted.filter(payment => payment.amountMinor < 0n), incoming = sorted.filter(payment => payment.amountMinor > 0n);
   const left = new Map(out.map(payment => [payment.id, -payment.amountMinor - (payment.refundedMinor ?? 0n)]));

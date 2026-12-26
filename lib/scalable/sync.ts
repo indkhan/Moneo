@@ -149,7 +149,7 @@ const listSchema = z.object({
 });
 export type TransferRow = { provider_id: string; type: "DEPOSIT" | "WITHDRAWAL"; amount_minor: string; currency_code: string; occurred_at: string; on_date: string; status: string; is_cancellation: boolean; description: string | null; returns_provider_id: string | null };
 const RETURN = "RETURN-";
-export function transferRows(reply: unknown, timeZone: string): TransferRow[] {
+function transferRows(reply: unknown, timeZone: string): TransferRow[] {
   return listSchema.parse(reply).transactions.flatMap(row => {
     const type = row.cash?.transactionType;
     if ((type !== "DEPOSIT" && type !== "WITHDRAWAL") || row.cash?.amount == null) return [];
@@ -159,7 +159,7 @@ export function transferRows(reply: unknown, timeZone: string): TransferRow[] {
       is_cancellation: row.isCancellation === true, description: row.description?.slice(0, 500) ?? null, returns_provider_id: row.id.startsWith(RETURN) ? row.id.slice(RETURN.length) : null }];
   });
 }
-export async function readAllTransfers(mcp: Pick<ScalableMcp, "callTool">, timeZone: string) {
+async function readAllTransfers(mcp: Pick<ScalableMcp, "callTool">, timeZone: string) {
   const rows = new Map<string, TransferRow>();
   let cursor: string | undefined;
   for (let page = 0; ; page++) {

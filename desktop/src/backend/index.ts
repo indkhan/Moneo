@@ -483,7 +483,7 @@ const sqlText = (text: string) => `'${text.replaceAll("'", "''")}'`;
 export const EMPTY_META = "moneo-folders.json";
 export const EMPTY_CATALOG = "catalog-cache.json";
 type EmptyMeta = { folders: string[]; schemaVersion: string | null };
-export async function copyEmptyCluster(cluster: Cluster, empty: string, log: (line: string) => void, catalogDest?: string): Promise<{ schemaVersion: string | null } | null> {
+async function copyEmptyCluster(cluster: Cluster, empty: string, log: (line: string) => void, catalogDest?: string): Promise<{ schemaVersion: string | null } | null> {
   if (process.platform !== "win32" || !existsSync(path.join(empty, "PG_VERSION"))) return null;
   const partial = `${cluster.data}.partial`;
   try {
@@ -606,7 +606,7 @@ async function postmasterPid(data: string) {
   return Number.isInteger(pid) && pid > 0 ? pid : undefined;
 }
 const CLOCK_SLACK_MS = 60_000;
-export async function startedBeforeThisBoot(data: string, bootedAt = Date.now() - os.uptime() * 1000) {
+async function startedBeforeThisBoot(data: string, bootedAt = Date.now() - os.uptime() * 1000) {
   const startedAt = Number((await fs.readFile(path.join(data, "postmaster.pid"), "utf8").catch(() => "")).split("\n")[2]) * 1000;
   return startedAt > 0 && startedAt < bootedAt - CLOCK_SLACK_MS;
 }
@@ -672,7 +672,7 @@ async function openLog(logs: string, name: string): Promise<WriteStream> {
   if (stat && stat.size > 10 * 1024 * 1024) await fs.rename(file, `${file}.1`);
   return createWriteStream(file, { flags: "a" });
 }
-export function runProgram(file: string, args: string[], options: { env?: NodeJS.ProcessEnv; cwd?: string; timeoutMs?: number; log?: WriteStream; waitForClose?: boolean; input?: string } = {}) {
+function runProgram(file: string, args: string[], options: { env?: NodeJS.ProcessEnv; cwd?: string; timeoutMs?: number; log?: WriteStream; waitForClose?: boolean; input?: string } = {}) {
   return new Promise<{ code: number | null; output: string }>((resolve, reject) => {
     const child = spawn(file, args, { env: options.env ?? process.env, cwd: options.cwd, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     child.stdin.end(options.input ?? "");
@@ -690,7 +690,7 @@ async function mustRun(file: string, args: string[], options: Parameters<typeof 
   if (result.code !== 0) throw new Error(`${path.basename(file)} ${args[0] ?? ""} failed (exit ${result.code}):\n${result.output.trim()}`);
   return result.output;
 }
-export async function copyFolder(from: string, to: string, parallel = 16) {
+async function copyFolder(from: string, to: string, parallel = 16) {
   const files: string[] = [];
   const walk = async (relative: string): Promise<void> => {
     const [, entries] = await Promise.all([
@@ -714,7 +714,7 @@ export async function copyFolder(from: string, to: string, parallel = 16) {
     }
   }));
 }
-export function portIsFree(port: number) {
+function portIsFree(port: number) {
   return new Promise<boolean>(resolve => {
     const server = net.createServer();
     server.once("error", () => resolve(false));
@@ -745,7 +745,7 @@ function holdExactPort(port: number) {
     });
   });
 }
-export function holdPort(preferred: number) {
+function holdPort(preferred: number) {
   return holdExactPort(preferred).catch(() => holdExactPort(0));
 }
 export async function preferredPort(port: number) {
@@ -796,7 +796,7 @@ const mentions = (commandLine: string | undefined, file: string) => {
   return commandLine !== undefined && normalize(commandLine).includes(normalize(path.resolve(file)));
 };
 
-export async function adoptStoredFiles(storage: string, files: string) {
+async function adoptStoredFiles(storage: string, files: string) {
   const objects = path.join(storage, "stub", "stub");
   const entries = await fs.readdir(objects, { recursive: true, withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];

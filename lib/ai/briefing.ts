@@ -13,7 +13,7 @@ export function keepsFacts(finding: Pick<Insight, "title" | "detail">, sentence:
 }
 
 const ISO_DAY = /(\d{4})-(\d{2})-(\d{2})/.source;
-export function readableDates(text: string, locale = "en-GB") {
+function readableDates(text: string, locale = "en-GB") {
   const at = (year: string, month: string, date = "01") => new Date(Date.UTC(+year, +month - 1, +date));
   const short = (value: Date) => new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(value);
   return text

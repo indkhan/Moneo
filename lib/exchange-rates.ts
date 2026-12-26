@@ -23,14 +23,14 @@ const hasOfficialRate = (currency: string) => OFFICIAL.has(currency);
 
 type DailyRate = { currency: string; date: string; rate: string };
 
-export function parseOfficialRates(xml: string): DailyRate[] {
+function parseOfficialRates(xml: string): DailyRate[] {
   return xml.split(/<Cube time=/).slice(1).flatMap(day => {
     const date = /^['"](\d{4}-\d{2}-\d{2})['"]/.exec(day)?.[1];
     return date ? [...day.matchAll(/currency=['"]([A-Z]{3})['"]\s+rate=['"](\d+(?:\.\d+)?)['"]/g)].flatMap(([, currency, rate]) => currency && rate && Number(rate) > 0 ? [{ currency, date, rate }] : []) : [];
   });
 }
 
-export function latestPublishedDate(now: Date) {
+function latestPublishedDate(now: Date) {
   const day = new Date(now.getTime() - (now.getUTCHours() < PUBLISHED_AT_UTC_HOUR ? DAY : 0));
   const weekday = day.getUTCDay();
   return new Date(day.getTime() - (weekday === 0 ? 2 : weekday === 6 ? 1 : 0) * DAY).toISOString().slice(0, 10);
