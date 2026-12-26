@@ -6,6 +6,17 @@ import postgres from "postgres";
 import { spawn } from "node:child_process";
 import os from "node:os";
 import net from "node:net";
+import { migrationFiles, pendingMigrations } from "../../../supabase/pending.mjs";
+
+const REMOVE_FOLDER = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 };
+const HELD_BY_ANOTHER_PROGRAM = new Set(["EPERM", "EBUSY", "EACCES"]);
+async function rename(from: string, to: string, tries = 20): Promise<void> {
+  try { await fs.rename(from, to); } catch (error) {
+    if (tries <= 1 || !HELD_BY_ANOTHER_PROGRAM.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    await new Promise(resolve => setTimeout(resolve, 100));
+    await rename(from, to, tries - 1);
+  }
+}
 
 export type BackendPaths = { resources: string; home: string };
 type Progress = (step: { id: string; label: string; state: "running" | "done" | "error"; detail?: string }) => void;
@@ -74,8 +85,7 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
   if (config.ports.db !== dbPort.port) { config.ports.db = dbPort.port; configDirty = true; }
   cluster.port = dbPort.port;
   if (configDirty) { await writeConfig(l.configFile, config); configDirty = false; }
-  const bundled = bundledMigrations(l.migrations);
-  const latestVersion = bundled.at(-1)?.version;
+  const latestVersion = migrationFiles(l.migrations).at(-1)?.version;
   const cachedOwnerId = (fresh || config.ownerEmail === secrets.MONEO_OWNER_EMAIL) && config.ownerId ? config.ownerId : undefined;
   const env = {
     DATABASE_URL: `postgresql://postgres:${encodeURIComponent(secrets.POSTGRES_PASSWORD)}@127.0.0.1:${cluster.port}/postgres`,
@@ -124,7 +134,7 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
           } catch (error) {
             note(`Copying the empty database failed; creating one instead: ${(error as Error).message}`);
             await stopCluster(cluster).catch(() => {});
-            await fs.rm(cluster.data, { recursive: true, force: true }).catch(() => {});
+            await fs.rm(cluster.data, REMOVE_FOLDER).catch(() => {});
           }
         }
         await initCluster(cluster, paths.home);
@@ -152,7 +162,7 @@ export async function startBackend(paths: BackendPaths, options: StartOptions = 
         configDirty = false;
       }
 
-      const [state] = await Promise.all([migrationState(owner, bundled), revokeMigrationOwners(admin)]);
+      const [state] = await Promise.all([migrationState(owner, l.migrations), revokeMigrationOwners(admin)]);
       if (state.newer.length)
         throw new Error(`This data was last used by a newer Moneo (database version ${state.newer.at(-1)}; this app knows up to ${latestVersion}). Install the newer Moneo, or restore a backup made with this version.`);
       const servicesChanged = config.services !== undefined && JSON.stringify(config.services) !== JSON.stringify(versions);
@@ -205,8 +215,8 @@ export async function restore(paths: BackendPaths, folder: string): Promise<void
   if (current && isInitialized(l.data)) await backup(paths, "before-restore", { automatic: false });
   const saved = JSON.parse(await fs.readFile(path.join(folder, manifest.files.config), "utf8")) as Config;
   const config: Config = { ...saved, ports: current?.ports ?? saved.ports, bootstrapped: false };
-  await fs.rm(l.data, { recursive: true, force: true });
-  for (const dir of [l.files, l.storage]) await fs.rm(dir, { recursive: true, force: true });
+  await fs.rm(l.data, REMOVE_FOLDER);
+  for (const dir of [l.files, l.storage]) await fs.rm(dir, REMOVE_FOLDER);
   await fs.rm(path.join(l.appData, EMPTY_CATALOG), { force: true });
   await writeConfig(l.configFile, config);
   const cluster: Cluster = { bin: l.pgBin, data: l.data, logs: path.join(l.logs, "postgres"), port: await preferredPort(config.ports.db), password: config.secrets.POSTGRES_PASSWORD };
@@ -253,15 +263,15 @@ async function writeBackup(options: { backups: string; files: string; storage: s
       postgres: options.postgresVersion, files: { database: "database.dump", ...Object.fromEntries(kept.map(name => [name, name])), config: "config.json" },
     };
     await fs.writeFile(path.join(partial, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-    await fs.rename(partial, folder);
-  } catch (error) { await fs.rm(partial, { recursive: true, force: true }); throw error; }
+    await rename(partial, folder);
+  } catch (error) { await fs.rm(partial, REMOVE_FOLDER); throw error; }
   if (options.automatic) await pruneAutomatic(backups, AUTOMATIC_BACKUPS_KEPT);
   return folder;
 }
 async function pruneAutomatic(backups: string, keep: number) {
   const automatic: string[] = [];
   for (const entry of (await fs.readdir(backups)).sort().reverse()) { const manifest = await readManifest(path.join(backups, entry)).catch(() => undefined); if (manifest?.automatic) automatic.push(entry); }
-  for (const entry of automatic.slice(keep)) await fs.rm(path.join(backups, entry), { recursive: true, force: true });
+  for (const entry of automatic.slice(keep)) await fs.rm(path.join(backups, entry), REMOVE_FOLDER);
 }
 async function readManifest(folder: string): Promise<BackupManifest> {
   const manifest = JSON.parse(await fs.readFile(path.join(folder, "manifest.json"), "utf8")) as BackupManifest;
@@ -296,7 +306,7 @@ async function writeConfig(file: string, config: Config) {
   await fs.mkdir(path.dirname(file), { recursive: true });
   const partial = `${file}.${process.pid}.partial`;
   await fs.writeFile(partial, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
-  await fs.rename(partial, file);
+  await rename(partial, file);
   await fs.chmod(file, 0o600);
 }
 
@@ -309,16 +319,14 @@ export async function bootstrap(db: Db, folder: string, files: string[], passwor
   for (const role of ["supabase_admin", "postgres"]) await db.unsafe(`alter role ${role} with password '${password.replaceAll("'", "''")}'`);
 }
 export const bootstrapFiles = (folder: string) => readdirSync(folder).filter(file => file.endsWith(".sql")).sort();
-export type MigrationFile = { file: string; version: string };
-export function bundledMigrations(folder: string): MigrationFile[] { return readdirSync(folder).filter(file => file.endsWith(".sql")).sort().map(file => ({ file, version: file.split("_")[0] })); }
-export async function migrationState(db: Db, bundled: MigrationFile[]) {
+type MigrationFile = ReturnType<typeof pendingMigrations>[number];
+export async function migrationState(db: Db, folder: string) {
   await db`create schema if not exists supabase_migrations`;
   await db`create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text)`;
   const applied = (await db<{ version: string }[]>`select version from supabase_migrations.schema_migrations`).map(row => row.version);
-  const latest = bundled.at(-1)?.version ?? "";
+  const latest = migrationFiles(folder).at(-1)?.version ?? "";
   const newer = applied.filter(version => version > latest).sort();
-  const known = new Set(applied);
-  return { applied, newer, pending: bundled.filter(migration => !known.has(migration.version)) };
+  return { applied, newer, pending: pendingMigrations(folder, applied) };
 }
 const OWNERS = ["supabase_auth_admin", "supabase_storage_admin"];
 export async function revokeMigrationOwners(admin: Db) { for (const role of OWNERS) await admin.unsafe(`revoke ${role} from postgres`); }
@@ -330,7 +338,7 @@ export async function applyMigrations(admin: Db, owner: Db, folder: string, pend
       const source = readFileSync(path.join(folder, file), "utf8");
       await owner.begin(async tx => {
         await tx.unsafe(source);
-        await tx`insert into supabase_migrations.schema_migrations (version, name, statements) values (${version}, ${file.slice(version.length + 1, -4)}, ${[source]})`;
+        await tx`insert into supabase_migrations.schema_migrations (version, name, statements) values (${version}, ${path.basename(file).slice(version.length + 1, -4)}, ${[source]})`;
       });
       log(`Applied migration ${file}`);
     }
@@ -366,7 +374,7 @@ async function checkMajor(cluster: Cluster, bundledVersion: string) {
   const bundled = bundledVersion.split(".")[0];
   if (data !== bundled) throw new Error(`The database was created by PostgreSQL ${data}, but this Moneo bundles PostgreSQL ${bundled}. Install the matching Moneo version or restore a backup.`);
 }
-export async function initCluster(cluster: Cluster, home: string) {
+export async function initCluster(cluster: Cluster, home: string, walSegmentMb = 1) {
   await fs.mkdir(path.dirname(cluster.data), { recursive: true });
   const pwfile = path.join(home, `.initdb-${process.pid}`);
   await fs.writeFile(pwfile, cluster.password, { mode: 0o600 });
@@ -374,9 +382,9 @@ export async function initCluster(cluster: Cluster, home: string) {
     const locales = process.platform === "win32" ? ["en-US"] : ["en_US.UTF-8", "C.UTF-8", "C"];
     let failure = "";
     for (const locale of locales) {
-      await fs.rm(cluster.data, { recursive: true, force: true });
+      await fs.rm(cluster.data, REMOVE_FOLDER);
       const result = await runProgram(program(cluster, "initdb"), ["-D", cluster.data, "-U", "supabase_admin", `--pwfile=${pwfile}`,
-        "--auth=scram-sha-256", "-E", "UTF8", "--wal-segsize=1", "--locale-provider=icu", "--icu-locale=en-US", `--locale=${locale}`], { timeoutMs: 180_000 });
+        "--auth=scram-sha-256", "-E", "UTF8", `--wal-segsize=${walSegmentMb}`, "--locale-provider=icu", "--icu-locale=en-US", `--locale=${locale}`], { timeoutMs: 180_000 });
       if (result.code === 0) { failure = ""; break; }
       failure = result.output;
     }
@@ -395,22 +403,22 @@ async function copyEmptyCluster(cluster: Cluster, empty: string, log: (line: str
   if (process.platform !== "win32" || !existsSync(path.join(empty, "PG_VERSION"))) return null;
   const partial = `${cluster.data}.partial`;
   try {
-    await Promise.all([cluster.data, partial].map(folder => fs.rm(folder, { recursive: true, force: true })));
+    await Promise.all([cluster.data, partial].map(folder => fs.rm(folder, REMOVE_FOLDER)));
     await copyFolder(empty, partial, 32);
     const parsed = JSON.parse(await fs.readFile(path.join(partial, EMPTY_META), "utf8")) as EmptyMeta | string[];
     const meta: EmptyMeta = Array.isArray(parsed) ? { folders: parsed, schemaVersion: null } : parsed;
     await Promise.all(meta.folders.map(folder => fs.mkdir(path.join(partial, folder), { recursive: true })));
     await fs.rm(path.join(partial, EMPTY_META));
     const catalogFile = path.join(partial, EMPTY_CATALOG);
-    if (existsSync(catalogFile)) { if (catalogDest) await fs.rename(catalogFile, catalogDest).catch(() => fs.rm(catalogFile, { force: true })); else await fs.rm(catalogFile, { force: true }); }
+    if (existsSync(catalogFile)) { if (catalogDest) await rename(catalogFile, catalogDest).catch(() => fs.rm(catalogFile, { force: true })); else await fs.rm(catalogFile, { force: true }); }
     const user = os.userInfo().username.replaceAll("\"", "\"\"");
     await Promise.all([
       fs.writeFile(path.join(partial, "pg_hba.conf"), "host all supabase_admin 127.0.0.1/32 sspi map=moneo_init include_realm=0\n"),
       fs.writeFile(path.join(partial, "pg_ident.conf"), `moneo_init "${user}" supabase_admin\n`),
     ]);
-    await fs.rename(partial, cluster.data);
+    await rename(partial, cluster.data);
     return { schemaVersion: meta.schemaVersion };
-  } catch (error) { log(`Copying the empty database failed; creating one instead: ${(error as Error).message}`); await fs.rm(partial, { recursive: true, force: true }).catch(() => {}); return null; }
+  } catch (error) { log(`Copying the empty database failed; creating one instead: ${(error as Error).message}`); await fs.rm(partial, REMOVE_FOLDER).catch(() => {}); return null; }
 }
 async function initializeCopiedCluster(cluster: Cluster, ownerEmail: string, ownerId?: string): Promise<string | undefined> {
   const readyMarker = "MONEO_PASSWORDS_SET";
@@ -446,6 +454,7 @@ async function initializeCopiedCluster(cluster: Cluster, ownerEmail: string, own
     return output.match(/MONEO_OWNER_ID:([0-9a-f-]{36})/i)?.[1];
   } catch (error) { await Promise.all([ fs.writeFile(path.join(cluster.data, "pg_hba.conf"), HBA_SCRAM).catch(() => {}), fs.writeFile(path.join(cluster.data, "pg_ident.conf"), "").catch(() => {}), ]); throw error; }
 }
+const MAX_WAL_SEGMENT_MB = 16;
 async function writeSettings(cluster: Cluster) {
   const logs = cluster.logs.replaceAll("\\", "/").replaceAll("'", "''");
   await fs.writeFile(path.join(cluster.data, "moneo.conf"), [
@@ -464,8 +473,8 @@ async function writeSettings(cluster: Cluster) {
     "wal_buffers = 1MB",
     "work_mem = 2MB",
     "maintenance_work_mem = 16MB",
-    "min_wal_size = 4MB",
-    "max_wal_size = 64MB",
+    `min_wal_size = ${2 * MAX_WAL_SEGMENT_MB}MB`,
+    `max_wal_size = ${4 * MAX_WAL_SEGMENT_MB}MB`,
     "max_connections = 30",
     "max_worker_processes = 2",
     "max_parallel_workers = 0",
@@ -546,7 +555,7 @@ async function openLog(logs: string, name: string): Promise<WriteStream> {
   await fs.mkdir(logs, { recursive: true });
   const file = path.join(logs, `${name}.log`);
   const stat = await fs.stat(file).catch(() => undefined);
-  if (stat && stat.size > 10 * 1024 * 1024) await fs.rename(file, `${file}.1`);
+  if (stat && stat.size > 10 * 1024 * 1024) await rename(file, `${file}.1`);
   return createWriteStream(file, { flags: "a" });
 }
 function runProgram(file: string, args: string[], options: { env?: NodeJS.ProcessEnv; cwd?: string; timeoutMs?: number; log?: WriteStream; waitForClose?: boolean; input?: string } = {}) {
@@ -651,7 +660,7 @@ async function adoptStoredFiles(storage: string, files: string) {
     const file = path.join(entry.parentPath, entry.name);
     return { file, name: path.relative(objects, entry.parentPath), saved: (await fs.stat(file)).mtimeMs };
   }));
-  for (const { file, name } of versions.sort((a, b) => a.saved - b.saved)) { await fs.mkdir(path.dirname(path.join(files, name)), { recursive: true }); await fs.rename(file, path.join(files, name)); }
-  await fs.rm(storage, { recursive: true, force: true });
+  for (const { file, name } of versions.sort((a, b) => a.saved - b.saved)) { await fs.mkdir(path.dirname(path.join(files, name)), { recursive: true }); await rename(file, path.join(files, name)); }
+  await fs.rm(storage, REMOVE_FOLDER);
   return new Set(versions.map(version => version.name)).size;
 }

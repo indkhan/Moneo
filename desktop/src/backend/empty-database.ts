@@ -2,9 +2,10 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { checkResources, layout } from "./index";
-import { applyMigrations, bootstrap, bootstrapFiles, bundledMigrations, connect, migrationState, revokeMigrationOwners } from "./index";
+import { applyMigrations, bootstrap, bootstrapFiles, connect, migrationState, revokeMigrationOwners } from "./index";
 import { EMPTY_CATALOG, EMPTY_META, initCluster, startCluster, stopCluster, type Cluster } from "./index";
 import { preferredPort } from "./index";
+import { migrationFiles } from "../../../supabase/pending.mjs";
 
 export async function buildEmptyDatabase(resources: string, scratch: string, catalogSql?: string) {
   const l = layout({ resources, home: scratch });
@@ -15,8 +16,7 @@ export async function buildEmptyDatabase(resources: string, scratch: string, cat
   await fs.mkdir(scratch, { recursive: true });
   await initCluster(cluster, scratch);
   await startCluster(cluster, () => {});
-  const bundled = bundledMigrations(l.migrations);
-  const schemaVersion = bundled.at(-1)?.version ?? null;
+  const schemaVersion = migrationFiles(l.migrations).at(-1)?.version ?? null;
   let catalogText: string | undefined;
   try {
     const admin = connect(cluster.port, "supabase_admin", password), owner = connect(cluster.port, "postgres", password);
@@ -25,7 +25,7 @@ export async function buildEmptyDatabase(resources: string, scratch: string, cat
       await admin.unsafe("alter system set max_wal_size = '2MB'");
       await admin.unsafe("select pg_reload_conf()");
       await bootstrap(admin, l.bootstrap, bootstrapFiles(l.bootstrap), password);
-      const [state] = await Promise.all([migrationState(owner, bundled), revokeMigrationOwners(admin)]);
+      const [state] = await Promise.all([migrationState(owner, l.migrations), revokeMigrationOwners(admin)]);
       await applyMigrations(admin, owner, l.migrations, state.pending, () => {});
       if (catalogSql) { const [row] = await owner.unsafe<{ catalog: string }[]>(catalogSql); catalogText = row?.catalog; }
       await admin.unsafe("alter role supabase_admin with password null; alter role postgres with password null; checkpoint;");

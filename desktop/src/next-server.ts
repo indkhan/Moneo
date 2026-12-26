@@ -216,13 +216,15 @@ export function setStartAtLogin(on: boolean) {
   const executable = linuxExecutable();
   writeFileSync(file, [ "[Desktop Entry]", "Type=Application", "Name=Moneo", `TryExec=${executable}`, `Exec="${executable}" ${HIDDEN}`, "X-GNOME-Autostart-enabled=true", "", ].join("\n"));
 }
-export function startAtLoginByDefault() { if (!app.isPackaged || customHome() || readSettings().startAtLoginDefaulted) return; setStartAtLogin(true); updateSettings({ startAtLoginDefaulted: true }); }
+export function startAtLoginByDefault() { if (app.getName() === QA_NAME || customHome() || readSettings().startAtLoginDefaulted) return; setStartAtLogin(true); updateSettings({ startAtLoginDefaulted: true }); }
 export const openedAtLogin = () => process.argv.includes(HIDDEN) || app.getLoginItemSettings().wasOpenedAtLogin === true;
 
 export const resources = () => app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), ".build");
 const customHome = () => process.env.MONEO_DESKTOP_HOME ? path.resolve(process.env.MONEO_DESKTOP_HOME) : undefined;
+const QA_NAME = "Moneo QA";
 export function setupHome() {
-  const home = customHome() ?? app.getPath("userData");
+  if (!app.isPackaged) app.setName(QA_NAME);
+  const home = customHome() ?? path.join(app.getPath("appData"), app.getName());
   app.setPath("userData", home);
   app.setPath("sessionData", path.join(home, "chromium"));
   mkdirSync(path.join(home, "logs"), { recursive: true });
@@ -245,7 +247,7 @@ const settingsFile = () => path.join(home(), "shell.json");
 export function readSettings(): ShellSettings { try { return existsSync(settingsFile()) ? JSON.parse(readFileSync(settingsFile(), "utf8")) as ShellSettings : {}; } catch { return {}; } }
 export function updateSettings(patch: ShellSettings) { const next = { ...readSettings(), ...patch }; writeFileSync(settingsFile(), JSON.stringify(next, null, 2), { mode: 0o600 }); return next; }
 
-const DEFAULT_PORT = 47300;
+const defaultPort = () => app.getName() === QA_NAME ? 47310 : 47300;
 function listen(port: number) {
   return new Promise<number | null>(resolve => {
     const server = createServer();
@@ -255,7 +257,7 @@ function listen(port: number) {
 }
 export async function choosePort() {
   const saved = readSettings().port;
-  const wanted = saved ?? DEFAULT_PORT;
+  const wanted = saved ?? defaultPort();
   if (await listen(wanted) === wanted) { if (!saved) updateSettings({ port: wanted }); return wanted; }
   const free = await listen(0);
   if (!free) throw new Error("No free local port for Moneo.");

@@ -23,6 +23,16 @@ Var pid
   ${endif}
   !insertmacro _CHECK_APP_RUNNING
 !macroend
+; An update keeps the existing Start menu shortcut and restarts Moneo through it, so it must lead to this installation.
+!macro customInstall
+  !ifndef DO_NOT_CREATE_START_MENU_SHORTCUT
+    ${if} ${FileExists} "$newStartMenuLink"
+      CreateShortCut "$newStartMenuLink" "$appExe" "" "$appExe" 0 "" "" "${APP_DESCRIPTION}"
+      ClearErrors
+      WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
+    ${endIf}
+  !endif
+!macroend
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.${PRODUCT_NAME}"
