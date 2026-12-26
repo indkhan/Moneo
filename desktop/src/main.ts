@@ -2,53 +2,25 @@ import { app, BrowserWindow, dialog, Notification, powerMonitor, shell } from "e
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { backup, restore, startBackend, type BackendPaths, type RunningBackend } from "./backend";
-import { createAppWindow, lockDownSession, openExternal, setAppPort, showReturn, showStart } from "./app-window";
-import { startBridge } from "./next-server";
-import { renderPage } from "./next-server";
-import { ensureBankCertificate } from "./next-server";
-import { NextServer } from "./next-server";
-import { backupsDir, home, log, readSettings, resources, setupHome, updateSettings } from "./next-server";
-import { forgetView, rememberView } from "./app-window";
-import { choosePort } from "./next-server";
-import { closeSetup, focusSetup, registerSetupIpc, showSetup } from "./app-window";
-import { openedAtLogin, startAtLoginByDefault } from "./next-server";
-import { createTray, type TrayActions } from "./app-window";
-import { createUpdater } from "./next-server";
+import { closeSetup, createAppWindow, createTray, focusSetup, forgetView, lockDownSession, openExternal, registerSetupIpc, rememberView, setAppPort, showReturn, showSetup, showStart, type TrayActions } from "./app-window";
+import { backupsDir, choosePort, createUpdater, ensureBankCertificate, home, log, NextServer, openedAtLogin, readSettings, renderPage, resources, setupHome, startAtLoginByDefault, startBridge, updateSettings } from "./next-server";
 
-const debug = process.env.MONEO_DESKTOP_DEBUG === "1";
-const VIEW_SETTLES_MS = 2000;
+const debug = process.env.MONEO_DESKTOP_DEBUG === "1", VIEW_SETTLES_MS = 2000;
 const DEBUG_SWITCHES = ["remote-debugging-port", "remote-debugging-pipe", "inspect", "inspect-brk", "inspect-port", "inspect-brk-node", "inspect-publish-uid"];
 
 setupHome();
 const refused = app.isPackaged && !debug ? DEBUG_SWITCHES.filter(name => app.commandLine.hasSwitch(name)) : [];
-if (refused.length) {
-  log(`Refusing to start with --${refused.join(", --")} (debugging switches need MONEO_DESKTOP_DEBUG=1)`);
-  app.exit(1);
-} else if (!app.requestSingleInstanceLock() || process.argv.includes("--quit")) {
-  app.quit();
-} else main();
+if (refused.length) { log(`Refusing to start with --${refused.join(", --")} (debugging switches need MONEO_DESKTOP_DEBUG=1)`); app.exit(1); }
+else if (!app.requestSingleInstanceLock() || process.argv.includes("--quit")) app.quit();
+else main();
 
 function main() {
-  const paths: BackendPaths = { resources: resources(), home: home() };
-  const hidden = openedAtLogin();
-  let backend: RunningBackend | undefined;
-  let server: NextServer | undefined;
-  let window: BrowserWindow | undefined;
-  let booting: Promise<void> | undefined;
-  let busy = false;
-  let quitting = false;
-  let failed = false;
-  let port = 0;
-  let backupTimer: NodeJS.Timeout | undefined;
-  let bridge: Awaited<ReturnType<typeof startBridge>> | undefined;
-  let relaunchPath: string | undefined;
-  const updater = createUpdater({
-    log: line => log(`Update: ${line}`),
-    openExternal,
-    relaunchAfterQuit: execPath => { relaunchPath = execPath; },
-    feed: debug ? process.env.MONEO_DESKTOP_UPDATE_FEED : undefined,
-  });
-
+  const paths: BackendPaths = { resources: resources(), home: home() }, hidden = openedAtLogin();
+  let backend: RunningBackend | undefined, server: NextServer | undefined, window: BrowserWindow | undefined;
+  let booting: Promise<void> | undefined, quitPromise: Promise<void> | undefined, backupTimer: NodeJS.Timeout | undefined;
+  let bridge: Awaited<ReturnType<typeof startBridge>> | undefined, relaunchPath: string | undefined;
+  let busy = false, quitting = false, failed = false, port = 0;
+  const updater = createUpdater({ log: line => log(`Update: ${line}`), openExternal, relaunchAfterQuit: execPath => { relaunchPath = execPath; }, feed: debug ? process.env.MONEO_DESKTOP_UPDATE_FEED : undefined });
   const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
   function fail(summary: string, error: unknown) {
@@ -58,7 +30,6 @@ function main() {
     window?.hide();
     showSetup({ phase: "failed", error: { summary: `${summary}: ${first}`, detail: rest.join("\n") } });
   }
-
   async function stopServices() {
     clearInterval(backupTimer);
     await server?.stop().catch(error => log(`Stopping the server failed: ${message(error)}`));
@@ -66,9 +37,8 @@ function main() {
     await backend?.stop().catch(error => log(`Stopping the backend failed: ${message(error)}`));
     backend = undefined;
   }
-
   function boot(reason: string) {
-    booting ??= (async () => {
+    return booting ??= (async () => {
       log(`Starting services (${reason})`);
       failed = false;
       if (!hidden || window) await openStart();
@@ -76,44 +46,25 @@ function main() {
       try {
         port = await choosePort();
         setAppPort(port);
-        bridge ??= await startBridge({
-          onReturn: async returnPath => {
-            if (!window || booting || failed) throw new Error("The app window is not open");
-            await showReturn(window, returnPath);
-          },
-          update: updater,
-          render: request => renderPage(port, request),
-        });
-        const bridgeUrl = bridge.url;
-        const certificate = ensureBankCertificate();
+        bridge ??= await startBridge({ onReturn: async returnPath => { if (!window || booting || failed) throw new Error("The app window is not open"); await showReturn(window, returnPath); }, update: updater, render: request => renderPage(port, request) });
+        const bridgeUrl = bridge.url, certificate = ensureBankCertificate();
         let serverReady: Promise<void> | undefined;
-        const running = await startBackend(paths, {
-          appVersion: app.getVersion(),
-          onEnv: env => {
-            server = new NextServer({ appDir: path.join(paths.resources, "app"), port, env: { ...env, MONEO_DESKTOP_BRIDGE: bridgeUrl, MONEO_DESKTOP_VERSION: app.getVersion() } }, error => fail("The Moneo server keeps stopping", error));
-            serverReady = server.start();
-            serverReady.catch(() => {});
-          },
-        });
+        const running = await startBackend(paths, { appVersion: app.getVersion(), onEnv: env => {
+          server = new NextServer({ appDir: path.join(paths.resources, "app"), port, env: { ...env, MONEO_DESKTOP_BRIDGE: bridgeUrl, MONEO_DESKTOP_VERSION: app.getVersion() } }, error => fail("The Moneo server keeps stopping", error));
+          serverReady = server.start();
+          serverReady.catch(() => {});
+        } });
         backend = running;
-        running.onExit((service, code) => {
-          if (quitting || busy || backend !== running) return;
-          fail(`A Moneo service stopped (${service})`, new Error(`It exited with code ${code}. Try again, or open the logs folder.`));
-        });
+        running.onExit((service, code) => { if (!quitting && !busy && backend === running) fail(`A Moneo service stopped (${service})`, new Error(`It exited with code ${code}. Try again, or open the logs folder.`)); });
         await serverReady;
         if (quitting) return;
         await showApp(!hidden || Boolean(window?.isVisible()));
         scheduleBackups();
         await certificate;
         server?.markBackendReady();
-      } catch (error) {
-        await stopServices();
-        fail("Moneo could not start", error);
-      }
+      } catch (error) { await stopServices(); fail("Moneo could not start", error); }
     })().finally(() => { booting = undefined; });
-    return booting;
   }
-
   function appWindow() {
     return window ??= createAppWindow({
       onClose: event => {
@@ -128,37 +79,26 @@ function main() {
       onSessionEnd: () => void quit(),
     });
   }
-
   const openStart = () => showStart(appWindow(), !existsSync(path.join(paths.home, "config.json")));
-
   async function showApp(visible: boolean) {
-    const window = appWindow();
-    const started = Date.now();
-    await window.loadURL(`http://localhost:${port}/`).catch(error => log(`First page load: ${message(error)}`));
+    const win = appWindow(), started = Date.now();
+    await win.loadURL(`http://localhost:${port}/`).catch(error => log(`First page load: ${message(error)}`));
     log(`Home loaded in ${Date.now() - started} ms`);
-    if (visible) window.show();
-    setTimeout(() => void rememberView(window), VIEW_SETTLES_MS);
+    if (visible) win.show();
+    setTimeout(() => void rememberView(win), VIEW_SETTLES_MS);
   }
-
   function openWindow() {
     if (failed || busy) return focusSetup();
     if (!window) return void openStart();
     if (window.isMinimized()) window.restore();
-    window.show();
-    window.focus();
+    window.show(); window.focus();
   }
-
   function scheduleBackups() {
-    const check = async () => {
-      const last = Date.parse(readSettings().lastBackupAt ?? "");
-      if (Number.isFinite(last) && Date.now() - last < 24 * 3_600_000) return;
-      await backUp("daily", false);
-    };
+    const check = async () => { const last = Date.parse(readSettings().lastBackupAt ?? ""); if (!Number.isFinite(last) || Date.now() - last >= 24 * 3_600_000) await backUp("daily", false); };
     clearInterval(backupTimer);
     backupTimer = setInterval(check, 3_600_000);
     void check();
   }
-
   async function backUp(reason: string, notify: boolean) {
     if (!backend) return null;
     try {
@@ -167,99 +107,49 @@ function main() {
       log(`Backup (${reason}) written to ${folder}`);
       if (notify && Notification.isSupported()) new Notification({ title: "Moneo backed up", body: folder }).show();
       return folder;
-    } catch (error) {
-      log(`Backup (${reason}) failed: ${message(error)}`);
-      if (notify) dialog.showErrorBox("Backup failed", message(error));
-      return null;
-    }
+    } catch (error) { log(`Backup (${reason}) failed: ${message(error)}`); if (notify) dialog.showErrorBox("Backup failed", message(error)); return null; }
   }
-
   async function restoreBackup() {
     mkdirSync(backupsDir(), { recursive: true });
-    const picked = await dialog.showOpenDialog({ title: "Restore Moneo from a backup", defaultPath: backupsDir(), properties: ["openDirectory"] });
-    const folder = picked.filePaths[0];
+    const picked = await dialog.showOpenDialog({ title: "Restore Moneo from a backup", defaultPath: backupsDir(), properties: ["openDirectory"] }), folder = picked.filePaths[0];
     if (picked.canceled || !folder) return;
-    const { response } = await dialog.showMessageBox({
-      type: "warning", buttons: ["Restore", "Cancel"], defaultId: 1, cancelId: 1, title: "Restore from backup",
-      message: `Restore Moneo from ${path.basename(folder)}?`,
-      detail: "Your current data is replaced by this backup. Moneo backs up the current data first, so you can go back.",
-    });
+    const { response } = await dialog.showMessageBox({ type: "warning", buttons: ["Restore", "Cancel"], defaultId: 1, cancelId: 1, title: "Restore from backup",
+      message: `Restore Moneo from ${path.basename(folder)}?`, detail: "Your current data is replaced by this backup. Moneo backs up the current data first, so you can go back." });
     if (response === 0) await restoreFrom(folder);
   }
-
   async function restoreFrom(folder: string) {
     busy = true;
     try {
-      await booting;
-      window?.hide();
-      showSetup({ phase: "restoring" });
-      await stopServices();
-      await restore(paths, folder);
-      forgetView();
-      log(`Restored from ${folder}`);
-    } catch (error) {
-      busy = false;
-      fail("Restoring the backup failed", error);
-      return;
-    }
-    busy = false;
-    await boot("restored");
+      await booting; window?.hide(); showSetup({ phase: "restoring" }); await stopServices(); await restore(paths, folder); forgetView(); log(`Restored from ${folder}`);
+    } catch (error) { busy = false; fail("Restoring the backup failed", error); return; }
+    busy = false; await boot("restored");
   }
-
-  async function retry() {
-    busy = true;
-    await stopServices();
-    busy = false;
-    await boot("retry");
-  }
-
-  let quitPromise: Promise<void> | undefined;
+  async function retry() { busy = true; await stopServices(); busy = false; await boot("retry"); }
   function quit() {
-    quitPromise ??= (async () => {
-      quitting = true;
-      log("Quitting");
+    return quitPromise ??= (async () => {
+      quitting = true; log("Quitting");
       if (window && !booting) await rememberView(window);
-      window?.hide();
-      closeSetup();
+      window?.hide(); closeSetup();
       if (booting) await Promise.race([booting, new Promise(resolve => setTimeout(resolve, 180_000))]);
       const force = setTimeout(() => { log("Shutdown took too long; exiting"); app.exit(0); }, 20_000);
-      await stopServices();
-      clearTimeout(force);
-      log("Stopped");
+      await stopServices(); clearTimeout(force); log("Stopped");
       if (relaunchPath) app.relaunch({ execPath: relaunchPath });
       app.exit(0);
     })();
-    return quitPromise;
   }
-
   const trayActions: TrayActions = {
-    open: openWindow,
-    openInBrowser: () => { if (port) void openExternal(`http://localhost:${port}/`); },
-    backUp: () => void backUp("manual", true),
-    openBackups: () => { mkdirSync(backupsDir(), { recursive: true }); void shell.openPath(backupsDir()); },
-    restore: () => void restoreBackup(),
-    quit: () => void quit(),
+    open: openWindow, openInBrowser: () => { if (port) void openExternal(`http://localhost:${port}/`); }, backUp: () => void backUp("manual", true),
+    openBackups: () => { mkdirSync(backupsDir(), { recursive: true }); void shell.openPath(backupsDir()); }, restore: () => void restoreBackup(), quit: () => void quit(),
   };
-
   app.on("second-instance", (_event, argv) => {
     const hook = argv.find(arg => arg.startsWith("--debug-action="))?.slice("--debug-action=".length);
-    if (hook && debug) void runHook(hook);
+    if (hook && debug) { log(`Debug action ${hook}`); const [name, value] = hook.split(/=(.*)/s); if (name === "restore" && value) void restoreFrom(value); else trayActions[name as keyof typeof trayActions]?.(); }
     else if (argv.includes("--quit")) void quit();
     else openWindow();
   });
-
-  async function runHook(hook: string) {
-    log(`Debug action ${hook}`);
-    const [name, value] = hook.split(/=(.*)/s);
-    if (name === "restore" && value) return restoreFrom(value);
-    const action = trayActions[name as keyof typeof trayActions];
-    if (action) action();
-  }
-
   app.on("before-quit", event => { event.preventDefault(); void quit(); });
   app.on("window-all-closed", () => {});
   app.on("activate", openWindow);
-
   app.whenReady().then(() => {
     log(`Moneo ${app.getVersion()} starting (home ${paths.home})`);
     lockDownSession();

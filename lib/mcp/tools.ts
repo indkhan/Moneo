@@ -1,17 +1,17 @@
 import { dataQueryDescription, dataQueryInput, dataQueryOutput, runDataQuery } from "@/lib/ai/data-query";
 import { READ_TOOLS } from "@/lib/ai/read-tools";
 import { requireAiScope } from "@/lib/settings";
-import { accounts } from "./areas/accounts";
-import { library } from "./areas/library";
-import { customize } from "./areas/customize";
+import { accounts } from "@/lib/mcp/areas/transactions";
+import { library } from "@/lib/mcp/areas/imports";
+import { customize } from "@/lib/mcp/areas/imports";
 import { imports, sync } from "./areas/imports";
-import { history, inbox } from "./areas/inbox";
-import { investments } from "./areas/investments";
-import { organize } from "./areas/organize";
+import { history, inbox } from "@/lib/mcp/areas/imports";
+import { investments } from "@/lib/mcp/areas/transactions";
+import { organize } from "@/lib/mcp/areas/imports";
 import { forecast, goals, recurring, spending } from "./areas/planning";
-import { settings } from "./areas/settings";
+import { settings } from "@/lib/mcp/areas/imports";
 import { transactions, views } from "./areas/transactions";
-import { people, wealth } from "./areas/wealth";
+import { people, wealth } from "@/lib/mcp/areas/transactions";
 import type { McpArea, McpTool } from "./run";
 
 const snakeCase = (name: string) => name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
