@@ -10,31 +10,8 @@ export const organizationKindSchema = rowSchema.shape.kind;
 export type OrganizationRow = z.infer<typeof rowSchema>;
 export type OrganizationRule = z.infer<typeof organizationRuleSchema>;
 export type OrganizationProposal = {transactionId: string; version: number; descriptionKey: string; merchantId: string | null; categoryId: string | null;
-  merchantName: string | null; basis: 'approved-rule' | 'consistent-history' | 'review-required' | 'provider-suggestion'; financialReviewRequired: boolean; evidence: {id: string; version: number}[];
-  rule?: {id: string; version: number}; evidenceQuote?: string};
-export const organizationSuggestionsSchema = z.array(z.object({transactionId: z.uuid(), merchantName: z.string().trim().min(1).max(100).nullable(),
-  categoryId: z.uuid().nullable(), evidenceQuote: z.string().min(1).max(100)}).strict()).max(50)
-  .refine(values => new Set(values.map(value => value.transactionId)).size === values.length);
-
-export function mergeOrganizationSuggestions(rows: OrganizationRow[], proposals: OrganizationProposal[], input: unknown, categoryIds: string[]): OrganizationProposal[] {
-  const suggestions = organizationSuggestionsSchema.parse(input);
-  const byId = new Map(rows.map(row => [row.id, row]));
-  const ownedCategories = new Set(categoryIds);
-  for (const suggestion of suggestions) {
-    const row = byId.get(suggestion.transactionId);
-    if (!row || row.userCorrected || !proposals.some(proposal => proposal.transactionId === row.id) ||
-      !row.description.includes(suggestion.evidenceQuote) || (suggestion.categoryId && !ownedCategories.has(suggestion.categoryId)))
-      throw new Error('Suggestion requires the selected unchanged source and an owned category');
-  }
-  const bySuggestion = new Map(suggestions.map(suggestion => [suggestion.transactionId, suggestion]));
-  return proposals.map(proposal => {
-    const suggestion = bySuggestion.get(proposal.transactionId);
-    if (!suggestion || proposal.basis !== 'review-required') return proposal;
-    return {...proposal, categoryId: proposal.categoryId ?? suggestion.categoryId,
-      merchantName: proposal.merchantId ? null : suggestion.merchantName ?? proposal.merchantName,
-      basis: 'provider-suggestion', evidenceQuote: suggestion.evidenceQuote};
-  });
-}
+  merchantName: string | null; basis: 'approved-rule' | 'consistent-history' | 'review-required'; financialReviewRequired: boolean; evidence: {id: string; version: number}[];
+  rule?: {id: string; version: number}};
 
 export function organizationDescriptionKey(description: string) {
   const words = description.normalize('NFKC')

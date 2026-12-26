@@ -48,14 +48,12 @@ async function loadPaybacks({ supabase, workspace }: Context) {
 
 async function Inbox({ context }: { context: Context }) {
   const { supabase, workspace } = context, { id, locale } = workspace;
-  const [review, cards, paybacks, attention, questions, prepared] = await Promise.all([
+  const [review, cards, paybacks, attention, questions] = await Promise.all([
     loadReview(supabase, id), loadWaitingCards(supabase, id), loadPaybacks(context).catch(failed), loadAttention(supabase, id).catch(failed), loadQuestions(context).catch(failed),
-    supabase.from("organization_reviews").select("id, selection, rule_key, merchant_name").eq("workspace_id", id).eq("status", "pending").order("created_at", { ascending: false }).limit(20),
   ]);
   const proposals = cards?.filter(card => card.kind !== "own_transfer"), groups = review?.uncategorized ? await loadUncategorizedGroups().catch(failed) : null;
-  const incomplete = !review || !proposals || groups === "failed" || paybacks === "failed" || attention === "failed" || questions === "failed" || prepared.error;
-  const rules = prepared.data ?? [];
-  const empty = !incomplete && !groups?.groups.length && !review.findings.length && !proposals.length && !paybacks && !attention.length && !rules.length && !questions.length;
+  const incomplete = !review || !proposals || groups === "failed" || paybacks === "failed" || attention === "failed" || questions === "failed";
+  const empty = !incomplete && !groups?.groups.length && !review.findings.length && !proposals.length && !paybacks && !attention.length && !questions.length;
   const allClear = <div className="grid place-items-center gap-4 group-has-[[data-review]]:hidden pb-24 pt-[16vh] text-center"><span className="grid size-14 place-items-center rounded-full bg-lime"><Check className="size-6" strokeWidth={2.5} aria-hidden="true" /></span><p className="text-lg font-semibold tracking-[-0.02em]">All clear</p></div>;
   return <div className="group max-w-[860px]">
     {empty && allClear}
@@ -64,11 +62,9 @@ async function Inbox({ context }: { context: Context }) {
       questions: questions !== "failed" && <Questions questions={questions} locale={locale} />,
       paybacks: paybacks && paybacks !== "failed" && <Section title="Paid back?"><div className="divide-y divide-border">{paybacks.reviews.map(({ review: item, rates }) => <div key={`${item.paymentId}:${item.paymentVersion}`} className="py-5 first:pt-2">
       <PaybackReview review={item} rates={rates} people={paybacks.people} shares={paybacks.shares} allocations={paybacks.allocations.filter(allocation => allocation.paymentId === item.paymentId)} locale={locale} /></div>)}</div></Section>,
-      needs: attention !== "failed" && (attention.length > 0 || rules.length > 0) && <Section title="Needs you"><ul className="divide-y divide-border">
+      needs: attention !== "failed" && attention.length > 0 && <Section title="Needs you"><ul className="divide-y divide-border">
       {attention.map(item => <li key={item.key} className="flex min-h-14 items-center gap-2 py-2 text-sm"><p className="min-w-0 flex-1 truncate"><span className="font-medium">{item.title}</span>{item.detail && <span className="ml-2 text-muted-foreground">{item.detail}</span>}</p>
         <Link href={item.href} className={`${outlineButton} lg:min-h-8`}>{item.action}</Link>{item.dismissible && <DismissAttention kind={item.kind} id={item.id} />}</li>)}
-      {rules.map(rule => <li key={rule.id} className="flex min-h-14 items-center gap-2 py-2 text-sm"><p className="min-w-0 flex-1 truncate"><span className="font-medium">{rule.merchant_name ?? rule.rule_key ?? "Prepared change"}</span><span className="ml-2 text-muted-foreground">{Array.isArray(rule.selection) ? rule.selection.length : 0} to relabel</span></p>
-        <Link href={`/money/organization?review=${rule.id}`} className={`${outlineButton} lg:min-h-8`}>Check</Link></li>)}
     </ul></Section>,
       proposals: proposals && <Proposals proposals={proposals} locale={locale} />,
       findings: review && <Findings findings={review.findings} locale={locale} />,
