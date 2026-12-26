@@ -1,23 +1,24 @@
 import Link from "next/link";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import { cache, type ReactNode } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { ArrowRight, ChevronRight, Check, FileUp, Landmark } from "lucide-react";
+import { RefreshPage } from "@/components/app-shell";
+import { syncRecurringProposals } from "@/lib/ai/proposals";
 import type { Db } from "@/lib/database";
 import type { loadPriceChanges } from "@/lib/finance/insights";
-import type { loadHomeSpending } from "@/lib/finance/expenditure";
-import type { Ribbon } from "@/lib/finance/expenditure";
-import type { HomeReview } from "@/lib/ai/open-proposals";
-import type { OpenProposal } from "@/lib/ai/open-proposals";
+import type { loadHomeSpending, Ribbon } from "@/lib/finance/expenditure";
+import type { HomeReview, OpenProposal } from "@/lib/ai/open-proposals";
 import { displayFormat } from "@/lib/display-format";
-import { Amount } from "@/components/ui/amount";
-import { CategoryTile, hue } from "@/components/ui/category";
-import { Ring } from "@/components/ui/ring";
+import { Amount, CategoryTile, hue, Ring, Empty, quietAction, Section, listRow, ghostButton, outlineButton } from "@/components/ui/page";
 import { rateBook } from "@/lib/finance/fx";
 import { goalProgress } from "@/lib/finance/calculations";
 import { loadRates } from "@/lib/finance/balances";
-import { Empty, quietAction, Section, listRow } from "@/components/ui/page";
 import { absMinor } from "@/lib/finance/minor";
+import type { FirstRun } from "@/lib/service-db";
+import { SkipAiSetup } from "./home-notices";
+import type { SourceCoverage } from "@/lib/finance/source-coverage";
 
 const more = (href: string, label: string) => <Link href={href} aria-label={label} className={quietAction}>All<ChevronRight className="size-3.5" aria-hidden="true" /></Link>;
-
 export function InboxStrip({ count, paybacks, review, proposals }: { count: number; paybacks: number; review: HomeReview | null; proposals: OpenProposal[] | null }) {
   if (!count) return null;
   const recurring = proposals?.filter(proposal => proposal.kind === "recurring_edit").length ?? 0;
@@ -28,7 +29,6 @@ export function InboxStrip({ count, paybacks, review, proposals }: { count: numb
     <ArrowRight className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
   </Link>;
 }
-
 export async function MonthSpending({ data: pending, currency, locale }: { data: ReturnType<typeof loadHomeSpending>; currency: string; locale: string }) {
   const data = await pending, { money, month } = displayFormat(locale);
   const total = data.thisMonth.spendingMinor, largest = data.categories[0]?.spendingMinor ?? 0n;
@@ -47,7 +47,6 @@ export async function MonthSpending({ data: pending, currency, locale }: { data:
     })}</ul> : <Empty>Nothing spent yet.</Empty>}
   </Section>;
 }
-
 export function NextBills({ ribbon, locale, priceChanges, count }: { ribbon: Ribbon; locale: string; count: number; priceChanges: Awaited<ReturnType<typeof loadPriceChanges>> }) {
   const { shortMonth, money } = displayFormat(locale);
   const bills = ribbon.events.slice(0, count);
@@ -62,9 +61,7 @@ export function NextBills({ ribbon, locale, priceChanges, count }: { ribbon: Rib
     })}</ul> : <Empty action={<Link href="/money/recurring" className="font-medium text-foreground underline underline-offset-4">Add a bill</Link>}>Nothing planned in the next 30 days.</Empty>}
   </Section>;
 }
-
 type LatestRow = { id: string; posted_on: string; description: string | null; amount_minor: string; currency_code: string; status: string; kind: string; categories: { name: string } | null; merchants: { name: string } | null };
-
 export async function Latest({ db, workspaceId, locale, today, count }: { db: Db; workspaceId: string; locale: string; today: string; count: number }) {
   const { data, error } = await db.from("transactions").select("id, posted_on, description, amount_minor::text, currency_code, status, kind, categories(name), merchants(name)")
     .eq("workspace_id", workspaceId).order("posted_on", { ascending: false }).order("id").limit(count);
@@ -80,7 +77,6 @@ export async function Latest({ db, workspaceId, locale, today, count }: { db: Db
     </Link></li>)}</ul>
   </Section>;
 }
-
 export async function GoalsList({ db, workspaceId, currency, today, locale }: { db: Db; workspaceId: string; currency: string; today: string; locale: string }) {
   const [goals, allocations, rates] = await Promise.all([
     db.from("goals").select("id, name, target_minor::text, currency_code, target_date, recorded_saved_minor::text").eq("workspace_id", workspaceId).eq("status", "active").order("priority").limit(6),
@@ -103,4 +99,59 @@ export async function GoalsList({ db, workspaceId, currency, today, locale }: { 
       </Link></li>;
     })}</ul>
   </Section>;
+}
+
+const WAYS = [
+  { href: "/money/accounts?connect=bank#connected", icon: Landmark, title: "Connect a bank", detail: "Keeps itself up to date. 10 minutes, once." },
+  { href: "/import", icon: FileUp, title: "Import a statement", detail: "A CSV or Excel file from your bank." },
+] as const;
+function Step({ done, title, children }: { done?: boolean; title: string; children?: ReactNode }) {
+  return <li className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm">
+    <span aria-hidden={!done} className={`grid size-5 shrink-0 place-items-center rounded-full ${done ? "bg-foreground text-background" : "border border-input"}`}>{done && <Check className="size-3" aria-label="Done" />}</span>
+    <span className={`min-w-0 flex-1 ${done ? "text-muted-foreground" : "font-medium"}`}>{title}</span>{children}
+  </li>;
+}
+export function FirstSteps({ steps: { ai, money } }: { steps: FirstRun }) {
+  const rows = <ul className="divide-y divide-border">
+    <Step done={ai !== "todo"} title={ai === "on" ? "AI is on" : ai === "skipped" ? "AI is off" : "Turn on AI to ask questions and sort payments"}>
+      {ai === "todo" && <span className="flex items-center gap-1"><SkipAiSetup /><Link href="/settings#ai-access" className={outlineButton}>Turn on</Link></span>}
+      {ai === "skipped" && <Link href="/settings#ai-access" className={ghostButton}>Turn on</Link>}
+    </Step>
+  </ul>;
+  if (money) return <section aria-label="Get started">{rows}</section>;
+  return <section aria-label="Get started" className="mx-auto max-w-3xl pt-[6vh]">
+    <h2 className="display-figure max-w-[18ch] text-[clamp(2.5rem,6vw,4rem)] leading-[1.02]">All your money, <span className="highlighter whitespace-nowrap">in one place.</span></h2>
+    <ul className="mt-12 grid gap-3 sm:grid-cols-2">{WAYS.map(({ href, icon: Icon, title, detail }) => <li key={href}>
+      <Link href={href} className="group flex h-full min-h-44 flex-col justify-between rounded-2xl bg-muted p-5 transition-colors hover:bg-foreground hover:text-background">
+        <span className="flex items-start justify-between"><Icon className="size-6" strokeWidth={1.6} aria-hidden="true" /><ArrowRight className="size-5 opacity-40 transition group-hover:translate-x-1 group-hover:opacity-100" aria-hidden="true" /></span>
+        <span><span className="block text-lg font-semibold tracking-[-0.02em]">{title}</span><span className="mt-0.5 block text-sm opacity-70">{detail}</span></span></Link></li>)}</ul>
+    <p className="mt-3 text-sm text-muted-foreground"><Link href="/money/accounts" className="underline-offset-4 hover:text-foreground hover:underline">Or add an account by hand</Link></p>
+    <div className="mt-10">{rows}</div>
+  </section>;
+}
+
+export function SourceCoverageDetails({ coverage, locale }: { coverage: SourceCoverage; locale?: string }) {
+  const date = locale ? displayFormat(locale).date : (value: string) => value;
+  const { scope } = coverage;
+  const period = scope.from === "0001-01-01" ? `All recorded history up to ${date(scope.to)}` : `${date(scope.from)} to ${date(scope.to)}`;
+  const unresolved = coverage.unresolvedSourceRows;
+  return <details className="text-sm text-muted-foreground">
+    <summary className="cursor-pointer select-none hover:text-foreground">How this was calculated</summary>
+    <ul className="mt-3 space-y-2">
+      <li>{period}{scope.currencyCode ? ` in ${scope.currencyCode}` : ", with each currency kept separate"}.</li>
+      <li>Based on {coverage.includedRows} of {coverage.acceptedEffectiveRows} accepted transactions.</li>
+      {scope.recordBasis && <li>Uses {scope.recordBasis === "manual_wealth" ? "valuations you entered by date" : "savings and goal reservations you entered by date"}.</li>}
+      {coverage.observedSourceRows === null
+        ? <li>Imported files were not checked for this result.</li>
+        : <li>{unresolved === 0 ? "Every imported row is accounted for." : `${unresolved} imported ${unresolved === 1 ? "row still needs" : "rows still need"} review.`}</li>}
+      <li>Gaps between statements are unknown, so these totals may be incomplete.</li>
+    </ul>
+  </details>;
+}
+
+type RecurringWorkspace = { id: string; timezone: string; locale: string };
+const nothingNewWhenDetectionFails = () => false;
+const detectRecurring = cache((supabase: SupabaseClient, workspace: RecurringWorkspace) => syncRecurringProposals({ supabase, workspace }).catch(nothingNewWhenDetectionFails));
+export async function RecurringDetection({ supabase, workspace }: { supabase: SupabaseClient; workspace: RecurringWorkspace }) {
+  return await detectRecurring(supabase, workspace) ? <RefreshPage /> : null;
 }

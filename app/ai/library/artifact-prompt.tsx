@@ -1,15 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { chip, primaryButton } from "@/components/form-styles";
-import { VoiceInput } from "@/components/voice-input";
-import { withSpoken } from "@/components/chat-composer";
-import { SafeForm } from "@/components/safe-form";
-import { ModelPicker } from "@/components/model-picker";
-import { createArtifactSafely } from "./actions";
+import { chip, primaryButton } from "@/components/ui/page";
+import { ModelPicker, VoiceInput } from "@/components/voice-input";
+import { withSpoken } from "@/lib/utils";
+import { SafeForm } from "@/components/app-shell";
+import { createArtifactSafely, deleteArtifact } from "./actions";
+import { Trash2 } from "lucide-react";
 
 type Example = { title: string; prompt: string };
-
 export function ArtifactPrompt({ defaultValue = "", placeholder, examples }: { defaultValue?: string; placeholder: string; examples: readonly Example[] }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const [replaced, setReplaced] = useState("");
@@ -43,4 +42,12 @@ export function ArtifactPrompt({ defaultValue = "", placeholder, examples }: { d
     <div className="mt-3 flex flex-wrap gap-1.5">{replaced ? <button type="button" onClick={() => { if (input.current) { input.current.value = replaced; input.current.focus(); } setReplaced(""); }} className={chip(false)}>Bring back my text</button>
       : examples.map(example => <button key={example.title} type="button" onClick={() => fill(example.prompt)} className={`${chip(false)} font-normal text-muted-foreground hover:text-foreground`}>{example.title}</button>)}</div>
   </>;
+}
+
+export function DeleteArtifactButton({ id, title, className = "", label = "Delete page" }: { id: string; title: string; className?: string; label?: string }) {
+  return <form action={deleteArtifact.bind(null, id)} className={className}
+    onSubmit={event => { if (!window.confirm(`Delete “${title}”? It also leaves Today. This cannot be undone.`)) event.preventDefault(); }}>
+    <button type="submit" aria-label={label ? undefined : `Delete ${title}`} className="inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg text-xs text-muted-foreground hover:text-danger lg:min-h-8 lg:min-w-8">
+      <Trash2 className="size-3.5" aria-hidden="true" />{label}</button>
+  </form>;
 }

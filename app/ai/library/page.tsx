@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { Empty, Page, PageHeader } from "@/components/ui/page";
-import { control, outlineButton } from "@/components/form-styles";
+import { control, outlineButton } from "@/components/ui/page";
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { requireWorkspace } from "@/lib/auth";
 import { ArtifactPreview } from "./artifact-preview";
 import { artifactExamples } from "@/lib/ai/artifact-agent";
 import { ArtifactPrompt } from "./artifact-prompt";
-import { DeleteArtifactButton } from "./delete-artifact-button";
+import { DeleteArtifactButton } from "./artifact-prompt";
 import { displayFormat } from "@/lib/display-format";
-import { AutoRefresh } from "@/components/auto-refresh";
+import { AutoRefresh } from "@/components/app-shell";
 import { containingText } from "@/lib/like-pattern";
 
 export const metadata = { title: "Library" };

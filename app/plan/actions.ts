@@ -10,17 +10,17 @@ import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { calendarDate } from "@/lib/finance/calendar";
 import { absMinor } from "@/lib/finance/minor";
 import { categoryByName } from "@/lib/database";
+import { forecastPreferencesSchema } from "@/lib/finance/calculations";
+import { percentToBps } from "./what-if";
 
 const date = z.iso.date();
 const assumptionId = z.uuid();
 const assumptionCadence = z.enum(scheduleCadences);
 const currencyCode = z.string().regex(/^[A-Z]{3}$/, "Choose a currency from the list");
-
 function signedAmount(form: FormData, typed: bigint) {
   const size = absMinor(typed);
   return form.get("direction") === "in" ? size : form.get("direction") === "out" ? -size : typed;
 }
-
 export async function updateGoalPlan(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const id = z.uuid().parse(form.get("goalId"));
@@ -45,27 +45,22 @@ export async function updateGoalPlan(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect("/plan/goals");
 }
-
 async function undoGoalPlan(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_goal_plan", { p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: z.coerce.number().int().min(0).max(2147483646).parse(form.get("version")) });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect("/plan/goals");
 }
-
 const BILLS = "/money/recurring";
-
 function endDate(form: FormData, startsOn: string) {
   const end = form.get("endsOn") ? date.parse(form.get("endsOn")) : null;
   if (end && end < startsOn) throw new Error("End date cannot be before start date");
   return end;
 }
-
 async function categoryId(supabase: Awaited<ReturnType<typeof requireWorkspace>>["supabase"], workspaceId: string, form: FormData) {
   const name = z.string().trim().max(100).parse(form.get("category") ?? "");
   return name ? (await categoryByName(supabase, workspaceId, name)).id : null;
 }
-
 async function editAssumption(form: FormData, patch: Record<string, unknown>) {
   const { supabase } = await requireWorkspace();
   const id = assumptionId.parse(form.get("assumptionId"));
@@ -78,7 +73,6 @@ async function editAssumption(form: FormData, patch: Record<string, unknown>) {
   revalidatePath("/", "layout");
   redirect(BILLS);
 }
-
 export async function createGoal(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const name = z.string().trim().min(1).max(120).parse(form.get("name"));
@@ -93,7 +87,6 @@ export async function createGoal(form: FormData) {
   revalidatePath("/", "layout");
   redirect("/plan/goals");
 }
-
 export async function setAllocation(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const goalId = z.uuid().parse(form.get("goalId"));
@@ -112,7 +105,6 @@ export async function setAllocation(form: FormData) {
   revalidatePath("/", "layout");
   redirect("/plan/goals");
 }
-
 async function undoReservation(form: FormData) {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_goal_reservation", {
@@ -122,7 +114,6 @@ async function undoReservation(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect("/plan/goals");
 }
-
 async function addAssumption(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const accountId = z.uuid().parse(form.get("accountId"));
@@ -142,7 +133,6 @@ async function addAssumption(form: FormData) {
   revalidatePath("/", "layout");
   redirect(BILLS);
 }
-
 export async function updateAssumption(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const id = assumptionId.parse(form.get("assumptionId"));
@@ -159,16 +149,13 @@ export async function updateAssumption(form: FormData) {
     cadence, ends_on: endsOn, ...(sameStart ? {} : { starts_on: startsOn }), ...(form.has("category") ? { category_id: await categoryId(supabase, workspace.id, form) } : {}),
   });
 }
-
 export async function toggleAssumption(form: FormData) {
   const enabled = z.enum(["true", "false"]).parse(form.get("enabled")) === "true";
   await editAssumption(form, { enabled });
 }
-
 export async function deleteAssumption(form: FormData) {
   await editAssumption(form, { removed: true });
 }
-
 async function undoPlanningEvent(form: FormData) {
   const { supabase } = await requireWorkspace();
   const eventId = z.uuid().parse(form.get("eventId"));
@@ -179,7 +166,6 @@ async function undoPlanningEvent(form: FormData) {
   revalidatePath("/", "layout");
   redirect(destination);
 }
-
 async function createScenario(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const name = z.string().trim().min(1).max(120).parse(form.get("name"));
@@ -189,7 +175,6 @@ async function createScenario(form: FormData) {
   revalidatePath("/", "layout");
   redirect(`/plan?scenario=${data.id}`);
 }
-
 async function addScenarioEvent(form: FormData) {
   const { supabase, workspace } = await requireWorkspace();
   const scenarioId = z.uuid().parse(form.get("scenarioId"));
@@ -210,7 +195,6 @@ async function addScenarioEvent(form: FormData) {
   revalidatePath("/", "layout");
   redirect(`/plan?scenario=${scenarioId}`);
 }
-
 export async function createGoalSafely(_state: SafeState, form: FormData) { return safely(form, createGoal); }
 export async function addAssumptionSafely(_state: SafeState, form: FormData) { return safely(form, addAssumption); }
 export async function setAllocationSafely(_state: SafeState, form: FormData) { return safely(form, setAllocation); }
@@ -223,3 +207,68 @@ export async function updateAssumptionSafely(_state: SafeState, form: FormData) 
 export async function undoPlanningEventSafely(_state: SafeState, form: FormData) { return safely(form, undoPlanningEvent); }
 export async function addScenarioEventSafely(_state: SafeState, form: FormData) { return safely(form, addScenarioEvent); }
 export async function createScenarioSafely(_state: SafeState, form: FormData) { return safely(form, createScenario); }
+
+async function saveForecastPreferences(form: FormData) {
+  const { supabase, workspace } = await requireWorkspace();
+  const currency = z.string().regex(/^[A-Z]{3}$/).parse(form.get("currency"));
+  const record = forecastPreferencesSchema.parse({ currency_code: currency,
+    safety_buffer_minor: parseManualAmount(String(form.get("buffer") ?? ""), currency).toString(),
+    daily_spending_minor: parseManualAmount(String(form.get("dailySpending") ?? ""), currency).toString(),
+    uncertainty_bps: percentToBps(form.get("uncertaintyPercent")),
+    spending_account_id: form.get("spendingAccountId") || null,
+    spending_starts_on: form.get("spendingStartsOn") || null });
+  const { error } = await supabase.rpc("edit_forecast_preferences", { p_workspace_id: workspace.id, p_record: record,
+    p_expected_version: z.coerce.number().int().min(0).max(2147483646).parse(form.get("version")), p_request_id: z.uuid().parse(form.get("requestId")) });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout"); redirect("/plan");
+}
+async function undoForecastPreferences(form: FormData) {
+  const { supabase } = await requireWorkspace();
+  const { error } = await supabase.rpc("undo_forecast_preferences", { p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: z.coerce.number().int().min(1).max(2147483646).parse(form.get("version")) });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout"); redirect("/plan");
+}
+export async function saveForecastPreferencesSafely(_state: SafeState, form: FormData) { return safely(form, saveForecastPreferences); }
+export async function undoForecastPreferencesSafely(_state: SafeState, form: FormData) { return safely(form, undoForecastPreferences); }
+
+const version = z.coerce.number().int().min(1).max(2147483646);
+async function edit(form: FormData, type: "scenario" | "override", patch: Record<string, unknown>) {
+  const { supabase } = await requireWorkspace();
+  const id = z.uuid().parse(form.get("recordId"));
+  let scenarioId = id;
+  if (type === "override") {
+    const { data, error } = await supabase.from("scenario_overrides").select("scenario_id").eq("id", id).single();
+    if (error || !data) throw new Error("Scenario event unavailable");
+    scenarioId = data.scenario_id;
+  }
+  const { error } = await supabase.rpc("edit_scenario_record", { p_entity_type: type, p_id: id, p_expected_version: version.parse(form.get("version")), p_patch: patch, p_request_id: z.uuid().parse(form.get("requestId")) });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout"); redirect(type === "scenario" && patch.removed ? "/plan" : `/plan?scenario=${scenarioId}`);
+}
+async function updateScenario(form: FormData) {
+  await edit(form, "scenario", { name: z.string().trim().min(1).max(120).parse(form.get("name")), description: z.string().trim().max(1000).parse(form.get("description") ?? "") });
+}
+async function updateScenarioEvent(form: FormData) {
+  const { supabase, workspace } = await requireWorkspace();
+  const id = z.uuid().parse(form.get("recordId"));
+  const { data, error } = await supabase.from("scenario_overrides").select("currency_code").eq("id", id).eq("workspace_id", workspace.id).single();
+  if (error || !data) throw new Error("Scenario event unavailable");
+  const starts = z.iso.date().parse(form.get("startsOn")), ends = form.get("endsOn") ? z.iso.date().parse(form.get("endsOn")) : null;
+  if (ends && ends < starts) throw new Error("End date cannot precede start date");
+  const typed = parseManualAmount(String(form.get("amount") ?? ""), data.currency_code), size = absMinor(typed);
+  const amount = form.get("direction") === "in" ? size : form.get("direction") === "out" ? -size : typed;
+  await edit(form, "override", { name: z.string().trim().min(1).max(120).parse(form.get("name")), amount_delta_minor: amount.toString(), cadence: z.enum(scheduleCadences).parse(form.get("cadence")), starts_on: starts, ends_on: ends });
+}
+async function removeScenarioRecord(form: FormData) {
+  await edit(form, z.enum(["scenario", "override"]).parse(form.get("entityType")), { removed: true });
+}
+async function undoScenarioRecord(form: FormData) {
+  const { supabase } = await requireWorkspace();
+  const { error } = await supabase.rpc("undo_scenario_record", { p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: version.parse(form.get("version")) });
+  if (error) throw new Error(error.message);
+  revalidatePath("/", "layout"); redirect("/plan");
+}
+export async function removeScenarioRecordSafely(_state: SafeState, form: FormData) { return safely(form, removeScenarioRecord); }
+export async function undoScenarioRecordSafely(_state: SafeState, form: FormData) { return safely(form, undoScenarioRecord); }
+export async function updateScenarioSafely(_state: SafeState, form: FormData) { return safely(form, updateScenario); }
+export async function updateScenarioEventSafely(_state: SafeState, form: FormData) { return safely(form, updateScenarioEvent); }

@@ -1,4 +1,5 @@
-import { compileCard, runCard } from "@/lib/cards/render";
+import { compileCard } from "@/lib/cards/render";
+import { runCard } from "@/lib/cards/tree";
 
 const source = `
 type Row = { name: string; total_minor: string; total_formatted: string };

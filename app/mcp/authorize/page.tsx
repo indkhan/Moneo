@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { control, fieldLabel, outlineButton, primaryButton } from "@/components/form-styles";
+import { control, fieldLabel, outlineButton, primaryButton } from "@/components/ui/page";
 import { Empty, Page, PageHeader } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { ACCESS_HINT, ACCESS_LABEL, ACCESS_LEVELS } from "@/lib/mcp/access";

@@ -14,6 +14,7 @@ import { BlockList, isIP, type LookupFunction } from "node:net";
 import { serviceDb } from "@/lib/service-db";
 import { logError } from "@/lib/log";
 import { createHash, randomBytes } from "node:crypto";
+import { isLoopback, isOwn, isOwnDevice } from "@/lib/utils";
 
 const MAX_RESULT = 150_000;
 const requestId = z.string().trim().min(1).max(200).optional().describe("Your own id for this change. Repeating a call with the same id never applies it twice");
@@ -90,14 +91,10 @@ export function buildServer(context: McpContext, { origin, onChange }: { origin:
   return server;
 }
 
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const hostOf = (headers: Headers) => (headers.get("x-forwarded-host") ?? headers.get("host") ?? "").toLowerCase();
 function hostname(host: string) {
   try { return new URL(`http://${host}`).hostname; } catch { return ""; }
 }
-const isLoopback = (name: string) => LOOPBACK.has(name);
-const isOwnDevice = (name: string) => name.endsWith(".ts.net");
-export const isOwn = (name: string) => isLoopback(name) || isOwnDevice(name);
 export function serverOrigin(headers: Headers): string | null {
   const host = hostOf(headers), name = hostname(host);
   if (!isOwn(hostname(headers.get("host") ?? ""))) return null;

@@ -4,7 +4,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { findDraft } from "@/lib/ai/artifact-agent";
 import { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, phoneCells } from "@/lib/home-pack";
 import { PREVIEW_COLUMN } from "@/lib/home-pack";
-import { CardCells } from "@/components/cards/card-cells";
+import { CardCells } from "@/components/cards/lazy-card";
 import { CardView } from "@/components/cards/card-view";
 import { CHECK_SCOPE } from "@/lib/cards/render";
 

@@ -1,10 +1,10 @@
 import { Plus } from "lucide-react";
 import { redirect } from "next/navigation";
-import { primaryButton } from "@/components/form-styles";
+import { primaryButton } from "@/components/ui/page";
 import { PageSections } from "@/components/customize/page-sections";
 import { Drawer } from "@/components/ui/drawer";
 import { Empty, Page, PageHeader, Section } from "@/components/ui/page";
-import { Ring } from "@/components/ui/ring";
+import { Ring } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { calendarDate } from "@/lib/finance/calendar";
@@ -12,7 +12,7 @@ import { rateBook, type StoredRate } from "@/lib/finance/fx";
 import { loadRates } from "@/lib/finance/balances";
 import { goalContributionProjection, goalProgress } from "@/lib/finance/calculations";
 import { cn } from "@/lib/utils";
-import { GoalHistory } from "../history";
+import { GoalHistory } from "@/app/plan/what-if";
 import { GoalForm, NewGoal, SetAside, type Allocation, type Goal } from "./goal-form";
 
 export const metadata = { title: "Goals" };

@@ -1,44 +1,61 @@
 "use client";
 
-import { SETTINGS_SECTIONS } from "@/components/settings-sections";
+import { SETTINGS_SECTIONS } from "@/components/ui/page";
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
-import { Menu, Paintbrush, Plus, Search, type LucideIcon } from "lucide-react";
-import { AiPanel } from "@/components/ai-panel";
-import { ASK_EVENT, type AskSeed } from "@/components/ask-about";
-import { CommandPalette, Modal, ShortcutHelp, type Command } from "@/components/command-palette";
-import { CustomizeNotice } from "@/components/customize/notice";
-import { useCustomize } from "@/components/customize/provider";
-import { IntentLink } from "@/components/intent-link";
-import { activeItem, activity, allItems, ask, inbox, navIcon, plan, sectionOf, sections, settings, today, type NavItem } from "@/components/nav-items";
-import { ownPageHref } from "@/lib/customize/layout";
-import { resolveNav, type NavRow } from "@/lib/customize/layout";
-import { isTab, navEntry } from "@/lib/navigation";
-import { UpdatePill, useAppUpdate } from "@/components/update-pill";
-import { cn } from "@/lib/utils";
-import { isDraftCardPreview } from "@/lib/utils";
+import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode, useEffect, type RefObject, type ComponentProps, startTransition, useActionState } from "react";
+import { Menu, Paintbrush, Plus, Search, X, Eye, EyeOff, type LucideIcon, MessageCircleQuestion, ChevronDown, Banknote, BookOpen, CalendarRange, ChartPie, CircleCheck, Coins, Compass, Flag, Gem, GitCompareArrows, Heart, House, Inbox, Landmark, LayoutGrid, Library, LineChart, ListChecks, Plane, ReceiptText, Repeat2, ScrollText, Settings2, Sparkle, Star, Tags, Target, Upload, Wallet, ArrowUpCircle } from "lucide-react";
+import { AiPanel } from "./ai-panel";
+import { CommandPalette, Modal, ShortcutHelp, type Command } from "./command-palette";
+import { CustomizeNotice, useCustomize } from "@/components/customize/provider";
+import { ownPageHref, ownPageId, resolveNav, type NavRow, ownPageOf, type OwnPage, type PageIcon } from "@/lib/customize/layout";
+import { isTab, navEntry, NAVIGATION, type NavEntry, type NavGroupId } from "@/lib/navigation";
+import { cn, isDraftCardPreview } from "@/lib/utils";
 import type { ShellBalances, ShellData } from "@/lib/attention";
-import { useWindowEvent } from "@/lib/use-polling";
+import { useAppEvent, useWindowEvent, usePolling, useDelay, useTimeout } from "@/lib/use-polling";
+import type { CallRecordEventDetail } from "@/lib/ai/voice-call-controller";
+import { CLIENT_LOG_PATH, describeError, reportClientError } from "@/lib/client-log";
+import type { SafeState } from "@/lib/safe-action";
+import type { UpdateDialog } from "./update-dialog";
+import type { AppUpdate } from "@/lib/app-update";
 
 const noChanges = () => () => {};
 const isApple = () => /mac|iphone|ipad/i.test(navigator.userAgent);
 const NavEditor = dynamic(() => import("@/components/customize/nav-editor").then(module => module.NavEditor), { ssr: false });
+export type NavItem = NavEntry;
+type NavSection = NavItem & { icon: LucideIcon; tabs?: NavItem[] };
+const GROUP_ICONS: Record<NavGroupId, LucideIcon> = { today: CircleCheck, inbox: Inbox, activity: ReceiptText, spending: ChartPie, plan: CalendarRange, wealth: Landmark, ask: Sparkle, settings: Settings2 };
+const TAB_ICONS: Record<string, LucideIcon> = { rules: ListChecks, labels: Tags, compare: GitCompareArrows, import: Upload, bills: Repeat2, goals: Target, accounts: Wallet, currency: Coins, library: Library, log: ScrollText };
+export const PAGE_ICONS: Record<PageIcon, LucideIcon> = { grid: LayoutGrid, star: Star, heart: Heart, house: House, chart: LineChart, wallet: Wallet, cash: Banknote, plane: Plane, flag: Flag, target: Target, gem: Gem, compass: Compass, book: BookOpen };
+const groups: NavSection[] = NAVIGATION.map(group => ({ ...group, tabs: "tabs" in group ? [...group.tabs] : undefined, icon: GROUP_ICONS[group.id] }));
+const group = (id: NavGroupId) => groups[NAVIGATION.findIndex(item => item.id === id)] as NavSection;
+const today = group("today"), settings = group("settings");
+const inbox = group("inbox"), activity = group("activity"), plan = group("plan"), ask = group("ask");
+const spending = group("spending"), wealth = group("wealth");
+const sections: NavSection[] = [today, inbox, activity, spending, plan, wealth, ask];
+const allItems: NavItem[] = groups.flatMap(section => section.tabs ?? [section]);
+export function navIcon(id: string, own: readonly OwnPage[]): LucideIcon {
+  const page = ownPageOf(id);
+  if (page) return PAGE_ICONS[own.find(item => item.id === page)?.icon ?? "grid"];
+  return groups.find(section => section.id === id)?.icon ?? TAB_ICONS[id] ?? LayoutGrid;
+}
+export function activeItem(pathname: string): NavItem | undefined {
+  return allItems.filter(item => pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+}
+const sectionOf = (item?: NavItem) => item && groups.find(section => section === item || section.tabs?.includes(item));
 type NavLink = { id: string; label: string; href: string; icon: LucideIcon };
 const plainPath = (href: string) => href.split("?")[0];
 const subscribeScroll = (onChange: () => void) => { window.addEventListener("scroll", onChange, { passive: true }); return () => window.removeEventListener("scroll", onChange); };
 const pastTitle = () => window.scrollY > 48 ? document.querySelector<HTMLElement>("main h1")?.innerText.trim() || " " : "";
-
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement
   && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || !!target.closest("dialog[open]"));
-
 const shortcuts = [
   { keys: ["Ctrl/⌘", "K"], label: "Search and actions" },
   { keys: ["?"], label: "Keyboard shortcuts" },
   ...allItems.flatMap(item => item.go ? [{ keys: ["G", item.go.toUpperCase()], label: item.label }] : []),
 ];
-
 function Count({ shell, href, dot, className }: { shell: ShellData; href: string; dot?: boolean; className?: string }) {
   const count = shell?.counts[href] ?? 0;
   if (!count) return null;
@@ -47,7 +64,6 @@ function Count({ shell, href, dot, className }: { shell: ShellData; href: string
     <span aria-hidden="true">{count > 99 ? "99+" : count}</span><span className="sr-only">, {count} waiting</span>
   </span>;
 }
-
 function SideLink({ item, active, shell }: { item: NavLink; active: boolean; shell: ShellData }) {
   const Icon = item.icon;
   return <IntentLink href={item.href} data-part="nav-item" aria-current={active ? "page" : undefined}
@@ -58,7 +74,6 @@ function SideLink({ item, active, shell }: { item: NavLink; active: boolean; she
     <Count shell={shell} href={navEntry(item.id)?.href ?? item.href} />
   </IntentLink>;
 }
-
 function SideBalances({ balances }: { balances: ShellBalances }) {
   if (!balances) return null;
   const row = "flex min-h-7.5 items-center justify-between gap-3 rounded-lg px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground";
@@ -68,7 +83,6 @@ function SideBalances({ balances }: { balances: ShellBalances }) {
     {balances.investments && <li><Link href="/money/wealth" className={row}><span className="min-w-0 truncate">Investments</span><span className="shrink-0 text-foreground">{balances.investments}</span></Link></li>}
   </ul>;
 }
-
 function MenuLink({ item, active, shell, onNavigate }: { item: Pick<NavItem, "href" | "label">; active: boolean; shell: ShellData; onNavigate: () => void }) {
   return <IntentLink href={item.href} onClick={onNavigate} aria-current={active ? "page" : undefined}
     className={cn("flex min-h-12 items-center gap-3 px-4 text-[15px] active:bg-muted", active && "font-semibold")}>
@@ -76,7 +90,6 @@ function MenuLink({ item, active, shell, onNavigate }: { item: Pick<NavItem, "hr
     <Count shell={shell} href={item.href} />
   </IntentLink>;
 }
-
 export function AppShell({ children, shell, balances }: { children: React.ReactNode; shell: ShellData; balances: ShellBalances }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -194,5 +207,326 @@ export function AppShell({ children, shell, balances }: { children: React.ReactN
     {palette && <CommandPalette commands={commands} {...paletteProps} />}
     {updateOpen && update && UpdateDialog && <UpdateDialog update={update} onUpdate={setUpdate} onClose={() => setUpdateOpen(false)} />}
     <ShortcutHelp open={help} onClose={() => setHelp(false)} shortcuts={shortcuts} />
+  </div>;
+}
+
+export type AskSeed = { question: string; about?: { kind: string; id?: string; label: string }; send?: boolean };
+export const ASK_EVENT = "moneo-ask";
+export function AskAbout({ question, about, label = "Ask about this", className, icon }: Required<Pick<AskSeed, "question" | "about">> & { label?: string; className?: string; icon?: ReactNode }) {
+  return <button type="button" title={icon ? label : undefined} aria-label={`${label}: ${about.label}`} onClick={() => window.dispatchEvent(new CustomEvent<AskSeed>(ASK_EVENT, { detail: { question, about } }))}
+    className={className ?? "inline-flex items-center gap-1 text-xs font-medium text-brand hover:underline"}>
+    {icon ?? <><MessageCircleQuestion className="size-3.5" aria-hidden="true" />{label}</>}
+  </button>;
+}
+
+export function AutoRefresh({ everyMs = 5000 }: { everyMs?: number }) {
+  const router = useRouter();
+  usePolling(() => router.refresh(), everyMs, true);
+  return null;
+}
+
+const ownApi = (input: RequestInfo | URL) => {
+  const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+  return url.origin === window.location.origin && url.pathname.startsWith("/api/") && url.pathname !== CLIENT_LOG_PATH ? url.pathname : null;
+};
+export function ClientErrorReporter() {
+  useEffect(() => {
+    const onError = (event: ErrorEvent) => {
+      const { message, details } = describeError(event.error ?? event.message);
+      reportClientError({ kind: "error", message, details: { ...details, source: event.filename, line: event.lineno, column: event.colno } });
+    };
+    const onRejection = (event: PromiseRejectionEvent) => reportClientError({ kind: "unhandledrejection", ...describeError(event.reason) });
+    const original = window.fetch;
+    window.fetch = async (input, init) => {
+      const path = ownApi(input);
+      try {
+        const response = await original(input, init);
+        if (path && response.status >= 500) reportClientError({ kind: "fetch", message: `${init?.method ?? "GET"} ${path} returned ${response.status}`, details: { status: response.status } });
+        return response;
+      } catch (error) {
+        if (path && !(error instanceof DOMException && error.name === "AbortError")) reportClientError({ kind: "fetch", message: `${init?.method ?? "GET"} ${path} failed`, details: describeError(error).details });
+        throw error;
+      }
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.fetch = original;
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+  return null;
+}
+
+export function useDismissDetails(ref: RefObject<HTMLDetailsElement | null>) {
+  useWindowEvent("pointerdown", event => {
+    if (ref.current?.open && !ref.current.contains(event.target as Node)) ref.current.open = false;
+  });
+  useWindowEvent("keydown", event => {
+    const details = ref.current;
+    if (!details?.open || event.key !== "Escape" || event.defaultPrevented || details.querySelector("details[open]")) return;
+    event.preventDefault();
+    details.open = false;
+    if (details.contains(document.activeElement)) details.querySelector("summary")?.focus();
+  });
+}
+export function DetailsMenu({ label, summary, className = "relative", summaryClassName, panelClassName, children }: { label?: string; summary: ReactNode; className?: string; summaryClassName: string; panelClassName: string; children: ReactNode }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  useDismissDetails(menu);
+  return <details ref={menu} className={className} onToggle={event => { if (event.currentTarget.open) event.currentTarget.lastElementChild?.scrollIntoView({ block: "nearest" }); }}>
+    <summary aria-label={label} className={`cursor-pointer list-none [&::-webkit-details-marker]:hidden ${summaryClassName}`}>{summary}</summary>
+    <div onClick={event => { if ((event.target as HTMLElement).closest("a, button")) menu.current?.removeAttribute("open"); }} className={panelClassName}>{children}</div>
+  </details>;
+}
+export function BarMenu({ label, summary, children }: { label?: string; summary: ReactNode; children: ReactNode }) {
+  return <DetailsMenu label={label} summary={<>{summary}<ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" /></>}
+    summaryClassName="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 py-1 hover:bg-muted"
+    panelClassName="absolute right-0 top-full z-20 mt-1 grid min-w-44 gap-0.5 rounded-lg border border-border bg-card p-1 text-xs shadow-lg">{children}</DetailsMenu>;
+}
+
+const KEEP_FOR_MS = 10_000;
+const script = `(() => {
+  const waiting = new Set();
+  const live = button => Object.keys(button).some(key => key.startsWith("__reactProps"));
+  addEventListener("click", event => {
+    const button = event.target instanceof Element && event.target.closest("button[type=button]");
+    if (!button || waiting.has(button) || live(button)) return;
+    let heard = false;
+    const hear = () => { heard = live(button); };
+    const until = Date.now() + ${KEEP_FOR_MS};
+    const settle = () => {
+      if (!heard && live(button)) button.click();
+      if (!heard && button.isConnected && Date.now() < until) return requestAnimationFrame(settle);
+      button.removeEventListener("click", hear);
+      waiting.delete(button);
+    };
+    waiting.add(button);
+    button.addEventListener("click", hear);
+    requestAnimationFrame(settle);
+  }, true);
+})()`;
+export function EarlyClicks() {
+  return <script dangerouslySetInnerHTML={{ __html: script }} />;
+}
+
+export function FocusOnOpen({ label }: { label: string }) {
+  const here = useRef<HTMLDivElement>(null);
+  useEffect(() => { here.current?.focus(); }, []);
+  return <div ref={here} tabIndex={-1} aria-label={label} className="outline-none" />;
+}
+
+function Opening() {
+  return useLinkStatus().pending ? <span hidden data-opening="" /> : null;
+}
+export function IntentLink({ children, onPointerEnter, onPointerLeave, onFocus, onBlur, onTouchStart, ...props }: ComponentProps<typeof Link>) {
+  const [intent, setIntent] = useState(false);
+  const [later, cancelLater] = useDelay();
+  const current = props["aria-current"] === "page";
+  const show = () => { if (!current) setIntent(true); };
+  const hide = () => { cancelLater(); setIntent(false); };
+  return <Link {...props} prefetch={intent ? true : null}
+    onPointerEnter={event => { onPointerEnter?.(event); later(show, 60); }}
+    onPointerLeave={event => { onPointerLeave?.(event); hide(); }}
+    onFocus={event => { onFocus?.(event); show(); }}
+    onBlur={event => { onBlur?.(event); hide(); }}
+    onTouchStart={event => { onTouchStart?.(event); show(); }}>{children}<Opening /></Link>;
+}
+
+export function RefreshPage() {
+  const router = useRouter();
+  useEffect(() => { router.refresh(); }, [router]);
+  return null;
+}
+
+export const SAVED_EVENT = "moneo-saved";
+export function SafeForm({ action, className, children }: { action: (state: SafeState, form: FormData) => Promise<SafeState>; className?: string; children: ReactNode }) {
+  const [state, submit, pending] = useActionState(action, {});
+  const form = useRef<HTMLFormElement>(null);
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (wasPending.current && !pending && !state.error) {
+      form.current?.reset();
+      form.current?.dispatchEvent(new CustomEvent(SAVED_EVENT, { bubbles: true }));
+    }
+    wasPending.current = pending;
+  }, [pending, state.error]);
+  return <form ref={form} className={className} action={submit} onSubmit={event => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+    startTransition(() => submit(data));
+  }}>
+    <fieldset disabled={pending} className="contents">{children}</fieldset>
+    {state.error && <p role="alert" className="basis-full text-sm text-danger sm:col-span-full">{state.error}</p>}
+  </form>;
+}
+
+const pageWorksWithoutOfflineSupport = () => undefined;
+export function ServiceWorker() {
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !window.isSecureContext || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(pageWorksWithoutOfflineSupport);
+  }, []);
+  return null;
+}
+
+export async function syncIfVisible(refresh: () => void, failed: () => void = () => {}) {
+  if (document.visibilityState !== "visible") return;
+  const response = await fetch("/api/sync/open", { method: "POST" }).catch(() => null);
+  if (!response?.ok) return failed();
+  if ((await response.json()).refresh) refresh();
+}
+const SHOW_MS = 10_000;
+export function SyncOnOpen() {
+  const router = useRouter();
+  const [failed, setFailed] = useState(false);
+  const preview = isDraftCardPreview(usePathname());
+  useTimeout(() => setFailed(false), failed ? SHOW_MS : null);
+  useEffect(() => {
+    if (preview) return;
+    const sync = () => void syncIfVisible(router.refresh, () => setFailed(true));
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [router, preview]);
+  if (!failed) return null;
+  return <p role="status" className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-50 max-w-sm rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-lg lg:bottom-6 lg:right-6">Moneo couldn&apos;t check for new numbers, so these are the last saved ones.</p>;
+}
+
+function previewTheme() {
+  if (!isDraftCardPreview(location.pathname)) return null;
+  const theme = new URLSearchParams(location.search).get("theme");
+  return theme === "light" || theme === "dark" ? theme : null;
+}
+export function ThemePreference({ preference: usual }: { preference: "light" | "dark" | "system" }) {
+  const { look } = useCustomize().document, { appearance } = look, preference = appearance ?? usual;
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const forced = previewTheme();
+    const apply = () => {
+      document.documentElement.dataset.theme = forced ?? (preference === "system" ? media.matches ? "dark" : "light" : preference);
+      for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) meta.content = getComputedStyle(document.body).backgroundColor;
+    };
+    document.documentElement.dataset.themeChoice = preference;
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [preference, look]);
+  return null;
+}
+
+const WHILE_UPDATING_MS = 1_000, OTHERWISE_MS = 60 * 60_000;
+const dialogCannotLoadSoNoPillShows = () => undefined;
+function useAppUpdate(active: boolean) {
+  const [update, setUpdate] = useState<AppUpdate | null>(null);
+  const [Dialog, setDialog] = useState<typeof UpdateDialog>();
+  const available = update !== null;
+  useEffect(() => {
+    if (available) void import("@/components/update-dialog").then(module => setDialog(() => module.UpdateDialog), dialogCannotLoadSoNoPillShows);
+  }, [available]);
+  const working = update?.kind === "desktop" && (update.state === "downloading" || update.state === "installing");
+  usePolling(async signal => {
+    const response = await fetch("/api/app-update", { signal });
+    if (response.ok) setUpdate(((await response.json()) as { update: AppUpdate | null }).update);
+  }, working ? WHILE_UPDATING_MS : OTHERWISE_MS, active, { immediate: true });
+  return { update: Dialog ? update : null, setUpdate, UpdateDialog: Dialog };
+}
+function UpdatePill({ update, onClick }: { update: AppUpdate | null; onClick: () => void }) {
+  if (!update) return null;
+  return <button type="button" onClick={onClick} aria-haspopup="dialog" title={`Moneo ${update.latest} is available`}
+    className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-lime px-3 text-[13px] font-semibold text-[#0f1011] hover:opacity-90">
+    <ArrowUpCircle className="size-4" strokeWidth={1.8} aria-hidden="true" />Update
+  </button>;
+}
+
+export function useBusy() {
+  const [busy, setBusy] = useState(false);
+  const start = (work: () => Promise<void>) => {
+    setBusy(true);
+    work().finally(() => setBusy(false));
+  };
+  return [busy, start] as const;
+}
+
+const CALL_RETRY_MS = 30_000, MAX_CALL_RETRIES = 5, SAVED_CALL_MS = 8_000;
+export function PendingCallRecords({ workspaceId }: { workspaceId: string }) {
+  const [pending, setPending] = useState(0);
+  const [saved, setSaved] = useState(false);
+  const [failures, setFailures] = useState<string[]>([]);
+  const [retries, setRetries] = useState(0);
+  const flushing = useRef(false);
+
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      const { flushQueue, indexedDbStore, postCallRecord } = await import("@/lib/ai/voice-call-controller");
+      const result = await flushQueue(indexedDbStore, postCallRecord, workspaceId);
+      setPending(result.pending);
+      if (result.saved) setSaved(true);
+      if (result.failures.length) setFailures(current => [...current, ...result.failures]);
+      setRetries(current => result.offline && result.pending ? current + 1 : 0);
+    } catch (cause) {
+      setFailures(current => [...current, cause instanceof Error ? cause.message : "Moneo could not save a call record kept in this browser."]);
+    } finally { flushing.current = false; }
+  }, [workspaceId]);
+
+  useEffect(() => { void flush(); }, [flush]);
+  useWindowEvent("online", () => { setRetries(0); void flush(); });
+  useAppEvent<CallRecordEventDetail>("moneo:call-record", detail => {
+    if (detail.kind === "queued") setPending(current => current + 1);
+    else setFailures(current => [...current, detail.message]);
+  });
+
+  useTimeout(() => void flush(), pending > 0 && retries > 0 && retries <= MAX_CALL_RETRIES ? CALL_RETRY_MS : null, retries);
+  useTimeout(() => setSaved(false), saved ? SAVED_CALL_MS : null);
+
+  if (!pending && !saved && !failures.length) return null;
+  return <div role="status" className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-4 z-50 flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2 lg:bottom-6 lg:left-auto lg:right-6">
+    {pending > 0 && <p className="rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-lg">Your call is kept on this device and will be saved when you&apos;re back online.</p>}
+    {saved && !pending && <p className="rounded-xl border border-border bg-card px-4 py-3 text-sm shadow-lg">Your call was saved.</p>}
+    {failures.map((message, index) => <div key={`${index}-${message}`} className="flex items-start gap-1 rounded-xl border border-danger/30 bg-danger-soft py-1 pl-4 pr-1 text-sm text-danger shadow-lg">
+      <p className="min-w-0 flex-1 py-2">{message}</p>
+      <button type="button" aria-label="Dismiss" onClick={() => setFailures(current => current.filter((_, at) => at !== index))} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg hover:opacity-80"><X className="size-4" aria-hidden /></button>
+    </div>)}
+  </div>;
+}
+
+export function PageTitle({ path, title, back }: { path: string; title?: string; back?: { label: string; href: string } }) {
+  const { document: customization, editing, change } = useCustomize(), { labels = {}, hidden = [] } = customization.nav;
+  const [naming, setNaming] = useState(false);
+  const current = activeItem(path), section = sectionOf(current), own = customization.own.find(page => path === `/p/${page.id}`);
+  const tabs = !title && !back ? section?.tabs?.filter(tab => editing || tab === current || !hidden.includes(tab.id)) : undefined;
+  const id = own ? ownPageId(own.id) : !title && !back && section !== settings ? current?.id : undefined;
+  const text = own?.title ?? title ?? (current && (labels[current.id] ?? current.label));
+  const rename = (name: string) => { setNaming(false); if (id && name.trim() !== text) change([{ op: "nav", rename: { [id]: name.trim() || null } }]); };
+  const heading = editing && id ? naming
+    ? <input autoFocus defaultValue={text} maxLength={40} aria-label="Page name" size={Math.max(8, (text?.length ?? 0) + 2)} onFocus={event => event.target.select()} onBlur={event => rename(event.target.value)}
+        onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { event.preventDefault(); setNaming(false); } }} className="page-title -mx-1.5 max-w-full rounded-md bg-muted px-1.5 outline-none ring-1 ring-input" />
+    : <button type="button" onClick={() => setNaming(true)} aria-label={`Rename ${text}`} title="Rename" className="page-title -mx-1.5 rounded-md px-1.5 outline-1 outline-dashed outline-input transition-colors hover:bg-muted">{text}</button>
+    : text;
+  if (!tabs || tabs.length < 2) return <h1 data-part="page-title" className="page-title min-w-0 break-words">{back && <><IntentLink href={back.href} className="text-muted-foreground/60 transition-colors hover:text-foreground">{back.label}</IntentLink><span aria-hidden="true" className="mx-2 font-normal text-muted-foreground/40">/</span></>}{heading}</h1>;
+  return <ScrollToCurrent label={section && (labels[section.id] ?? section.label)} className="-ml-5 min-w-0 grow basis-52 overflow-x-auto py-1 pl-5 sm:-ml-2 sm:pl-2"><ul className="flex w-max items-baseline gap-5">
+    {tabs.map(tab => { const off = hidden.includes(tab.id), name = labels[tab.id] ?? tab.label; return <li key={tab.href} className="flex items-center gap-1">
+      {tab === current ? <h1 data-part="page-title" className="page-title"><span aria-current="page">{heading}</span></h1>
+        : <IntentLink href={tab.href} className={cn("page-title text-muted-foreground/60 transition-colors hover:text-foreground", off && "line-through decoration-1")}>{name}</IntentLink>}
+      {editing && isTab(tab.id) && !naming && <button type="button" aria-label={off ? `Show ${name}` : `Hide ${name}`} title={off ? "Show" : "Hide"} onClick={() => change([{ op: "nav", [off ? "show" : "hide"]: [tab.id] }], off ? undefined : { say: `Hid ${name}` })} className="grid size-6 place-items-center rounded-md text-subtle hover:bg-muted hover:text-foreground max-lg:size-9">{off ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}</button>}</li>; })}
+  </ul></ScrollToCurrent>;
+}
+function ScrollToCurrent({ label, className, children }: { label?: string; className: string; children: ReactNode }) {
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const current = nav.current?.querySelector<HTMLElement>("[aria-current]");
+    if (nav.current && current) nav.current.scrollLeft = current.offsetLeft - nav.current.offsetLeft - 20;
+  });
+  return <nav ref={nav} aria-label={label} className={className}>{children}</nav>;
+}
+export type ToastMessage = { key: number; text: string; error?: boolean; undo?: () => void };
+export function Toast({ message, onDone }: { message: ToastMessage | null; onDone: () => void }) {
+  useTimeout(onDone, message ? 7000 : null, message?.key);
+  if (!message) return null;
+  return <div role={message.error ? "alert" : "status"} className="fixed bottom-shelf mb-6 left-1/2 z-50 flex min-h-11 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full bg-foreground py-1.5 pl-5 pr-2 text-[13.5px] text-background shadow-xl max-lg:bottom-[calc(5rem+env(safe-area-inset-bottom))] [html[data-customizing]_&]:bottom-33 max-lg:[html[data-customizing]_&]:bottom-[calc(12rem+env(safe-area-inset-bottom))] motion-safe:animate-[toast-in_0.2s_ease-out]">
+    <span className="min-w-0 truncate py-1 pr-3">{message.text}</span>
+    {message.undo && <button type="button" onClick={message.undo} className="rounded-full bg-background/15 px-3 py-1.5 font-medium hover:bg-background/25">Undo</button>}
   </div>;
 }

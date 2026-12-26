@@ -1,6 +1,5 @@
 import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import type { HistoryThread } from "./conversation-history";
-import { z } from "zod";
 import { AI_AGENTS, type AiAgent } from "@/lib/utils";
 
 export type ChatNode = { id: string; parent: string | null; regenerates: string | null; created_at: string };
@@ -140,18 +139,17 @@ export function locationLabel(location: DocumentLocation) {
   const span = location.to === location.from ? `${location.from}` : `${location.from}–${location.to}`;
   return location.kind === "page" ? `p.${span}` : location.kind === "slide" ? `slide ${span}` : `¶${span}`;
 }
-const citationSchema = z.object({
-  id: z.string().regex(/^[0-9a-f]{8}$/),
-  location: z.string().max(140).optional(),
-  quote: z.string().trim().min(1).max(300).optional(),
-}).strict();
-export type Citation = z.infer<typeof citationSchema> & { parsed?: DocumentLocation };
+export type Citation = { id: string; location?: string; quote?: string; parsed?: DocumentLocation };
 export const CITATION_PATTERN = /\{\{cite\s+([0-9a-f]{8})(?:\s+('(?:[^'\n]|'')+'![^\s"{}]+|[^\s"{}]+))?(?:\s+"([^"\n{}]{1,300})")?\s*\}\}/gi;
 export function parseCitation(match: RegExpMatchArray): Citation | null {
-  const parsed = citationSchema.safeParse({ id: match[1].toLowerCase(), location: match[2], quote: match[3] });
-  if (!parsed.success) return null;
-  const location = parsed.data.location ? parseLocation(parsed.data.location) : null;
-  return location ? { ...parsed.data, parsed: location } : { id: parsed.data.id, ...(parsed.data.quote ? { quote: parsed.data.quote } : {}) };
+  const id = match[1]?.toLowerCase();
+  if (!id || !/^[0-9a-f]{8}$/.test(id)) return null;
+  const rawLocation = match[2];
+  if (rawLocation !== undefined && rawLocation.length > 140) return null;
+  const quote = match[3]?.trim();
+  if (match[3] !== undefined && (!quote || quote.length > 300)) return null;
+  const location = rawLocation ? parseLocation(rawLocation) : null;
+  return location ? { id, location: rawLocation, ...(quote ? { quote } : {}), parsed: location } : { id, ...(quote ? { quote } : {}) };
 }
 export const citations = (text: string) => [...text.matchAll(CITATION_PATTERN)].flatMap(match => parseCitation(match) ?? []);
 

@@ -2,15 +2,15 @@
 
 import { Users, X } from "lucide-react";
 import { useState, useTransition } from "react";
-import { CategoryCombobox } from "@/components/category-combobox";
-import { control, outlineButton, primaryButton } from "@/components/form-styles";
-import { SafeForm } from "@/components/safe-form";
+import { CategoryCombobox } from "@/components/ui/drawer";
+import { control, outlineButton, primaryButton } from "@/components/ui/page";
+import { SafeForm } from "@/components/app-shell";
 import { Drawer } from "@/components/ui/drawer";
-import { iconButton } from "@/components/ui/inspector";
+import { iconButton } from "@/components/ui/page";
 import { formatMoney } from "@/lib/finance/format";
-import type { Company } from "../shared-expenses/people-picker";
+import type { Company } from "@/app/money/shared-expenses/payback-review";
 import { bulkEditInPlaceSafely, getCompany } from "./actions";
-import { SplitTogether } from "./split-together";
+import { SplitTogether } from "@/app/money/shared-expenses/payback-review";
 
 type Target = { id: string; version: number; description: string; kind: string; status: string; amount_minor: string; currency_code: string };
 type Named = { id: string; name: string };

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-import { useThemeColors } from "./chart-theme";
+import { useThemeColors } from "./forecast-chart";
 
 export { useThemeColors };
 

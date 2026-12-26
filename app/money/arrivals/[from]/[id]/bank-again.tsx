@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { outlineButton, primaryButton } from "@/components/form-styles";
-import { useBusy } from "@/components/use-busy";
+import { outlineButton, primaryButton } from "@/components/ui/page";
+import { useBusy } from "@/components/app-shell";
 
 export function BankAgain({ connection }: { connection: { id: string; bank: string; country: string; signedOut: boolean } }) {
   const router = useRouter(), [busy, start] = useBusy(), [error, setError] = useState<string>();

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bpsToPercent, percentOf, percentToBps, planningChange, planningTitle, positiveMinor } from "./ui";
+import { bpsToPercent, percentOf, percentToBps, planningChange, planningTitle, positiveMinor } from "./what-if";
 
 it("converts percent input to exact basis points and back", () => {
   expect(percentToBps("10")).toBe(1000);

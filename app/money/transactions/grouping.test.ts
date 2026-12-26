@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { rateBook } from "@/lib/finance/fx";
-import { orderByGroup, summarizeGroups } from "./grouping";
+import { orderByGroup, summarizeGroups } from "./filters";
 import { describeChanges, describePatch, kindLabel, statusLabel } from "./labels";
 
 const euros = rateBook([{ id: "r", from_currency: "USD", to_currency: "EUR", rate_text: "0.5", rate_date: "2026-01-01", source: "synthetic" }], "EUR");

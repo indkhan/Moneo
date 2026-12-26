@@ -1,10 +1,7 @@
 import { Columns, Page, PageHeader, Section } from "@/components/ui/page";
 import { parseUsageWindow } from "@/lib/ai/usage";
 import { logFilterSchema } from "@/lib/logs/store";
-import { SetupChecks } from "../setup-secrets";
-import { AiUsage, UsagePeriod } from "./ai-usage";
-import { AppBuild, BackendStatus, Connections, RecentJobs } from "./health";
-import { Logs } from "./logs";
+import { AiUsage, AppBuild, BackendStatus, Connections, Logs, RecentJobs, SetupChecks, UsagePeriod } from "./health";
 
 export const metadata = { title: "Diagnostics" };
 

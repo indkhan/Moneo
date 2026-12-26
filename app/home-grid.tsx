@@ -5,14 +5,14 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useSe
   type Announcements, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent, type UniqueIdentifier } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable } from "@dnd-kit/sortable";
 import { GripHorizontal, MoreHorizontal, Plus, X } from "lucide-react";
-import { WidgetSlotContext, type WidgetFit, type WidgetSlot } from "@/components/widget-slot";
+import { SectionFallback } from "@/components/widget-frame";
+import { WidgetSlotContext, type WidgetFit, type WidgetSlot } from "@/components/customize/provider";
 import { HOME_COLUMNS, HOME_ROWS, phoneCells, type Cells } from "@/lib/home-pack";
 import { distanceToBox, dropSide, moveWidget, type Point } from "@/lib/home-pack";
 import { GRID_GAP, GRID_ROW, packHome, type Packed } from "@/lib/home-pack";
 import { useTimeout } from "@/lib/use-polling";
 import { homeCustom, type HomeCustom, type WidgetCustom } from "@/lib/home-pack";
 import { saveHomeLayout, setWidgetCells } from "./dashboard-actions";
-import { SectionFallback } from "./section-fallback";
 import { useWindowEvent } from "@/lib/use-polling";
 
 type Layout = { items: string[]; cells: Record<string, Cells>; custom: HomeCustom };

@@ -1,33 +1,28 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useMemo, useState, type ReactNode, startTransition } from "react";
 import Link from "next/link";
 import { Copy, Download } from "lucide-react";
-import { control, fieldLabel, ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
+import { control, fieldLabel, ghostButton, outlineButton, primaryButton, Empty } from "@/components/ui/page";
 import { Drawer } from "@/components/ui/drawer";
-import { Empty } from "@/components/ui/page";
-import { LOG_AREAS, LOG_AREA_LABELS, LOG_LEVELS, type LogLevel } from "@/lib/logs/options";
-import type { LogEntryView } from "@/lib/logs/store";
-import type { LogFilter } from "@/lib/logs/store";
-import { deleteAllLogsSafely } from "./log-actions";
+import { LOG_AREAS, LOG_AREA_LABELS, LOG_LEVELS, type LogLevel, LOG_RETENTIONS, LOG_RETENTION_LABELS, type LogRetention } from "@/lib/logs/options";
+import type { LogEntryView, LogFilter } from "@/lib/logs/store";
+import { deleteAllLogsSafely, setLogRetentionSafely } from "./log-actions";
 
 const WINDOW_LABELS = { "1h": "Last hour", "24h": "Last 24 hours", "7d": "Last 7 days", "30d": "Last 30 days", all: "All time" } as const;
 const LEVEL_LABELS: Record<LogLevel, string> = { error: "Errors", warn: "Warnings", info: "Info" };
 const LEVEL_DOT: Record<LogLevel, string> = { error: "bg-danger", warn: "bg-warning", info: "bg-input" };
-
 function query(filter: LogFilter, extra: Record<string, string> = {}) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries({ ...filter, ...extra })) if (value) params.set(key, String(value));
   return params.toString();
 }
-
 function save(name: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = Object.assign(document.createElement("a"), { href: url, download: name });
   link.click();
   URL.revokeObjectURL(url);
 }
-
 export function LogList({ initial, more: initialMore, filter, timeZone, locale, retention }: { initial: LogEntryView[]; more: boolean; filter: LogFilter; timeZone: string; locale: string; retention: ReactNode }) {
   const [entries, setEntries] = useState(initial);
   const [more, setMore] = useState(initialMore);
@@ -69,7 +64,6 @@ export function LogList({ initial, more: initialMore, filter, timeZone, locale, 
     {more && <button type="button" onClick={() => void loadOlder()} disabled={loading} className={`${outlineButton} mt-3`}>{loading ? "Loading…" : "Older"}</button>}
   </div>;
 }
-
 function LogRow({ entry, time }: { entry: LogEntryView; time: string }) {
   const [open, setOpen] = useState(false);
   const details = entry.details && typeof entry.details === "object" && !Array.isArray(entry.details) ? entry.details as Record<string, unknown> : null;
@@ -91,9 +85,7 @@ function LogRow({ entry, time }: { entry: LogEntryView; time: string }) {
     </div>}
   </li>;
 }
-
 const Block = ({ title, children }: { title: string; children: ReactNode }) => <div><p className="mb-1 text-xs text-muted-foreground">{title}</p>{children}</div>;
-
 function Links({ entry }: { entry: LogEntryView }) {
   const items = [
     entry.conversation_id && <Link key="c" href={`/ai?conversation=${entry.conversation_id}`} className="underline hover:text-foreground">Open conversation</Link>,
@@ -103,9 +95,7 @@ function Links({ entry }: { entry: LogEntryView }) {
   ].filter(Boolean);
   return items.length ? <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">{items}</p> : null;
 }
-
 type Report = { text: string; json: string; count: number; capped: boolean };
-
 function BugReport({ filter }: { filter: LogFilter }) {
   const [report, setReport] = useState<Report | null>(null);
   const [status, setStatus] = useState<string | null>("Removing names, amounts and keys…");
@@ -139,12 +129,26 @@ function BugReport({ filter }: { filter: LogFilter }) {
     {status && <p role="status" className="text-sm text-muted-foreground">{status}</p>}
   </div>;
 }
-
 function DeleteLogs() {
   const [deleted, remove, deleting] = useActionState(deleteAllLogsSafely, {});
   return <form action={remove} className="grid grid-cols-1 gap-3">
     <label className={fieldLabel}>Type DELETE to remove every log and recording<input name="confirmation" autoComplete="off" className={control} /></label>
     <button disabled={deleting} className={`${outlineButton} justify-self-start border-danger/40 text-danger`}>Delete all logs</button>
     {deleted.error && <p role="alert" className="text-sm text-danger">{deleted.error}</p>}
+  </form>;
+}
+
+export function LogRetentionSetting({ value }: { value: LogRetention }) {
+  const [chosen, setChosen] = useState(value);
+  const [state, submit, pending] = useActionState(setLogRetentionSafely, {});
+  return <form>
+    <label className={fieldLabel}>Keep logs for
+      <select name="log_retention" value={chosen} disabled={pending} className={control} onChange={event => {
+        const next = event.target.value as LogRetention, form = new FormData();
+        setChosen(next);
+        form.set("log_retention", next);
+        startTransition(() => submit(form));
+      }}>{LOG_RETENTIONS.map(option => <option key={option} value={option}>{LOG_RETENTION_LABELS[option]}</option>)}</select></label>
+    {state.error && <p role="alert" className="mt-2 text-sm text-danger">{state.error}</p>}
   </form>;
 }

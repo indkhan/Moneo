@@ -2,18 +2,16 @@
 
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
-import { amountControl, chip, ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
-import { SafeForm } from "@/components/safe-form";
-import { quietAction } from "@/components/ui/page";
+import { Check, Plus } from "lucide-react";
+import { amountControl, chip, ghostButton, listRow, outlineButton, primaryButton, quietAction, control } from "@/components/ui/page";
+import { SafeForm } from "@/components/app-shell";
 import { displayFormat } from "@/lib/display-format";
-import { formatInputAmount } from "@/lib/finance/format";
+import { formatInputAmount, formatMoney } from "@/lib/finance/format";
 import { rateBook, type StoredRate } from "@/lib/finance/fx";
-import { linesPaidBack, paybackValue, type PaybackPart } from "@/lib/finance/paybacks";
-import { isLoanLine, isLoanRepayment, type ExpensePerson, type LoanRepayment, type PersonLine, type SharedPaybackAllocation, type SharedPaybackReview } from "@/lib/finance/paybacks";
+import { linesPaidBack, paybackValue, type PaybackPart, isLoanLine, isLoanRepayment, type ExpensePerson, type LoanRepayment, type PersonLine, type SharedPaybackAllocation, type SharedPaybackReview } from "@/lib/finance/paybacks";
 import { decidePaybackSafely, undoLoanRepaymentSafely, undoPaybackAllocationSafely } from "./actions";
-import { Avatar } from "./people-ui";
-import { chosenAllocations, defaultAllocations, lineHref, paymentOf } from "./share-view";
+import { splitPaymentsSafely } from "@/app/money/transactions/actions";
+import { Avatar, chosenAllocations, defaultAllocations, evenShareAmounts, lineHref, paymentOf, nameList, type PeopleParticipant } from "./people-ui";
 import { absMinor } from "@/lib/finance/minor";
 
 export function PaybackReview({ review, people, shares, allocations, rates, locale, manual = false, targetShare }: {
@@ -91,5 +89,70 @@ export function PaybackReview({ review, people, shares, allocations, rates, loca
       {!changing && parts.length > 0 && <button type="button" onClick={() => setChanging(true)} className={ghostButton}>Change</button>}
       {asked && payerId && !review.personId && parts.length > 0 && <label className="ml-auto flex min-h-9 items-center gap-2 text-[13px] text-muted-foreground"><input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} className="size-4 accent-[var(--color-brand)]" />Always {nameOf(payerId)}</label>}
     </div>
+  </div>;
+}
+
+const SHOWN = 8;
+export type Company = { people: ExpensePerson[]; groups: ExpensePerson[][] };
+export function PeoplePicker({ company, chosen, onChange, most = 19, children }: { children?: React.ReactNode; company: Company; chosen: PeopleParticipant[]; onChange: (chosen: PeopleParticipant[]) => void; most?: number }) {
+  const [draft, setDraft] = useState("");
+  const same = (person: ExpensePerson) => (item: PeopleParticipant) => item.personId === person.id || item.name.toLowerCase() === person.name.toLowerCase();
+  const search = draft.trim().toLowerCase();
+  const offered = company.people.filter(person => chosen.some(same(person)) || !search || person.name.toLowerCase().includes(search));
+  const shown = search ? offered : offered.filter((person, index) => index < SHOWN || chosen.some(same(person)));
+  const added = chosen.filter(item => !company.people.some(person => same(person)(item)));
+  const add = () => {
+    const name = draft.trim(), saved = company.people.find(person => person.name.toLowerCase() === search);
+    if (name && chosen.length < most && !chosen.some(item => item.name.toLowerCase() === search)) onChange([...chosen, { name: saved?.name ?? name, personId: saved?.id ?? null }]);
+    setDraft("");
+  };
+  const toggle = (person: ExpensePerson) => {
+    if (chosen.some(same(person))) onChange(chosen.filter(item => !same(person)(item)));
+    else if (chosen.length < most) onChange([...chosen, { name: person.name, personId: person.id }]);
+    setDraft("");
+  };
+  return <div role="group" aria-label="With" className="flex flex-wrap items-center gap-1.5">
+    {children}
+    {!chosen.length && !search && company.groups.map(group => <button key={group.map(person => person.id).join()} type="button" onClick={() => onChange(group.map(person => ({ name: person.name, personId: person.id })))} className={`${chip(false)} !pl-1`}>
+      <span className="flex -space-x-2">{group.slice(0, 4).map(person => <span key={person.id} className="rounded-full ring-2 ring-card"><Avatar name={person.name} size="sm" /></span>)}</span>{nameList(group.map(person => person.name))}</button>)}
+    {shown.map(person => <button key={person.id} type="button" aria-pressed={chosen.some(same(person))} onClick={() => toggle(person)} className={`${chip(chosen.some(same(person)))} !pl-1`}><Avatar name={person.name} size="sm" />{person.name}</button>)}
+    {added.map(item => <button key={item.name} type="button" aria-pressed="true" onClick={() => onChange(chosen.filter(other => other !== item))} className={`${chip(true)} !pl-1`}><Avatar name={item.name} size="sm" />{item.name}</button>)}
+    <span className="relative inline-flex"><input value={draft} autoComplete="off" maxLength={100} aria-label="Add someone" placeholder={company.people.length ? "Someone else" : "Name"} onChange={event => setDraft(event.target.value)}
+      onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); add(); } }} className={`${control} w-40 rounded-full pr-9 lg:h-8`} />
+      {draft.trim() && <button type="button" aria-label="Add" onClick={add} className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-full text-muted-foreground hover:text-foreground"><Plus className="size-4" aria-hidden="true" /></button>}</span>
+  </div>;
+}
+
+type SplittablePayment = { id: string; version: number; description: string; amount_minor: string; currency_code: string; day?: string };
+export function SplitTogether({ payments, company, requestId, locale, choose = false }: { payments: SplittablePayment[]; company: Company; requestId: string; locale: string; choose?: boolean }) {
+  const [people, setPeople] = useState<PeopleParticipant[]>([]), [withMe, setWithMe] = useState(true), [picked, setPicked] = useState<string[]>(() => choose ? [] : payments.map(payment => payment.id));
+  const chosen = payments.filter(payment => picked.includes(payment.id));
+  const each = new Map<string, bigint>();
+  if (people.length) for (const { amount_minor, currency_code } of chosen) {
+    const minor = -BigInt(amount_minor);
+    if (minor > 0n) each.set(currency_code, (each.get(currency_code) ?? 0n) + (withMe ? evenShareAmounts(minor, people.length).perPersonMinor : minor / BigInt(people.length)));
+  }
+  const amounts = [...each].map(([currency, minor]) => formatMoney(minor, currency, locale)).join(" + ");
+  return <SafeForm action={splitPaymentsSafely} className="flex flex-col gap-5">
+    <input type="hidden" name="rows" value={JSON.stringify(chosen.map(({ id, version }) => ({ id, version })))} /><input type="hidden" name="people" value={JSON.stringify(people.map(({ personId, name }) => ({ personId, personName: name })))} />
+    <input type="hidden" name="withMe" value={String(withMe)} /><input type="hidden" name="requestId" value={requestId} />
+    <PeoplePicker company={company} chosen={people} onChange={setPeople}>
+      <button type="button" aria-label="Me" aria-pressed={withMe} onClick={() => setWithMe(!withMe)} className={chip(withMe)}>Me</button></PeoplePicker>
+    <ul>{payments.map(payment => <li key={payment.id}><label className={`${listRow} cursor-pointer`}>
+      {choose && <input type="checkbox" checked={picked.includes(payment.id)} onChange={event => setPicked(event.target.checked ? [...picked, payment.id] : picked.filter(id => id !== payment.id))} className="size-4 shrink-0 accent-[var(--color-brand)]" />}
+      <span className="min-w-0 flex-1"><span className="block truncate font-medium">{payment.description}</span>{payment.day && <span className="block text-xs text-muted-foreground">{payment.day}</span>}</span>
+      <span className="tabular-nums">{formatMoney(payment.amount_minor.replace(/^-/, ""), payment.currency_code, locale)}</span></label></li>)}</ul>
+    <div className="sticky bottom-0 -mx-6 -mb-8 flex items-center gap-4 border-t border-border bg-background px-6 py-4">
+      <button disabled={!people.length || !chosen.length} className={primaryButton}>Split</button>
+      {amounts && <p className="min-w-0 text-sm"><span className="font-medium">{amounts}</span> <span className="text-muted-foreground">{people.length > 1 ? "each from " : "from "}{nameList(people.map(person => person.name))}</span></p>}
+    </div>
+  </SafeForm>;
+}
+
+export function LinkChoices({ options, initial }: { options: { key: string; label: string; panel: ReactNode }[]; initial?: string }) {
+  const [open, setOpen] = useState<string | null>(initial ?? null);
+  return <div className="space-y-3">
+    <div className="flex flex-wrap gap-2">{options.map(option => <button key={option.key} type="button" aria-expanded={open === option.key} onClick={() => setOpen(current => current === option.key ? null : option.key)} className={chip(open === option.key)}>{option.label}</button>)}</div>
+    {options.map(option => <div key={option.key} hidden={open !== option.key} className="space-y-4 rounded-xl border border-border p-4">{option.panel}</div>)}
   </div>;
 }

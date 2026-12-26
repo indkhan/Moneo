@@ -6,7 +6,7 @@ import { cardOfSection } from "@/lib/customize/layout";
 import { shownSections } from "@/lib/customize/layout";
 import type { PageId, SectionId } from "@/lib/customize/layout";
 import { loadCustomization } from "@/lib/customize/store";
-import { PageCanvas } from "./page-canvas";
+import { PageCanvas } from "./provider";
 
 type Context = Awaited<ReturnType<typeof requireWorkspace>>;
 type SlotCard = { id: string; artifact_id: string; title: string; published_version: number | null };

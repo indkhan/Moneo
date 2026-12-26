@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
-import { primaryButton } from "@/components/form-styles";
-import { MessagePage } from "@/components/ui/message-page";
+import { primaryButton } from "@/components/ui/page";
+import { MessagePage } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { isDesktopRuntime } from "@/lib/env";
 

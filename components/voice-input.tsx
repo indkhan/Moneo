@@ -5,10 +5,8 @@ import { useNow } from "@/lib/use-polling";
 import { ArrowUp, Check, Mic, X } from "lucide-react";
 import { useAiAccess } from "@/lib/ai/use-ai-access";
 import { useVoiceInput } from "@/lib/ai/use-voice-input";
-import { VoiceBars } from "@/components/voice-bars";
 
 const clock = (ms: number) => { const seconds = Math.floor(ms / 1000); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`; };
-
 export function VoiceInput({ onSend, onDone, disabled = false, compact = false }: {
   onSend: (text: string) => void; onDone: (text: string) => void; disabled?: boolean; compact?: boolean;
 }) {
@@ -51,4 +49,26 @@ export function VoiceInput({ onSend, onDone, disabled = false, compact = false }
       </div>
     </div>}
   </>;
+}
+
+const SHAPE = [0.35, 0.6, 0.85, 1, 0.85, 0.6, 0.35];
+function VoiceBars({ level, live }: { level: number; live: boolean }) {
+  return <span aria-hidden="true" className="flex h-6 items-center gap-[3px] pl-1.5">{SHAPE.map((scale, index) =>
+    <span key={index} className={`w-[3px] rounded-full transition-[height] duration-100 ${live ? "bg-foreground" : "bg-subtle"}`} style={{ height: `${4 + Math.round(level * scale * 18)}px` }} />)}</span>;
+}
+
+export function ModelPicker({ agent, value, onChange, problem = "", name, title }: { agent: "chat" | "artifacts"; value: string; onChange: (model: string) => void; problem?: string; name?: string; title: string }) {
+  const access = useAiAccess();
+  if (!access?.models.length && !value) return null;
+  const fallback = agent === "artifacts" ? access?.artifactModel : access?.chatModel;
+  const options = [...new Set([...access?.models ?? [], ...value ? [value] : []])];
+  return <label className="flex min-w-0 items-center" title={problem || title}>
+    <span className="sr-only">{agent === "artifacts" ? "Model for this page" : "Model for this chat"}</span>
+    <select name={name} value={value} onChange={event => onChange(event.target.value)} aria-invalid={!!problem || undefined}
+      className={`h-8 max-w-40 min-w-0 truncate rounded-lg bg-transparent px-1.5 text-xs hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:text-foreground focus:outline-none sm:max-w-56 ${problem ? "text-danger" : "text-muted-foreground"}`}>
+      <option value="">{fallback ? `Default · ${fallback}` : "Default model"}</option>
+      {options.map(option => <option key={option} value={option}>{option}</option>)}
+    </select>
+    {problem && <span role="alert" className="sr-only">{problem}</span>}
+  </label>;
 }

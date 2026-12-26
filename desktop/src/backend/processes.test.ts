@@ -6,7 +6,7 @@ vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
 
 it("keeps version output delivered after process exit (PR #206 Intel Mac relaunch)", async () => {
   const { spawn } = await import("node:child_process");
-  const { runProgram } = await import("./processes");
+  const { runProgram } = await import("./index");
   const child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough() });
   vi.mocked(spawn).mockReturnValue(child as never);
   const result = runProgram("postgres", ["--version"], { waitForClose: true });
@@ -17,7 +17,7 @@ it("keeps version output delivered after process exit (PR #206 Intel Mac relaunc
 });
 
 it("keeps a chosen port from other programs until Moneo's own service takes it", async () => {
-  const { holdPort, portIsFree } = await import("./processes");
+  const { holdPort, portIsFree } = await import("./index");
   const held = await holdPort(0);
   try {
     expect(await portIsFree(held.port)).toBe(false);

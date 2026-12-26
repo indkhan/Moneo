@@ -1,6 +1,6 @@
-import { CurrencySelect } from "@/components/currency-select";
-import { control, fieldLabel, outlineButton, primaryButton, textarea } from "@/components/form-styles";
-import { SafeForm } from "@/components/safe-form";
+import { CurrencySelect } from "@/components/ui/drawer";
+import { control, fieldLabel, outlineButton, primaryButton, textarea } from "@/components/ui/page";
+import { SafeForm } from "@/components/app-shell";
 import { formatInputAmount } from "@/lib/finance/format";
 import { createGoalSafely, setAllocationSafely, updateGoalPlanSafely } from "../actions";
 

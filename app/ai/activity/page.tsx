@@ -1,15 +1,15 @@
 import { Bot, FileText, Landmark, MessageCircle, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { chip, outlineButton } from "@/components/form-styles";
+import { chip, outlineButton } from "@/components/ui/page";
 import { Empty, Page, PageHeader } from "@/components/ui/page";
 import { usageLabel, type ReportedUsage } from "@/lib/ai/usage";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { PaybackReview } from "../../money/shared-expenses/payback-review";
-import { dedupePaybackReviews } from "../../money/shared-expenses/share-view";
-import { UndoAgentChange } from "./undo-agent-change";
+import { dedupePaybackReviews } from "@/app/money/shared-expenses/people-ui";
+import { UndoAgentChange } from "./dismiss-button";
 
 export const metadata = { title: "Log" };
 

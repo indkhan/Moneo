@@ -309,8 +309,8 @@ Every page with a navigation label in Pages is also a palette command in group P
 ## Undo and reverse paths
 | File | Undo functions |
 | --- | --- |
-| `app/ai/activity/agent-actions.ts` | `undoAgentChange` |
-| `app/ai/activity/undo-agent-change.tsx` | `UndoAgentChange` |
+| `app/ai/activity/actions.ts` | `undoAgentChange` |
+| `app/ai/activity/dismiss-button.tsx` | `UndoAgentChange` |
 | `app/import/[id]/review/actions.tsx` | `UndoRowDecision` |
 | `app/inbox/actions.ts` | `undoCategorized` |
 | `app/money/accounts/actions.ts` | `undoBalanceSafely`, `undoMoneyMetadataSafely` |
@@ -318,9 +318,7 @@ Every page with a navigation label in Pages is also a palette command in group P
 | `app/money/shared-expenses/actions.ts` | `undoLoanRepaymentSafely`, `undoPaybackAllocation`, `undoPaybackAllocationSafely` |
 | `app/money/transactions/actions.ts` | `undoBulkEdit`, `undoCorrectionSafely`, `undoManualTransactionSafely`, `undoTransactionBatchSafely`, `undoTransactionSplitsSafely`, `undoVerifiedLinkSafely` |
 | `app/money/wealth/actions.ts` | `undoWealthEventSafely` |
-| `app/plan/actions.ts` | `undoGoalPlanSafely`, `undoPlanningEventSafely`, `undoReservationSafely` |
-| `app/plan/preference-actions.ts` | `undoForecastPreferencesSafely` |
-| `app/plan/scenario-actions.ts` | `undoScenarioRecordSafely` |
+| `app/plan/actions.ts` | `undoForecastPreferencesSafely`, `undoGoalPlanSafely`, `undoPlanningEventSafely`, `undoReservationSafely`, `undoScenarioRecordSafely` |
 | `lib/customize/store.ts` | `undoStored` |
 | `lib/finance/shared-expenses.ts` | `undoSharedPayback` |
 | `lib/import/confirm.ts` | `undoImport` |

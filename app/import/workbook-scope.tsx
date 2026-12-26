@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { WorkbookScope } from "@/lib/import/csv";
-import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
+import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/ui/page";
 import { Section } from "@/components/ui/page";
 export type WorkbookSheet = {sheetId: number; name: string; state: string; rowCount: number; columnCount: number; preview: {rowNumber: number; values: string[]}[]};
 type Table = WorkbookScope["tables"][number];
