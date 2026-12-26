@@ -2,10 +2,8 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { reportExpenditure } from "./expenditure";
 import { minorDigits, type StoredRate } from "./fx";
-
-import { investigationSchema, type InvestigationSpec } from "./investigation-schema";
 import { absMinor } from "./minor";
-export { investigationSchema, type InvestigationSpec } from "./investigation-schema";
+
 export type InvestigationRow = {
   id: string; parentId: string; accountId: string; categoryId: string | null; merchantId: string | null;
   date: string; amountMinor: string; currency: string; status: "posted" | "pending"; kind: "ordinary" | "refund" | "transfer";
@@ -15,7 +13,6 @@ export type InvestigationRow = {
 export type InvestigationEntities = Record<"accounts" | "categories" | "merchants", { id: string; name: string }[]> & { labels?: { tags: string[]; events: string[] } };
 const entityKeys = ["accounts", "categories", "merchants"] as const;
 const normalized = (value: string) => value.normalize("NFKC").trim().toLocaleLowerCase("en");
-
 export function resolveInvestigation(input: unknown, entities: InvestigationEntities): InvestigationSpec {
   const spec = investigationSchema.parse(input);
   for (const key of entityKeys) {
@@ -41,7 +38,6 @@ export function resolveInvestigation(input: unknown, entities: InvestigationEnti
   }
   return spec;
 }
-
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, canonical(v)]));
@@ -79,7 +75,6 @@ export function investigationGroup(row: InvestigationRow, dimensions: Investigat
   ]));
 }
 export type InvestigationContext = { workspaceId: string; capturedAt: string; sourceCoverage?: unknown; rates?: StoredRate[]; entities?: InvestigationEntities };
-
 function allocatedReporting(rows: InvestigationRow[], spec: InvestigationSpec, rates: StoredRate[]) {
   if (spec.currencyPolicy.mode !== "base") return null;
   if (spec.statuses.some(s => s !== "posted") || spec.classifications !== "resolved" || spec.kinds.includes("transfer")) throw new Error("Base currency accounting requires posted, resolved ordinary/refund records; use original currency for provisional or transfer analysis");
@@ -109,7 +104,6 @@ function allocatedReporting(rows: InvestigationRow[], spec: InvestigationSpec, r
   }
   return { report: { ...report, allocationPolicy: "largest-remainder of exact signed component quotas; canonical rounded amount conserved; ties by effective ID" }, allocated };
 }
-
 export function investigate(input: unknown, rows: InvestigationRow[], context: InvestigationContext, options: { retainSupport?: boolean } = {}) {
   const spec = investigationSchema.parse(input);
   const { page, ...meaning } = spec;
@@ -178,3 +172,25 @@ export function investigate(input: unknown, rows: InvestigationRow[], context: I
     ...(options.retainSupport ? { retainedRecords: selected.map(record) } : {}),
   };
 }
+
+const period = z.object({ from: z.iso.date(), to: z.iso.date() }).strict().refine(p => p.from <= p.to, "From date is after to date");
+const entity = z.union([z.object({ id: z.uuid() }).strict(), z.object({ name: z.string().trim().min(1).max(120) }).strict()]);
+const entityFilter = z.object({ include: z.array(entity).max(100).optional(), exclude: z.array(entity).max(100).optional() }).strict();
+const labelFilter = z.object({ include: z.array(z.string().trim().min(1).max(120)).max(100).optional(), exclude: z.array(z.string().trim().min(1).max(120)).max(100).optional() }).strict();
+export const investigationSchema = z.object({
+  version: z.literal(1), period, comparison: period.optional(),
+  accounts: entityFilter.optional(), categories: entityFilter.optional(), merchants: entityFilter.optional(),
+  tags: labelFilter.optional(), events: labelFilter.optional(),
+  statuses: z.array(z.enum(["posted", "pending"])).min(1).max(2).default(["posted"]),
+  classifications: z.enum(["resolved", "all", "unresolved"]).default("resolved"),
+  kinds: z.array(z.enum(["ordinary", "refund", "transfer"])).min(1).max(3).default(["ordinary", "refund"]),
+  currencyPolicy: z.discriminatedUnion("mode", [
+    z.object({ mode: z.literal("original"), currencies: z.array(z.string().regex(/^[A-Z]{3}$/)).min(1).max(50).optional() }).strict(),
+    z.object({ mode: z.literal("base"), currency: z.string().regex(/^[A-Z]{3}$/).refine(c => { try { minorDigits(c); return true; } catch { return false; } }) }).strict(),
+  ]).default({ mode: "original" }),
+  metric: z.enum(["spending", "income", "net", "signed", "absolute", "count"]).default("spending"),
+  groupBy: z.array(z.enum(["account", "category", "merchant", "tag", "event", "date", "month", "kind", "status"])).max(5).default([]).refine(a => new Set(a).size === a.length, "Duplicate grouping dimension"),
+  sort: z.enum(["delta-desc", "delta-asc", "absolute-delta-desc", "current-desc", "current-asc", "key"]).default("absolute-delta-desc"),
+  page: z.object({ size: z.number().int().min(1).max(100).default(25), cursor: z.string().max(1000).optional(), groupKey: z.string().max(2000).optional(), period: z.enum(["current", "comparison", "both"]).default("both") }).strict().default({ size: 25, period: "both" }),
+}).strict();
+export type InvestigationSpec = z.infer<typeof investigationSchema>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { iouName, iouRecord, loanPayouts, parseIouName } from "./iou";
+import { iouName, iouRecord, loanPayouts, parseIouName } from "./shared-expenses";
 
 describe("iou naming and records", () => {
   it("round-trips the person through the name", () => {

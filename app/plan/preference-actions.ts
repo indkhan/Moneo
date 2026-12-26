@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireWorkspace } from "@/lib/auth";
 import { parseManualAmount } from "@/lib/finance/transaction-input";
-import { forecastPreferencesSchema } from "@/lib/finance/preferences";
+import { forecastPreferencesSchema } from "@/lib/finance/calculations";
 import { percentToBps } from "./ui";
 
 async function saveForecastPreferences(form: FormData) {

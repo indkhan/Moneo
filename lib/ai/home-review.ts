@@ -1,6 +1,6 @@
-import { needsCategory } from "@/lib/finance/needs-category";
+import { needsCategory } from "@/lib/finance/transaction-input";
 import type { Db } from "@/lib/database";
-import { loadLoanPayoutIds } from "@/lib/finance/iou";
+import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";
 import { cardTransactions, type CardTransaction } from "@/lib/ai/open-proposals";
 
 export type HomeFinding = { ids: string[]; title: string; detail: string; href: string | null; transactions: CardTransaction[] };

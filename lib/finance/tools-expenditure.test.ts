@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { cashflow, searchTransactions } from "./tools";
-import type { FinanceContext } from "./finance-context";
+import type { FinanceContext } from "./tools";
 
 const account = "00000000-0000-4000-8000-000000000001";
 const rows = [{ id: "eur", parent_transaction_id: "eur", account_id: account, posted_on: "2026-10-07", amount_minor: "-100", currency_code: "EUR", status: "posted", kind: "ordinary", review_reasons: [], version: 0 }, { id: "usd", parent_transaction_id: "usd", account_id: account, posted_on: "2026-10-07", amount_minor: "-101", currency_code: "USD", status: "posted", kind: "ordinary", review_reasons: [], version: 2 }];

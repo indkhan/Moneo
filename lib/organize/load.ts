@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Db } from "@/lib/database";
 import { loadRawContext } from "@/lib/bank/raw-context";
-import { loadLoanPayoutIds } from "@/lib/finance/iou";
+import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";
 import { MAX_ORGANIZATION_RULES, organizationRuleSchema } from "@/lib/import/organization";
 import { listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
 import { judgeLabel, type AiLabel, type LabelledRow } from "./calibration";

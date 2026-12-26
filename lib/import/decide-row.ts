@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { z } from "zod";
 import type { WorkspaceContext } from "@/lib/auth";
 import { hasDatabase } from "@/lib/env";
-import type { pendingSettlementSchema } from "@/lib/finance/pending-holds";
+import type { pendingSettlementSchema } from "@/lib/finance/balances";
 import { readCsv } from "@/lib/import/bytes";
 import { mapRows, parseExcel } from "@/lib/import/csv";
 import { importRowPayload } from "@/lib/import/row";

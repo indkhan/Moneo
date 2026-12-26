@@ -6,7 +6,7 @@ vi.mock("./detected", () => ({ DetectedPatterns: () => null }));
 vi.mock("./occurrences", () => ({ OccurrenceReview: () => null }));
 vi.mock("./review", () => ({ RecurringReview: () => null }));
 vi.mock("@/app/plan/history", () => ({ PlanningHistory: () => null }));
-vi.mock("@/lib/finance/price-changes", () => ({ loadPriceChanges: async () => new Map() }));
+vi.mock("@/lib/finance/insights", () => ({ loadPriceChanges: async () => new Map() }));
 vi.mock("@/lib/customize/store", () => ({ loadCustomization: async () => STOCK_STATE }));
 const schedules = [
   { id: "a", name: "Streaming", account_id: "acc", amount_minor: "-1299", currency_code: "EUR", cadence: "monthly", starts_on: "2026-01-20", ends_on: null, schedule_anchor_on: null, source: "recurring_confirmed", confirmed: true, enabled: true, version: 1 },

@@ -5,7 +5,7 @@ import { loadBalanceEvidence, resolveBalances } from "@/lib/finance/balances";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatMoney } from "@/lib/finance/format";
 import { minorDigits, rateBook } from "@/lib/finance/fx";
-import { loadRates } from "@/lib/finance/rates";
+import { loadRates } from "@/lib/finance/balances";
 import { investigate } from "@/lib/finance/investigation";
 import { loadInvestigationDataset } from "@/lib/finance/investigation-reader";
 import { readNetWorth } from "@/lib/finance/net-worth-source";

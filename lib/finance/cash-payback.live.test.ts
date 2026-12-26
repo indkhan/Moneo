@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "@/lib/database";
 import { clientOver, inProcessFetch } from "@/lib/db/client";
 import { defined } from "@/lib/testing";
-import { settleInCash } from "./cash-payback";
+import { settleInCash } from "./shared-expenses";
 import { listPersonLines, listSharedPaybackAllocations, undoSharedPayback } from "./shared-expenses";
 
 describe.skipIf(process.env.RUN_SCHEMA_DB_TESTS !== "1")("paid back in cash", () => {

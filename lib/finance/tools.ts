@@ -1,19 +1,18 @@
 import { allPages } from "@/lib/all-pages";
 import { z } from "zod";
-import { accountLiquidity, availableToSpend, forecastDaily, withInternalFunding, serializeAccountLiquidity, summarizeCashflow } from "./calculations";
+import { accountLiquidity, availableToSpend, forecastDaily, withInternalFunding, serializeAccountLiquidity, summarizeCashflow, forecastInput } from "./calculations";
 import { evaluatePlanForWorkspace } from "./model";
-import type { FinanceContext } from "./finance-context";
-import { loadBalanceEvidence, resolveBalances } from "./balances";
+import { loadBalanceEvidence, resolveBalances, loadRates } from "./balances";
 import { buildSourceCoverage, loadSourceCoverageMetadata } from "./source-coverage";
 import { expenditurePosting, reportExpenditure } from "./expenditure";
-import { loadRates } from "./rates";
-import {forecastInput} from "./forecast-schema";
 import { loadWealthItems, wealthOverview } from "./wealth";
 import { calendarDate } from "./calendar";
 import { listSharedExpensePeople, loadSharedPeopleMovements, sharedPeopleTotals } from "./shared-expenses";
 import { containingText } from "@/lib/like-pattern";
-export {forecastInput} from "./forecast-schema";
+import type { ReadonlyDb } from "@/lib/database";
+import type { WorkspaceSettings } from "@/lib/workspace-settings";
 
+export {forecastInput} from "./calculations";
 const periodInput = z.object({ from: z.iso.date(), to: z.iso.date(), currencyCode: z.string().regex(/^[A-Z]{3}$/), view: z.enum(["original", "base"]).optional(), accountIds: z.array(z.uuid()).max(100).optional() });
 const minorAmount = z.string().regex(/^\d{1,18}$/);
 const searchInput = z.object({
@@ -29,14 +28,12 @@ export async function listAccounts(context: FinanceContext) {
   if (error) throw error;
   return data;
 }
-
 export async function getBalances(context: FinanceContext, canReadImports = true, retainSupport = false) {
   const { supabase, workspace } = context;
   const [evidence, sourceMetadata] = await Promise.all([loadBalanceEvidence(supabase, workspace.id, new Date().toISOString()), loadSourceCoverageMetadata(supabase, workspace.id, canReadImports)]);
   return resolveBalances(evidence.accounts.filter(account => !account.archived_at), evidence.snapshots, evidence.ledger, evidence.asOf, workspace.timezone, sourceMetadata).map(account => retainSupport ? { ...account,
     calculationEvidence: { snapshots: evidence.snapshots.filter(snapshot => snapshot.account_id === account.id), ledger: evidence.ledger.filter(row => row.account_id === account.id) } } : account);
 }
-
 export async function cashflow(input: unknown, context: FinanceContext, canReadImports = true) {
   const { from, to, currencyCode, view, accountIds } = periodInput.parse(input);
   if (from > to) throw new Error("From date is after to date");
@@ -73,7 +70,6 @@ export async function cashflow(input: unknown, context: FinanceContext, canReadI
       ...(total.partial ? { limitation: "Some rows await classification review and are excluded." } : {}) },
   } : { unavailable: "Some transactions require currency conversion", from, to, currencyCode, sourceCoverage, calculationEvidence: { rows } };
 }
-
 export async function searchTransactions(input: unknown, context: FinanceContext) {
   const { query, from, to, minAmountMinor, maxAmountMinor, limit } = searchInput.parse(input);
   const { supabase, workspace } = context;
@@ -129,7 +125,6 @@ export async function searchTransactions(input: unknown, context: FinanceContext
       link: `/money/transactions?transaction=${row.id}` };
   });
 }
-
 export async function listWealth(context: FinanceContext) {
   const { supabase, workspace } = context;
   const [items, movements, people] = await Promise.all([
@@ -142,7 +137,6 @@ export async function listWealth(context: FinanceContext) {
     .map(total => ({ ...total, personName: names.get(total.personId) ?? "Unknown person" }));
   return wealthOverview(items, totals);
 }
-
 export async function listGoals(context: FinanceContext) {
   const { supabase, workspace } = context;
   const { data, error } = await supabase.from("goals")
@@ -151,7 +145,6 @@ export async function listGoals(context: FinanceContext) {
   if (error) throw error;
   return data;
 }
-
 export async function evaluateForecast(input: unknown, context: FinanceContext) {
   const args = forecastInput.parse(input);
   const plan = await evaluatePlanForWorkspace(context.supabase, context.workspace, args.horizonDays, args.scenarioId, { canReadImports: context.settings.ai_data_scopes.includes("imports") });
@@ -178,5 +171,10 @@ export async function evaluateForecast(input: unknown, context: FinanceContext) 
     aggregateAvailableMinor: available.amountMinor.toString(), aggregateLimitingDate: available.limitingDate,
     aggregateRequiresExplicitFunding: true, liquidity: serializeAccountLiquidity(liquidity), casesAreAssumptionsNotProbabilities: true };
 }
-
 export const financeToolSchemas = { periodInput, searchInput };
+
+export type FinanceContext = {
+  supabase: ReadonlyDb;
+  workspace: { id: string; display_currency: string; timezone: string };
+  settings: Pick<WorkspaceSettings, "timezone" | "ai_data_scopes">;
+};

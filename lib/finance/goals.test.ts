@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { goalContributionProjection } from "./goals";
+import { goalContributionProjection } from "./calculations";
 
 it("keeps reservations separate from recorded savings and projects exact month-end contributions", () => {
   expect(goalContributionProjection({ targetMinor: 10000n, savedMinor: 1000n, monthlyMinor: 3000n, startsOn: "2026-01-31" }, "2026-02-01")).toEqual({ remainingMinor: 9000n, completionDate: "2026-04-30", contributions: 3n });

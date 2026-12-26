@@ -3,7 +3,7 @@ import { CurrencySelect } from "@/components/currency-select";
 import { control, fieldLabel, primaryButton } from "@/components/form-styles";
 import { SafeForm } from "@/components/safe-form";
 import { formatInputAmount } from "@/lib/finance/format";
-import type { ExpensePerson, PersonLoan } from "@/lib/finance/shared-expense-types";
+import type { ExpensePerson, PersonLoan } from "@/lib/finance/paybacks";
 import { saveLoanSafely } from "./actions";
 import { absMinor } from "@/lib/finance/minor";
 

@@ -6,8 +6,8 @@ import { formatMoney } from "@/lib/finance/format";
 import { loadRawContext, type RawContext } from "@/lib/bank/raw-context";
 import { normalizeIban } from "@/lib/iban";
 import { wealthAmount } from "./wealth";
-import { closingMovedTo } from "./account-closing";
-import type { BankLeg } from "./transit";
+import { closingMovedTo } from "./balances";
+import type { BankLeg } from "./net-worth-source";
 import { absMinor } from "./minor";
 import { stableId } from "@/lib/import/row";
 

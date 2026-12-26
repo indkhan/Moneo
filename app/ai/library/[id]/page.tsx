@@ -7,7 +7,7 @@ import { ArtifactFrame } from "@/components/artifact-frame";
 import { CardSkeleton, HomeCard } from "@/components/cards/home-card";
 import { loadConversation } from "@/lib/ai/conversation-history";
 import { branchOf, newestOnBranch, versionsOnBranch, visiblePath } from "@/lib/ai/chat-tree";
-import { cardWidgetKey, homeLayout, suggestedCells } from "@/lib/finance/dashboard";
+import { cardWidgetKey, homeLayout, suggestedCells } from "@/lib/finance/expenditure";
 import { isResized } from "@/lib/cards/versions";
 import { CardResizer } from "./card-resizer";
 

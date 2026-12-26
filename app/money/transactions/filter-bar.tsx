@@ -7,7 +7,7 @@ import { CategoryCombobox, resolveCategory } from "@/components/category-combobo
 import { control, fieldLabel, ghostButton, primaryButton } from "@/components/form-styles";
 import { calendarDate } from "@/lib/finance/calendar";
 import { formatInputAmount } from "@/lib/finance/format";
-import { amountBounds, shownBounds } from "@/lib/finance/amount-bounds";
+import { amountBounds, shownBounds } from "@/lib/finance/minor";
 import { cn } from "@/lib/utils";
 import { compileFilterQuery } from "./nl-filter";
 import { useWindowEvent } from "@/lib/use-window-event";

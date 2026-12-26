@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { recurringCadences, scheduleCadences } from "@/lib/finance/cadences";
-import { monthStart, loadMonthSpending } from "@/lib/finance/month-spending";
-import { defaultForecastPreferences, forecastPreferencesSchema } from "@/lib/finance/preferences";
+import { monthStart, loadMonthSpending } from "@/lib/finance/expenditure";
+import { defaultForecastPreferences, forecastPreferencesSchema } from "@/lib/finance/calculations";
 import { saveOwnRate } from "@/lib/exchange-rates";
-import { createSchedule } from "@/lib/recurring/schedules";
-import { loadSuggestions, seriesDecision } from "@/lib/recurring/suggestions";
+import { createSchedule } from "@/lib/finance/recurring";
+import { loadSuggestions, seriesDecision } from "@/lib/finance/recurring";
 import { decideCurrentSeries } from "@/lib/ai/recurring-proposals";
 import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
 import { accountOf, amount, byName, categoryOf, changed, checked, currency, day, direction, done, found, given, id, insertedOnce, listInput, minor, money, named, noInput, notInFuture, page, positive, signed, today, undoEvent, version } from "../support";

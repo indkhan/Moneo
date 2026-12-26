@@ -1,7 +1,9 @@
-import { checkedDayTime } from "./calendar";
+import { checkedDayTime, dayTime } from "./calendar";
+import { z } from "zod";
+import { minorDigits } from "./fx";
+import { absMinor } from "./minor";
 
 export type Balance = { amountMinor: bigint | null; currencyCode: string };
-
 export function netWorth(balances: Balance[], currencyCode: string): bigint | null {
   let total = 0n;
   for (const balance of balances) {
@@ -10,7 +12,6 @@ export function netWorth(balances: Balance[], currencyCode: string): bigint | nu
   }
   return total;
 }
-
 export type CashflowTransaction = {
   amountMinor: bigint;
   currencyCode: string;
@@ -18,7 +19,6 @@ export type CashflowTransaction = {
   kind: "ordinary" | "transfer" | "refund";
   reviewReasons?: string[];
 };
-
 export function summarizeCashflow(transactions: CashflowTransaction[], currencyCode: string) {
   let incomeMinor = 0n;
   let spendingMinor = 0n;
@@ -35,7 +35,6 @@ export function summarizeCashflow(transactions: CashflowTransaction[], currencyC
   return { incomeMinor, spendingMinor, netMinor: incomeMinor - spendingMinor,
     ...(excludedReviewRows ? { excludedReviewRows, partial: true as const } : {}) };
 }
-
 type ForecastAccount = {
   id: string;
   currencyCode: string;
@@ -46,7 +45,6 @@ type ForecastAccount = {
   safetyBufferMinor?: bigint;
   minimumMinor?: bigint;
 };
-
 export type ForecastEvent = {
   date: string;
   accountId: string;
@@ -56,7 +54,6 @@ export type ForecastEvent = {
   source?: "confirmed" | "estimated" | "debt" | "scenario";
   name?: string;
 };
-
 export type ForecastInput = {
   workspaceBufferMinor?: bigint;
   startDate: string;
@@ -67,7 +64,6 @@ export type ForecastInput = {
   scenarioEvents?: ForecastEvent[];
   missingInputs?: string[];
 };
-
 type ForecastDay = {
   date: string;
   expectedMinor: bigint;
@@ -75,19 +71,15 @@ type ForecastDay = {
   optimisticMinor: bigint;
   conservativeByAccount: Record<string, bigint>;
 };
-
 type ForecastOpening = { date: string; conservativeMinor: bigint; conservativeByAccount: Record<string, bigint> };
-
 type ForecastResult =
   | { status: "unavailable"; missingInputs: string[] }
   | { status: "available"; opening: ForecastOpening; days: ForecastDay[] };
-
 export function openingBalance(account: ForecastAccount): bigint {
   if (account.availableMinor != null) return account.availableMinor;
   if (account.balanceMinor === null) throw new Error(`Missing balance: ${account.id}`);
   return account.balanceMinor - (account.pendingHoldMinor ?? 0n);
 }
-
 export function forecastDaily(input: ForecastInput): ForecastResult {
   const start = checkedDayTime(input.startDate);
   if (!Number.isSafeInteger(input.horizonDays) || input.horizonDays < 1 || input.horizonDays > 3660) throw new Error("Invalid forecast horizon");
@@ -136,7 +128,6 @@ export function forecastDaily(input: ForecastInput): ForecastResult {
   }
   return { status: "available", opening, days };
 }
-
 export function availableToSpend(input: ForecastInput):
   | { status: "unavailable"; missingInputs: string[] }
   | { status: "available"; amountMinor: bigint; limitingDate: string } {
@@ -146,10 +137,8 @@ export function availableToSpend(input: ForecastInput):
   const limitingDay = forecast.days.reduce<Pick<ForecastDay, "date" | "conservativeMinor">>((lowest, day) => day.conservativeMinor < lowest.conservativeMinor ? day : lowest, forecast.opening);
   return { status: "available", amountMinor: limitingDay.conservativeMinor - protectedMinor, limitingDate: limitingDay.date };
 }
-
 const ACCOUNT_INPUT = /^(?:balance|available-balance|fx:balance|fx:allocation|fx:pending|fx:assumption|fx:debt|debt|fx):([^:]+)/;
 export const missingInputAccount = (key: string) => ACCOUNT_INPUT.exec(key)?.[1] ?? null;
-
 export function usableForecastInput(input: ForecastInput) {
   const known = new Set(input.accounts.map(account => account.id));
   const named = (key: string) => { const id = ACCOUNT_INPUT.exec(key)?.[1]; return id && known.has(id) ? id : null; };
@@ -162,7 +151,6 @@ export function usableForecastInput(input: ForecastInput) {
     scenarioEvents: input.scenarioEvents?.filter(event => !excluded.has(event.accountId)),
     missingInputs: (input.missingInputs ?? []).filter(key => !named(key)) } };
 }
-
 export function accountLiquidity(input: ForecastInput) {
   const forecast = forecastDaily(input);
   if (forecast.status === "unavailable") return forecast;
@@ -190,7 +178,6 @@ export function accountLiquidity(input: ForecastInput) {
   return { status: "available" as const, currencyCode: input.currencyCode, aggregate, accounts, workspaceBufferMinor, workspaceBufferPressureMinor,
     hasShortfall: aggregate.amountMinor < 0n || accounts.some(account => account.shortfallMinor > 0n) };
 }
-
 export function internalFundingEvents(input: { date: string; fromAccountId: string; toAccountId: string; amountMinor: bigint }): ForecastEvent[] {
   checkedDayTime(input.date);
   if (!input.fromAccountId || !input.toAccountId || input.fromAccountId === input.toAccountId || input.amountMinor <= 0n)
@@ -200,7 +187,6 @@ export function internalFundingEvents(input: { date: string; fromAccountId: stri
     { date: input.date, accountId: input.toAccountId, expectedMinor: input.amountMinor, source: "scenario", name: "Internal funding in" },
   ];
 }
-
 export function withInternalFunding(input: ForecastInput, funding: { date: string; currencyCode: string; fromAccountId: string; toAccountId: string; amountMinor: bigint }[]): ForecastInput {
   const end = checkedDayTime(input.startDate) + input.horizonDays * 86400000;
   const events = funding.flatMap(item => {
@@ -211,7 +197,6 @@ export function withInternalFunding(input: ForecastInput, funding: { date: strin
   });
   return { ...input, scenarioEvents: [...(input.scenarioEvents ?? []), ...events] };
 }
-
 export function serializeAccountLiquidity(result: ReturnType<typeof accountLiquidity>) {
   if (result.status === "unavailable") return result;
   return { ...result, workspaceBufferMinor: result.workspaceBufferMinor.toString(), workspaceBufferPressureMinor: result.workspaceBufferPressureMinor.toString(), aggregate: { ...result.aggregate, amountMinor: result.aggregate.amountMinor.toString() },
@@ -223,3 +208,54 @@ export function serializeAccountLiquidity(result: ReturnType<typeof accountLiqui
     })),
   };
 }
+
+export function goalContributionProjection(goal: { targetMinor: bigint; savedMinor: bigint | null; monthlyMinor: bigint; startsOn: string | null }, today: string) {
+  if (goal.savedMinor === null) return { remainingMinor: null, completionDate: null, contributions: null };
+  const remainingMinor = goal.targetMinor > goal.savedMinor ? goal.targetMinor - goal.savedMinor : 0n;
+  if (remainingMinor === 0n) return { remainingMinor, completionDate: today, contributions: 0n };
+  if (goal.monthlyMinor <= 0n || !goal.startsOn) return { remainingMinor, completionDate: null, contributions: null };
+  const start = new Date(dayTime(goal.startsOn)), current = new Date(dayTime(today));
+  if (![start, current].every(date => Number.isFinite(date.getTime()))) throw new Error("Invalid contribution date");
+  const monthDate = (offset: number) => {
+    const date = new Date(start); date.setUTCDate(1); date.setUTCMonth(start.getUTCMonth() + offset);
+    date.setUTCDate(Math.min(start.getUTCDate(), new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()));
+    return date.toISOString().slice(0, 10);
+  };
+  let first = Math.max(0, (current.getUTCFullYear() - start.getUTCFullYear()) * 12 + current.getUTCMonth() - start.getUTCMonth());
+  if (monthDate(first) < today) first++;
+  const contributions = (remainingMinor + goal.monthlyMinor - 1n) / goal.monthlyMinor;
+  const completionDate = contributions <= 2400n ? monthDate(first + Number(contributions) - 1) : null;
+  return { remainingMinor, completionDate, contributions };
+}
+export function goalProgress(goal: { target_minor: string; recorded_saved_minor: string | null }, reservedMinor: bigint | null) {
+  const target = BigInt(goal.target_minor), saved = goal.recorded_saved_minor !== null ? BigInt(goal.recorded_saved_minor) : reservedMinor;
+  return { savedMinor: saved, share: saved === null || saved <= 0n || target <= 0n ? 0 : saved >= target ? 100 : Number(saved * 100n / target) };
+}
+
+export const forecastPreferencesSchema = z.object({
+  currency_code: z.string().refine(value => { try { minorDigits(value); return true; } catch { return false; } }, "Unsupported currency"),
+  safety_buffer_minor: z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value) <= 9223372036854775807n),
+  daily_spending_minor: z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value) <= 9223372036854775807n),
+  uncertainty_bps: z.number().int().min(0).max(10000),
+  spending_account_id: z.uuid().nullable(),
+  spending_starts_on: z.iso.date().nullable(),
+}).refine(value => value.daily_spending_minor === "0" || (value.spending_account_id !== null && value.spending_starts_on !== null), "Estimated spending needs an account and start date");
+export type ForecastPreferences = z.infer<typeof forecastPreferencesSchema>;
+export function defaultForecastPreferences(currency: string): ForecastPreferences {
+  return { currency_code: currency, safety_buffer_minor: "0", daily_spending_minor: "0", uncertainty_bps: 1000, spending_account_id: null, spending_starts_on: null };
+}
+export function forecastCases(amount: bigint, uncertaintyBps = 1000) {
+  if (!Number.isInteger(uncertaintyBps) || uncertaintyBps < 0 || uncertaintyBps > 10000) throw new Error("Invalid uncertainty assumption");
+  const magnitude = absMinor(amount);
+  const adjustment = (magnitude * BigInt(uncertaintyBps) + 9999n) / 10000n;
+  return { expectedMinor: amount, conservativeMinor: amount - adjustment, optimisticMinor: amount + adjustment };
+}
+
+export const forecastInput = z.object({
+  horizonDays: z.number().int().min(1).max(365).default(30), scenarioId: z.uuid().optional(),
+  accountId: z.string().min(1).max(100).optional(),
+  funding: z.array(z.object({ date: z.iso.date(), currencyCode: z.string().regex(/^[A-Z]{3}$/),
+    fromAccountId: z.string().min(1).max(100), toAccountId: z.string().min(1).max(100),
+    amountMinor: z.string().regex(/^[1-9]\d{0,18}$/).refine(value => /^[1-9]\d{0,18}$/.test(value) && BigInt(value) <= 9223372036854775807n),
+  })).max(100).optional(),
+});

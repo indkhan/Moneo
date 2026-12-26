@@ -3,7 +3,7 @@ import type { ReadonlyDb } from "@/lib/database";
 import { calendarDate, dayTime, daysBefore } from "@/lib/finance/calendar";
 import type { WealthItem } from "@/lib/finance/wealth";
 import { coveredRows, latestSnapshotFirst, rowAgainstSnapshot, type BalanceSnapshot, type BalanceTransaction } from "@/lib/finance/balances";
-import { transitOn, type TransitWindow } from "@/lib/finance/transit";
+import { transitOn, type TransitWindow } from "@/lib/finance/net-worth-source";
 
 type Valuation = { item_id: string; created_at: string; kind: string; amount_minor: string; currency_code: string; as_of: string; linked_account_id: string | null; removed?: boolean };
 type Snapshot = Omit<BalanceSnapshot, "provenance">;

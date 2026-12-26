@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { accountLiquidity, availableToSpend, forecastDaily, serializeAccountLiquidity } from "./calculations";
-import type { FinanceContext } from "./finance-context";
+import type { FinanceContext } from "./tools";
 import { evaluateForecast } from "./tools";
 const fixture = vi.hoisted(() => ({ spendingAccountId: "checking" as string | null, input: {
   workspaceBufferMinor: 0n, startDate: "2026-10-07", horizonDays: 30, currencyCode: "EUR",

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { pendingSettlementSchema } from "@/lib/finance/pending-holds";
+import { pendingSettlementSchema } from "@/lib/finance/balances";
 
 const inputSchema = z.discriminatedUnion("action", [
   pendingSettlementSchema.extend({ action: z.literal("resolve"), postedId: z.uuid().nullable(), postedVersion: z.number().int().min(0).max(2147483647).nullable() }).strict(),

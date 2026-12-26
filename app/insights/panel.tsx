@@ -11,9 +11,9 @@ import { briefingFindings, keepsFacts, plainWording, rephraseFindings } from "@/
 import { currentModelId, getModel } from "@/lib/ai/provider";
 import { logError } from "@/lib/log";
 import { describeMissingInputs, formatInputAmount } from "@/lib/finance/format";
-import { loadLoanPayoutIds } from "@/lib/finance/iou";
+import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";
 import { rateBook } from "@/lib/finance/fx";
-import { loadRates } from "@/lib/finance/rates";
+import { loadRates } from "@/lib/finance/balances";
 import { budgetProgress, inPlanCurrency, type MonthlyLimit } from "@/lib/finance/spending-plans";
 import { requireAiScope, type WorkspaceSettings } from "@/lib/settings";
 import type { evaluatePlanForWorkspace } from "@/lib/finance/model";
