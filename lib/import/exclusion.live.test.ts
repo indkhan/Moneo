@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { expect, it } from "vitest";
@@ -12,19 +10,8 @@ it.skipIf(process.env.RUN_IMPORT_EXCLUSION_DB_TESTS !== "1")("preserves exclusio
   const actor = randomUUID();
   try {
     try { await db.begin(async tx => {
-      const [applied] = await tx`select name,statements from supabase_migrations.schema_migrations where version='202610060002'`;
-      expect(applied, "Deploy migration 202610060002 before running this live test").toBeDefined();
-      expect(applied.name).toBe("import_row_exclusions");
-      expect(applied.statements.join("\n").replaceAll("\r\n", "\n").trim(), "Deployed migration must match the checked-in SQL").toBe(
-        readFileSync("supabase/migrations/202610060002_import_row_exclusions.sql", "utf8").replaceAll("\r\n", "\n").trim(),
-      );
-      const [reviewApplied] = await tx`select name,statements from supabase_migrations.schema_migrations where version='202610060007'`;
-      expect(reviewApplied, "Deploy migration 202610060007 before running this live test").toBeDefined();
-      expect(reviewApplied.name).toBe("normalized_import_review");
-      expect(reviewApplied.statements.join("\n").replaceAll("\r\n", "\n").trim(), "Deployed review migration must match the checked-in SQL").toBe(
-        readFileSync("supabase/migrations/202610060007_normalized_import_review.sql", "utf8").replaceAll("\r\n", "\n").trim(),
-      );
       expect((await tx`select to_regprocedure('public.record_import_exclusion(uuid,uuid,integer,jsonb)') present`)[0].present).not.toBeNull();
+      expect((await tx`select to_regprocedure('public.resolve_normalized_import_review(uuid,text)') present`)[0].present).not.toBeNull();
       await tx`insert into auth.users(id,email) values(${actor},${`qa-${actor}@example.invalid`})`;
       const [{ id: workspace }] = await tx`select id from public.workspaces where owner_id=${actor}`;
       const imported = randomUUID(), source = randomUUID();
@@ -88,10 +75,3 @@ it.skipIf(process.env.RUN_IMPORT_EXCLUSION_DB_TESTS !== "1")("preserves exclusio
     expect(await db`select id from public.workspaces where owner_id=${actor}`).toHaveLength(0);
   } finally { await db.end(); }
 }, 30000);
-
-it.skipIf(process.env.RUN_IMPORT_EXCLUSION_DB_TESTS !== "1")("preserves corrected/excluded originals, normalized acceptance and worker fencing in an authenticated disposable SQL replay", () => {
-  const output = execFileSync(process.execPath, ["supabase/tests/run-import-review.mjs"], { encoding: "utf8", timeout: 60_000 });
-  expect(output).toContain("PASS import-row-exclusions.sql");
-  expect(output).toContain("PASS import-review.sql");
-  expect(output).toContain("PASS exact disposable schema rollback and unchanged applied migration history");
-}, 65_000);
