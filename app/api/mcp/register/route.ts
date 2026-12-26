@@ -1,7 +1,7 @@
 import { logError } from "@/lib/log";
-import { trustedOrigin } from "@/lib/mcp/address";
-import { registerClient, registrationSchema } from "@/lib/mcp/clients";
-import { NO_STORE, readSmallBody, refused, WRONG_ADDRESS } from "@/lib/mcp/http";
+import { trustedOrigin } from "@/lib/mcp/server";
+import { registerClient, registrationSchema } from "@/lib/mcp/server";
+import { NO_STORE, readSmallBody, refused, WRONG_ADDRESS } from "@/lib/mcp/server";
 
 const MAX_BODY = 32_768;
 const notJson = () => undefined;

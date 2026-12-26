@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cashWithdrawals } from "./own-transfers";
 import { findExchanges, findOwnTransfers, ownNameSuggestions, sourceIbans, uncertainPairs, withBankContext, type TransferCandidate } from "./own-transfers";
 import { normalizeIban } from "@/lib/iban";
-import type { RawContext } from "@/lib/bank/raw-context";
+import type { RawContext } from "@/lib/bank/normalize";
 import { defined } from "@/lib/testing";
 
 const CURRENT = "DE89370400440532013000", SAVINGS = "DE02120300000000202051", ELSEWHERE = "DE75512108001245126199";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allPages } from "./all-pages";
+import { allPages } from "./database";
 
 function table(total: number, grow = 0) {
   const calls: { from: number; to: number; count?: string }[] = [];

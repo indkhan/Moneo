@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { applyProposal } from "@/lib/ai/agent-apply";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-vi.mock("@/lib/import/organization-loader", () => ({ loadOrganizationSuggestions: vi.fn() }));
+vi.mock("@/lib/import/organization", () => ({ loadOrganizationSuggestions: vi.fn() }));
 
 function fakeContext(rows: Record<string, unknown>) {
   const rpcs: { name: string; args: Record<string, unknown> }[] = [];

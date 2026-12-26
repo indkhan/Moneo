@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import type { Db } from "@/lib/database";
 import { logError } from "@/lib/log";
 import { ownerDb } from "@/lib/service-db";
-import { currentUserId } from "@/lib/session";
+import { currentUserId } from "@/lib/service-db";
 import { cardOfSection, cardSection, STOCK, STOCK_STATE, type Customization, type CustomizeState } from "./layout";
 import { compileLook } from "./look";
 import { applyChanges, customizationSchema, readDocument, type Change, type Patched } from "./apply";

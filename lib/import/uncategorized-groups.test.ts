@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { groupUncategorized, type UncategorizedRow } from "./uncategorized-groups";
+import { groupUncategorized, type UncategorizedRow } from "./organization";
 
 const row = (index: number, description: string): UncategorizedRow => ({ id: `id-${index}`, version: 1, description, posted_on: "2026-11-01", amount_minor: "-500", currency_code: "EUR", merchants: null });
 

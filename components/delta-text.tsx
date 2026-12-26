@@ -1,4 +1,4 @@
-import type { Delta } from "@/lib/scalable/delta";
+import type { Delta } from "@/lib/scalable/portfolio";
 
 export const TONE = { up: "text-success", down: "text-danger", flat: "text-muted-foreground" };
 

@@ -3,7 +3,7 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import type { Access } from "@/lib/mcp/access";
-import { createPersonalToken, issueCode, revokeConnection } from "@/lib/mcp/tokens";
+import { createPersonalToken, issueCode, revokeConnection } from "@/lib/mcp/server";
 import { DELETE, GET, POST } from "./route";
 import { POST as tokenRoute } from "./token/route";
 

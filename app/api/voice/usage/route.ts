@@ -1,6 +1,6 @@
 import { requireWorkspace } from "@/lib/auth";
 import { z } from "zod";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 import { serviceDb } from "@/lib/service-db";
 
 const tokens = z.number().int().nonnegative();

@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { quietAction } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
-import { backendHealth } from "@/lib/backend-health";
+import { backendHealth } from "@/lib/service-db";
 import { displayFormat } from "@/lib/display-format";
 import { isDesktopRuntime, moneoVersion } from "@/lib/env";
 import { HealthRow } from "../setup-secrets";

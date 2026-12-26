@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { categoryByName } from "@/lib/category-by-name";
+import { categoryByName } from "@/lib/database";
 import { containingText } from "@/lib/like-pattern";
 import { clientOver, inProcessFetch } from "./client";
 

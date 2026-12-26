@@ -1,7 +1,7 @@
 import { CALL_AUDIO_TYPES, CALL_LOG_HEADER, MAX_CALL_AUDIO_BYTES } from "@/lib/ai/voice-call-controller";
 import { callLogSchema, MAX_RECORD_BYTES } from "@/lib/ai/voice-call-controller";
 import { requireWorkspace } from "@/lib/auth";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 import { logInfo } from "@/lib/log";
 
 const MAX_BODY_BYTES = MAX_CALL_AUDIO_BYTES + MAX_RECORD_BYTES + 4096;

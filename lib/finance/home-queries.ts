@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { allPages } from "@/lib/all-pages";
+import { allPages } from "@/lib/database";
 import type { ReadonlyDb } from "@/lib/database";
 
 export type WorkspaceCategory = { id: string; name: string };

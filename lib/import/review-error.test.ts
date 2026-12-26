@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { reviewErrorMessage } from "./review-error";
+import { reviewErrorMessage } from "./propose";
 
 it("keeps messages that already tell the person what to do", () => {
   expect(reviewErrorMessage("Link the internal transfer first")).toBe("Link the internal transfer first");

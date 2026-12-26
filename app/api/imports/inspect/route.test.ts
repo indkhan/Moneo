@@ -6,7 +6,7 @@ import { generateObject } from "ai";
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 vi.mock("@/lib/ai/provider", () => ({ modelForSettings: async () => ({}) }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { display_currency: "EUR" } }) }));
-vi.mock("@/lib/import/destination", () => ({ fileAccounts: async (_db: unknown, _workspace: string, _rows: unknown, mapping: unknown) => ({ mapping, accounts: [], choices: [] }) }));
+vi.mock("@/lib/import/propose", async original => ({ ...await original<typeof import("@/lib/import/propose")>(), fileAccounts: async (_db: unknown, _workspace: string, _rows: unknown, mapping: unknown) => ({ mapping, accounts: [], choices: [] }) }));
 afterEach(() => vi.clearAllMocks());
 
 it("returns an editable mapping when source money needs numeric clarification", async () => {

@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { ReadonlyDb, WorkspaceRelation, Db } from "@/lib/database";
-import { allPages } from "@/lib/all-pages";
+import { allPages } from "@/lib/database";
 import { calendarDate, daysBefore } from "./calendar";
 import { buildSourceCoverage, type loadSourceCoverageMetadata } from "./source-coverage";
 import { z } from "zod";

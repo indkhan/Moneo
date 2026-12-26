@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requireWorkspace } from "@/lib/auth";
-import { psuFrom } from "@/lib/bank/server";
+import { psuFrom } from "@/lib/bank/enable-banking";
 import { answerQuestion, undoAnswer, type AnswerUndo } from "@/lib/questions";
 import { readableError } from "@/lib/readable-error";
 

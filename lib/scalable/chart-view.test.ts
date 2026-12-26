@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { positionChartView } from "./chart-view";
-import type { PositionChart } from "./charts";
+import { positionChartView } from "./portfolio";
+import type { PositionChart } from "./portfolio";
 
 const format = { money: (minor: bigint | string, currency: string) => `${currency} ${minor}`, dateTime: (value: string) => value };
 const chart = (trades: PositionChart["trades"]): PositionChart => ({ trades, periods: [{ timeframe: "one_month", label: "1M", currency: "EUR", fetchedAt: "2026-10-10T06:00:00Z",

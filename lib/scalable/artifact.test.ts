@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 const live = vi.fn();
-vi.mock("./server", () => ({ withScalable: () => live() }));
-vi.mock("./live", async original => ({ ...await original(), activeScalableConnection: async () => ({ id: "c", tradingAccess: "full" }) }));
-const { scalablePortfolio, scalableSecurity, scalableWatchlist } = await import("./artifact");
+vi.mock("./server", async original => ({ ...await original<typeof import("./server")>(), withScalable: () => live(), activeScalableConnection: async () => ({ id: "c", tradingAccess: "full" }) }));
+const { scalablePortfolio, scalableSecurity, scalableWatchlist } = await import("./portfolio");
 
 const portfolio = { currency: "EUR", asOf: "2026-11-06", valuedAt: "2026-11-06T16:00:00Z", totalMinor: "1250000", securitiesMinor: "1200000", cryptoMinor: "0", cashMinor: "50000",
   performance: [{ timeframe: "MAX", returnMinor: "150000" }, { timeframe: "INTRADAY", returnMinor: "-2000" }], itemIds: ["h1"],

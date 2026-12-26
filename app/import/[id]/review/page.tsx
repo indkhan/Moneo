@@ -7,7 +7,7 @@ import { formatMoney } from "@/lib/finance/format";
 import { mappingSchema, mapImportReviewRow, type SourceRow } from "@/lib/import/csv";
 import { PendingSettlement } from "./pending-settlement";
 import { ResolveRepeats } from "./repeats";
-import { findWaitingRepeats } from "@/lib/import/repeats";
+import { findWaitingRepeats } from "@/lib/import/propose";
 import { displayFormat } from "@/lib/display-format";
 import { outlineButton, quietLink } from "@/components/form-styles";
 import { Empty, Page, PageHeader, Section, listRow } from "@/components/ui/page";

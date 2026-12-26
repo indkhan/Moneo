@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { organizationDescriptionKey } from "@/lib/import/organization";
 import { setMemory } from "@/lib/organize/load";
-import { listTool, writeTool, type McpArea, type UndoStep } from "../registry";
-import { byName, categoryOf, checked, found, id, insertedOnce, listInput, merchantOf, page, version, versionsOf } from "../support";
+import { listTool, writeTool, type McpArea, type UndoStep } from "@/lib/mcp/run";
+import { byName, categoryOf, checked, found, id, insertedOnce, listInput, merchantOf, page, version, versionsOf } from "@/lib/mcp/run";
 import { containingText } from "@/lib/like-pattern";
 
 const labelTarget = { category: byName.optional(), merchant: byName.optional() };

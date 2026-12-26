@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { Skeleton } from "@/components/skeleton";
 import { cn } from "@/lib/utils";
-import { subscribeTheme } from "@/lib/subscribe-theme";
+import { subscribeTheme } from "@/lib/use-polling";
 
 type Theme = "light" | "dark" | "system";
 

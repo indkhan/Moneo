@@ -3,7 +3,7 @@ import { useState } from "react";
 import { TONE } from "@/components/delta-text";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import { segment, segmentedGroup } from "@/components/segmented";
-import type { PositionChartView } from "@/lib/scalable/chart-view";
+import type { PositionChartView } from "@/lib/scalable/portfolio";
 
 const DEFAULT_PERIOD = "one_month";
 

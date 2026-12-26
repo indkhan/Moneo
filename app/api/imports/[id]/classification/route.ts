@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { reviewErrorMessage } from "@/lib/import/review-error";
+import { reviewErrorMessage } from "@/lib/import/propose";
 
 const inputSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("review"), transactionId: z.uuid(), version: z.number().int().nonnegative(),

@@ -5,7 +5,7 @@ import { settingsSchema } from "@/lib/settings";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: async () => ({ workspace: { display_currency: "EUR" }, settings: settingsSchema.parse({ ai_data_scopes: [] }) }) }));
 vi.mock("@/lib/ai/provider", () => ({ getModel: vi.fn() }));
-vi.mock("@/lib/import/destination", () => ({ fileAccounts: async (_db: unknown, _workspace: string, _rows: unknown, mapping: unknown) => ({ mapping, accounts: [], choices: [] }) }));
+vi.mock("@/lib/import/propose", async original => ({ ...await original<typeof import("@/lib/import/propose")>(), fileAccounts: async (_db: unknown, _workspace: string, _rows: unknown, mapping: unknown) => ({ mapping, accounts: [], choices: [] }) }));
 vi.mock("ai", () => ({ generateObject: vi.fn() }));
 
 it.each([

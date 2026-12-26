@@ -5,8 +5,8 @@ import { Inspector } from "@/components/ui/inspector";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import type { WealthItem } from "@/lib/finance/wealth";
-import { loadHolding } from "@/lib/scalable/holding";
-import type { ValueHistoryView } from "@/lib/scalable/value-history";
+import { loadHolding } from "@/lib/scalable/portfolio";
+import type { ValueHistoryView } from "@/lib/scalable/sync";
 
 export async function PositionPanel({ isin, item }: { isin: string | null; item: WealthItem | null }) {
   const { supabase, workspace } = await requireWorkspace();

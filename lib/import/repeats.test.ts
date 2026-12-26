@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isBankWindow, waitingRepeats, type StagedRow } from "./repeats";
+import { isBankWindow, waitingRepeats, type StagedRow } from "./propose";
 
 const row = (over: Partial<StagedRow> = {}): StagedRow => ({ sourceId: "s", importId: "i", status: "review", accountId: "bank", postedOn: "2026-11-02", amountMinor: "-35500", description: "Rent", currencyCode: "EUR", rowStatus: "posted", externalId: null, ...over });
 const ledger = (id: string, over = {}) => ({ id, account_id: "bank", posted_on: "2026-11-02", amount_minor: "-35500", description: "Rent", currency_code: "EUR", status: "posted", ...over });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { redactEntries, redactText, redactValue, reportText, type LogEntryView } from "./redact";
+import { redactEntries, redactText, redactValue, reportText, type LogEntryView } from "./store";
 
 const entry = (overrides: Partial<LogEntryView>): LogEntryView => ({
   id: "00000000-0000-4000-8000-000000000001", created_at: "2026-11-27T10:00:00.000Z", level: "error", area: "sync", event: "bank.sync",

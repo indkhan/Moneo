@@ -2,7 +2,7 @@
 
 import { ghostButton, primaryButton } from "@/components/form-styles";
 import { useState } from "react";
-import { useNow } from "@/lib/use-now";
+import { useNow } from "@/lib/use-polling";
 import Link from "next/link";
 import { decideAgentProposals } from "@/lib/ai/agent-actions";
 import type { ChatProposal } from "@/lib/ai/agent-actions";

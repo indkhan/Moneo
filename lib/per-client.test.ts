@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { perClient } from "./per-client";
+import { perClient } from "./database";
 
 describe("perClient", () => {
   it("shares a read between callers with the same client and arguments", async () => {

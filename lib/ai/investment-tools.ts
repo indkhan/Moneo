@@ -1,11 +1,11 @@
 import { tool } from "ai";
 import { z } from "zod";
 import type { ReadonlyWorkspace, WorkspaceContext } from "@/lib/auth";
-import { investmentsPortfolio, investmentsSecurity, investmentsTransactions, investmentsWatchlist, securityInput, transactionsInput } from "@/lib/scalable/live";
+import { investmentsPortfolio, investmentsSecurity, investmentsTransactions, investmentsWatchlist, securityInput, transactionsInput } from "@/lib/scalable/server";
 import { orderInputSchema, proposeScalableCancel, proposeScalableOrder } from "@/lib/scalable/orders";
 import { withScalable } from "@/lib/scalable/server";
 import type { ScalableMcp } from "@/lib/scalable/client";
-import { scalableRead, scalableReadTools } from "@/lib/scalable/read-tools";
+import { scalableRead, scalableReadTools } from "@/lib/scalable/server";
 import { investigationCode } from "./investigation-code";
 
 type Context = WorkspaceContext;

@@ -1,5 +1,5 @@
 import type { ReadonlyDb, Db } from "@/lib/database";
-import { allPages } from "@/lib/all-pages";
+import { allPages } from "@/lib/database";
 import { archiveDates, currentNetWorth, dayRange, firstSyncedOn, loadScalableHistory, loadWealthEvents, monthEndBefore, netWorth, netWorthSeries, valuationHistory, type NetWorthPoint } from "./net-worth";
 import { loadBalanceEvidence, resolveBalances, loadRates, type BalanceSnapshot, type BalanceTransaction } from "./balances";
 import { calendarDate, daysBefore, daysBetween } from "./calendar";

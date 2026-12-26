@@ -1,5 +1,5 @@
-import { authorizationServerMetadata, serverOrigin } from "@/lib/mcp/address";
-import { NO_STORE, refused, WRONG_ADDRESS } from "@/lib/mcp/http";
+import { authorizationServerMetadata, serverOrigin } from "@/lib/mcp/server";
+import { NO_STORE, refused, WRONG_ADDRESS } from "@/lib/mcp/server";
 
 export function GET(request: Request) {
   const origin = serverOrigin(request.headers);

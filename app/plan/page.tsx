@@ -8,7 +8,7 @@ import { PageSections } from "@/components/customize/page-sections";
 import { Amount } from "@/components/ui/amount";
 import { Figure, Figures } from "@/components/ui/figure";
 import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
-import { awaitedLater } from "@/lib/awaited-later";
+import { awaitedLater } from "@/lib/utils";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { resolveBalances } from "@/lib/finance/balances";

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { INSIGHT_TYPES } from "@/lib/insight-types";
+import { INSIGHT_TYPES } from "@/lib/utils";
 import { formatMoney } from "./format";
 import { minorDigits } from "./fx";
 import { buildSourceCoverage, sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";

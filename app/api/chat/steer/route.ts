@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 
 const inputSchema = z.object({ steerId: z.uuid(), requestId: z.uuid(), message: z.string().trim().min(1).max(4000) }).strict();
 

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { Check, X } from "lucide-react";
-import { ACCENT_NAMES, ACCENTS, CHART_TYPES, chooseLook, choosePart, type PartChoice, type WidgetCustom } from "@/lib/widget-custom";
+import { ACCENT_NAMES, ACCENTS, CHART_TYPES, chooseLook, choosePart, type PartChoice, type WidgetCustom } from "@/lib/home-pack";
 import { segment, segmentedGroup } from "./segmented";
 
 export type CustomizeOptions = { parts: { id: string; label: string }[]; charts: boolean; custom?: WidgetCustom };

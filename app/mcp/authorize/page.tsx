@@ -4,9 +4,9 @@ import { control, fieldLabel, outlineButton, primaryButton } from "@/components/
 import { Empty, Page, PageHeader } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { ACCESS_HINT, ACCESS_LABEL, ACCESS_LEVELS } from "@/lib/mcp/access";
-import { serverOrigin } from "@/lib/mcp/address";
-import { authorizeFields, readAuthorization } from "@/lib/mcp/authorize";
-import { WRONG_ADDRESS } from "@/lib/mcp/http";
+import { serverOrigin } from "@/lib/mcp/server";
+import { authorizeFields, readAuthorization } from "@/lib/mcp/server";
+import { WRONG_ADDRESS } from "@/lib/mcp/server";
 
 export const metadata = { title: "Connect an app" };
 

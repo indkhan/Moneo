@@ -7,7 +7,7 @@ import { outlineButton, primaryButton } from "@/components/form-styles";
 import { Questions } from "@/components/questions";
 import { Figure, Figures } from "@/components/ui/figure";
 import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
-import { loadArrival } from "@/lib/arrivals";
+import { loadArrival } from "@/lib/attention";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
 import { loadQuestions } from "@/lib/questions";

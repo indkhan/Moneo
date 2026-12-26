@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { INSIGHT_TYPES } from "@/lib/insight-types";
+import { INSIGHT_TYPES } from "@/lib/utils";
 import { DEFAULT_LOG_RETENTION, LOG_RETENTIONS } from "@/lib/logs/options";
 
-import { AI_AGENT_KEYS, AI_DATA_SCOPES, DEFAULT_VOICE, VOICES, deviceTimeZone, type AiAgent, type AiDataScope } from "@/lib/workspace-settings-options";
+import { AI_AGENT_KEYS, AI_DATA_SCOPES, DEFAULT_VOICE, VOICES, deviceTimeZone, type AiAgent, type AiDataScope } from "@/lib/utils";
 
-export * from "@/lib/workspace-settings-options";
+export * from "@/lib/utils";
 
 export const settingsSchema = z.object({
   timezone: z.string().max(100).refine(value => { try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; } }, "Choose a valid timezone").default(deviceTimeZone),

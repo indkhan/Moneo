@@ -1,8 +1,8 @@
 import { cronRoute } from "@/lib/cron";
 import { serviceDb } from "@/lib/service-db";
 import { calendarDate } from "@/lib/finance/calendar";
-import { rebuildScalableHistory } from "@/lib/scalable/history-job";
-import { backfillScalableTransfers } from "@/lib/scalable/transfers";
+import { rebuildScalableHistory } from "@/lib/scalable/sync";
+import { backfillScalableTransfers } from "@/lib/scalable/sync";
 import { scalableConfigured } from "@/lib/scalable/server";
 import { loadWorkspaceSettings } from "@/lib/settings";
 import { hasDatabase } from "@/lib/env";

@@ -5,7 +5,7 @@ import { calendarDate, dayTime } from "@/lib/finance/calendar";
 import { artifactQueriesSchema, checkQueries, runArtifactQueries, type ArtifactQuery, type QueryShared, resolveToken, type ResolvedParams } from "@/lib/ai/artifact-data";
 import { runCard, type CardNode, cardExport, CardTreeError, sanitizeTree, localValues, type LocalRun, cardProps } from "./tree";
 import { z } from "zod";
-import { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, cellsLabel, type Cells } from "@/lib/home-cells";
+import { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, cellsLabel, type Cells } from "@/lib/home-pack";
 
 type Context = ReadonlyWorkspace;
 export type CardVersion = { id: string; card_id: string; version: number; title: string; kind: "preset" | "code"; preset: string | null; compiled: string; queries: unknown; params: unknown; legacy_size: string | null };

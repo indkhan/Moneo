@@ -7,8 +7,8 @@ import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-pay
 import { MEANING_LABELS } from "@/lib/organize/meaning-labels";
 import { undoAnswer } from "@/lib/organize/load";
 import { logError } from "@/lib/log";
-import { listTool, writeTool, type McpArea, type McpContext, type UndoStep } from "../registry";
-import { accountOf, amount, byName, categoryOf, changed, checked, day, direction, done, found, given, id, insertedOnce, listInput, merchantOf, money, page, positive, recordedAs, signed, transactionLink, transactionOf, undoEvent, version, versionsOf } from "../support";
+import { listTool, writeTool, type McpArea, type McpContext, type UndoStep } from "@/lib/mcp/run";
+import { accountOf, amount, byName, categoryOf, changed, checked, day, direction, done, found, given, id, insertedOnce, listInput, merchantOf, money, page, positive, recordedAs, signed, transactionLink, transactionOf, undoEvent, version, versionsOf } from "@/lib/mcp/run";
 import { containingText } from "@/lib/like-pattern";
 
 const ROW = "id, posted_on, description, amount_minor::text, currency_code, status, kind, account_id, category_id, merchant_id, tags, event_name, note, transfer_id, refund_of_id, review_reasons, meaning, version";

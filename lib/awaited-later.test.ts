@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { awaitedLater } from "./awaited-later";
+import { awaitedLater } from "./utils";
 
 it("keeps a failure for the place that awaits it and raises no unhandled rejection meanwhile", async () => {
   const unhandled = vi.fn();

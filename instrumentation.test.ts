@@ -11,9 +11,9 @@ const startBankReturnListener = vi.hoisted(() => vi.fn());
 const logInfo = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/log", () => ({ logInfo }));
 vi.mock("workflow/runtime", () => ({ getWorld: () => ({ start: startWorld }) }));
-vi.mock("@/lib/workflow-recovery", () => ({ resumeRunsCreatedBefore: resumeRuns }));
+vi.mock("@/lib/service-db", () => ({ resumeRunsCreatedBefore: resumeRuns }));
 vi.mock("@/lib/scheduler", () => ({ startScheduler }));
-vi.mock("@/lib/bank/return-listener", () => ({ startBankReturnListener }));
+vi.mock("@/lib/bank/enable-banking", () => ({ startBankReturnListener }));
 
 const report = process.report as NodeJS.ProcessReport & { excludeNetwork: boolean };
 const originalExcludeNetwork = report.excludeNetwork;

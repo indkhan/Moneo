@@ -2,10 +2,10 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { decryptToken, encryptToken } from "@/lib/bank/token-crypto";
+import { decryptToken, encryptToken } from "@/lib/bank/enable-banking";
 import { serviceKey } from "@/lib/service-keys";
 import { dataDir } from "@/lib/env";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 
 const remoteRevokeIsBestEffort = () => undefined;
 const AUTH = "https://auth.openai.com/api/accounts";

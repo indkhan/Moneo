@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useNow } from "@/lib/use-now";
+import { useNow } from "@/lib/use-polling";
 import { ArrowUp, Check, Mic, X } from "lucide-react";
 import { useAiAccess } from "@/lib/ai/use-ai-access";
 import { useVoiceInput } from "@/lib/ai/use-voice-input";

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireWorkspace } from "@/lib/auth";
 import { ScalableError } from "@/lib/scalable/client";
-import { activeScalableConnection, investmentsSecurity, securityInput } from "@/lib/scalable/live";
+import { activeScalableConnection, investmentsSecurity, securityInput } from "@/lib/scalable/server";
 import { withScalable } from "@/lib/scalable/server";
 
 export const maxDuration = 30;
