@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardParamsSchema, resolveParams } from "./params";
-import { compileCard } from "./sandbox";
+import { compileCard } from "./compile";
 import { localValues, rerunCard } from "./local";
 import { checkCard, renderCard, type CardVersion } from "./render";
 import { runCard } from "./engine";

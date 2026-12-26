@@ -1,5 +1,5 @@
 import type { Priority } from "./fit";
-import type { CardNode } from "./sandbox";
+import type { CardNode } from "./engine";
 
 export type CardPart = { id: string; label?: string; priority: Priority; grow?: boolean; side?: boolean; min?: number; max?: number; children: CardNode[] };
 const LEGACY_PART = "card";

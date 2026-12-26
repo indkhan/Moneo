@@ -7,9 +7,8 @@ import type { AddressInfo } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
-import { createMcpHandler, fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4Prompt, LanguageModelV4StreamPart, LanguageModelV4Usage } from "@ai-sdk/provider";
-import { asSchema, type ToolSet } from "ai";
+import type { ToolSet } from "ai";
 import { agyPath, childProcessEnv, dataDir, executableDirs } from "@/lib/env";
 import { cliSignIn, SignInError, type SpawnProcess } from "./cli-sign-in";
 import { agyModelOf, ANTIGRAVITY_PROVIDER } from "./antigravity-ids";
@@ -160,6 +159,7 @@ const plain = (value: unknown) => JSON.stringify(value ?? null, (_key, item) => 
 async function moneoServer(tools: ToolSet, signal: AbortSignal | undefined) {
   const token = randomBytes(24).toString("base64url");
   const checked = checkedTools(tools);
+  const [{ createMcpHandler, fromJsonSchema, McpServer }, { asSchema }] = await Promise.all([import("@modelcontextprotocol/server"), import("ai")]);
   const definitions = await Promise.all(Object.entries(checked).map(async ([name, definition]) => ({ name, definition, schema: await asSchema(definition.inputSchema).jsonSchema })));
   const build = () => {
     const server = new McpServer({ name: OWN_SERVER, version: "1.0.0" });

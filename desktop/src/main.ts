@@ -38,6 +38,7 @@ function main() {
   let failed = false;
   let port = 0;
   let backupTimer: NodeJS.Timeout | undefined;
+  let backupStartTimer: NodeJS.Timeout | undefined;
   let bridge: Awaited<ReturnType<typeof startBridge>> | undefined;
   let relaunchPath: string | undefined;
   const updater = createUpdater({
@@ -58,6 +59,7 @@ function main() {
   }
 
   async function stopServices() {
+    clearTimeout(backupStartTimer);
     clearInterval(backupTimer);
     await server?.stop().catch(error => log(`Stopping the server failed: ${message(error)}`));
     server = undefined;
@@ -70,7 +72,7 @@ function main() {
       log(`Starting services (${reason})`);
       const started = Date.now();
       failed = false;
-      if (!hidden || window) await openStart();
+      const startShown = !hidden || window ? openStart() : Promise.resolve();
       closeSetup();
       try {
         port = await choosePort();
@@ -90,7 +92,7 @@ function main() {
           appVersion: app.getVersion(),
           onEnv: env => {
             server = new NextServer({ appDir: path.join(paths.resources, "app"), port, env: { ...env, MONEO_DESKTOP_BRIDGE: bridgeUrl, MONEO_DESKTOP_VERSION: app.getVersion() } }, error => fail("The Moneo server keeps stopping", error));
-            serverReady = server.start();
+            serverReady = startShown.then(() => server?.start());
             serverReady.catch(() => {});
           },
         });
@@ -99,7 +101,7 @@ function main() {
           if (quitting || busy || backend !== running) return;
           fail(`A Moneo service stopped (${service})`, new Error(`It exited with code ${code}. Try again, or open the logs folder.`));
         });
-        await serverReady;
+        await Promise.all([serverReady, startShown]);
         if (quitting) return;
         const servicesMs = Date.now() - started;
         await showApp(!hidden || Boolean(window?.isVisible()));
@@ -161,9 +163,11 @@ function main() {
       if (Number.isFinite(last) && Date.now() - last < 24 * 3_600_000) return;
       await backUp("daily", false);
     };
+    clearTimeout(backupStartTimer);
     clearInterval(backupTimer);
     backupTimer = setInterval(check, 3_600_000);
-    void check();
+    backupStartTimer = setTimeout(() => void check(), 120_000);
+    backupStartTimer.unref();
   }
 
   async function backUp(reason: string, notify: boolean) {

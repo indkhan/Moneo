@@ -1,4 +1,4 @@
-import type { CardNode } from "./sandbox";
+import type { CardNode } from "./engine";
 
 type DataList = { path: string; labels: string[] };
 

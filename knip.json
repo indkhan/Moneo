@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "desktop/src/{main,preload}.ts",
+    "desktop/src/backend/empty-database.ts",
     "desktop/setup/*.js",
     "desktop/*.config.cjs",
     "scripts/**/*.{mjs,mts}",

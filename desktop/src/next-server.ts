@@ -9,6 +9,8 @@ export type NextServerOptions = { appDir: string; port: number; env: Record<stri
 
 const READY_TIMEOUT = 90_000;
 const BACKEND_READY = "moneo:backend-ready";
+const FLUSH_CACHE = "moneo:flush-cache";
+const CACHE_FLUSHED = "moneo:cache-flushed";
 
 export type StartupTimes = { totalMs: number; homeMs: number; serverMs: number; closedCleanly: boolean; steps: Record<string, number> };
 
@@ -92,7 +94,7 @@ export class NextServer {
           return;
         }
       } catch {}
-      await new Promise(resolve => setTimeout(resolve, 50));
+      await new Promise(resolve => setTimeout(resolve, 15));
     }
     child.kill();
     throw new Error(`The Moneo server did not answer within ${READY_TIMEOUT / 1000} seconds.\n${this.recent.slice(-8).join("\n")}`);
@@ -116,6 +118,13 @@ export class NextServer {
     const child = this.child;
     this.child = undefined;
     if (!child?.pid) return;
+    await new Promise<void>(resolve => {
+      const onMessage = (message: { type?: unknown }) => { if (message?.type === CACHE_FLUSHED) done(); };
+      const done = () => { clearTimeout(wait); child.off("message", onMessage); resolve(); };
+      const wait = setTimeout(done, 250);
+      child.on("message", onMessage);
+      try { child.postMessage({ type: FLUSH_CACHE }); } catch { done(); }
+    });
     await new Promise<void>(resolve => {
       const force = setTimeout(resolve, 10_000);
       child.once("exit", () => { clearTimeout(force); resolve(); });

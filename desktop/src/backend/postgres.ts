@@ -1,12 +1,16 @@
+import { spawn } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, writeSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { exe, isAlive, isInside, mentions, mustRun, processInfo, runProgram } from "./processes";
+import { copyFolder, exe, isAlive, isInside, mentions, mustRun, processInfo, runProgram } from "./processes";
 
 export type Cluster = { bin: string; data: string; logs: string; port: number; password: string };
 
 const program = (cluster: Pick<Cluster, "bin">, name: string) => path.join(cluster.bin, `${name}${exe}`);
+
+const HBA_SCRAM = "# Moneo Desktop: password logins over TCP from this computer only; no Unix sockets.\n"
+  + "# TYPE  DATABASE  USER  ADDRESS       METHOD\nhost    all       all   127.0.0.1/32  scram-sha-256\n";
 
 export const isInitialized = (data: string) => existsSync(path.join(data, "PG_VERSION"));
 
@@ -33,7 +37,7 @@ export async function initCluster(cluster: Cluster, home: string) {
     for (const locale of locales) {
       await fs.rm(cluster.data, { recursive: true, force: true });
       const result = await runProgram(program(cluster, "initdb"), ["-D", cluster.data, "-U", "supabase_admin", `--pwfile=${pwfile}`,
-        "--auth=scram-sha-256", "-E", "UTF8", "--locale-provider=icu", "--icu-locale=en-US", `--locale=${locale}`], { timeoutMs: 180_000 });
+        "--auth=scram-sha-256", "-E", "UTF8", "--wal-segsize=1", "--locale-provider=icu", "--icu-locale=en-US", `--locale=${locale}`], { timeoutMs: 180_000 });
       if (result.code === 0) { failure = ""; break; }
       failure = result.output;
     }
@@ -41,11 +45,88 @@ export async function initCluster(cluster: Cluster, home: string) {
   } finally {
     await fs.rm(pwfile, { force: true });
   }
-  await fs.writeFile(path.join(cluster.data, "pg_hba.conf"),
-    "# Moneo Desktop: password logins over TCP from this computer only; no Unix sockets.\n" +
-    "# TYPE  DATABASE  USER  ADDRESS       METHOD\nhost    all       all   127.0.0.1/32  scram-sha-256\n");
+  await fs.writeFile(path.join(cluster.data, "pg_hba.conf"), HBA_SCRAM);
   const conf = path.join(cluster.data, "postgresql.conf");
   await fs.appendFile(conf, "\n# Moneo Desktop settings, rewritten at every start.\ninclude 'moneo.conf'\n");
+}
+
+const LOGIN_ROLES = ["supabase_admin", "postgres"];
+const sqlText = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
+export const EMPTY_META = "moneo-folders.json";
+type EmptyMeta = { folders: string[]; schemaVersion: string | null };
+
+export async function copyEmptyCluster(cluster: Cluster, empty: string, log: (line: string) => void): Promise<{ schemaVersion: string | null } | null> {
+  if (process.platform !== "win32" || !existsSync(path.join(empty, "PG_VERSION"))) return null;
+  const partial = `${cluster.data}.partial`;
+  try {
+    await Promise.all([cluster.data, partial].map(folder => fs.rm(folder, { recursive: true, force: true })));
+    await copyFolder(empty, partial, 32);
+    const parsed = JSON.parse(await fs.readFile(path.join(partial, EMPTY_META), "utf8")) as EmptyMeta | string[];
+    const meta: EmptyMeta = Array.isArray(parsed) ? { folders: parsed, schemaVersion: null } : parsed;
+    await Promise.all(meta.folders.map(folder => fs.mkdir(path.join(partial, folder), { recursive: true })));
+    await fs.rm(path.join(partial, EMPTY_META));
+    const user = os.userInfo().username.replaceAll("\"", "\"\"");
+    await Promise.all([
+      fs.writeFile(path.join(partial, "pg_hba.conf"), "host all supabase_admin 127.0.0.1/32 sspi map=moneo_init include_realm=0\n"),
+      fs.writeFile(path.join(partial, "pg_ident.conf"), `moneo_init "${user}" supabase_admin\n`),
+    ]);
+    await fs.rename(partial, cluster.data);
+    return { schemaVersion: meta.schemaVersion };
+  } catch (error) {
+    log(`Copying the empty database failed; creating one instead: ${(error as Error).message}`);
+    await fs.rm(partial, { recursive: true, force: true }).catch(() => {});
+    return null;
+  }
+}
+
+export async function initializeCopiedCluster(cluster: Cluster, ownerEmail: string) {
+  const readyMarker = "MONEO_PASSWORDS_SET";
+  const mask = (text: string) => text.replaceAll(cluster.password, "***").trim();
+  const setupSql = [
+    ...LOGIN_ROLES.map(role => `alter role ${role} with password ${sqlText(cluster.password)};`),
+    `insert into auth.users (id, aud, role, email) select gen_random_uuid(), 'authenticated', 'authenticated', ${sqlText(ownerEmail)} where not exists (select 1 from auth.users where email = ${sqlText(ownerEmail)});`,
+    `\\echo ${readyMarker}`,
+    "",
+  ].join("\n");
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(program(cluster, "psql"), ["-h", "127.0.0.1", "-p", String(cluster.port), "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-X", "-q", "--no-psqlrc"],
+        { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+      let output = "", restored = false, settled = false;
+      const done = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (error) reject(error); else resolve();
+      };
+      const timer = setTimeout(() => { child.kill(); done(new Error(`psql timed out while initializing passwords\n${mask(output)}`)); }, 60_000);
+      child.stdout.on("data", (chunk: Buffer) => {
+        output += chunk.toString();
+        if (!restored && output.includes(readyMarker)) {
+          restored = true;
+          Promise.all([
+            fs.writeFile(path.join(cluster.data, "pg_hba.conf"), HBA_SCRAM),
+            fs.writeFile(path.join(cluster.data, "pg_ident.conf"), ""),
+          ]).then(() => child.stdin.end("select pg_reload_conf();\n"))
+            .catch(error => { child.kill(); done(error instanceof Error ? error : new Error(String(error))); });
+        }
+      });
+      child.stderr.on("data", (chunk: Buffer) => { output += chunk.toString(); });
+      child.once("error", error => done(error));
+      child.once("exit", code => {
+        if (code !== 0 || !restored) done(new Error(`psql initialization failed (exit ${code}):\n${mask(output)}`));
+        else done();
+      });
+      child.stdin.write(setupSql);
+    });
+  } catch (error) {
+    await Promise.all([
+      fs.writeFile(path.join(cluster.data, "pg_hba.conf"), HBA_SCRAM).catch(() => {}),
+      fs.writeFile(path.join(cluster.data, "pg_ident.conf"), "").catch(() => {}),
+    ]);
+    throw error;
+  }
 }
 
 async function writeSettings(cluster: Cluster) {
@@ -62,6 +143,20 @@ async function writeSettings(cluster: Cluster) {
     "extra_float_digits = 0",
     "default_text_search_config = 'pg_catalog.english'",
     "jit = off",
+    "shared_buffers = 16MB",
+    "wal_buffers = 1MB",
+    "work_mem = 2MB",
+    "maintenance_work_mem = 16MB",
+    "min_wal_size = 4MB",
+    "max_wal_size = 64MB",
+    "max_connections = 30",
+    "max_worker_processes = 2",
+    "max_parallel_workers = 0",
+    "max_parallel_workers_per_gather = 0",
+    "max_logical_replication_workers = 0",
+    "autovacuum_max_workers = 1",
+    "wal_level = minimal",
+    "max_wal_senders = 0",
     "logging_collector = on",
     `log_directory = '${logs}'`,
     "log_filename = 'postgres-%a.log'",

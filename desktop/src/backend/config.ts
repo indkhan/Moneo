@@ -18,6 +18,7 @@ export type Config = {
   schemaVersion?: string;
   services?: Record<string, string>;
   appVersion?: string;
+  ownerEmail?: string;
 };
 
 const DEFAULT_PORTS = { db: 54332 };

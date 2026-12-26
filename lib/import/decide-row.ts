@@ -4,7 +4,8 @@ import type { WorkspaceContext } from "@/lib/auth";
 import { hasDatabase } from "@/lib/env";
 import type { pendingSettlementSchema } from "@/lib/finance/pending-holds";
 import { readCsv } from "@/lib/import/bytes";
-import { mapRows, parseExcel } from "@/lib/import/csv";
+import { mapRows } from "@/lib/import/csv";
+import { parseExcel } from "@/lib/import/excel";
 import { importRowPayload } from "@/lib/import/row";
 import { serviceDb } from "@/lib/service-db";
 

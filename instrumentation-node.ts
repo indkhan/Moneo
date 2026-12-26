@@ -2,9 +2,11 @@ import { flushCompileCache } from "node:module";
 import { isDesktopPreview, isDesktopRuntime } from "@/lib/env";
 import { logInfo } from "@/lib/log";
 
-type DesktopParent = { on(event: "message", listener: (message: { data: unknown }) => void): void };
+type DesktopParent = { on(event: "message", listener: (message: { data: unknown }) => void): void; postMessage?(message: unknown): void };
 
 export const DESKTOP_BACKEND_READY = "moneo:backend-ready";
+export const DESKTOP_FLUSH_CACHE = "moneo:flush-cache";
+export const DESKTOP_CACHE_FLUSHED = "moneo:cache-flushed";
 
 type BackendReady = { type?: unknown; startup?: { totalMs: number } };
 
@@ -19,6 +21,11 @@ export async function startNodeRuntime() {
   let released = false;
   desktop.on("message", message => {
     const ready = message.data as BackendReady | null;
+    if (ready?.type === DESKTOP_FLUSH_CACHE) {
+      flushCompileCache();
+      desktop.postMessage?.({ type: DESKTOP_CACHE_FLUSHED });
+      return;
+    }
     if (released || ready?.type !== DESKTOP_BACKEND_READY) return;
     released = true;
     if (ready.startup) logInfo("server", "desktop.started", `Moneo started in ${(ready.startup.totalMs / 1000).toFixed(1)} seconds`, ready.startup);
@@ -28,7 +35,7 @@ export async function startNodeRuntime() {
 }
 
 function keepCompiledCode() {
-  for (const seconds of [10, 120]) setTimeout(flushCompileCache, seconds * 1000).unref();
+  for (const seconds of [3, 30, 120]) setTimeout(flushCompileCache, seconds * 1000).unref();
 }
 
 async function startBackgroundWork(requestsServedSince?: Date) {
