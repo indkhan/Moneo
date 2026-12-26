@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { checkEnableBankingCredentials, EnableBankingError } from "@/lib/bank/enable-banking";
-import { enableBankingErrorMessage } from "@/lib/bank/server";
+import { enableBankingErrorMessage } from "@/lib/bank/enable-banking";
 import { serviceDb } from "@/lib/service-db";
 import { removeServiceKeys, saveServiceKeys } from "@/lib/service-keys";
 import { hasBankTokenKey } from "@/lib/env";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 import { logError } from "@/lib/log";
 
 const bodySchema = z.object({

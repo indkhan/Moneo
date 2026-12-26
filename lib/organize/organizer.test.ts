@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { RawContext } from "@/lib/bank/raw-context";
+import type { RawContext } from "@/lib/bank/normalize";
 import { organize, payeeHabits, type AskRequest, type OrganizeInput, type OrganizeRow } from "./organizer";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;

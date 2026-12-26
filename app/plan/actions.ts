@@ -9,7 +9,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { calendarDate } from "@/lib/finance/calendar";
 import { absMinor } from "@/lib/finance/minor";
-import { categoryByName } from "@/lib/category-by-name";
+import { categoryByName } from "@/lib/database";
 
 const date = z.iso.date();
 const assumptionId = z.uuid();

@@ -2,7 +2,7 @@ import { ArrowRight, Check, FileUp, Landmark } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ghostButton, outlineButton } from "@/components/form-styles";
-import type { FirstRun } from "@/lib/first-run";
+import type { FirstRun } from "@/lib/service-db";
 import { SkipAiSetup } from "./skip-ai-setup";
 
 const WAYS = [

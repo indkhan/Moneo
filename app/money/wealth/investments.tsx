@@ -7,7 +7,7 @@ import { displayFormat } from "@/lib/display-format";
 import { calendarDate } from "@/lib/finance/calendar";
 import type { RateBook } from "@/lib/finance/fx";
 import type { WealthItem } from "@/lib/finance/wealth";
-import { PERIODS, toMinor } from "@/lib/scalable/live";
+import { PERIODS, toMinor } from "@/lib/scalable/server";
 import type { ScalablePortfolio } from "@/lib/scalable/portfolio";
 import { cn } from "@/lib/utils";
 import { gainOf, gainTone, percentText, WealthItemRow, type FormChoices } from "./items";

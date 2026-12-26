@@ -1,7 +1,7 @@
 import { DeltaText, TONE } from "@/components/delta-text";
 import { ScalablePositionChart } from "@/components/scalable-position-chart";
 import { ValueHistory } from "@/components/scalable-value-history";
-import type { HoldingView } from "@/lib/scalable/holding-view";
+import type { HoldingView } from "@/lib/scalable/portfolio";
 
 const heading = "mb-3 text-[15px] font-semibold tracking-[-0.015em]";
 

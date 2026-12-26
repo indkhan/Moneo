@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { historyTradeRows, readCharts, thinned, tradeRows } from "./charts";
+import { historyTradeRows, readCharts, thinned, tradeRows } from "./portfolio";
 
 vi.mock("@/lib/service-db", () => ({ serviceDb: vi.fn() }));
 

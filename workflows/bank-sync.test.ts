@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { start } from "workflow/api";
 import { enableBankingClient, EnableBankingError, type BankTransaction, type PsuContext } from "@/lib/bank/enable-banking";
 import { serviceDb } from "@/lib/service-db";
-import { claimBankSync } from "@/lib/bank/sync-lease";
+import { claimBankSync } from "@/lib/bank/accounts";
 import { importFile } from "@/workflows/import-file";
 import { startPassAfter } from "@/lib/organize/pass";
 import { retryFirstBankSync, syncBankConnection } from "./bank-sync";

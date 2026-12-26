@@ -37,15 +37,15 @@ import { readableToolOutput, toolOutputPreview, type EntityNames } from "@/lib/a
 import { sessionOf } from "@/lib/ai/artifact-preview";
 import { customizeTools, customizeWhere } from "@/lib/ai/customize-tools";
 import { ADDS_TO_RUNNING, CALL_MODE_PROMPT, callContextSchema, replaceCallTask, withoutCallBrief } from "@/lib/ai/voice-call";
-import { activeScalableConnection, READ_ONLY_TRADING } from "@/lib/scalable/live";
+import { activeScalableConnection, READ_ONLY_TRADING } from "@/lib/scalable/server";
 import { titleChatTurn } from "@/lib/ai/chat-title";
 import { VOICE_CALL_TITLE } from "@/lib/ai/voice-call-controller";
 import { ownerBrief } from "@/lib/ai/conversation-history";
-import { awaitedLater } from "@/lib/awaited-later";
+import { awaitedLater } from "@/lib/utils";
 import { jsonObject } from "@/lib/database";
 import { chartDatasets, resolveChartBlocks } from "@/lib/ai/chart-spec";
 import { chartDataInput, chartDataScopes, describeDataset, loadChartData } from "@/lib/ai/chart-data";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 import { modelIdSchema } from "@/lib/ai/provider";
 import { logError } from "@/lib/log";
 

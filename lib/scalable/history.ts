@@ -3,7 +3,7 @@ import { dayRange } from "@/lib/finance/net-worth";
 import { calendarDate, daysBefore } from "@/lib/finance/calendar";
 import { decimalRatio, holdingValue } from "@/lib/finance/wealth";
 import type { ScalableMcp } from "./client";
-import { toMinor } from "./live";
+import { toMinor } from "./server";
 import { decimalText } from "./portfolio";
 import { absMinor } from "@/lib/finance/minor";
 

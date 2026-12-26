@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isOwn } from "@/lib/mcp/address";
+import { isOwn } from "@/lib/mcp/server";
 import { TEST_HEADER, TEST_SESSION_COOKIE } from "@/lib/test-session";
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);

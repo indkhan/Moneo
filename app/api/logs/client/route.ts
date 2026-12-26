@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { CLIENT_LOG_KINDS } from "@/lib/client-log";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { jsonBodyOrNull } from "@/lib/database";
 import { log } from "@/lib/log";
 
 const MAX_BYTES = 32_000;

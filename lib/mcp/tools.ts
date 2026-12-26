@@ -12,7 +12,7 @@ import { forecast, goals, recurring, spending } from "./areas/planning";
 import { settings } from "./areas/settings";
 import { transactions, views } from "./areas/transactions";
 import { people, wealth } from "./areas/wealth";
-import type { McpArea, McpTool } from "./registry";
+import type { McpArea, McpTool } from "./run";
 
 const snakeCase = (name: string) => name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
 

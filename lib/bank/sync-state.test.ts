@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nextBackgroundSync } from "./sync-state";
+import { nextBackgroundSync } from "./accounts";
 
 it("plans the next background bank sync 20 hours after the last attempt, never before the bank allows it", () => {
   const now = Date.parse("2026-11-27T12:00:00Z");

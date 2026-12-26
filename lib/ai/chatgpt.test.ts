@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { encryptToken } from "@/lib/bank/token-crypto";
+import { encryptToken } from "@/lib/bank/enable-banking";
 import { chatgptAccessToken, chatgptFetch, chatgptStatus, finalResponse, finishSignIn, setAiSource, signOut, startSignIn, usesChatGPT } from "./chatgpt";
 
 let dir: string;

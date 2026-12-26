@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { listTool, cardTool, type McpArea, type McpContext } from "../registry";
-import { noInput } from "../support";
+import { listTool, cardTool, type McpArea, type McpContext } from "@/lib/mcp/run";
+import { noInput } from "@/lib/mcp/run";
 import type { ScalableMcp } from "@/lib/scalable/client";
-import { activeScalableConnection, investmentsPortfolio, investmentsSecurity, investmentsTransactions, investmentsWatchlist, securityInput, transactionsInput } from "@/lib/scalable/live";
+import { activeScalableConnection, investmentsPortfolio, investmentsSecurity, investmentsTransactions, investmentsWatchlist, securityInput, transactionsInput } from "@/lib/scalable/server";
 import { orderInputSchema, proposeScalableCancel, proposeScalableOrder } from "@/lib/scalable/orders";
 import { withScalable } from "@/lib/scalable/server";
 

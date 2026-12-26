@@ -2,8 +2,8 @@ import { z } from "zod";
 import { defaultInsightPreferences, insightPreferencesSchema } from "@/lib/finance/insights";
 import { formatInputAmount } from "@/lib/finance/format";
 import { settingsSchema } from "@/lib/settings";
-import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
-import { amount, changed, currency, done, given, minor, money, noInput } from "../support";
+import { listTool, writeTool, type McpArea, type McpContext } from "@/lib/mcp/run";
+import { amount, changed, currency, done, given, minor, money, noInput } from "@/lib/mcp/run";
 
 const { timezone, locale, summary_cadence, summary_time, muted_insight_types } = settingsSchema.shape;
 const changes = z.object({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { logCutoff } from "./retention";
+import { logCutoff } from "./store";
 
 describe("logCutoff", () => {
   it("keeps the owner's whole local days, counted in their time zone", () => {

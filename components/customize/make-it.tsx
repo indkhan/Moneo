@@ -8,7 +8,7 @@ import type { Customization } from "@/lib/customize/layout";
 import { CUSTOMIZE_TOOL } from "@/lib/customize/look";
 import { cn } from "@/lib/utils";
 import { useCustomize } from "./provider";
-import { useAppEvent } from "@/lib/use-window-event";
+import { useAppEvent } from "@/lib/use-polling";
 
 const MAKE_EVENT = "moneo-make-it";
 const IDEAS = ["Darker and warmer", "Bigger numbers", "Square corners, tighter spacing", "A page for my next trip"];

@@ -1,6 +1,6 @@
 import type { ReadonlyDb, WorkspaceRelation } from "@/lib/database";
-import { perClient } from "@/lib/per-client";
-import { allPages } from "@/lib/all-pages";
+import { perClient } from "@/lib/database";
+import { allPages } from "@/lib/database";
 
 export type CoverageScope = { from: string; to: string; currencyCode?: string; accountId?: string; accountIds?: string[]; ledgerBasis?: "cashflow" | "balance_activity"; recordBasis?: "manual_wealth" | "manual_goals" };
 type EffectiveRow = { account_id?: string; posted_on?: string; currency_code: string; status: string; kind: string; review_reasons?: string[] };

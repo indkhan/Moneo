@@ -6,8 +6,8 @@ import { saveOwnRate } from "@/lib/exchange-rates";
 import { createSchedule } from "@/lib/finance/recurring";
 import { loadSuggestions, seriesDecision } from "@/lib/finance/recurring";
 import { decideCurrentSeries } from "@/lib/ai/proposals";
-import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
-import { accountOf, amount, byName, categoryOf, changed, checked, currency, day, direction, done, found, given, id, insertedOnce, listInput, minor, money, named, noInput, notInFuture, page, positive, signed, today, undoEvent, version } from "../support";
+import { listTool, writeTool, type McpArea, type McpContext } from "@/lib/mcp/run";
+import { accountOf, amount, byName, categoryOf, changed, checked, currency, day, direction, done, found, given, id, insertedOnce, listInput, minor, money, named, noInput, notInFuture, page, positive, signed, today, undoEvent, version } from "@/lib/mcp/run";
 
 const orNull = <Schema extends z.ZodType>(schema: Schema) => schema.nullable().optional();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).describe("YYYY-MM");

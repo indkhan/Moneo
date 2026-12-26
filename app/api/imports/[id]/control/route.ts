@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { hasDatabase } from "@/lib/env";
-import { controlImport } from "@/lib/import/control";
-import { jsonBodyOrNull } from "@/lib/json-body";
+import { controlImport } from "@/lib/import/confirm";
+import { jsonBodyOrNull } from "@/lib/database";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   let context: Awaited<ReturnType<typeof requireWorkspace>>;

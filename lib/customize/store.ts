@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import type { Db } from "@/lib/database";
 import { logError } from "@/lib/log";
 import { ownerDb } from "@/lib/service-db";
-import { currentUserId } from "@/lib/session";
+import { currentUserId } from "@/lib/service-db";
 import { cardOfSection, cardSection, STOCK, STOCK_STATE, type Customization, type CustomizeState, LIMITS, ownPageId, ownPageOf, type Look, type OptionValue, type OwnPage, type PageIcon, type PageLayout, type Place, type Shade, type Split, pagePlaces, placeSection, resolveNav, resolvePage, type Spot, pageIds, pageInfo, sectionInfo, APPEARANCES, CHART_STYLES, COLOR_ROLES, CORNERS, DENSITIES, FONTS, NUMBER_SIZES, PAGE_ICON_NAMES, PLACES, SPLITS, TEXT_SIZES } from "./layout";
 import { compileLook, sanitizeCss, PRESET_IDS, PRESETS, withPreset, HEX } from "./look";
 import { isTab, namedEntry, navEntry } from "@/lib/navigation";

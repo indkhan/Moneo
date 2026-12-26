@@ -6,7 +6,7 @@ import { MakeIt } from "./make-it";
 import { NavEditor } from "./nav-editor";
 import { AddPanel, HistoryPanel, LookPanel, PanelFrame } from "./panels";
 import { useCustomize, type Panel } from "./provider";
-import { useWindowEvent } from "@/lib/use-window-event";
+import { useWindowEvent } from "@/lib/use-polling";
 
 const PANELS: [Panel, string, LucideIcon][] = [["look", "Look", Palette], ["add", "Add", Plus], ["menu", "Menu", Menu], ["history", "History", History]];
 const icon = "grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30 max-lg:size-10";

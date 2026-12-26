@@ -2,9 +2,9 @@ import { resolveBalances } from "@/lib/finance/balances";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { inspectRows, parseCsv } from "@/lib/import/csv";
-import { batchDecisions } from "@/lib/import/batch";
+import { batchDecisions } from "@/lib/import/propose";
 import { defined } from "@/lib/testing";
-import { bankStatement, preferredBalance, bankObservation } from "./statement";
+import { bankStatement, preferredBalance, bankObservation } from "./normalize";
 import type { BankTransaction } from "./enable-banking";
 
 const tx = (over: Partial<BankTransaction>): BankTransaction => ({

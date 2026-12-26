@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { enableBankingClient, enableBankingConfigured } from "@/lib/bank/enable-banking";
-import { enableBankingErrorMessage } from "@/lib/bank/server";
+import { enableBankingErrorMessage } from "@/lib/bank/enable-banking";
 import { logError } from "@/lib/log";
 
 export async function GET(request: Request) {

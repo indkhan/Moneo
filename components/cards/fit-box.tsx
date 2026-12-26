@@ -4,9 +4,9 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import type { CardNode } from "@/lib/cards/render";
 import { cardParts, type CardPart } from "@/lib/cards/fit";
 import { COLUMN_GAP, fit, fitColumns, growHint, listHeight, minRows, PART_GAP, smallestHeight, withChoices, type PartSizing, type Placed } from "@/lib/cards/fit";
-import type { WidgetCustom } from "@/lib/widget-custom";
+import type { WidgetCustom } from "@/lib/home-pack";
 import { kitSizing, listSizing } from "@/lib/cards/fit";
-import { HOME_ROWS } from "@/lib/home-cells";
+import { HOME_ROWS } from "@/lib/home-pack";
 import { GRID_GAP, GRID_ROW } from "@/lib/home-pack";
 import { useWidgetSlot, type WidgetFit } from "@/components/widget-slot";
 

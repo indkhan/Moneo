@@ -2,7 +2,7 @@
 
 import { useRef, type ReactNode, type RefObject } from "react";
 import { ChevronDown } from "lucide-react";
-import { useWindowEvent } from "@/lib/use-window-event";
+import { useWindowEvent } from "@/lib/use-polling";
 
 export function useDismissDetails(ref: RefObject<HTMLDetailsElement | null>) {
   useWindowEvent("pointerdown", event => {

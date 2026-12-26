@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { connectionReturn } from "@/lib/desktop-bridge";
 import { serviceDb } from "@/lib/service-db";
-import { decryptToken } from "@/lib/bank/token-crypto";
+import { decryptToken } from "@/lib/bank/enable-banking";
 import { exchangeCode } from "@/lib/scalable/client";
 import { sealTokens } from "@/lib/scalable/server";
 import { syncScalable } from "@/lib/scalable/sync";

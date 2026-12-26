@@ -10,7 +10,7 @@ import { Figure, Figures } from "@/components/ui/figure";
 import { InBase } from "@/components/ui/in-base";
 import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
-import { loadBankConnections } from "@/lib/bank/connections";
+import { loadBankConnections } from "@/lib/bank/enable-banking";
 import { displayFormat } from "@/lib/display-format";
 import { loadBalanceEvidence, resolveBalances, shownBalance } from "@/lib/finance/balances";
 import { calendarDate } from "@/lib/finance/calendar";

@@ -7,9 +7,9 @@ import { PRESET_NAMES } from "@/lib/cards/presets";
 import { suggestedCellsSchema } from "@/lib/cards/render";
 import { cardSection } from "@/lib/customize/layout";
 import type { Database, Json } from "@/lib/database";
-import { stableId } from "@/lib/import/row";
-import { listTool, writeTool, type McpArea, type McpContext } from "../registry";
-import { checked, done, found, id, insertedOnce, listInput, noInput, page, today } from "../support";
+import { stableId } from "@/lib/import/propose";
+import { listTool, writeTool, type McpArea, type McpContext } from "@/lib/mcp/run";
+import { checked, done, found, id, insertedOnce, listInput, noInput, page, today } from "@/lib/mcp/run";
 
 const title = z.string().trim().min(1).max(120);
 const link = (artifactId: string) => `/ai/library/${artifactId}`;

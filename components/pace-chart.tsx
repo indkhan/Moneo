@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { niceTicks } from "@/lib/chart-scale";
+import { niceTicks } from "@/lib/utils";
 import { formatMoney, formatWholeMoney } from "@/lib/finance/format";
 
 const HEIGHT = 180;

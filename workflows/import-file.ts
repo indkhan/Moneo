@@ -2,13 +2,13 @@
 
 import { createHash } from "node:crypto";
 import { serviceDb } from "@/lib/service-db";
-import { readCsv, statementIban } from "@/lib/import/bytes";
+import { readCsv, statementIban } from "@/lib/import/propose";
 import { inspectRows, mappingSchema, parseExcel, parseLegacyExcel } from "@/lib/import/csv";
-import { continueAccounts, saveFileFacts } from "@/lib/import/destination";
-import { stableId } from "@/lib/import/row";
+import { continueAccounts, saveFileFacts } from "@/lib/import/propose";
+import { stableId } from "@/lib/import/propose";
 import { connectPayments } from "@/lib/organize/organizer";
 import { startPassAfter } from "@/lib/organize/pass";
-import { batchDecisions, candidateRowsSchema, stageImportRows } from "@/lib/import/batch";
+import { batchDecisions, candidateRowsSchema, stageImportRows } from "@/lib/import/propose";
 import { hasDatabase } from "@/lib/env";
 import { logError, logInfo } from "@/lib/log";
 

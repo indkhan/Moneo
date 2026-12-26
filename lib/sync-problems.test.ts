@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { syncProblems } from "./sync-problems";
+import { syncProblems } from "./utils";
 
 it("speaks up about a failed sync or an ended login, and stays quiet otherwise", () => {
   expect(syncProblems([{ name: "Scalable", status: "active", last_error: null }])).toEqual([]);

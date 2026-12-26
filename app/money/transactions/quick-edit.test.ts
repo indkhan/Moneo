@@ -1,10 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { requireWorkspace } from "@/lib/auth";
-import { categoryByName } from "@/lib/category-by-name";
+import { categoryByName } from "@/lib/database";
 import { bulkEditTransactions, quickEditTransaction } from "./actions";
 
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
-vi.mock("@/lib/category-by-name", () => ({ categoryByName: vi.fn() }));
+vi.mock("@/lib/database", async original => ({ ...await original<typeof import("@/lib/database")>(), categoryByName: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn(() => { throw new Error("redirect"); }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 

@@ -1,5 +1,5 @@
 import { requireWorkspace } from "@/lib/auth";
-import { redactEntries, reportText } from "@/lib/logs/redact";
+import { redactEntries, reportText } from "@/lib/logs/store";
 import { LOG_REPORT_LIMIT, knownNames, listLogs, logFilterSchema } from "@/lib/logs/store";
 import { isDesktopRuntime, moneoVersion } from "@/lib/env";
 

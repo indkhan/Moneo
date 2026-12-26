@@ -8,12 +8,12 @@ import { z } from "zod";
 import { bulkInput, directedAmount, splitInput, versionedRows } from "@/lib/finance/transaction-input";
 import type { ExpensePerson } from "@/lib/finance/paybacks";
 import { createSharedExpensePerson, listSharedExpensePeople, listSharedExpenseShares } from "@/lib/finance/shared-expenses";
-import { stableId } from "@/lib/import/row";
+import { stableId } from "@/lib/import/propose";
 import { buildPeopleSplit, recentCompany } from "../shared-expenses/share-view";
 import { refreshSharedPaybacksAfterOwnerChange } from "@/lib/organize/shared-payback-review";
 import { logError } from "@/lib/log";
 import { similarRows } from "./similar";
-import { categoryByName } from "@/lib/category-by-name";
+import { categoryByName } from "@/lib/database";
 import { undoAnswer } from "@/lib/organize/load";
 import { readableError } from "@/lib/readable-error";
 

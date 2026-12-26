@@ -1,4 +1,4 @@
-import type { PartChoice } from "@/lib/widget-custom";
+import type { PartChoice } from "@/lib/home-pack";
 import type { CardNode } from "./render";
 import type { z } from "zod";
 import type { linkTarget } from "./tree";

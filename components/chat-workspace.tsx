@@ -17,7 +17,7 @@ import { ChatMessages, RESUMED_RUN, applyChatEvent, localExchange, type ChatItem
 import { useChatPath } from "@/lib/ai/use-chat-request";
 import type { ChatNode } from "@/lib/ai/chat-tree";
 import { usePolling } from "@/lib/use-polling";
-import { useDelay } from "@/lib/use-timeout";
+import { useDelay } from "@/lib/use-polling";
 import { ConversationSelection } from "@/lib/ai/use-chat-request";
 import { useAiAccess } from "@/lib/ai/use-ai-access";
 import { VOICE_CALL_TITLE } from "@/lib/ai/voice-call-controller";

@@ -11,7 +11,7 @@ import { iconButton } from "@/components/ui/inspector";
 import { quietAction, Section } from "@/components/ui/page";
 import { useBusy } from "@/components/use-busy";
 import { displayFormat } from "@/lib/display-format";
-import type { UncategorizedGroup } from "@/lib/import/uncategorized-groups";
+import type { UncategorizedGroup } from "@/lib/import/organization";
 import { cn } from "@/lib/utils";
 import { categorizeGroups, refreshAfterReview, skippedUncategorized, skipUncategorized, undoCategorized, type loadUncategorizedGroups } from "./actions";
 

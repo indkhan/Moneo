@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { ACCESS_LEVELS, TOKEN_LIFETIMES, type TokenLifetime } from "@/lib/mcp/access";
-import { trustedOrigin } from "@/lib/mcp/address";
-import { createPersonalToken, revokeConnection, setConnectionAccess } from "@/lib/mcp/tokens";
+import { trustedOrigin } from "@/lib/mcp/server";
+import { createPersonalToken, revokeConnection, setConnectionAccess } from "@/lib/mcp/server";
 import { safely, type SafeState } from "@/lib/safe-action";
 
 export type NewTokenState = SafeState & { token?: string };

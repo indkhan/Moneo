@@ -18,9 +18,9 @@ import { resolveNav, type NavRow } from "@/lib/customize/layout";
 import { isTab, navEntry } from "@/lib/navigation";
 import { UpdatePill, useAppUpdate } from "@/components/update-pill";
 import { cn } from "@/lib/utils";
-import { isDraftCardPreview } from "@/lib/draft-preview";
-import type { ShellBalances, ShellData } from "@/lib/shell-data";
-import { useWindowEvent } from "@/lib/use-window-event";
+import { isDraftCardPreview } from "@/lib/utils";
+import type { ShellBalances, ShellData } from "@/lib/attention";
+import { useWindowEvent } from "@/lib/use-polling";
 
 const noChanges = () => () => {};
 const isApple = () => /mac|iphone|ipad/i.test(navigator.userAgent);

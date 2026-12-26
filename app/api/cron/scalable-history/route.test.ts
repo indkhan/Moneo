@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { serviceDb } from "@/lib/service-db";
-import { rebuildScalableHistory } from "@/lib/scalable/history-job";
+import { rebuildScalableHistory } from "@/lib/scalable/sync";
 import { GET } from "./route";
 
 vi.mock("@/lib/service-db", () => ({ serviceDb: vi.fn() }));
 vi.mock("@/lib/scalable/server", () => ({ scalableConfigured: () => true }));
-vi.mock("@/lib/scalable/history-job", () => ({ rebuildScalableHistory: vi.fn(async () => "saved") }));
+vi.mock("@/lib/scalable/sync", async original => ({ ...await original<typeof import("@/lib/scalable/sync")>(), rebuildScalableHistory: vi.fn(async () => "saved") }));
 vi.mock("@/lib/settings", () => ({ loadWorkspaceSettings: async () => ({ timezone: "Europe/Berlin" }) }));
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.clearAllMocks(); });
 

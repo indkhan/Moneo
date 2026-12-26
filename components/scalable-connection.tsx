@@ -8,7 +8,7 @@ import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Drawer } from "@/components/ui/drawer";
 import { iconButton } from "@/components/ui/inspector";
 import { displayFormat } from "@/lib/display-format";
-import { syncProblems } from "@/lib/sync-problems";
+import { syncProblems } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 type Connection = { id: string; status: "active" | "expired" | "error"; last_synced_at: string | null; last_error: string | null; created_at: string };

@@ -50,7 +50,7 @@ vi.mock("@/lib/finance/shared-expenses", () => ({
   loadLoanPayoutIds: vi.fn(async () => state.loanPayouts),
 }));
 
-vi.mock("@/lib/bank/raw-context", () => ({
+vi.mock("@/lib/bank/normalize", () => ({
   loadRawContext: vi.fn(async (_db: unknown, _workspaceId: string, ids: string[]) =>
     new Map(ids.flatMap(id => state.rawByPayment.has(id) ? [[id, state.rawByPayment.get(id)]] as const : []))),
 }));

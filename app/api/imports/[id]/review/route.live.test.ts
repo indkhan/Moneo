@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import postgres from "postgres";
 import { afterEach, expect, it, vi } from "vitest";
 import { mapRows, parseCsv } from "@/lib/import/csv";
-import { importRowPayload, stableId } from "@/lib/import/row";
+import { importRowPayload, stableId } from "@/lib/import/propose";
 import { POST } from "./route";
 
 const fixture = vi.hoisted(() => ({ workspaceId: "", csv: "", tampered: false,

@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
-import { loadOrganizationSuggestions } from "@/lib/import/organization-loader";
-import { groupUncategorized, type UncategorizedRow } from "@/lib/import/uncategorized-groups";
+import { loadOrganizationSuggestions } from "@/lib/import/organization";
+import { groupUncategorized, type UncategorizedRow } from "@/lib/import/organization";
 
 const groupsStayUnsuggestedWhenHistoryIsUnavailable = () => null;
 const failedGroupKeepsPriorVersions = () => undefined;
@@ -15,7 +15,7 @@ import { loadLoanPayoutIds } from "@/lib/finance/shared-expenses";
 import { needsCategory } from "@/lib/finance/transaction-input";
 import { loadMoveQuestionPayments } from "@/lib/finance/own-transfers";
 import { logError } from "@/lib/log";
-import { categoryByName } from "@/lib/category-by-name";
+import { categoryByName } from "@/lib/database";
 
 const PAGE = 1000;
 const SUGGESTION_BATCH = 50;

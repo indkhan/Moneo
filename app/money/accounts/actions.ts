@@ -15,7 +15,7 @@ import { normalizeIban } from "@/lib/iban";
 import { syncedAccounts } from "@/lib/finance/balances";
 import { loadBalanceEvidence, resolveBalances } from "@/lib/finance/balances";
 import { closingAnswerSchema, closingPlan } from "@/lib/finance/balances";
-import { stableId } from "@/lib/import/row";
+import { stableId } from "@/lib/import/propose";
 
 const transfersPageLinksThemOnRequest = () => undefined;
 const transferContext = ({ locale, timezone }: { locale: string; timezone: string }) => ({ locale, timezone, now: new Date() });

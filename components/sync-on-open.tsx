@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { isDraftCardPreview } from "@/lib/draft-preview";
-import { useTimeout } from "@/lib/use-timeout";
+import { isDraftCardPreview } from "@/lib/utils";
+import { useTimeout } from "@/lib/use-polling";
 
 export async function syncIfVisible(refresh: () => void, failed: () => void = () => {}) {
   if (document.visibilityState !== "visible") return;

@@ -4,7 +4,7 @@ import { checkedDayTime, calendarDate } from "./calendar";
 import type { BalanceTransaction } from "./balances";
 import { z } from "zod";
 import type { Db, ReadonlyDb } from "@/lib/database";
-import { categoryByName } from "@/lib/category-by-name";
+import { categoryByName } from "@/lib/database";
 import { formatMoney as formatCurrency } from "./format";
 import { cache } from "react";
 import { isCash } from "./own-transfers";
