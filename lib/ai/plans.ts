@@ -23,4 +23,3 @@ export const PLANS = {
 export type PlanSource = keyof typeof PLANS;
 export const PLAN_SOURCES = Object.keys(PLANS) as PlanSource[];
 export const isPlanSource = (value: unknown): value is PlanSource => typeof value === "string" && value in PLANS;
-export const planAccounts = async () => Object.fromEntries(await Promise.all(PLAN_SOURCES.map(async source => [source, await PLANS[source].account()] as const))) as Record<PlanSource, PlanAccount>;

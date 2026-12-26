@@ -10,7 +10,7 @@ const groupsStayUnsuggestedWhenHistoryIsUnavailable = () => null;
 const failedGroupKeepsPriorVersions = () => undefined;
 import { undoAnswer } from "@/lib/organize/owner";
 import { readableError } from "@/lib/readable-error";
-import { loadGuesses } from "@/lib/organize/pass";
+import { loadGuesses } from "@/lib/organize/guesses";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
 import { needsCategory } from "@/lib/finance/needs-category";
 import { loadMoveQuestionPayments } from "@/lib/finance/own-transfers";

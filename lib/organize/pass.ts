@@ -19,13 +19,12 @@ import { StopWork, retryLeftoversAt } from "./batcher";
 import { aiConfidence, calibration } from "./calibration";
 import { connectPayments } from "./connect";
 import { judgeMoves, judgeReceived, type Line, type Received } from "./judge";
+import { loadGuesses, type Guesses } from "./guesses";
 import { loadJudgedLabels, loadOrganizeInput } from "./load";
 import { organize, type Ask, type Decided, type OrganizeInput } from "./organizer";
 
 type Workspace = { id: string; owner_id: string; display_currency: string; timezone: string; locale: string };
 type Pass = { db: Db; runId: string; workspace: Workspace; settings: WorkspaceSettings; today: string };
-type Guess = { category?: string | null; meaning?: string | null };
-export type Guesses = Record<string, Guess>;
 
 const MOST_CALLS = 200, MOST_NEW_CATEGORIES = 8, LABELS_AT_ONCE = 200;
 const withoutAModel = () => null;
@@ -102,11 +101,6 @@ async function applyLabels(pass: Pass, input: OrganizeInput, decided: Decided[])
   });
   for (let offset = 0; offset < items.length; offset += LABELS_AT_ONCE)
     checked(await pass.db.rpc("apply_ai_organization", { p_workspace: pass.workspace.id, p_run: pass.runId, p_items: items.slice(offset, offset + LABELS_AT_ONCE) }));
-}
-
-export async function loadGuesses(db: Db, workspaceId: string): Promise<Guesses> {
-  const runs = checked(await db.from("agent_runs").select("guesses").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(2)) as { guesses: Guesses }[];
-  return { ...runs[1]?.guesses, ...runs[0]?.guesses };
 }
 
 const keep = async (pass: Pass, guesses: Guesses) => {

@@ -36,7 +36,7 @@ import { loadBalanceAccounts, loadBalanceEvidence } from "@/lib/finance/balances
 import { loadLatestScalablePortfolio } from "@/lib/shell-data";
 import { loadSyncProblems } from "@/lib/sync-problems";
 import { FirstSteps } from "./first-steps";
-import { HomeGrid } from "./home-grid";
+import { LazyHomeGrid } from "./lazy-home-grid";
 import { HomeNotices } from "./home-notices";
 import { loadInsightEvidence, WeeklyBriefing } from "./insights/panel";
 import { MissingRates } from "./plan/currency/missing-rates";
@@ -157,7 +157,7 @@ async function Pinned({ context, resetLayout }: { context: Context; resetLayout:
   const items = saved.items.filter(key => cards.has(key)), keys = [...cards.keys()];
   const defaults: Record<string, Cells> = Object.fromEntries([...cards].map(([key, card]) => [key, suggestedCells(suggested.get(card.id) ?? null)]));
   const shared: QueryShared = {};
-  return <HomeGrid editable version={saved.version} items={items} custom={saved.custom} defaults={defaults} resetLayout={resetLayout}
+  return <LazyHomeGrid editable version={saved.version} items={items} custom={saved.custom} defaults={defaults} resetLayout={resetLayout}
     cells={Object.fromEntries(keys.map(key => [key, widgetCells(key, saved.cells, defaults[key])]))} labels={Object.fromEntries([...cards].map(([key, card]) => [key, card.title]))}
     smallest={Object.fromEntries(keys.map(key => [key, CARD_SMALLEST]))}
     widgets={Object.fromEntries(items.flatMap(key => { const card = cards.get(key); return card ? [[key, <Suspense key={key} fallback={<CardSkeleton title={card.title} />}>

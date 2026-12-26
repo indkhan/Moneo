@@ -54,9 +54,8 @@ async function Wealth({ context, params }: { context: Context; params: WealthPar
   const { supabase, workspace } = context, { id, locale, timezone, display_currency: currency } = workspace, db = supabase as SupabaseClient;
   const today = calendarDate(new Date(), timezone), format = displayFormat(locale, timezone), { money, dateTime } = format;
   const itemsPromise = loadWealthItems(supabase, id, true), eventsPromise = loadWealthEvents(db, id), balancesPromise = loadBalanceEvidence(db, id, new Date().toISOString());
-  const [items, accounts, assumptions, pending, events, scalable, evidence, imports, repayments, charted, people, personLines] = await Promise.all([
+  const [items, assumptions, pending, events, scalable, evidence, imports, repayments, charted, people, personLines] = await Promise.all([
     itemsPromise,
-    supabase.from("accounts").select("id, name, type, currency_code, archived_at").eq("workspace_id", id).order("name"),
     supabase.from("financial_assumptions").select("id, name, amount_minor::text, currency_code, starts_on").eq("workspace_id", id).eq("confirmed", true).eq("enabled", true).eq("cadence", "monthly").is("removed_at", null).order("name"),
     supabase.from("transactions").select("id, description, amount_minor::text, currency_code, posted_on").eq("workspace_id", id).eq("status", "pending").order("posted_on", { ascending: false }).limit(100),
     eventsPromise,
@@ -64,9 +63,11 @@ async function Wealth({ context, params }: { context: Context; params: WealthPar
     loadNetWorthEvidence(db, workspace, { balances: balancesPromise, items: itemsPromise, events: eventsPromise }), loadImportStates(db, id), loadRepaymentLinks(db, id), chartedIsins(db, id),
     listSharedExpensePeople(supabase, id), listPersonLines(supabase, id),
   ]);
-  for (const result of [accounts, assumptions, pending]) if (result.error) throw result.error;
+  for (const result of [assumptions, pending]) if (result.error) throw result.error;
   const active = items.filter(item => !item.removed_at), names = new Map(active.map(item => [item.id, item.name]));
-  const choices: FormChoices = { accounts: accounts.data ?? [], today, currency, locale,
+  const accounts = [...evidence.balances.accounts].sort((a, b) => a.name.localeCompare(b.name))
+    .map(account => ({ id: account.id, name: account.name, type: account.type ?? "checking", currency_code: account.currency_code, archived_at: account.archived_at ?? null }));
+  const choices: FormChoices = { accounts, today, currency, locale,
     assumptions: (assumptions.data ?? []).map(item => ({ id: item.id, currency_code: item.currency_code, label: `${item.name} · ${money(item.amount_minor, item.currency_code)}` })),
     pending: (pending.data ?? []).map(item => ({ id: item.id, currency_code: item.currency_code, label: `${item.description} · ${money(item.amount_minor, item.currency_code)} · ${format.dayMonth(item.posted_on)}` })) };
 

@@ -51,16 +51,18 @@ function describeEvent(event: MetaEvent) {
 
 export default async function AccountsPage({ searchParams }: { searchParams?: Promise<Params> } = {}) {
   const params = (await searchParams) ?? {}, context = await requireWorkspace(), { supabase, workspace, settings } = context, { id, timezone: timeZone, locale, display_currency: base } = workspace;
-  const [evidence, { data: bankAccounts, error: bankError }, { data: identifiers, error: identifierError }, { data: scalable }, { data: fileSources, error: sourceError }, connections] = await Promise.all([
-    loadBalanceEvidence(supabase, id, new Date().toISOString()),
+  const asOf = new Date().toISOString(), today = calendarDate(asOf, timeZone);
+  const [evidence, { data: bankAccounts, error: bankError }, { data: identifiers, error: identifierError }, { data: scalable }, { data: fileSources, error: sourceError }, connections, rates] = await Promise.all([
+    loadBalanceEvidence(supabase, id, asOf, params.account ? undefined : "current"),
     supabase.from("bank_connection_accounts").select("connection_id,provider_account_uid,account_id,asks_account_id,account_name,currency_code,iban,last_booked_on,bank_connections(status)").eq("workspace_id", id),
     supabase.from("own_account_identifiers").select("id,account_id,iban,label").eq("workspace_id", id).order("created_at"),
     supabase.from("scalable_connections").select("portfolio").eq("workspace_id", id).in("status", ["active", "expired", "error"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("data_sources").select("account_id").eq("workspace_id", id).eq("kind", "file").not("account_id", "is", null),
     loadBankConnections(supabase, id),
+    loadRates(supabase, id, base, { from: today, to: today }),
   ]);
   if (bankError || identifierError || sourceError) throw new Error("Could not load account identifiers");
-  const { money, dayMonth } = displayFormat(locale, timeZone), today = calendarDate(evidence.asOf, timeZone), trendFrom = calendarDate(new Date(Date.parse(evidence.asOf) - TREND_DAYS * 86400000), timeZone);
+  const { money, dayMonth } = displayFormat(locale, timeZone), trendFrom = calendarDate(new Date(Date.parse(evidence.asOf) - TREND_DAYS * 86400000), timeZone);
   const accounts = resolveBalances(evidence.accounts, evidence.snapshots, evidence.ledger, evidence.asOf, timeZone).sort((a, b) => a.name.localeCompare(b.name, locale));
   const active = accounts.filter(account => !account.archived_at), archived = accounts.filter(account => account.archived_at);
   const live = (bankAccounts ?? []).filter(connected => connected.bank_connections?.status !== "revoked");
@@ -71,7 +73,7 @@ export default async function AccountsPage({ searchParams }: { searchParams?: Pr
 
   const totals = new Map<string, bigint>();
   let uncounted = 0;
-  const book = rateBook(await loadRates(supabase, id, base, { from: today, to: today }), base), withoutRate = new Set<string>();
+  const book = rateBook(rates, base), withoutRate = new Set<string>();
   for (const account of active) {
     const { amount } = shownBalance(account.balance);
     if (amount === null || account.balance.status === "ambiguous") { uncounted += 1; continue; }

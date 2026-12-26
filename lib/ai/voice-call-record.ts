@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { generateText, type LanguageModel } from "ai";
+import type { LanguageModel } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cleanTitle, saveTitle } from "./chat-title";
 
@@ -63,6 +63,7 @@ function parseCallTitle(text: string) {
 export async function summarizeCall(supabase: SupabaseClient, { workspaceId, callId, conversationId, transcript, model }: { workspaceId: string; callId: string; conversationId: string; transcript: CallTurn[]; model: () => Promise<LanguageModel> }) {
   let summary: string | null = null;
   try {
+    const { generateText } = await import("ai");
     const { text } = await generateText({ model: await model(), system: SUMMARY_PROMPT, prompt: summaryInput(transcript), maxOutputTokens: 400, maxRetries: 1, abortSignal: AbortSignal.timeout(45_000) });
     summary = parseSummary(text);
     const title = parseCallTitle(text);

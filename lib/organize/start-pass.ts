@@ -1,4 +1,3 @@
-import { start } from "workflow/api";
 import { aiConfigured } from "@/lib/ai/configured";
 import type { Db } from "@/lib/database";
 import { logError } from "@/lib/log";
@@ -37,7 +36,7 @@ export async function startPassAfter(db: Db, workspaceId: string, importIds: str
 
 async function dispatch(db: Db, runId: string, workspaceId: string, notBefore?: string) {
   try {
-    const { helper } = await import("@/workflows/helper");
+    const [{ start }, { helper }] = await Promise.all([import("workflow/api"), import("@/workflows/helper")]);
     await start(helper, notBefore ? [runId, workspaceId, notBefore] : [runId, workspaceId]);
   } catch (error) {
     await db.from("agent_runs").update({ status: "failed", error: String(error).slice(0, 2000), finished_at: new Date().toISOString() }).eq("id", runId).eq("workspace_id", workspaceId);

@@ -8,9 +8,10 @@ import { AiModelSettings, GeneralSettings, InsightSwitches, VoiceSettings } from
 import { SettingsAutosave } from "./autosave";
 import { ResetData } from "./reset";
 import { AiAccess } from "./ai-access";
+import { antigravityAccount } from "@/lib/ai/antigravity";
 import { chatgptStatus } from "@/lib/ai/chatgpt";
-import { planAccounts, type PlanSource } from "@/lib/ai/plans";
-import { modelConnections } from "@/lib/ai/provider";
+import { claudeAccount } from "@/lib/ai/claude";
+import type { PlanAccount, PlanSource } from "@/lib/ai/plans";
 import { serviceKeyStatus } from "@/lib/service-keys";
 import { SetupSecrets } from "./setup-secrets";
 import { PhoneAccessSection } from "./phone-access";
@@ -26,10 +27,21 @@ export const metadata = { title: "Settings" };
 type SearchParams = { chatgpt?: string } & Partial<Record<PlanSource, string>>;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const [context, query] = await Promise.all([requireWorkspace(), searchParams]);
+  const [context, query, jar, status, keys, claude, antigravity] = await Promise.all([
+    requireWorkspace(), searchParams, cookies(), chatgptStatus(), serviceKeyStatus(), claudeAccount(), antigravityAccount(),
+  ]);
   const { workspace, settings } = context;
-  const updateChecks = (await cookies()).get(UPDATE_CHECKS_COOKIE)?.value === "1";
-  const [status, keys, plans, connections] = await Promise.all([chatgptStatus(), serviceKeyStatus(), planAccounts(), modelConnections()]);
+  const updateChecks = jar.get(UPDATE_CHECKS_COOKIE)?.value === "1";
+  const plans: Record<PlanSource, PlanAccount> = {
+    claude: { ...claude, detail: claude.plan },
+    antigravity: { installed: antigravity.installed, signedIn: antigravity.signedIn, email: antigravity.email, problem: antigravity.problem, detail: null },
+  };
+  const connections = {
+    openai: status.signedIn || Boolean(keys.openai_api_key.source),
+    claude: claude.signedIn,
+    antigravity: antigravity.signedIn ? antigravity.models : null,
+    openrouter: Boolean(keys.openrouter_api_key.source),
+  };
   return <Page>
     <PageHeader path="/settings" />
     <div className="grid gap-x-14 gap-y-6 lg:grid-cols-[9rem_minmax(0,46rem)]">

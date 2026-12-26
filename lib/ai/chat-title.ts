@@ -1,4 +1,4 @@
-import { generateObject, type LanguageModel } from "ai";
+import type { LanguageModel } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { callTurnSchema } from "./voice-call-record";
@@ -21,7 +21,7 @@ export const cleanTitle = (raw: string) => raw.replace(/\s+/g, " ").trim().repla
 export async function writeTitle(model: () => Promise<LanguageModel>, text: string, earlier: string[] = []) {
   try {
     const words = text.slice(0, MAX_INPUT);
-    const chosen = await model();
+    const [{ generateObject }, chosen] = await Promise.all([import("ai"), model()]);
     const { object } = await generateObject({ model: chosen, schema: z.object({ title: z.string(), vague: z.boolean() }), system: TITLE_PROMPT,
       prompt: earlier.length ? `Said earlier, only to explain words like "that":\n${earlier.join("\n").slice(-MAX_INPUT)}\n\nTitle this:\n${words}` : words,
       maxOutputTokens: 400, maxRetries: 0, abortSignal: AbortSignal.timeout(titleTimeout(chosen)), providerOptions: { openai: { reasoningEffort: "low" } } });

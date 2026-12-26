@@ -19,10 +19,10 @@ export function SyncOnOpen() {
   const [failed, setFailed] = useState(false);
   const preview = isDraftCardPreview(usePathname());
   useTimeout(() => setFailed(false), failed ? SHOW_MS : null);
+  useTimeout(() => { if (!preview) void syncIfVisible(router.refresh, () => setFailed(true)); }, preview ? null : 1_500);
   useEffect(() => {
     if (preview) return;
     const sync = () => void syncIfVisible(router.refresh, () => setFailed(true));
-    sync();
     document.addEventListener("visibilitychange", sync);
     return () => document.removeEventListener("visibilitychange", sync);
   }, [router, preview]);
