@@ -1,7 +1,6 @@
 "use workflow";
 
 import { getWorkflowMetadata, sleep } from "workflow";
-import { maybeStartFirstReview } from "@/lib/import/follow-up";
 import { logError } from "@/lib/log";
 import { banksSyncing, beginPass, finishPass, lookAround, moreArrived, readRest, sortKnown, sortRest } from "@/lib/organize/pass";
 import { startPass } from "@/lib/organize/start-pass";
@@ -24,7 +23,7 @@ export async function helper(runId: string, workspaceId: string, notBefore?: str
     for (const step of [sortKnownStep, sortRestStep, readRestStep, lookAroundStep]) try { await step(runId, workspaceId); } catch (error) { problems.push(await problemStep(workspaceId, String(error))); }
   } while (await moreArrivedStep(runId, workspaceId));
   const rerun = await finishStep(runId, workspaceId, problems);
-  try { if (rerun) await rerunStep(workspaceId, rerun); await firstReviewStep(workspaceId); } catch { hourlyChecksRetryFollowUps(); }
+  try { if (rerun) await rerunStep(workspaceId, rerun); } catch { hourlyChecksRetryFollowUps(); }
 }
 
 async function beginStep(runId: string, workspaceId: string, workflowRunId: string) { "use step"; return beginPass(runId, workspaceId, workflowRunId); }
@@ -38,5 +37,4 @@ async function moreArrivedStep(runId: string, workspaceId: string) { "use step";
 async function finishStep(runId: string, workspaceId: string, problems: string[]) { "use step"; return finishPass(runId, workspaceId, problems); }
 async function syncingStep(workspaceId: string) { "use step"; return banksSyncing(workspaceId); }
 async function rerunStep(workspaceId: string, trigger: "import" | "sync") { "use step"; await startPass(serviceDb(), workspaceId, trigger); }
-async function firstReviewStep(workspaceId: string) { "use step"; await maybeStartFirstReview(serviceDb(), workspaceId); }
 async function problemStep(workspaceId: string, problem: string) { "use step"; logError("jobs", "pass.step_failed", "Part of sorting failed", problem, { workspaceId }); return problem.slice(0, 500); }

@@ -159,19 +159,19 @@ export async function evaluateForecast(input: unknown, context: FinanceContext) 
   const forecast = forecastDaily(assumptions), available = availableToSpend(assumptions);
   const calculationEvidence = JSON.parse(JSON.stringify({ source: plan.calculationEvidence, input: assumptions, forecast, available }, (_key, value) => typeof value === "bigint" ? value.toString() : value));
   if (forecast.status === "unavailable" || available.status === "unavailable")
-    return { status: "unavailable", sourceCoverage: plan.sourceCoverage, sourceVersion: plan.sourceVersion, calculationEvidence, peopleOwed: plan.peopleOwed, missingInputs: [...new Set([
+    return { status: "unavailable", sourceCoverage: plan.sourceCoverage, calculationEvidence, peopleOwed: plan.peopleOwed, missingInputs: [...new Set([
       ...(forecast.status === "unavailable" ? forecast.missingInputs : []),
       ...(available.status === "unavailable" ? available.missingInputs : []),
     ])] };
   const last = forecast.days.at(-1);
   if (!last) throw new Error("The forecast has no days");
   const liquidity = accountLiquidity(assumptions);
-  if (liquidity.status === "unavailable") return { ...liquidity, sourceCoverage: plan.sourceCoverage, sourceVersion: plan.sourceVersion, calculationEvidence };
+  if (liquidity.status === "unavailable") return { ...liquidity, sourceCoverage: plan.sourceCoverage, calculationEvidence };
   const account = args.accountId ? liquidity.accounts.find(account => account.accountId === args.accountId) : undefined;
   if (args.accountId && !account) throw new Error("Unknown account");
   return { status: "available", sourceCoverage: plan.sourceCoverage, resultBasis: plan.resultBasis, currencyCode: assumptions.currencyCode, horizonDays: args.horizonDays, peopleOwed: plan.peopleOwed,
     period: { from: assumptions.startDate, to: last.date },
-    sourceVersion: plan.sourceVersion, calculationEvidence: { ...calculationEvidence, liquidity: serializeAccountLiquidity(liquidity) },
+    calculationEvidence: { ...calculationEvidence, liquidity: serializeAccountLiquidity(liquidity) },
     expectedMinor: last.expectedMinor.toString(), conservativeMinor: last.conservativeMinor.toString(),
     optimisticMinor: last.optimisticMinor.toString(), availableToSpendMinor: account?.spendableMinor.toString() ?? null,
     accountId: account?.accountId ?? null, limitingDate: account?.spendingLimitingDate ?? null,

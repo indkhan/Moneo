@@ -1,7 +1,6 @@
 import { cronRoute } from "@/lib/cron";
 import { serviceDb } from "@/lib/service-db";
 import { startBacklogPass } from "@/lib/organize/start-pass";
-import { maybeStartFirstReview } from "@/lib/import/follow-up";
 import { hasDatabase } from "@/lib/env";
 
 export const maxDuration = 60;
@@ -15,7 +14,6 @@ export const GET = cronRoute(async () => {
   for (const row of data ?? []) {
     try { if (await startBacklogPass(db, row.id)) started++; }
     catch { failed++; }
-    try { await maybeStartFirstReview(db, row.id); } catch { failed++; }
   }
   return Response.json({ started, failed }, { status: failed ? 503 : 200 });
 });

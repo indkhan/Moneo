@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { ReadonlyWorkspace } from "@/lib/auth";
 import type { AiDataScope } from "@/lib/settings";
-import { categoryPreviewSchema, loadCategoryPreview } from "@/lib/finance/edit-preview";
 import { cashflow, evaluateForecast, financeToolSchemas, forecastInput, getBalances, listAccounts, listGoals, listWealth, searchTransactions } from "@/lib/finance/tools";
 import { netWorthInput, readNetWorth } from "@/lib/finance/net-worth-source";
 import { investigationSchema } from "@/lib/finance/investigation";
@@ -57,15 +56,6 @@ export const READ_TOOLS: Record<string, ReadTool> = {
   shared_expenses: readTool({ description: "Read shared-expense people and what each person owes by currency from the underlying purchases, exact native amounts with links, plus pending payback questions. Currencies stay separate and are never combined. A pending payback allocates nothing: the share stays open and its question stays in the Inbox at the returned link, which is where the owner confirms it. Read-only.",
     inputSchema: sharedExpensesReadInput, scopes: ["transactions", "planning"],
     run: (input, latest) => readSharedExpenses(latest.supabase, latest.workspace.id, input, latest.workspace.locale) }),
-  transactions_previewCategory: readTool({ description: "Read-only impact preview for exact selected transaction UUIDs and an existing category UUID. Returns a link where the user reviews current entries and explicitly confirms an audited bulk change. Never changes any transaction.",
-    inputSchema: categoryPreviewSchema, scopes: ["transactions"],
-    run: ({ transactionIds, categoryId }, latest) => loadCategoryPreview(latest.supabase, latest.workspace.id, transactionIds, categoryId) }),
-  reviews_investigate: readTool({ description: "Investigate the selected query or an explicitly dated default review, with exact spending changes, account evidence, classification limitations and permitted planning evidence. Read-only.",
-    inputSchema: z.object({ query: investigationSchema.optional() }).strict(), scopes: ["accounts", "transactions"], alsoReads: ["planning", "imports"],
-    run: async ({ query }, latest) => {
-      const { loadFinancialReviewEvidence } = await import("@/lib/finance/review-loader");
-      return loadFinancialReviewEvidence(latest.supabase, latest.workspace, { timezone: latest.settings.timezone, scopes: latest.settings.ai_data_scopes, now: new Date() }, query);
-    } }),
   accounts_list: readTool({ description: "List the user's accounts",
     inputSchema: noInput, scopes: ["accounts"],
     run: (_input, latest) => listAccounts(latest) }),

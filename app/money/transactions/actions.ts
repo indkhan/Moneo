@@ -398,4 +398,3 @@ export async function splitTransactionSafely(_state: SafeState, form: FormData) 
 export async function undoTransactionSplitsSafely(_state: SafeState, form: FormData) { return safely(form, undoTransactionSplits); }
 export async function createManualTransactionSafely(_state: SafeState, form: FormData) { return safely(form, createManualTransaction); }
 export async function bulkEditInPlaceSafely(_state: SafeState, form: FormData) { return safely(form, saveBulkEdit); }
-export async function bulkEditTransactionsSafely(_state: SafeState, form: FormData) { return safely(form, bulkEditTransactions); }
