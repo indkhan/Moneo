@@ -43,13 +43,18 @@ export async function mustRun(file: string, args: string[], options: Parameters<
 
 export async function copyFolder(from: string, to: string, parallel = 16) {
   const files: string[] = [];
-  const walk = async (relative: string) => {
-    await fs.mkdir(path.join(to, relative), { recursive: true });
-    for (const entry of await fs.readdir(path.join(from, relative), { withFileTypes: true })) {
+  const walk = async (relative: string): Promise<void> => {
+    const [, entries] = await Promise.all([
+      fs.mkdir(path.join(to, relative), { recursive: true }),
+      fs.readdir(path.join(from, relative), { withFileTypes: true }),
+    ]);
+    const dirs: string[] = [];
+    for (const entry of entries) {
       const child = path.join(relative, entry.name);
-      if (entry.isDirectory()) await walk(child);
+      if (entry.isDirectory()) dirs.push(child);
       else files.push(child);
     }
+    if (dirs.length) await Promise.all(dirs.map(walk));
   };
   await walk("");
   let next = 0;

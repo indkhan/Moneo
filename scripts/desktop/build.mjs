@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPackageWithOptions } from "@electron/asar";
 import { build } from "esbuild";
+import { CATALOG_SQL } from "../../lib/db/catalog-sql.mjs";
 import { loadBackend } from "./backend-load.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -79,7 +80,10 @@ async function assemble() {
   const serverJs = path.join(app, "server.js");
   const serverSource = readFileSync(serverJs, "utf8");
   if (!serverSource.includes("process.chdir(__dirname)")) fail("server.js format changed; cannot adapt chdir for server.asar");
-  writeFileSync(serverJs, serverSource.replace("process.chdir(__dirname)", "if (!__dirname.endsWith('.asar')) process.chdir(__dirname)"));
+  if (!serverSource.includes("}).catch((err) => {")) fail("server.js format changed; cannot attach IPC ready signal");
+  writeFileSync(serverJs, serverSource
+    .replace("process.chdir(__dirname)", "if (!__dirname.endsWith('.asar')) process.chdir(__dirname)")
+    .replace("}).catch((err) => {", "}).then(() => { process.parentPort?.postMessage({ type: 'moneo:server-ready' }); }).catch((err) => {"));
   replaceSymlinks(app);
   const serverAsar = path.join(out, "server.asar");
   rmSync(serverAsar, { force: true });
@@ -126,7 +130,7 @@ async function buildEmptyDatabase() {
   const scratch = mkdtempSync(path.join(os.tmpdir(), "moneo-empty-database-"));
   try {
     const backend = await loadBackend(scratch, "empty-database.ts");
-    console.log(`desktop build: empty database written to ${path.relative(root, await backend.buildEmptyDatabase(out, scratch))}`);
+    console.log(`desktop build: empty database written to ${path.relative(root, await backend.buildEmptyDatabase(out, scratch, CATALOG_SQL))}`);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

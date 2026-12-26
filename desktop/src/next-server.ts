@@ -9,6 +9,7 @@ export type NextServerOptions = { appDir: string; port: number; env: Record<stri
 
 const READY_TIMEOUT = 90_000;
 const BACKEND_READY = "moneo:backend-ready";
+const SERVER_READY = "moneo:server-ready";
 const WARM_HOME = "moneo:warm-home";
 const FLUSH_CACHE = "moneo:flush-cache";
 const CACHE_FLUSHED = "moneo:cache-flushed";
@@ -80,31 +81,50 @@ export class NextServer {
     };
     child.stdout?.on("data", record);
     child.stderr?.on("data", record);
-    child.once("spawn", () => log(`Next server process ${child.pid}`));
+    child.once("spawn", () => {
+      log(`Next server process ${child.pid}`);
+      if (this.stopping || this.child !== child) child.kill();
+    });
     this.child = child;
     log(`Next server starting on port ${this.options.port}`);
     return child;
   }
 
   private async waitReady(child: UtilityProcess) {
-    let exited: number | null | undefined;
-    child.once("exit", code => { exited = code; });
     const started = Date.now();
-    const deadline = started + READY_TIMEOUT;
-    while (Date.now() < deadline) {
-      if (exited !== undefined) throw new Error(`The Moneo server stopped while starting (exit ${exited}).\n${this.recent.slice(-8).join("\n")}`);
-      try {
-        const response = await fetch(`http://127.0.0.1:${this.options.port}/offline.html`, { signal: AbortSignal.timeout(5_000) });
-        if (response.status < 500) {
-          this.readyMs = Date.now() - started;
-          log(`Next server is ready after ${this.readyMs} ms`);
-          return;
-        }
-      } catch {}
-      await new Promise(resolve => setTimeout(resolve, 15));
-    }
-    child.kill();
-    throw new Error(`The Moneo server did not answer within ${READY_TIMEOUT / 1000} seconds.\n${this.recent.slice(-8).join("\n")}`);
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      let pollTimer: NodeJS.Timeout | undefined;
+      const done = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        clearTimeout(fallback);
+        clearTimeout(pollTimer);
+        child.off("message", onMessage);
+        child.off("exit", onExit);
+        if (error) reject(error); else resolve();
+      };
+      const onMessage = (message: { type?: unknown }) => { if (message?.type === SERVER_READY) done(); };
+      const onExit = (code: number) => done(new Error(`The Moneo server stopped while starting (exit ${code}).\n${this.recent.slice(-8).join("\n")}`));
+      const timeout = setTimeout(() => {
+        child.kill();
+        done(new Error(`The Moneo server did not answer within ${READY_TIMEOUT / 1000} seconds.\n${this.recent.slice(-8).join("\n")}`));
+      }, READY_TIMEOUT);
+      const poll = async () => {
+        if (settled) return;
+        try {
+          const response = await fetch(`http://127.0.0.1:${this.options.port}/offline.html`, { signal: AbortSignal.timeout(5_000) });
+          if (response.status < 500) { done(); return; }
+        } catch {}
+        if (!settled) pollTimer = setTimeout(() => void poll(), 25);
+      };
+      const fallback = setTimeout(() => void poll(), 2_000);
+      child.on("message", onMessage);
+      child.once("exit", onExit);
+    });
+    this.readyMs = Date.now() - started;
+    log(`Next server is ready after ${this.readyMs} ms`);
   }
 
   private scheduleRestart() {
@@ -124,18 +144,20 @@ export class NextServer {
     clearTimeout(this.restartTimer);
     const child = this.child;
     this.child = undefined;
-    if (!child?.pid) return;
-    await new Promise<void>(resolve => {
-      const onMessage = (message: { type?: unknown }) => { if (message?.type === CACHE_FLUSHED) done(); };
-      const done = () => { clearTimeout(wait); child.off("message", onMessage); resolve(); };
-      const wait = setTimeout(done, 250);
-      child.on("message", onMessage);
-      try { child.postMessage({ type: FLUSH_CACHE }); } catch { done(); }
-    });
+    if (!child) return;
+    if (child.pid) {
+      await new Promise<void>(resolve => {
+        const onMessage = (message: { type?: unknown }) => { if (message?.type === CACHE_FLUSHED) done(); };
+        const done = () => { clearTimeout(wait); child.off("message", onMessage); resolve(); };
+        const wait = setTimeout(done, 250);
+        child.on("message", onMessage);
+        try { child.postMessage({ type: FLUSH_CACHE }); } catch { done(); }
+      });
+    }
     await new Promise<void>(resolve => {
       const force = setTimeout(resolve, 10_000);
       child.once("exit", () => { clearTimeout(force); resolve(); });
-      child.kill();
+      if (!child.kill() && !child.pid) { clearTimeout(force); resolve(); }
     });
     log("Next server stopped");
   }

@@ -1,14 +1,17 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { systemSql } from "@/lib/db/engine";
-import { cronSecret, databaseUrl, ownerEmail } from "@/lib/env";
+import { cronSecret, databaseUrl, ownerEmail, ownerIdEnv } from "@/lib/env";
 import { TEST_HEADER, TEST_SESSION_COOKIE, testSessionUser } from "@/lib/test-session";
 
 let owner: { email: string; id: string } | undefined;
 let ownerPending: { email: string; promise: Promise<string | null> } | undefined;
+
 async function ownerId(): Promise<string | null> {
   const email = ownerEmail(), url = databaseUrl();
   if (!email || !url) return null;
+  const knownId = ownerIdEnv();
+  if (knownId) return knownId;
   if (owner?.email === email) return owner.id;
   if (ownerPending?.email === email) return ownerPending.promise;
   const promise = systemSql(url)<{ id: string }[]>`select id from auth.users where email = ${email}`

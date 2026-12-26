@@ -57,8 +57,16 @@ export async function applyMigrations(admin: Db, owner: Db, folder: string, pend
   return pending.length;
 }
 
-export async function createOwner(admin: Db, email: string) {
-  await admin`insert into auth.users (id, aud, role, email)
-    select gen_random_uuid(), 'authenticated', 'authenticated', ${email}
-    where not exists (select 1 from auth.users where email = ${email})`;
+export async function createOwner(admin: Db, email: string, preferredId?: string): Promise<string | undefined> {
+  if (preferredId) {
+    await admin`insert into auth.users (id, aud, role, email)
+      select ${preferredId}::uuid, 'authenticated', 'authenticated', ${email}
+      where not exists (select 1 from auth.users where email = ${email})`;
+  } else {
+    await admin`insert into auth.users (id, aud, role, email)
+      select gen_random_uuid(), 'authenticated', 'authenticated', ${email}
+      where not exists (select 1 from auth.users where email = ${email})`;
+  }
+  const [row] = await admin<{ id: string }[]>`select id from auth.users where email = ${email} limit 1`;
+  return row?.id;
 }

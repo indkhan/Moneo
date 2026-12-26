@@ -1,4 +1,12 @@
+import { readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import postgres from "postgres";
+import { dataDir, schemaVersion } from "@/lib/env";
+import { CATALOG_CACHE_FILE, CATALOG_SQL } from "./catalog-sql.mjs";
+
+const liveCatalogIsQueriedWhenCacheIsMissing = () => undefined;
+const catalogCacheRebuildsOnNextStart = () => undefined;
 
 export type Identity = { role: "service_role" } | { role: "authenticated"; userId: string };
 
@@ -40,42 +48,14 @@ function pool(url: string, identity: Identity | null): Pool {
 
 export const systemSql = (url: string) => pool(url, null);
 
-const CATALOG = `
-with relations as (
-  select c.oid, c.relname as name,
-    (select json_agg(json_build_array(a.attname, quote_ident(n.nspname) || '.' || quote_ident(t.typname)) order by a.attnum)
-      from pg_attribute a join pg_type t on t.oid = a.atttypid join pg_namespace n on n.oid = t.typnamespace
-      where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped) as columns,
-    (select json_agg(json_build_array(k.contype, (select json_agg(a.attname order by u.i) from unnest(k.conkey) with ordinality u(n, i) join pg_attribute a on a.attrelid = c.oid and a.attnum = u.n)))
-      from pg_constraint k where k.conrelid = c.oid and k.contype in ('p', 'u')) as keys
-  from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')
-), foreign_keys as (
-  select f.name as "from", t.name as "to",
-    (select json_agg(a.attname order by u.i) from unnest(k.conkey) with ordinality u(n, i) join pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.n) as "fromColumns",
-    (select json_agg(a.attname order by u.i) from unnest(k.confkey) with ordinality u(n, i) join pg_attribute a on a.attrelid = k.confrelid and a.attnum = u.n) as "toColumns"
-  from pg_constraint k join relations f on f.oid = k.conrelid join relations t on t.oid = k.confrelid where k.contype = 'f'
-), routines as (
-  select p.proname as name, p.proretset as set, p.pronargs - p.pronargdefaults as required, p.prorettype = 'void'::regtype as void,
-    (select split_part(setting, '=', 2) from unnest(p.proconfig) setting where setting like 'statement_timeout=%') as timeout,
-    coalesce((select json_agg(json_build_array(coalesce(p.proargnames[u.i], ''), quote_ident(n.nspname) || '.' || quote_ident(t.typname)) order by u.i)
-      from unnest(p.proargtypes::oid[]) with ordinality u(oid, i) join pg_type t on t.oid = u.oid join pg_namespace n on n.oid = t.typnamespace), '[]') as args,
-    coalesce(
-      (select json_agg(json_build_array(p.proargnames[u.i], quote_ident(n.nspname) || '.' || quote_ident(t.typname)) order by u.i)
-        from unnest(p.proallargtypes) with ordinality u(oid, i) join pg_type t on t.oid = u.oid join pg_namespace n on n.oid = t.typnamespace where p.proargmodes[u.i] in ('o', 'b', 't')),
-      (select r.columns from pg_type t join relations r on r.oid = t.typrelid where t.oid = p.prorettype and t.typrelid <> 0)) as columns
-  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype
-)
-select json_build_object('relations', (select json_agg(relations) from relations), 'foreignKeys', (select json_agg(foreign_keys) from foreign_keys), 'routines', (select json_agg(routines) from routines))::text as catalog`;
-
 type RawCatalog = {
   relations: { name: string; columns: [string, string][] | null; keys: ["p" | "u", string[]][] | null }[];
   foreignKeys: ForeignKey[] | null;
   routines: { name: string; set: boolean; required: number; void: boolean; timeout: string | null; args: [string, string][]; columns: [string, string][] | null }[] | null;
 };
 
-async function readCatalog(url: string): Promise<Catalog> {
-  const [row] = await systemSql(url).unsafe<{ catalog: string }[]>(CATALOG);
-  const raw = JSON.parse(row?.catalog ?? "{}") as RawCatalog;
+function parseCatalog(text: string): Catalog {
+  const raw = JSON.parse(text) as RawCatalog;
   const relations = new Map(raw.relations.map(({ name, columns, keys }) => [name, {
     columns: new Map(columns ?? []),
     primaryKey: keys?.find(([kind]) => kind === "p")?.[1] ?? [],
@@ -89,9 +69,48 @@ async function readCatalog(url: string): Promise<Catalog> {
   return { relations, foreignKeys: raw.foreignKeys ?? [], routines };
 }
 
+function catalogCacheFile() {
+  return path.join(dataDir(), CATALOG_CACHE_FILE);
+}
+
+function readCachedCatalog(): Catalog | undefined {
+  const version = schemaVersion();
+  if (!version) return undefined;
+  try {
+    const saved = JSON.parse(readFileSync(catalogCacheFile(), "utf8")) as { version?: unknown; catalog?: unknown };
+    if (saved.version === version && typeof saved.catalog === "string") return parseCatalog(saved.catalog);
+  } catch { liveCatalogIsQueriedWhenCacheIsMissing(); }
+  return undefined;
+}
+
+function writeCachedCatalog(catalogText: string) {
+  const version = schemaVersion();
+  if (!version) return;
+  const file = catalogCacheFile();
+  void mkdir(path.dirname(file), { recursive: true })
+    .then(() => writeFile(file, JSON.stringify({ version, catalog: catalogText })))
+    .catch(catalogCacheRebuildsOnNextStart);
+}
+
+async function readCatalog(url: string): Promise<Catalog> {
+  const [row] = await systemSql(url).unsafe<{ catalog: string }[]>(CATALOG_SQL);
+  const text = row?.catalog ?? "{}";
+  const parsed = parseCatalog(text);
+  writeCachedCatalog(text);
+  return parsed;
+}
+
 function catalog(url: string, refresh = false): Promise<Catalog> {
   const known = refresh ? undefined : engine.catalogs.get(url);
   if (known) return known;
+  if (!refresh) {
+    const cached = readCachedCatalog();
+    if (cached) {
+      const resolved = Promise.resolve(cached);
+      engine.catalogs.set(url, resolved);
+      return resolved;
+    }
+  }
   const loading = readCatalog(url);
   engine.catalogs.set(url, loading);
   loading.catch(() => engine.catalogs.delete(url));

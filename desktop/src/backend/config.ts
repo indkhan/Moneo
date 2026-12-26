@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -19,6 +19,7 @@ export type Config = {
   services?: Record<string, string>;
   appVersion?: string;
   ownerEmail?: string;
+  ownerId?: string;
 };
 
 const DEFAULT_PORTS = { db: 54332 };
@@ -36,6 +37,7 @@ export function newConfig(): Config {
     },
     ports: { ...DEFAULT_PORTS },
     bootstrapped: false,
+    ownerId: randomUUID(),
   };
 }
 
