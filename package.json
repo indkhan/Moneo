@@ -47,7 +47,6 @@
     "ai": "^7.0.116",
     "ai-sdk-provider-claude-code": "^4.4.1",
     "clsx": "^2.1.1",
-    "drizzle-orm": "^0.45.3",
     "echarts": "^6.1.0",
     "echarts-for-react": "^3.0.6",
     "exceljs": "^4.4.0",

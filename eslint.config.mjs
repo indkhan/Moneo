@@ -318,7 +318,7 @@ export default defineConfig([
   },
   {
     files: ["app/**", "components/**", "lib/**", "workflows/**", "*.ts"],
-    ignores: ["**/*.test.ts", "**/*.test.tsx", "lib/env.ts", "lib/finance/format.ts", "lib/schema.ts", "lib/import/csv.ts", "workflows/**"],
+    ignores: ["**/*.test.ts", "**/*.test.tsx", "lib/env.ts", "lib/finance/format.ts", "lib/import/csv.ts", "workflows/**"],
     rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, calendarDay, looseLike, unexplainedIgnoredFailure] },
   },
   {
@@ -327,16 +327,12 @@ export default defineConfig([
     rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, calendarDay, looseLike, rawTimer, unexplainedIgnoredFailure] },
   },
   {
-    files: ["lib/schema.ts", "lib/import/csv.ts"],
-    rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, ...exactMoney, calendarDay, looseLike] },
-  },
-  {
     files: ["workflows/**", ...typedAsyncFiles],
-    ignores: ["**/*.test.ts", "**/*.test.tsx", "lib/env.ts", "lib/finance/format.ts", "lib/schema.ts", "lib/import/csv.ts"],
+    ignores: ["**/*.test.ts", "**/*.test.tsx", "lib/env.ts", "lib/finance/format.ts", "lib/import/csv.ts"],
     rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, assumedTimeZone, ...exactMoney, calendarDay, looseLike, unexplainedIgnoredFailure] },
   },
   {
-    files: ["lib/schema.ts", "lib/import/csv.ts"],
+    files: ["lib/import/csv.ts"],
     rules: { "no-restricted-syntax": ["error", ...hardCodedAddress, ...exactMoney, calendarDay, looseLike, unexplainedIgnoredFailure] },
   },
   {
