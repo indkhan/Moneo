@@ -13,7 +13,7 @@ export const sessionOf = (request: Request): Session => (request.headers.get("co
   return at > 0 && name.startsWith("sb-") ? [{ name, value: part.slice(at + 1).trim() }] : [];
 });
 
-export const LAYOUT_PROBLEMS = String.raw`function (selector, theme) {
+const LAYOUT_PROBLEMS = String.raw`function (selector, theme) {
   var root = document.querySelector(selector);
   if (!root) return { problems: ["Nothing was drawn."], hidden: [] };
   var problems = [];
@@ -101,7 +101,7 @@ export const LAYOUT_PROBLEMS = String.raw`function (selector, theme) {
   return { problems: problems.filter(function (problem, index) { return problems.indexOf(problem) === index; }).slice(0, 20), hidden: hidden, cells: sized ? sized.getAttribute("data-cells") || undefined : undefined };
 }`;
 
-export const layoutScript = (selector: string, theme: string) => `(${LAYOUT_PROBLEMS})(${JSON.stringify(selector)}, ${JSON.stringify(theme)})`;
+const layoutScript = (selector: string, theme: string) => `(${LAYOUT_PROBLEMS})(${JSON.stringify(selector)}, ${JSON.stringify(theme)})`;
 
 type Render = (shot: Shot, script: string) => Promise<{ png: Uint8Array; result: unknown }>;
 
