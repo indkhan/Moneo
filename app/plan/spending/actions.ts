@@ -18,7 +18,7 @@ async function editPlan(form: FormData, patch: Record<string, unknown>) {
   redirect("/plan/spending");
 }
 
-async function saveSpendingPlan(form: FormData) {
+export async function saveSpendingPlanSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   if (form.get("planId")) {
     const planId = z.uuid().parse(form.get("planId"));
@@ -45,18 +45,14 @@ async function saveSpendingPlan(form: FormData) {
   if (error) throw error;
   revalidatePath("/", "layout");
   redirect("/plan/spending");
-}
+}); }
 
-async function toggleSpendingPlan(form: FormData) {
+export async function toggleSpendingPlanSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const enabled = z.enum(["true", "false"]).parse(form.get("enabled")) === "true";
   await editPlan(form, { enabled });
-}
+}); }
 
-async function setRollover(form: FormData) {
+export async function setRolloverSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).parse(form.get("rolloverFrom"));
   await editPlan(form, { rollover: form.get("rollover") === "on", rollover_from: `${month}-01` });
-}
-
-export async function saveSpendingPlanSafely(_state: SafeState, form: FormData) { return safely(form, saveSpendingPlan); }
-export async function toggleSpendingPlanSafely(_state: SafeState, form: FormData) { return safely(form, toggleSpendingPlan); }
-export async function setRolloverSafely(_state: SafeState, form: FormData) { return safely(form, setRollover); }
+}); }

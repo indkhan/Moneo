@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { reviewErrorMessage } from "@/lib/import/propose";
 
 const inputSchema = z.discriminatedUnion("action", [
@@ -8,10 +8,7 @@ const inputSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("undo"), transactionId: z.uuid(), version: z.number().int().nonnegative(), eventId: z.uuid() }).strict(),
 ]);
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); }
-  catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const POST = withWorkspace(async (context, request: Request, { params }: { params: Promise<{ id: string }> }) => {
   try {
     const { id } = await params;
     const input = inputSchema.parse(await request.json());
@@ -34,4 +31,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch (error) {
     return Response.json({ error: reviewErrorMessage((error as { message?: string })?.message ?? "") }, { status: 400 });
   }
-}
+});

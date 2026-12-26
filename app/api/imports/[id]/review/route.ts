@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { z } from "zod";
 import { decideImportRow } from "@/lib/import/confirm";
 import { reviewErrorMessage } from "@/lib/import/propose";
@@ -9,10 +9,7 @@ const reviewSchema = z.object({ sourceId: z.string().min(1), action: z.enum(["ac
   expectedAccountVersion: z.number().int().positive().optional(), settlement: pendingSettlementSchema.optional() }).strict()
   .refine(input => !input.settlement || input.action === "accept", "Only accepted posted evidence can settle a hold");
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); }
-  catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const POST = withWorkspace(async (context, request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   try {
     const { sourceId, action, decisionId, expectedRouteId, accountId, expectedAccountVersion, settlement } = reviewSchema.parse(await request.json());
@@ -36,4 +33,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch (error) {
     return Response.json({ error: reviewErrorMessage(error instanceof Error ? error.message : "") }, { status: 400 });
   }
-}
+});

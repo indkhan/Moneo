@@ -1,5 +1,4 @@
-import { NextResponse } from "next/server";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { undoImport } from "@/lib/import/confirm";
 
 type UndoPreview = {
@@ -17,35 +16,23 @@ type UndoPreview = {
   safe: boolean;
 };
 
-export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try {
-    context = await requireWorkspace();
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export const GET = withWorkspace(async (context, _request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   const result = await context.supabase.rpc("preview_import_undo", { p_import_id: id });
-  if (result.error) return NextResponse.json({ error: result.error.message }, { status: 400 });
-  return NextResponse.json(result.data as UndoPreview);
-}
+  if (result.error) return Response.json({ error: result.error.message }, { status: 400 });
+  return Response.json(result.data as UndoPreview);
+});
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try {
-    context = await requireWorkspace();
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export const POST = withWorkspace(async (context, request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Confirmation with counts is required" }, { status: 400 });
+    return Response.json({ error: "Confirmation with counts is required" }, { status: 400 });
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    return NextResponse.json({ error: "Confirm undo with current preview counts" }, { status: 400 });
+    return Response.json({ error: "Confirm undo with current preview counts" }, { status: 400 });
   }
   const input = body as { confirm?: unknown; expectedTransactions?: unknown; expectedBalances?: unknown };
   if (
@@ -57,8 +44,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     !Number.isInteger(input.expectedBalances) ||
     input.expectedBalances < 0
   ) {
-    return NextResponse.json({ error: "Confirm undo with current preview counts" }, { status: 400 });
+    return Response.json({ error: "Confirm undo with current preview counts" }, { status: 400 });
   }
-  try { return NextResponse.json(await undoImport(context, id, { transactions: input.expectedTransactions, balances: input.expectedBalances })); }
-  catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Could not undo this import" }, { status: 400 }); }
-}
+  try { return Response.json(await undoImport(context, id, { transactions: input.expectedTransactions, balances: input.expectedBalances })); }
+  catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Could not undo this import" }, { status: 400 }); }
+});

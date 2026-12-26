@@ -1,12 +1,10 @@
 import { z } from "zod";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { loadCardVersion, renderCard } from "@/lib/cards/render";
 
 const querySchema = z.object({ v: z.coerce.number().int().min(1).optional() });
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const GET = withWorkspace(async (context, request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const id = z.uuid().safeParse((await params).id);
   const search = new URL(request.url).searchParams;
   const query = querySchema.safeParse({ v: search.get("v") ?? undefined });
@@ -21,4 +19,4 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const requested = Object.fromEntries([...search].filter(([key]) => key.startsWith("p.")).map(([key, value]) => [key.slice(2), value]));
   const rendered = await renderCard(version, context, { requested });
   return Response.json(rendered, { headers: { "Cache-Control": "private, no-store" } });
-}
+});
