@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
-export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const release = path.join(root, "desktop", "release");
 
 export function defaultExe() {
@@ -39,11 +39,11 @@ export async function until(what, test, timeout) {
   }
 }
 
-export const freePort = () => new Promise(resolve => { const server = createServer().listen(0, "127.0.0.1", () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
+const freePort = () => new Promise(resolve => { const server = createServer().listen(0, "127.0.0.1", () => { const { port } = server.address(); server.close(() => resolve(port)); }); });
 export const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 const user32 = `Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);'`;
-export const powershell = command => execFileSync("powershell.exe", ["-NoProfile", "-Command", command], { encoding: "utf8", maxBuffer: 64 << 20 }).trim();
+const powershell = command => execFileSync("powershell.exe", ["-NoProfile", "-Command", command], { encoding: "utf8", maxBuffer: 64 << 20 }).trim();
 const win32 = command => powershell(`${user32}; ${command}`);
 
 function processTable() {
@@ -65,11 +65,6 @@ export function processesOf(mainPid, home) {
     for (const row of rows) if (found.has(row.ppid) && !found.has(row.pid) && /^(moneo(?:-qa)?|postgres|pg_ctl|node|conhost)(\.exe)?$/i.test(row.name) && (row.name.toLowerCase() !== "node.exe" || /resources[\\/]app[\\/]/i.test(row.command))) { found.set(row.pid, row); grew = true; }
   }
   return [...found.values()];
-}
-
-export function listeningPid(port) {
-  if (process.platform !== "win32") return Number(execFileSync("lsof", ["-ti", `tcp:${port}`, "-sTCP:LISTEN"], { encoding: "utf8" }).trim().split("\n")[0]) || null;
-  return Number(powershell(`(Get-NetTCPConnection -State Listen -LocalPort ${port} -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess`)) || null;
 }
 
 export function tempHome(label) {
@@ -113,8 +108,6 @@ export class Desktop {
   }
 
   appPage(timeout) { return this.page(/^http:\/\/localhost:\d+\//, timeout); }
-  startPage(timeout = 30_000) { return this.page(/\/setup\/start\.html/, timeout); }
-  setupPage(timeout = 30_000) { return this.page(/\/setup\/index\.html$/, timeout); }
 
   snapshot() {
     for (const row of processesOf(this.child.pid, this.home)) this.seen.set(row.pid, row);
