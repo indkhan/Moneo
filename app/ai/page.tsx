@@ -12,15 +12,17 @@ import { ChatWorkspace } from "@/components/chat-workspace";
 export const metadata = { title: "Ask" };
 
 export default async function AiPage({ searchParams }: { searchParams: Promise<{ conversation?: string; threadsBefore?: string; messagesBefore?: string }> }) {
+  const paramsPromise = searchParams;
+  const cookiesPromise = cookies();
   let context: Awaited<ReturnType<typeof requireWorkspace>>;
   try { context = await requireWorkspace(); } catch (cause) {
     if (cause instanceof Error && cause.message === "Unauthorized") redirect("/setup");
     return <Page><PageHeader path="/ai" /><Empty action={<Link className={outlineButton} href="/ai">Try again</Link>}><span role="alert">Moneo could not load.</span></Empty></Page>;
   }
   const { supabase, workspace, settings } = context;
-  const params = await searchParams;
+  const [params, jar] = await Promise.all([paramsPromise, cookiesPromise]);
   const selectionKey = `moneo-conversation-${workspace.id}`;
-  const requested = params.conversation ?? (await cookies()).get(selectionKey)?.value;
+  const requested = params.conversation ?? jar.get(selectionKey)?.value;
   let history: Awaited<ReturnType<typeof loadConversationHistory>>;
   try { history = await loadConversationHistory(supabase, workspace.id, requested, params.threadsBefore, params.messagesBefore); }
   catch (cause) { return <Page><ConversationSelection selectionKey={selectionKey} id={requested ?? "new"} /><PageHeader path="/ai" /><Empty action={<Link className={outlineButton} href="/ai?conversation=new">New chat</Link>}><span role="alert">{cause instanceof Error ? cause.message : "This chat could not be loaded."}</span></Empty></Page>; }

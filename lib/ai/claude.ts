@@ -12,17 +12,22 @@ import { CHAT_MAX_STEPS, checkedTools } from "./local-agent";
 import { cliSignIn, SignInError, type SpawnProcess } from "./cli-sign-in";
 
 
+const EXECUTABLE_TTL_MS = 60_000;
+
 function claudeExecutable(): string | null {
+  if (cache.moneoClaudeExecutable && Date.now() - cache.moneoClaudeExecutable.at < EXECUTABLE_TTL_MS) return cache.moneoClaudeExecutable.value;
   const require = createRequire(import.meta.url);
   const base = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}`;
   const glibc = process.platform === "linux" && Boolean((process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header?.glibcVersionRuntime);
+  let found: string | null = null;
   for (const name of process.platform === "linux" ? glibc ? [base, `${base}-musl`] : [`${base}-musl`, base] : [base]) {
     try {
       const file = require.resolve(/*turbopackIgnore: true*/ `${name}/claude${process.platform === "win32" ? ".exe" : ""}`);
-      if (existsSync(/*turbopackIgnore: true*/ file)) return file;
+      if (existsSync(/*turbopackIgnore: true*/ file)) { found = file; break; }
     } catch { continue; }
   }
-  return null;
+  cache.moneoClaudeExecutable = { at: Date.now(), value: found };
+  return found;
 }
 
 const PAID_ROUTES = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"];
@@ -42,7 +47,7 @@ export function accountFrom(output: string): ClaudeAccount {
     problem: loggedIn && !plan ? "Claude Code is signed in with an API key or Console account, not a Claude plan. Sign in with Claude to use your plan." : null };
 }
 
-const cache = globalThis as typeof globalThis & { moneoClaudeAccount?: { at: number; value: Promise<ClaudeAccount> } };
+const cache = globalThis as typeof globalThis & { moneoClaudeAccount?: { at: number; value: Promise<ClaudeAccount> }; moneoClaudeExecutable?: { at: number; value: string | null } };
 const connectionFile = () => path.join(dataDir(), "claude-connected");
 
 export async function setClaudeConnected(connected: boolean) {
@@ -71,7 +76,7 @@ export function availableClaudeAccount(): Promise<ClaudeAccount> {
   cache.moneoClaudeAccount = { at: Date.now(), value };
   return value;
 }
-export const forgetClaudeAccount = () => { delete cache.moneoClaudeAccount; };
+export const forgetClaudeAccount = () => { delete cache.moneoClaudeAccount; delete cache.moneoClaudeExecutable; };
 
 const claudeLogin = cliSignIn("moneoClaudeSignIn", { name: "Claude", url: /https:\/\/\S+\/oauth\/authorize\?\S+/, code: /^[\w#.-]{10,500}$/, onExit: () => forgetClaudeAccount() });
 export const claudeSignInState = claudeLogin.state;

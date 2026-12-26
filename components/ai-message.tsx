@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, isValidElement, useContext, useMemo, useState } from "react";
+import { createContext, isValidElement, memo, useContext, useMemo, useState } from "react";
 import Link from "next/link";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -89,8 +89,8 @@ const components: Components = {
 
 const withoutUnfinishedLink = (text: string) => text.replace(/\[[^\]\n]*(\]\([^)\n]*)?$/, "");
 
-export function AiMessage({ content, streaming = false, files = NO_FILES }: { content: string; streaming?: boolean; files?: ChatAttachment[] }) {
+export const AiMessage = memo(function AiMessage({ content, streaming = false, files = NO_FILES }: { content: string; streaming?: boolean; files?: ChatAttachment[] }) {
   const { text, cited } = useMemo(() => withCitations(content, files, streaming), [content, files, streaming]);
   return <Citations.Provider value={cited}><div className="ai-markdown"><Markdown remarkPlugins={remarkPlugins} skipHtml components={components}>{streaming ? withoutUnfinishedLink(text) : text}</Markdown></div></Citations.Provider>;
-}
+});
 const NO_FILES: ChatAttachment[] = [];

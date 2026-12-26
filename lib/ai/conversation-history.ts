@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { awaitedLater } from "@/lib/awaited-later";
 import { isSpoken } from "./voice-context";
-import { callStubs, loadCalls, type CallCard } from "./voice-call-history";
+import { callStubs, loadCalls, selectPageCalls, type CallCard } from "./voice-call-history";
 import { chatSkeleton } from "./branch-history";
 import type { ChatNode } from "./chat-tree";
 import { containingText } from "@/lib/like-pattern";
@@ -75,10 +75,13 @@ export async function loadConversation(supabase: SupabaseClient, workspace: stri
   if (page.error) throw new Error("Could not load messages. Try again.");
   const rows = (page.data ?? []).slice(0, MESSAGE_PAGE) as (HistoryMessage & { request_id?: string | null; reply_to?: string | null; chat_request_id?: string | null; context?: unknown })[];
   const messagesCursor = (page.data?.length ?? 0) > MESSAGE_PAGE ? cursor(rows[rows.length - 1]) : null;
-  const calls = await loadCalls(supabase, workspace, id, stubs, { requestIds: rows.flatMap(row => row.request_id ?? row.reply_to ?? []),
-    from: messagesCursor ? rows[rows.length - 1].created_at : undefined, to: mc?.created_at });
-  const visible = rows.filter(row => !calls.hidden.has((row.request_id ?? row.reply_to) as string));
-  const activity = await savedActivity(supabase, workspace, visible.flatMap(row => row.role === "assistant" && row.reply_to ? [row.reply_to] : []));
+  const callPage = { requestIds: rows.flatMap(row => row.request_id ?? row.reply_to ?? []), from: messagesCursor ? rows[rows.length - 1].created_at : undefined, to: mc?.created_at };
+  const selectedCalls = selectPageCalls(stubs, callPage);
+  const visible = rows.filter(row => !selectedCalls.hidden.has((row.request_id ?? row.reply_to) as string));
+  const [calls, activity] = await Promise.all([
+    loadCalls(supabase, workspace, id, stubs, callPage, selectedCalls),
+    savedActivity(supabase, workspace, visible.flatMap(row => row.role === "assistant" && row.reply_to ? [row.reply_to] : [])),
+  ]);
   const messages: HistoryMessage[] = [...visible.map(({ reply_to, context, chat_request_id, request_id, ...message }) => ({ ...message, request: chat_request_id ?? null, ...(message.role === "user" && !request_id && { steer: true }), ...(isSpoken(context) && { spoken: true }), ...(reply_to ? activity.get(reply_to) : undefined) })), ...calls.items]
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   const latest = run?.data as { id: string; created_at: string } | null | undefined;

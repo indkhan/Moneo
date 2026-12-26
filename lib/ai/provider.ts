@@ -5,12 +5,20 @@ import { antigravityAccount } from "./antigravity";
 import { ANTIGRAVITY_PREFIX, ANTIGRAVITY_PROVIDER } from "./antigravity-ids";
 import { serviceKey } from "@/lib/service-keys";
 import { AI_AGENTS, type AiAgent, type WorkspaceSettings } from "@/lib/settings";
-import { connectedDefault } from "./model-options";
+import { connectedDefault, modelOptions } from "./model-options";
 import type { UsageScope, UsageTask } from "./usage-ledger";
 
-export async function modelConnections() {
+async function readProviderAuth() {
   const [chatgpt, claude, antigravity, openai, openrouter] = await Promise.all([chatgptStatus(), claudeAccount(), antigravityAccount(), serviceKey("openai_api_key"), serviceKey("openrouter_api_key")]);
-  return { openai: chatgpt.signedIn || Boolean(openai), claude: claude.signedIn, antigravity: antigravity.signedIn ? antigravity.models : null, openrouter: Boolean(openrouter) };
+  const connections = { openai: chatgpt.signedIn || Boolean(openai), claude: claude.signedIn, antigravity: antigravity.signedIn ? antigravity.models : null, openrouter: Boolean(openrouter) };
+  return { chatgpt, claude, antigravity, openai, openrouter, connections };
+}
+
+export async function aiAccessStatus(settings: WorkspaceSettings | undefined) {
+  const { chatgpt, claude, antigravity, openai, openrouter, connections } = await readProviderAuth();
+  const ai = Boolean(openai || openrouter) || chatgpt.signedIn || (chatgpt.source === "claude" ? claude.signedIn : chatgpt.source === "antigravity" ? antigravity.signedIn : false);
+  const modelFor = (agent: "chat" | "artifacts") => settings?.ai_models[agent] ?? settings?.ai_models.default ?? connectedDefault(agent, connections, chatgpt.source);
+  return { ai, voice: Boolean(openai), models: modelOptions(connections), chatModel: modelFor("chat"), artifactModel: modelFor("artifacts") };
 }
 
 export async function getModel(modelId: string, scope: UsageScope) {
@@ -26,8 +34,8 @@ export async function currentModelId(settings: WorkspaceSettings | undefined, ag
   if (agent === "voice_call" && !settings?.ai_models.voice_call) return currentModelId(settings, "chat");
   const selected = settings?.ai_models[agent] ?? settings?.ai_models.default;
   if (selected) return selected;
-  const [connections, status] = await Promise.all([modelConnections(), chatgptStatus()]);
-  return connectedDefault(agent, connections, status.source);
+  const { connections, chatgpt } = await readProviderAuth();
+  return connectedDefault(agent, connections, chatgpt.source);
 }
 
 export type ModelUsageScope = Omit<UsageScope, "task"> & { task?: UsageTask };

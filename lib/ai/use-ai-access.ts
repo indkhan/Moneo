@@ -6,14 +6,19 @@ const aiStaysHiddenWhileStatusIsUnknown = () => undefined;
 
 export type AiAccessState = { ai: boolean; voice: boolean; models: string[]; chatModel: string | null; artifactModel: string | null };
 
+let cached: AiAccessState | null = null;
 let pending: Promise<AiAccessState | null> | null = null;
 const readers = new Set<(access: AiAccessState | null) => void>();
 
 function requestAccess() {
   return fetch("/api/ai/status", { cache: "no-store" })
     .then(response => response.ok ? response.json() : null)
-    .then((body): AiAccessState | null => body && typeof body.ai === "boolean" && typeof body.voice === "boolean" ? { ai: body.ai, voice: body.voice,
-      models: Array.isArray(body.models) ? body.models.filter((model: unknown): model is string => typeof model === "string") : [], chatModel: typeof body.chatModel === "string" ? body.chatModel : null, artifactModel: typeof body.artifactModel === "string" ? body.artifactModel : null } : null);
+    .then((body): AiAccessState | null => {
+      const parsed = body && typeof body.ai === "boolean" && typeof body.voice === "boolean" ? { ai: body.ai, voice: body.voice,
+        models: Array.isArray(body.models) ? body.models.filter((model: unknown): model is string => typeof model === "string") : [], chatModel: typeof body.chatModel === "string" ? body.chatModel : null, artifactModel: typeof body.artifactModel === "string" ? body.artifactModel : null } : null;
+      if (parsed) cached = parsed;
+      return parsed;
+    });
 }
 
 function readAccess() {
@@ -27,7 +32,7 @@ export async function refreshAiAccess() {
 }
 
 export function useAiAccess() {
-  const [access, setAccess] = useState<AiAccessState | null>(null);
+  const [access, setAccess] = useState<AiAccessState | null>(() => cached);
   useEffect(() => {
     readers.add(setAccess);
     readAccess()

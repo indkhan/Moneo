@@ -20,13 +20,18 @@ export const callStubs = (supabase: SupabaseClient, workspace: string, conversat
   Promise.resolve(supabase.from("voice_calls").select("id,request_ids,created_at").eq("workspace_id", workspace).eq("conversation_id", conversation)
     .order("created_at", { ascending: false }).limit(STUB_LIMIT));
 
-export async function loadCalls(supabase: SupabaseClient, workspace: string, conversation: string, stubs: Awaited<ReturnType<typeof callStubs>>, page: { requestIds: string[]; from?: string; to?: string }) {
+export function selectPageCalls(stubs: Awaited<ReturnType<typeof callStubs>>, page: { requestIds: string[]; from?: string; to?: string }) {
   if (stubs.error) throw new Error("Could not load calls. Try again.");
   const all = (stubs.data ?? []) as CallStub[];
   const inPage = (stub: CallStub) => (!page.from || Date.parse(stub.created_at) >= Date.parse(page.from)) && (!page.to || Date.parse(stub.created_at) < Date.parse(page.to));
   const shown = all.filter(inPage).slice(0, 20);
   const own = new Set(page.requestIds);
   const hidden = new Set([...shown, ...all.filter(stub => stub.request_ids.some(id => own.has(id)))].flatMap(stub => stub.request_ids));
+  return { shown, hidden };
+}
+
+export async function loadCalls(supabase: SupabaseClient, workspace: string, conversation: string, stubs: Awaited<ReturnType<typeof callStubs>>, page: { requestIds: string[]; from?: string; to?: string }, selected = selectPageCalls(stubs, page)) {
+  const { shown, hidden } = selected;
   if (!shown.length) return { hidden, items: [] };
   const called = await supabase.from("voice_calls").select("id,duration_seconds,transcript,tasks,request_ids,summary,summary_status,created_at")
     .eq("workspace_id", workspace).eq("conversation_id", conversation).in("id", shown.map(stub => stub.id)).order("created_at", { ascending: false });
