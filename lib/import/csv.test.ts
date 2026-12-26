@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import ExcelJS from "exceljs";
-import { compareReviewEvidence } from "@/lib/finance/review-freshness";
 import { mapRows, parseAmountMinor, provenNumericConvention, parseCsv, parseExcel, parseTransactionStatus, previewImport, validateMapping, validateAiMapping, proposeAccountRoutes, validateImportConfirmation, friendlyAccountName } from "@/lib/import/csv";
 import { detectStatementFormat, proposeKnownStatementMapping } from "@/lib/import/propose";
 
@@ -183,16 +182,12 @@ describe("financial import parsing", () => {
       expect(() => mapRows(source, { ...mapping, numericConvention: undefined, dateFormat: "iso", ...(column === "Balance" ? { balanceColumn: "Balance" } : {}) })).toThrow("numeric convention");
     }
   });
-  it("retains source evidence while a repaired interpretation makes a saved review stale", () => {
+  it("retains source evidence during repaired three-decimal interpretation", () => {
     const rows = [{ Date: "2026-09-01", Description: "Synthetic", Amount: "-0.123", Balance: "1.234" }];
     const original = structuredClone(rows);
     const repaired = mapRows(rows, validateImportConfirmation(rows, { ...mapping, currencyCode: "KWD", dateFormat: "iso", balanceColumn: "Balance" }))[0];
-    const saved = { accounts: [{ currencyCode: "KWD", balanceMinor: "1234000" }], transactions: [{ amountMinor: "-123000" }] };
-    const current = { accounts: [{ currencyCode: "KWD", balanceMinor: repaired.balanceMinor!.toString() }], transactions: [{ amountMinor: repaired.amountMinor.toString() }] };
-    expect(compareReviewEvidence(saved, current).status).toBe("stale");
+    expect(repaired).toMatchObject({ amountMinor: -123n, balanceMinor: 1234n, sourceRow: original[0] });
     expect(rows).toEqual(original);
-    expect(repaired.sourceRow).toEqual(original[0]);
-    expect(saved.accounts[0].balanceMinor).toBe("1234000");
   });
   it("rejects duplicate financial headers even when the CSV parser renames them", () => {
     expect(() => parseCsv("Date,Description,Amount,Amount\n2026-09-01,Shop,-12.50,-1250")).toThrow("Duplicate CSV headers");

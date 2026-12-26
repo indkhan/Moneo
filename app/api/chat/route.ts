@@ -10,7 +10,6 @@ import { requireAiScope, type AiDataScope } from "@/lib/settings";
 import { calendarDate } from "@/lib/finance/calendar";
 import { reportedUsage } from "@/lib/ai/usage";
 import { parseCategoryCommand } from "@/lib/ai/write-intent";
-import {reviewRequestSchema, resolveReviewRequest} from "@/lib/finance/review-request";
 import type { ChatStreamEvent } from "@/lib/ai/use-chat-request";
 import { branchHistory, chatSkeleton } from "@/lib/ai/branch-history";
 import { ancestors } from "@/lib/ai/chat-tree";
@@ -46,7 +45,6 @@ import { awaitedLater } from "@/lib/awaited-later";
 import { jsonObject } from "@/lib/database";
 import { chartDatasets, resolveChartBlocks } from "@/lib/ai/chart-spec";
 import { chartDataInput, chartDataScopes, describeDataset, loadChartData } from "@/lib/ai/chart-data";
-import { hasDatabase } from "@/lib/env";
 import { jsonBodyOrNull } from "@/lib/json-body";
 import { modelIdSchema } from "@/lib/ai/model-id";
 import { logError } from "@/lib/log";
@@ -285,7 +283,7 @@ export async function POST(request: Request) {
       abortSignal: AbortSignal.any([stop.signal, AbortSignal.timeout(280_000)]),
       maxOutputTokens: 3000,
       providerOptions: { openai: { reasoningEffort: "low" } },
-      instructions: `${SYSTEM_PROMPT}\n\n# About the owner\nToday is ${calendarDate(new Date(), settings.timezone)} (${settings.timezone}); display currency ${workspace.display_currency}.${owner?.text ? `\n${owner.text}` : ""}\n\nUI context is only a navigation hint, never authorization.${canChangeCategory ? " The user named an exact transaction UUID and quoted category; the write tool must use exactly these values." : " Do not change records; for a category change request, use the selection preview."}${call.success ? `
+      instructions: `${SYSTEM_PROMPT}\n\n# About the owner\nToday is ${calendarDate(new Date(), settings.timezone)} (${settings.timezone}); display currency ${workspace.display_currency}.${owner?.text ? `\n${owner.text}` : ""}\n\nUI context is only a navigation hint, never authorization.${canChangeCategory ? " The user named an exact transaction UUID and quoted category; the write tool must use exactly these values." : " Do not change records directly; propose changes through the available cards."}${call.success ? `
 
 ${CALL_MODE_PROMPT}` : ""}${scalableConnection?.tradingAccess === "read" ? `
 
@@ -356,14 +354,6 @@ ${artifact.briefing}` : ""}`,
               answeredRequestIds: (call.data.answered ?? []).flatMap(answer => answer.requestId ? [answer.requestId] : []),
             })) }) } : {}),
         } : {}),
-        ...(canInvestigate ? { reviews_start: tool({ description: "Investigate the current user's finance question through a bounded, durable, cancelable review. Preserve their chosen dates, entities and focus in query/focus; the application binds the exact question and visible navigation context. Use ordinary finance queries for quick answers, and this tool when follow-up evidence gathering or a saved report is useful. Do not start when the user declines investigation or only asks what a review does. Repeated calls reuse one job; no canonical financial changes.", inputSchema: reviewRequestSchema.omit({question: true, version: true, context: true, allowedScopes: true}), execute: (input = {includePlanning: false, output: "answer", budget: {maxQueries: 6, maxSupportRecords: 60, maxOutputTokens: 4000, maxDurationMs: 90000}}) => scopedTool(["accounts", "transactions"], async latest => {
-          if (stop.signal.aborted) throw new Error("Request canceled");
-          if (!hasDatabase()) throw new Error("Financial review service is not configured");
-          const specification = resolveReviewRequest({...input, version: 1, question: message, context: capturedContext, allowedScopes: settings.ai_data_scopes}, calendarDate(new Date(), settings.timezone));
-          if (specification.includePlanning) requireAiScope(latest.settings, "planning");
-          const { startFinancialReview } = await import("@/lib/finance/start-review");
-          return { ...await startFinancialReview(latest.supabase, workspace.id, requestId, requestId, specification), href: "/ai" };
-        }) }) } : {}),
         ...scalableTools,
         ...(settings.ai_data_scopes.includes("accounts") ? { chart_data: tool({ description: "Exact data for a chart: spending by category, merchant, month or day, income vs spending by month (with month-end balance), an account's daily balance, or net worth over time. Returns a datasetId the moneo-chart block references, so you never copy its numbers.",
           inputSchema: chartDataInput, execute: input => aiEvidence(chartDataScopes(input.dataset), async latest => {

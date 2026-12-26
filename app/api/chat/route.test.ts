@@ -4,10 +4,7 @@ import { POST } from "./route";
 import { requireWorkspace } from "@/lib/auth";
 import { modelForSettings } from "@/lib/ai/provider";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
-import { loadCategoryPreview } from "@/lib/finance/edit-preview";
-import { loadFinancialReviewEvidence } from "@/lib/finance/review-loader";
 import { listAccounts, getBalances, cashflow, searchTransactions, listGoals, evaluateForecast } from "@/lib/finance/tools";
-import { startFinancialReview } from "@/lib/finance/start-review";
 type Run = { text: string; usage?: unknown; steps?: unknown[] };
 const { generateObject, generateText } = vi.hoisted(() => ({ generateObject: vi.fn(async (): Promise<{ object: { title: string; vague: boolean } }> => ({ object: { title: "Spending explained", vague: false } })), generateText: vi.fn(async (options: { tools: unknown; stopWhen?: unknown; instructions?: string; messages?: unknown }): Promise<Run> => { void options; return { text: "Evidence reviewed" }; }) }));
 vi.mock("@/lib/service-keys", () => ({ serviceKey: async (name: string) => process.env[name.toUpperCase()] || undefined }));
@@ -22,10 +19,7 @@ const { after } = vi.hoisted(() => ({ after: vi.fn() }));
 vi.mock("next/server", async original => ({ ...await original<typeof import("next/server")>(), after }));
 vi.mock("@/lib/auth", () => ({ requireWorkspace: vi.fn() }));
 vi.mock("@/lib/ai/provider", () => ({ SYSTEM_PROMPT: "", modelForSettings: vi.fn(async () => ({ modelId: "free" })), withTools: (model: unknown, tools: unknown) => ({ model, tools }) }));
-vi.mock("@/lib/finance/start-review", () => ({ startFinancialReview: vi.fn(async () => ({ jobId: "job", status: "queued" })) }));
-vi.mock("@/lib/finance/review-loader", () => ({ loadFinancialReviewEvidence: vi.fn(async () => ({ source: "exact evidence" })) }));
 vi.mock("@/lib/ai/artifact-agent", () => ({ artifactBriefing: async () => null, artifactTools: () => ({}) }));
-vi.mock("@/lib/finance/edit-preview", async original => ({ ...await original<typeof import("@/lib/finance/edit-preview")>(), loadCategoryPreview: vi.fn(async () => ({ href: "/ai/actions/preview?ids=selected&category=owned", warning: "Preview only" })) }));
 vi.mock("@/lib/organize/shared-payback-review", async original => ({ ...await original<typeof import("@/lib/organize/shared-payback-review")>(), refreshSharedPaybacksAfterOwnerChange: vi.fn(async () => undefined) }));
 vi.mock("@/lib/ai/chart-data", async original => ({ ...await original<typeof import("@/lib/ai/chart-data")>(),
   loadChartData: vi.fn(async () => ({ dataset: { columns: { month: { kind: "date" }, spending: { kind: "money", currency: "EUR" } }, rows: [{ month: "2026-09", spending: "123456" }, { month: "2026-10", spending: "7" }] } })) }));
@@ -183,30 +177,6 @@ it("continues from the reply the owner is viewing, not a newer regenerated one",
   await POST(request("Go on"));
   expect(replayed()).toEqual(["Question", "First answer", "Go on"]);
 });
-it("offers scoped investigation and question-bound review start within the model step guard", async () => {
-  expect((await POST(request("Start a deep financial review"))).status).toBe(200);
-  const options = vi.mocked(generateText).mock.calls[0][0];
-  expect(options.stopWhen).toBe(60);
-  const tools = options.tools as unknown as Record<string, { execute: () => Promise<unknown> }>;
-  expect(await tools.reviews_investigate.execute()).toEqual({ source: "exact evidence" });
-  expect(await tools.reviews_start.execute()).toMatchObject({ jobId: "job", status: "queued", href: "/ai" });
-  expect(startFinancialReview).toHaveBeenCalledWith(expect.anything(), "workspace", requestId, requestId, expect.objectContaining({question: "Start a deep financial review"}));
-});
-it.each(["Run a deep financial review for September", "Review my finances and focus on subscriptions", "Investigate the decline in grocery spending"])("accepts ordinary investigation phrasing and retains exact question, chosen dates and focus: %s", async message => {
-  await POST(request(message));
-  const tools = vi.mocked(generateText).mock.calls[0][0].tools as unknown as Record<string, {execute: (input: unknown) => Promise<unknown>}>;
-  expect(tools).toHaveProperty("reviews_start");
-  const query = {version: 1, period: {from: "2026-09-01", to: "2026-09-30"}, comparison: {from: "2026-08-01", to: "2026-08-31"}, groupBy: ["merchant"]};
-  await tools.reviews_start.execute({query, focus: "Subscriptions", output: "answer"});
-  expect(startFinancialReview).toHaveBeenLastCalledWith(expect.anything(), "workspace", requestId, requestId, expect.objectContaining({question: message, query: expect.objectContaining(query), focus: "Subscriptions", output: "answer"}));
-});
-it("binds review navigation hints and read policy to actual submission rather than model replacements", async () => {
-  const visible = {page: "/money/investigations", accountId: "selected-owned"};
-  await POST(new Request("http://localhost/api/chat", {method: "POST", body: JSON.stringify({conversationId: "00000000-0000-4000-8000-000000000002", requestId, message: "Explain the selected spending change", context: visible})}));
-  const tools = vi.mocked(generateText).mock.calls[0][0].tools as unknown as Record<string, {execute: (input: unknown) => Promise<unknown>}>;
-  await tools.reviews_start.execute({context: {page: "forged"}, allowedScopes: ["imports"]});
-  expect(startFinancialReview).toHaveBeenLastCalledWith(expect.anything(), "workspace", requestId, requestId, expect.objectContaining({context: visible, allowedScopes: DEFAULT_SETTINGS.ai_data_scopes}));
-});
 it("offers import status separately from financial balance freshness and respects import scope", async () => {
   await POST(request("Have my imports completed?"));
   expect(vi.mocked(generateText).mock.calls[0][0].tools).toHaveProperty("imports_status");
@@ -215,11 +185,10 @@ it("offers import status separately from financial balance freshness and respect
   await POST(request("Have my imports completed?"));
   expect(vi.mocked(generateText).mock.calls[1][0].tools).not.toHaveProperty("imports_status");
 });
-it("broad category requests offer only an owned-selection preview, never an immediate write", async () => {
+it("broad category requests do not expose immediate write tool", async () => {
   await POST(request("Categorize all grocery transactions as Food"));
   const tools = vi.mocked(generateText).mock.calls[0][0].tools as unknown as Record<string, { execute: (input: unknown) => Promise<unknown> }>;
   expect(tools).not.toHaveProperty("transactions_setCategory");
-  expect(await tools.transactions_previewCategory.execute({ transactionIds: [requestId], categoryId: requestId })).toMatchObject({ warning: "Preview only", href: expect.stringContaining("/ai/actions/preview") });
 });
 
 it("shows the model's plan as a stream event and returns follow-ups without treating them as evidence", async () => {
@@ -233,7 +202,7 @@ it("shows the model's plan as a stream event and returns follow-ups without trea
   const events = (await response.text()).trim().split("\n").map(line => JSON.parse(line));
   expect(events).toContainEqual({ type: "plan", steps: ["Compare September with August", "Rank categories by change"] });
   const result = events.find(event => event.type === "result").body;
-  expect(result.followUps.map((item: { label: string }) => item.label)).toEqual(["Which merchant grew most?", "Break this down by merchant", "Compare with the same period last year", "Start a deep review"]);
+  expect(result.followUps.map((item: { label: string }) => item.label)).toEqual(["Which merchant grew most?", "Break this down by merchant", "Compare with the same period last year"]);
 });
 
 it("returns only completed tool names from actual model steps, without leaking tool inputs or results", async () => {
@@ -251,29 +220,24 @@ const scopeTools = [
   ["analytics_cashflow", "transactions"], ["transactions_search", "transactions"],
   ["goals_list", "planning"], ["forecast_evaluate", "planning"],
   ["forecast_evaluate", "accounts"], ["forecast_evaluate", "transactions"],
-  ["imports_status", "imports"], ["transactions_previewCategory", "transactions"],
-  ["reviews_investigate", "accounts"], ["reviews_investigate", "transactions"],
-  ["reviews_start", "accounts"], ["reviews_start", "transactions"],
+  ["imports_status", "imports"],
 ] as const;
 
 it.each(scopeTools)("denies newly revoked %s evidence governed by %s", async (name, scope) => {
-  await POST(request("Start a deep financial review"));
+  await POST(request("Review my finances"));
   const tools = vi.mocked(generateText).mock.calls[0][0].tools as unknown as Record<string, { execute: (input: unknown) => Promise<unknown> }>;
   const current = await requireWorkspace();
   vi.mocked(requireWorkspace).mockResolvedValue({ ...current, settings: { ...DEFAULT_SETTINGS, ai_data_scopes: DEFAULT_SETTINGS.ai_data_scopes.filter(value => value !== scope) } });
-  await expect(tools[name].execute({ query: "synthetic", from: "2026-10-01", to: "2026-10-02", currencyCode: "EUR", horizonDays: 30, transactionIds: [requestId], categoryId: requestId })).rejects.toThrow(/disabled|permission/i);
+  await expect(tools[name].execute({ query: "synthetic", from: "2026-10-01", to: "2026-10-02", currencyCode: "EUR", horizonDays: 30 })).rejects.toThrow(/disabled|permission/i);
 });
 
 const readTools = [
   ["accounts_getBalances", "imports", getBalances], ["analytics_cashflow", "imports", cashflow],
-  ["forecast_evaluate", "imports", evaluateForecast], ["reviews_investigate", "imports", loadFinancialReviewEvidence],
+  ["forecast_evaluate", "imports", evaluateForecast],
   ["accounts_list", "accounts", listAccounts], ["accounts_getBalances", "accounts", getBalances],
   ["analytics_cashflow", "transactions", cashflow], ["transactions_search", "transactions", searchTransactions],
   ["goals_list", "planning", listGoals], ["forecast_evaluate", "planning", evaluateForecast],
   ["forecast_evaluate", "accounts", evaluateForecast], ["forecast_evaluate", "transactions", evaluateForecast],
-  ["reviews_investigate", "accounts", loadFinancialReviewEvidence], ["reviews_investigate", "transactions", loadFinancialReviewEvidence],
-  ["reviews_investigate", "planning", loadFinancialReviewEvidence], ["transactions_previewCategory", "transactions", loadCategoryPreview],
-  ["reviews_start", "accounts", startFinancialReview], ["reviews_start", "transactions", startFinancialReview],
 ] as const;
 it.each(readTools)("withholds %s when %s is revoked during its paused read", async (name, scope, read) => {
   const current = await requireWorkspace();
@@ -284,7 +248,7 @@ it.each(readTools)("withholds %s when %s is revoked during its paused read", asy
   let received: unknown;
   vi.mocked(generateText).mockImplementationOnce(async options => {
     const tools = options.tools as unknown as Record<string, { execute: (input: unknown) => Promise<unknown> }>;
-    const result = tools[name].execute(name === "reviews_start" ? {} : { query: "synthetic", from: "2026-10-01", to: "2026-10-02", currencyCode: "EUR", horizonDays: 30, transactionIds: [requestId], categoryId: requestId });
+    const result = tools[name].execute({ query: "synthetic", from: "2026-10-01", to: "2026-10-02", currencyCode: "EUR", horizonDays: 30 });
     await started;
     vi.mocked(requireWorkspace).mockResolvedValue({ ...current, settings: { ...DEFAULT_SETTINGS, ai_data_scopes: DEFAULT_SETTINGS.ai_data_scopes.filter(value => value !== scope) } });
     release({ synthetic: "withheld evidence" } as never);
@@ -292,7 +256,7 @@ it.each(readTools)("withholds %s when %s is revoked during its paused read", asy
     received = await result.catch(() => undefined);
     return { text: "Permission unavailable" };
   });
-  expect((await POST(request("Start a deep financial review"))).status).toBe(200);
+  expect((await POST(request("Review my finances"))).status).toBe(200);
   expect(received).toBeUndefined();
 });
 
@@ -344,27 +308,6 @@ it("denies a workspace change during a read before releasing its result", async 
     return { synthetic: "withheld" } as never;
   });
   await expect(tools.accounts_list.execute()).rejects.toThrow("Workspace changed");
-});
-
-it("investigates remaining evidence when planning is already revoked before a new read", async () => {
-  await POST(request("Review my finances"));
-  const current = await requireWorkspace();
-  const reduced = { ...current, settings: { ...DEFAULT_SETTINGS, ai_data_scopes: ["accounts", "transactions"] as const } };
-  vi.mocked(requireWorkspace).mockResolvedValue(reduced as unknown as typeof current);
-  const tools = vi.mocked(generateText).mock.calls[0][0].tools as unknown as Record<string, { execute: () => Promise<unknown> }>;
-  await expect(tools.reviews_investigate.execute()).resolves.toEqual({ source: "exact evidence" });
-  expect(loadFinancialReviewEvidence).toHaveBeenCalledWith(current.supabase, current.workspace, { timezone: reduced.settings.timezone, scopes: reduced.settings.ai_data_scopes, now: expect.any(Date) }, undefined);
-});
-it.each(["planning", "imports"] as const)("carries actual %s reads across a revocation after the read", async revoked => {
-  await POST(request("Review my finances"));
-  const current = await requireWorkspace();
-  let checks = 0;
-  vi.mocked(loadFinancialReviewEvidence).mockImplementationOnce(async () => {
-    vi.mocked(requireWorkspace).mockImplementation(async () => ++checks === 1 ? current : { ...current, settings: { ...DEFAULT_SETTINGS, ai_data_scopes: DEFAULT_SETTINGS.ai_data_scopes.filter(scope => scope !== revoked) } });
-    return { planning: { synthetic: "retained" } } as never;
-  });
-  const tools = vi.mocked(generateText).mock.calls[0][0].tools as unknown as Record<string, { execute: () => Promise<unknown> }>;
-  await expect(tools.reviews_investigate.execute()).rejects.toThrow(new RegExp(`${revoked}.*disabled`));
 });
 
 it("preserves the separately authorized exact category command after data-scope revocation", async () => {

@@ -22,7 +22,7 @@ export async function saveSettings(_previous: SaveSettingsState, form: FormData)
       timezone: form.get("timezone"), locale: form.get("locale"), theme: form.get("theme"), voice: form.get("voice"),
       ai_models: Object.fromEntries(["default", ...AI_AGENT_KEYS].map(agent => [agent, String(form.get(`model:${agent}`) ?? "").trim()]).filter(([, model]) => model)),
       ai_data_scopes: form.getAll("ai_data_scopes"), muted_insight_types: form.getAll("muted_insight_types"),
-      summary_cadence: form.get("summary_cadence"), summary_time: form.get("summary_time"),
+      summary_cadence: current.summary_cadence, summary_time: current.summary_time,
       artifact_scalable_data: current.artifact_scalable_data, log_retention: current.log_retention, exchange_rates: current.exchange_rates,
     });
     field = "display_currency";

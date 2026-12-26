@@ -4,9 +4,8 @@ import { quietAction } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { backendHealth } from "@/lib/backend-health";
 import { displayFormat } from "@/lib/display-format";
-import { cronSecret, isDesktopRuntime, moneoVersion } from "@/lib/env";
+import { isDesktopRuntime, moneoVersion } from "@/lib/env";
 import { HealthRow } from "../setup-secrets";
-import { SummaryRuns, type SummaryRun } from "./summary-runs";
 
 const JOBS = 8;
 
@@ -38,21 +37,6 @@ export async function RecentJobs() {
     return <li key={job.id}>{job.error ? <details><summary className="flex min-h-9 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">{name}{state}{when}</summary><p className="break-words pb-2 text-xs text-muted-foreground">{job.error}</p></details>
       : <div className="flex min-h-9 items-center gap-3">{name}{state}{when}</div>}</li>;
   })}</ul>}</HealthList>;
-}
-
-export async function ScheduledSummaries() {
-  const { supabase, workspace } = await requireWorkspace();
-  const scheduled = await supabase.from("summary_runs").select("id,job_id,cadence,period_start").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(5);
-  const jobs = scheduled.data?.length ? await supabase.from("background_jobs").select("id,status,stage,error").eq("workspace_id", workspace.id).in("id", scheduled.data.map(run => run.job_id)) : null;
-  if (scheduled.error || jobs?.error) return <HealthList title="Scheduled summaries"><Unavailable /></HealthList>;
-  const runs: SummaryRun[] = scheduled.data.map(run => {
-    const job = jobs?.data?.find(item => item.id === run.job_id);
-    return { ...run, status: job?.status ?? "unknown", stage: job?.stage ?? "unavailable", error: job?.error ?? null };
-  });
-  return <HealthList title="Scheduled summaries">
-    {!cronSecret() && <p className="py-2 text-sm text-warning">Scheduling is not set up</p>}
-    <SummaryRuns initial={runs} locale={workspace.locale} />
-  </HealthList>;
 }
 
 export async function Connections() {
