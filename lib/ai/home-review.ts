@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { needsCategory } from "@/lib/finance/needs-category";
 import type { Db } from "@/lib/database";
 import { loadLoanPayoutIds } from "@/lib/finance/iou";
@@ -12,21 +13,23 @@ function readSkippedAt(value: unknown) {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) ? value : null;
 }
 
-export async function loadHomeReview(supabase: Db, workspaceId: string): Promise<HomeReview> {
-  const loans = await loadLoanPayoutIds(supabase, workspaceId);
+export const loadHomeReview = cache(async (supabase: Db, workspaceId: string): Promise<HomeReview> => {
+  const [loans, skipped, findings] = await Promise.all([
+    loadLoanPayoutIds(supabase, workspaceId),
+    supabase.from("workspace_settings").select("uncategorized_skipped_at").eq("workspace_id", workspaceId).maybeSingle(),
+    supabase.from("agent_proposals").select("id, conflict_key, title, detail, evidence").eq("workspace_id", workspaceId).eq("kind", "finding").eq("status", "proposed")
+      .not("run_id", "is", null).order("created_at", { ascending: false }).limit(300),
+  ]);
   const uncategorizedSince = (since: string | null) => {
     let count = needsCategory(supabase.from("transactions").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).eq("status", "posted"));
     if (since) count = count.gt("created_at", since);
     if (loans.size) count = count.not("id", "in", `(${[...loans].join(",")})`);
     return count;
   };
-  const skipped = await supabase.from("workspace_settings").select("uncategorized_skipped_at").eq("workspace_id", workspaceId).maybeSingle();
   const skippedAt = skipped.error ? null : readSkippedAt(skipped.data?.uncategorized_skipped_at);
-  const [uncategorized, arrived, findings] = await Promise.all([
+  const [uncategorized, arrived] = await Promise.all([
     uncategorizedSince(null),
     skippedAt ? uncategorizedSince(skippedAt) : null,
-    supabase.from("agent_proposals").select("id, conflict_key, title, detail, evidence").eq("workspace_id", workspaceId).eq("kind", "finding").eq("status", "proposed")
-      .not("run_id", "is", null).order("created_at", { ascending: false }).limit(300),
   ]);
   if (uncategorized.error) throw new Error(uncategorized.error.message);
   if (arrived?.error) throw new Error(arrived.error.message);
@@ -42,4 +45,4 @@ export async function loadHomeReview(supabase: Db, workspaceId: string): Promise
   }
   const hidden = arrived !== null && !arrived.count;
   return { uncategorized: hidden ? 0 : uncategorized.count ?? 0, findings: [...byKey.values()] };
-}
+});

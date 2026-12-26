@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { minorDigits } from "./fx";
 import type { ReadonlyDb } from "@/lib/database";
 import { buildSourceCoverage, type SourceCoverage } from "./source-coverage";
@@ -124,7 +125,7 @@ export function wealthOverview(items: Pick<WealthItem, "id" | "name" | "kind" | 
   };
 }
 
-export async function loadWealthItems(client: ReadonlyDb, workspaceId: string, includeRemoved = false): Promise<WealthItem[]> {
+const fetchWealthItems = cache(async (client: ReadonlyDb, workspaceId: string, includeRemoved: boolean): Promise<WealthItem[]> => {
   const rows: WealthItem[] = [];
   for (let offset = 0; ; offset += 500) {
     let query = client.from("wealth_items").select("id, name, kind, currency_code, amount_minor::text, quantity_text, unit_price_text, cost_basis_minor::text, as_of, linked_account_id, payment_account_id, annual_rate_text, monthly_payment_minor::text, next_payment_on, payment_assumption_id, payment_transaction_id, version, removed_at")
@@ -136,6 +137,22 @@ export async function loadWealthItems(client: ReadonlyDb, workspaceId: string, i
     if (!result.data || result.data.length < 500) return rows.map(row => ({ ...row,
       sourceCoverage: buildSourceCoverage({ from: row.as_of, to: row.as_of, currencyCode: row.currency_code, recordBasis: "manual_wealth" }, []) }));
   }
+});
+
+const allWealthRequested = cache(() => new WeakMap<ReadonlyDb, Set<string>>());
+
+export async function loadWealthItems(client: ReadonlyDb, workspaceId: string, includeRemoved = false): Promise<WealthItem[]> {
+  const seen = allWealthRequested();
+  if (includeRemoved) {
+    let set = seen.get(client);
+    if (!set) seen.set(client, set = new Set());
+    set.add(workspaceId);
+    return fetchWealthItems(client, workspaceId, true);
+  }
+  if (seen.get(client)?.has(workspaceId)) {
+    return (await fetchWealthItems(client, workspaceId, true)).filter(item => !item.removed_at);
+  }
+  return fetchWealthItems(client, workspaceId, false);
 }
 
 export function buildDebtForecast(items: WealthItem[], accounts: { id: string; type?: string; currency_code: string; archived_at?: string | null }[], ledger: { id: string; account_id: string; amount_minor: string | number; currency_code: string; posted_on: string; status: string; pending_released_minor?: string }[], assumptions: { id: string; account_id: string | null; amount_minor: string; currency_code: string; cadence: string; starts_on: string; ends_on: string | null }[], today: string, days: number): { events: { date: string; accountId: string; currencyCode: string; amountMinor: bigint }[]; excludedAssumptionIds: string[]; missingInputs: string[] } {

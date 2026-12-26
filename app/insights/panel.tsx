@@ -33,6 +33,7 @@ type Wealth = { id: string; name: string; kind: string; amount_minor: string; cu
 type InsightPanelProps = {
   db: SupabaseClient; workspaceId: string; currency: string; today: string; settings: WorkspaceSettings; projection: Projection; missingInputs: string[]; names?: Map<string, string>; wealth: Wealth[];
   evidence?: ReturnType<typeof loadInsightEvidence>;
+  aiReady?: boolean;
 };
 export const loadInsightEvidence = cache(async (db: SupabaseClient, workspaceId: string, currency: string, today: string) => {
     async function rows<T>(table: string, columns: string, start?: string): Promise<T[]> {
@@ -147,7 +148,7 @@ export async function WeeklyBriefing(props: InsightPanelProps) {
   let findings: Insight[];
   try { findings = briefingFindings(await loadInsights(props)); } catch (error) { logError("server", "insights_failed", "Worth knowing could not be worked out", error); return null; }
   if (!findings.length) return null;
-  const sentences = await Promise.race([wording(props, findings), plainForNow()]);
+  const sentences = props.aiReady === false ? new Map<string, string>() : await Promise.race([wording(props, findings), plainForNow()]);
   const types = [...new Set(findings.map(finding => finding.type))];
   return <Section title="Worth knowing" action={<div className="flex items-center gap-1">
       <DetailsMenu label="Hide a kind" summary={<EllipsisVertical className="size-4" aria-hidden="true" />} summaryClassName={quietAction} panelClassName="absolute right-0 top-full z-10 mt-1 min-w-44 rounded-lg border border-border bg-card p-1 shadow-lg">
