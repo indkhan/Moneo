@@ -1,6 +1,6 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { z } from "zod";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { VOICE_INSTRUCTIONS, VOICE_MODEL, seedInput } from "@/lib/ai/voice-call";
 import { voiceApiKey } from "@/lib/ai/provider";
 import { VOICE_NEEDS_OPENAI_KEY } from "@/lib/ai/voice-call-controller";
@@ -11,9 +11,7 @@ import { logError, logInfo } from "@/lib/log";
 
 const inputSchema = z.object({ sdp: z.string().min(1).max(20_000), conversationId: z.uuid() }).strict();
 
-export async function POST(request: Request) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const POST = withWorkspace(async (context, request: Request) => {
   const parsed = inputSchema.safeParse(await jsonBodyOrNull(request));
   if (!parsed.success) return Response.json({ error: "Invalid call request" }, { status: 400 });
   const apiKey = await voiceApiKey();
@@ -45,4 +43,4 @@ export async function POST(request: Request) {
     logError("voice", "voice_session_failed", "voice session failed", error);
     return Response.json({ error: "Could not start the call" }, { status: 502 });
   }
-}
+});

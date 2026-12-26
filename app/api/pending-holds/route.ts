@@ -1,14 +1,12 @@
 import { z } from "zod";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { pendingSettlementSchema } from "@/lib/finance/balances";
 
 const inputSchema = z.discriminatedUnion("action", [
   pendingSettlementSchema.extend({ action: z.literal("resolve"), postedId: z.uuid().nullable(), postedVersion: z.number().int().min(0).max(2147483647).nullable() }).strict(),
   z.object({ action: z.literal("undo"), resolutionId: z.uuid() }).strict(),
 ]);
-export async function POST(request: Request) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const POST = withWorkspace(async (context, request: Request) => {
   try {
     const input = inputSchema.parse(await request.json());
     const result = input.action === "undo"
@@ -19,4 +17,4 @@ export async function POST(request: Request) {
     if (result.error) return Response.json({ error: result.error.message }, { status: result.error.code === "PT409" ? 409 : 400 });
     return Response.json(result.data);
   } catch (error) { return Response.json({ error: error instanceof Error ? error.message : "Pending resolution failed" }, { status: 400 }); }
-}
+});

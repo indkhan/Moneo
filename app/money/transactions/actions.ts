@@ -39,7 +39,7 @@ const quickEdit = z.object({
   merchant: z.union([z.uuid(), z.literal("")]), originalMerchant: z.union([z.uuid(), z.literal("")]),
 });
 
-async function quickEditTransaction(form: FormData) {
+export async function quickEditTransactionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const input = quickEdit.parse(Object.fromEntries(["id", "version", "requestId", "category", "originalCategory", "note", "originalNote", "merchant", "originalMerchant"]
     .map(key => [key, String(form.get(key) ?? "")])));
@@ -59,7 +59,7 @@ async function quickEditTransaction(form: FormData) {
   }
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${input.id}`);
-}
+}); }
 
 const categoryChange = z.object({
   id: z.uuid(), version: z.number().int().min(0).max(2147483647), category: z.string().trim().max(100), note: z.string().max(2000),
@@ -76,7 +76,7 @@ export async function setTransactionCategory(change: z.input<typeof categoryChan
   return z.object({ version: z.number().int() }).parse(data);
 }
 
-async function undoCorrection(form: FormData) {
+export async function undoCorrectionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const eventId = String(form.get("eventId") ?? "");
   const transactionId = String(form.get("transactionId") ?? "");
@@ -97,11 +97,11 @@ async function undoCorrection(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${transactionId}`);
-}
+}); }
 
 const version = z.string().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(0).max(2147483647));
 
-async function verifiedLink(form: FormData) {
+export async function verifiedLinkSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   z.literal("true").parse(form.get("confirmed"));
   const fees = z.array(z.object({ transaction_id: z.uuid(), fee_minor: z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value)>0n && BigInt(value)<=9223372036854775807n), treatment:z.enum(["included","additional"]), category_id:z.uuid().nullable(), note:z.string().trim().min(1).max(500) }).strict()).max(2).parse(JSON.parse(z.string().max(4000).parse(form.get("fees"))));
@@ -111,16 +111,16 @@ async function verifiedLink(form: FormData) {
     p_fees:fees, p_request_id:z.uuid().parse(form.get("requestId")) });
   if(error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect(`${returnPath(form)}&transaction=${z.uuid().parse(form.get("id"))}`);
-}
+}); }
 
-async function undoVerifiedLink(form: FormData) {
+export async function undoVerifiedLinkSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_transaction_link", { p_link_id:z.uuid().parse(form.get("linkId")), p_rows:versionedRows.max(2).parse(JSON.parse(z.string().max(500).parse(form.get("rows")))) });
   if(error) throw new Error(error.message);
   revalidatePath("/", "layout"); redirect(`${returnPath(form)}&transaction=${z.uuid().parse(form.get("id"))}`);
-}
+}); }
 
-async function createManualTransaction(form: FormData) {
+export async function createManualTransactionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const accountId = z.uuid().parse(form.get("accountId"));
   const { data: account, error: accountError } = await supabase.from("accounts").select("currency_code")
@@ -147,9 +147,9 @@ async function createManualTransaction(form: FormData) {
   }
   revalidatePath("/", "layout");
   redirect(data.id ? `/money/transactions?transaction=${z.uuid().parse(data.id)}${refreshFailed ? "&paybackRefresh=failed" : ""}` : "/money/transactions");
-}
+}); }
 
-async function undoManualTransaction(form: FormData) {
+export async function undoManualTransactionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_manual_transaction", {
     p_entry_id: z.uuid().parse(form.get("entryId")), p_entry_version: version.parse(form.get("entryVersion")), p_expected_version: version.parse(form.get("version")),
@@ -157,9 +157,9 @@ async function undoManualTransaction(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`/money/transactions?undone=${z.uuid().parse(form.get("entryId"))}`);
-}
+}); }
 
-async function restoreManualTransaction(form: FormData) {
+export async function restoreManualTransactionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { data, error } = await supabase.rpc("restore_manual_transaction", {
     p_entry_id: z.uuid().parse(form.get("entryId")), p_entry_version: version.parse(form.get("entryVersion")),
@@ -167,9 +167,9 @@ async function restoreManualTransaction(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`/money/transactions?transaction=${z.uuid().parse(data)}`);
-}
+}); }
 
-async function applyCategoryToSimilar(form: FormData) {
+export async function applyCategoryToSimilarSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const id = z.uuid().parse(form.get("id"));
   const { data: row, error } = await supabase.from("transactions").select("id, description, category_id").eq("workspace_id", workspace.id).eq("id", id).single();
@@ -185,9 +185,9 @@ async function applyCategoryToSimilar(form: FormData) {
   }
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${id}`);
-}
+}); }
 
-async function saveBulkEdit(form: FormData) {
+export async function bulkEditInPlaceSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   let value = form.get("value");
   const newCategory = z.string().trim().max(100).parse(form.get("newCategory") ?? "");
@@ -199,7 +199,7 @@ async function saveBulkEdit(form: FormData) {
   const { error } = await supabase.rpc("bulk_edit_transactions", { p_rows: input.rows, p_patch: input.patch, p_request_id: input.requestId });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
-}
+}); }
 
 export async function undoBulkEdit(requestId: string): Promise<{ error?: string }> {
   try {
@@ -212,16 +212,16 @@ export async function undoBulkEdit(requestId: string): Promise<{ error?: string 
   } catch (cause) { return { error: readableError(cause) }; }
 }
 
-async function undoTransactionBatch(form: FormData) {
+export async function undoTransactionBatchSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const rows = versionedRows.parse(JSON.parse(z.string().max(10000).parse(form.get("rows"))));
   const { error } = await supabase.rpc("undo_transaction_batch", { p_batch_id: z.uuid().parse(form.get("batchId")), p_rows: rows });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(returnPath(form));
-}
+}); }
 
-async function markRefund(form: FormData) {
+export async function markRefundSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { id, version } = linkInput(form);
   const rawOriginal = String(form.get("originalId") ?? "");
@@ -235,7 +235,7 @@ async function markRefund(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${id}`);
-}
+}); }
 
 async function undoOwnAccountTransfer(supabase: Awaited<ReturnType<typeof requireWorkspace>>["supabase"], workspaceId: string, eventId: string, version: number, identifierId?: string | null) {
   const confirmed = identifierId ? await supabase.from("own_account_identifiers").select("id").eq("workspace_id", workspaceId).eq("id", identifierId).eq("confirmed", true).maybeSingle() : undefined;
@@ -243,16 +243,16 @@ async function undoOwnAccountTransfer(supabase: Awaited<ReturnType<typeof requir
   return confirmed?.data ? supabase.rpc("undo_own_account_confirmation", { p_identifier_id: confirmed.data.id }) : supabase.rpc("undo_own_account_transfer", { p_event_id: eventId, p_expected_version: version });
 }
 
-async function markOwnAccountTransfer(form: FormData) {
+export async function markOwnAccountTransferSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { id, version } = linkInput(form);
   const { error } = await supabase.rpc("mark_own_account_transfer", { p_transaction_id: id, p_expected_version: version, p_identifier_id: z.uuid().parse(form.get("identifierId")) });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${id}`);
-}
+}); }
 
-async function clearLink(form: FormData) {
+export async function clearLinkSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const { id, version } = linkInput(form);
   const receipt=await supabase.from("transaction_links").select("id").eq("workspace_id",workspace.id).is("undone_at",null)
@@ -270,7 +270,7 @@ async function clearLink(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${id}`);
-}
+}); }
 
 const splitRow = z.object({
   amount: z.string().trim().max(30), categoryId: z.uuid().nullable(), note: z.string().trim().max(500),
@@ -299,7 +299,7 @@ async function lookForPaybacks(workspaceId: string, personIds: string[]): Promis
   }
 }
 
-async function splitTransaction(form: FormData) {
+export async function splitTransactionSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const id = z.uuid().parse(form.get("id"));
   if (form.get("confirmed") !== "true") throw new Error("Preview the allocations before confirming");
@@ -323,15 +323,15 @@ async function splitTransaction(form: FormData) {
   const refreshFailed = personIds.length > 0 && !await lookForPaybacks(workspace.id, personIds);
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${id}${refreshFailed ? "&paybackRefresh=failed" : ""}`);
-}
+}); }
 
-async function undoTransactionSplits(form: FormData) {
+export async function undoTransactionSplitsSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_transaction_splits", { p_set_id: z.uuid().parse(form.get("setId")), p_expected_version: version.parse(form.get("version")) });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
   redirect(`${returnPath(form)}&transaction=${z.uuid().parse(form.get("id"))}`);
-}
+}); }
 
 export async function getCompany() {
   const { supabase, workspace } = await requireWorkspace();
@@ -345,7 +345,7 @@ const together = z.object({
   withMe: z.boolean(), requestId: z.uuid(),
 }).strict();
 
-async function splitPayments(form: FormData) {
+export async function splitPaymentsSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const input = together.parse({ rows: JSON.parse(z.string().max(20000).parse(form.get("rows"))), people: JSON.parse(z.string().max(20000).parse(form.get("people"))), withMe: form.get("withMe") === "true", requestId: form.get("requestId") });
   const { data, error } = await supabase.from("transactions").select("id, description, amount_minor::text, currency_code, category_id").eq("workspace_id", workspace.id).in("id", input.rows.map(row => row.id));
@@ -368,21 +368,4 @@ async function splitPayments(form: FormData) {
   if (refused.length < input.rows.length) await lookForPaybacks(workspace.id, participants.map(person => person.personId));
   revalidatePath("/", "layout");
   if (refused.length) throw new Error(`${input.rows.length - refused.length} of ${input.rows.length} split. ${refused.slice(0, 3).join(". ")}`);
-}
-
-export async function quickEditTransactionSafely(_state: SafeState, form: FormData) { return safely(form, quickEditTransaction); }
-export async function undoCorrectionSafely(_state: SafeState, form: FormData) { return safely(form, undoCorrection); }
-export async function verifiedLinkSafely(_state: SafeState, form: FormData) { return safely(form, verifiedLink); }
-export async function undoVerifiedLinkSafely(_state: SafeState, form: FormData) { return safely(form, undoVerifiedLink); }
-export async function splitPaymentsSafely(_state: SafeState, form: FormData) { return safely(form, splitPayments); }
-export async function undoManualTransactionSafely(_state: SafeState, form: FormData) { return safely(form, undoManualTransaction); }
-export async function restoreManualTransactionSafely(_state: SafeState, form: FormData) { return safely(form, restoreManualTransaction); }
-export async function applyCategoryToSimilarSafely(_state: SafeState, form: FormData) { return safely(form, applyCategoryToSimilar); }
-export async function undoTransactionBatchSafely(_state: SafeState, form: FormData) { return safely(form, undoTransactionBatch); }
-export async function markRefundSafely(_state: SafeState, form: FormData) { return safely(form, markRefund); }
-export async function markOwnAccountTransferSafely(_state: SafeState, form: FormData) { return safely(form, markOwnAccountTransfer); }
-export async function clearLinkSafely(_state: SafeState, form: FormData) { return safely(form, clearLink); }
-export async function splitTransactionSafely(_state: SafeState, form: FormData) { return safely(form, splitTransaction); }
-export async function undoTransactionSplitsSafely(_state: SafeState, form: FormData) { return safely(form, undoTransactionSplits); }
-export async function createManualTransactionSafely(_state: SafeState, form: FormData) { return safely(form, createManualTransaction); }
-export async function bulkEditInPlaceSafely(_state: SafeState, form: FormData) { return safely(form, saveBulkEdit); }
+}); }

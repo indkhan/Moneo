@@ -1,14 +1,11 @@
 import { z } from "zod";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { conversationWords, writeTitle } from "@/lib/ai/chat-title";
 import { modelForSettings } from "@/lib/ai/provider";
 
-export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+export const POST = withWorkspace(async ({ supabase, workspace, settings }, _request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return Response.json({ error: "Conversation unavailable" }, { status: 404 });
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
-  const { supabase, workspace, settings } = context;
   let words: string;
   try { words = await conversationWords(supabase, workspace.id, id); }
   catch { return Response.json({ error: "Could not read this chat. Try again." }, { status: 500 }); }
@@ -20,4 +17,4 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   if (result.error) return Response.json({ error: "Could not save the title. Try again." }, { status: 500 });
   if (!result.data) return Response.json({ error: "Conversation unavailable" }, { status: 404 });
   return Response.json({ title: written.title });
-}
+});

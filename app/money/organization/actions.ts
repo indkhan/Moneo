@@ -6,10 +6,7 @@ import { requireWorkspace } from '@/lib/auth';
 import { organizationDescriptionKey } from '@/lib/import/organization';
 import { safely, type SafeState } from '@/lib/safe-action';
 
-export async function toggleRuleSafely(_state: SafeState, form: FormData) { return safely(form, toggleRule); }
-export async function addRuleSafely(_state: SafeState, form: FormData) { return safely(form, addRule); }
-
-async function addRule(form: FormData) {
+export async function addRuleSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const key = organizationDescriptionKey(z.string().trim().min(3).max(500).parse(form.get('payee')));
   if (key.length < 3) throw new Error('Type at least three letters of the payee’s name');
@@ -19,9 +16,9 @@ async function addRule(form: FormData) {
   const { error } = await supabase.rpc('save_organization_rule', { p_workspace: workspace.id, p_key: key, p_merchant: existing.data?.merchant_id ?? null, p_category: category, p_enabled: true, p_expected_version: existing.data?.version ?? 0 });
   if (error) throw new Error(error.message);
   revalidatePath('/money/organization');
-}
+}); }
 
-async function toggleRule(form: FormData) {
+export async function toggleRuleSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const { error } = await supabase.rpc('save_organization_rule', {
     p_workspace: workspace.id,
@@ -34,4 +31,4 @@ async function toggleRule(form: FormData) {
   if (error) throw new Error(error.message);
   revalidatePath('/money/organization');
   redirect('/money/organization');
-}
+}); }

@@ -1,5 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { cronSecret } from "@/lib/env";
+import { requireWorkspace } from "@/lib/auth";
+
+export type AuthedWorkspace = Awaited<ReturnType<typeof requireWorkspace>>;
 
 function authorized(request: Request) {
   const secret = cronSecret();
@@ -10,4 +13,12 @@ function authorized(request: Request) {
 
 export function cronRoute(run: (request: Request) => Promise<Response>) {
   return async (request: Request) => authorized(request) ? run(request) : Response.json({ error: "Unauthorized" }, { status: 401 });
+}
+
+export function withWorkspace<A extends unknown[]>(run: (context: AuthedWorkspace, ...args: A) => Promise<Response>) {
+  return async (...args: A): Promise<Response> => {
+    let context: AuthedWorkspace;
+    try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+    return run(context, ...args);
+  };
 }

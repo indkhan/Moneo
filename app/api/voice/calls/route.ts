@@ -1,12 +1,10 @@
 import { after } from "next/server";
-import { requireWorkspace } from "@/lib/auth";
+import { withWorkspace } from "@/lib/cron";
 import { modelForSettings } from "@/lib/ai/provider";
 import { VOICE_CALL_TITLE } from "@/lib/ai/voice-call-controller";
 import { MAX_RECORD_BYTES, callRecordSchema, summarizeCall } from "@/lib/ai/voice-call-controller";
 
-export async function POST(request: Request) {
-  let context: Awaited<ReturnType<typeof requireWorkspace>>;
-  try { context = await requireWorkspace(); } catch { return Response.json({ error: "Unauthorized" }, { status: 401 }); }
+export const POST = withWorkspace(async (context, request: Request) => {
   const body = await request.text();
   if (new TextEncoder().encode(body).length > MAX_RECORD_BYTES) return Response.json({ error: "Call record is too large" }, { status: 413 });
   let json: unknown = null;
@@ -32,4 +30,4 @@ export async function POST(request: Request) {
   if (saved.error) throw saved.error;
   after(() => summarizeCall(supabase, { workspaceId: workspace.id, callId: id, conversationId, transcript, model: () => modelForSettings(settings, "chat", { workspaceId: workspace.id, task: "voice_summary", conversationId }) }));
   return Response.json({ id }, { status: 201 });
-}
+});

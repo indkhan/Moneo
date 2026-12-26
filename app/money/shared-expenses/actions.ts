@@ -23,7 +23,7 @@ const shares = z.array(z.object({
 }).strict()).max(50);
 const loans = z.array(z.object({ itemId: z.uuid(), amountMinor: positive }).strict()).max(50);
 
-async function decidePayback(form: FormData) {
+export async function decidePaybackSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const base = {
     paymentId: z.uuid().parse(form.get("paymentId")),
@@ -38,9 +38,9 @@ async function decidePayback(form: FormData) {
     : { ...base, kind };
   await decideSharedPayback(supabase, decision);
   revalidatePath("/", "layout");
-}
+}); }
 
-async function undoPaybackAllocation(form: FormData) {
+export async function undoPaybackAllocationSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   await undoSharedPayback(
     supabase,
@@ -49,51 +49,43 @@ async function undoPaybackAllocation(form: FormData) {
     z.uuid().parse(form.get("requestId")),
   );
   revalidatePath("/", "layout");
-}
+}); }
 
-async function undoLoanRepayment(form: FormData) {
+export async function undoLoanRepaymentSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   const { error } = await supabase.rpc("undo_wealth_event", { p_event_id: z.uuid().parse(form.get("eventId")), p_expected_version: version.parse(form.get("loanVersion")) });
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
-}
+}); }
 
-async function paidInCash(form: FormData) {
+export async function paidInCashSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const currencyCode = z.string().regex(/^[A-Z]{3}$/).parse(form.get("currency")), typed = parseManualAmount(z.string().max(30).parse(form.get("amount")), currencyCode);
   if (typed <= 0n) throw new Error("Enter an amount above zero");
   await settleInCash(supabase, workspace.id, { personId: z.uuid().parse(form.get("personId")), currencyCode, amountMinor: form.get("direction") === "sent" ? -typed : typed, today: calendarDate(new Date(), workspace.timezone),
     accountId: form.get("accountId") ? z.uuid().parse(form.get("accountId")) : null, requestId: z.uuid().parse(form.get("requestId")) });
   revalidatePath("/", "layout");
-}
+}); }
 
-async function savePayee(form: FormData) {
+export async function savePayeeSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const payee_iban = checkedIban(z.string().max(60).parse(form.get("iban")));
   if (!payee_iban) throw new Error("Check the IBAN");
   const { error } = await supabase.from("workspace_settings").update({ payee_name: z.string().trim().min(1, "Enter your name").max(70).parse(form.get("name")), payee_iban }).eq("workspace_id", workspace.id);
   if (error) throw new Error(error.message);
   revalidatePath("/", "layout");
-}
+}); }
 
-async function addPersonAccount(form: FormData) {
+export async function addPersonAccountSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase, workspace } = await requireWorkspace();
   const personId = z.uuid().parse(form.get("personId"));
   await setExpensePersonAccount(supabase, personId, z.string().max(60).parse(form.get("iban")));
   await refreshPaybacksAfterPersonChange(workspace.id, personId);
   revalidatePath("/", "layout");
-}
+}); }
 
-async function forgetPersonAccount(form: FormData) {
+export async function forgetPersonAccountSafely(_: SafeState, form: FormData) { return safely(form, async () => {
   const { supabase } = await requireWorkspace();
   await setExpensePersonAccount(supabase, z.uuid().parse(form.get("personId")), null);
   revalidatePath("/", "layout");
-}
-
-export async function paidInCashSafely(_state: SafeState, form: FormData) { return safely(form, paidInCash); }
-export async function savePayeeSafely(_state: SafeState, form: FormData) { return safely(form, savePayee); }
-export async function forgetPersonAccountSafely(_state: SafeState, form: FormData) { return safely(form, forgetPersonAccount); }
-export async function addPersonAccountSafely(_state: SafeState, form: FormData) { return safely(form, addPersonAccount); }
-export async function undoLoanRepaymentSafely(_state: SafeState, form: FormData) { return safely(form, undoLoanRepayment); }
-export async function decidePaybackSafely(_state: SafeState, form: FormData) { return safely(form, decidePayback); }
-export async function undoPaybackAllocationSafely(_state: SafeState, form: FormData) { return safely(form, undoPaybackAllocation); }
+}); }
