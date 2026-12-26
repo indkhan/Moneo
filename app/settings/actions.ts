@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -11,9 +11,12 @@ import { UPDATE_CHECKS_COOKIE } from "@/lib/app-update";
 import { revokeBankSessions } from "@/lib/bank/enable-banking";
 import { LOG_AUDIO_BUCKET } from "@/lib/logs/options";
 import { logError } from "@/lib/log";
+import { ACCESS_LEVELS, TOKEN_LIFETIMES, type TokenLifetime } from "@/lib/mcp/access";
+import { trustedOrigin, createPersonalToken, revokeConnection, setConnectionAccess } from "@/lib/mcp/server";
+import { safely, type SafeState } from "@/lib/safe-action";
+import { TailscaleError, turnOffPhoneAccess, turnOnPhoneAccess, type PhoneAccess } from "@/lib/phone-access";
 
 export type SaveSettingsState = { error?: string; field?: string; saved?: boolean };
-
 export async function saveSettings(_previous: SaveSettingsState, form: FormData): Promise<SaveSettingsState> {
   let field: string | undefined;
   try {
@@ -46,7 +49,6 @@ export async function saveSettings(_previous: SaveSettingsState, form: FormData)
       field: typeof zodField === "string" ? zodField : field };
   }
 }
-
 async function removeWorkspaceFiles({ supabase, workspace }: Awaited<ReturnType<typeof requireWorkspace>>) {
   for (const bucket of ["imports", "chat", LOG_AUDIO_BUCKET]) {
     for (;;) {
@@ -59,7 +61,6 @@ async function removeWorkspaceFiles({ supabase, workspace }: Awaited<ReturnType<
     }
   }
 }
-
 export async function resetAllData(_previous: { error?: string }, form: FormData): Promise<{ error?: string }> {
   try {
     const context = await requireWorkspace();
@@ -74,3 +75,44 @@ export async function resetAllData(_previous: { error?: string }, form: FormData
   revalidatePath("/", "layout");
   redirect("/");
 }
+
+export type NewTokenState = SafeState & { token?: string };
+const lifetimes = Object.keys(TOKEN_LIFETIMES) as [TokenLifetime, ...TokenLifetime[]];
+async function ownWorkspace() {
+  if (!trustedOrigin(await headers(), { sameOriginOnly: true })) throw new Error("Open Moneo at its own address to change connections");
+  return (await requireWorkspace()).workspace.id;
+}
+export async function createToken(_previous: NewTokenState, form: FormData): Promise<NewTokenState> {
+  let token: string | undefined;
+  const state = await safely(form, async data => {
+    const input = z.object({ name: z.string().trim().min(1, "Give it a name").max(80), access: z.enum(ACCESS_LEVELS), lifetime: z.enum(lifetimes) }).parse(Object.fromEntries(data));
+    token = await createPersonalToken(await ownWorkspace(), input.name, input.access, input.lifetime);
+    revalidatePath("/settings");
+  });
+  return { ...state, token };
+}
+export async function changeAccess(_previous: SafeState, form: FormData): Promise<SafeState> {
+  return safely(form, async data => {
+    const input = z.object({ id: z.uuid(), access: z.enum(ACCESS_LEVELS) }).parse(Object.fromEntries(data));
+    await setConnectionAccess(input.id, await ownWorkspace(), input.access);
+    revalidatePath("/settings");
+  });
+}
+export async function revoke(_previous: SafeState, form: FormData): Promise<SafeState> {
+  return safely(form, async data => {
+    await revokeConnection(z.uuid().parse(data.get("id")), await ownWorkspace());
+    revalidatePath("/settings");
+  });
+}
+
+export type PhoneAccessState = PhoneAccess & { error?: string };
+async function attempt(change: () => Promise<PhoneAccess>, previous: PhoneAccessState): Promise<PhoneAccessState> {
+  await requireWorkspace();
+  try { return await change(); }
+  catch (error) {
+    logError("server", "phone_access_failed", "phone access failed", error instanceof Error ? error.message : "unknown error");
+    return { ...previous, error: error instanceof TailscaleError ? `Tailscale said: ${error.message}` : "Tailscale could not make that change. Open Tailscale, check it is connected, and try again." };
+  }
+}
+export const turnOn = async (previous: PhoneAccessState) => attempt(turnOnPhoneAccess, previous);
+export const turnOff = async (previous: PhoneAccessState) => attempt(turnOffPhoneAccess, previous);

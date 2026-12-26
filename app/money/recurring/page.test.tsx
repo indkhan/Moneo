@@ -2,10 +2,8 @@ import { expect, it, vi } from "vitest";
 import { STOCK_STATE } from "@/lib/customize/layout";
 import { renderToReadableStream } from "react-dom/server";
 
-vi.mock("./detected", () => ({ DetectedPatterns: () => null }));
-vi.mock("./occurrences", () => ({ OccurrenceReview: () => null }));
-vi.mock("./review", () => ({ RecurringReview: () => null }));
-vi.mock("@/app/plan/history", () => ({ PlanningHistory: () => null }));
+vi.mock("./detected", () => ({ DetectedPatterns: () => null, OccurrenceReview: () => null, RecurringReview: () => null }));
+vi.mock("@/app/plan/what-if", () => ({ PlanningHistory: () => null }));
 vi.mock("@/lib/finance/insights", () => ({ loadPriceChanges: async () => new Map() }));
 vi.mock("@/lib/customize/store", () => ({ loadCustomization: async () => STOCK_STATE }));
 const schedules = [

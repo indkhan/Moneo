@@ -254,6 +254,3 @@ export function presetOf(look: Look): string | null {
   const id = look.preset ?? "moneo", colors = ({ canvas, accent, colors, light, dark }: Look) => JSON.stringify([canvas, accent, colors, light, dark]);
   return colors(look) === colors(PRESETS[id]?.look ?? {}) ? id : null;
 }
-
-export const CUSTOMIZED_EVENT = "moneo-customized";
-export const CUSTOMIZE_TOOL = "customize_change";

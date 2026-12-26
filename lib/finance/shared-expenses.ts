@@ -9,6 +9,7 @@ import { daysBetween } from "./calendar";
 import { stableId } from "@/lib/import/propose";
 import { logError } from "@/lib/log";
 import { rateBook } from "./fx";
+import { loadRates } from "./balances";
 
 const personResult = z.object({ id: z.uuid(), name: z.string() }).strict();
 const minorText = z.string().regex(/^-?(0|[1-9][0-9]*)$/);
@@ -408,4 +409,8 @@ async function removeUnusedCash(db: Db, workspaceId: string, transactionId: stri
   if (!entry) return;
   const { error } = await db.rpc("undo_manual_transaction", { p_entry_id: entry.id, p_entry_version: entry.version, p_expected_version: 0 });
   if (error) logError("server", "cash_payback_left_a_transaction", "A cash payment stayed in Activity although it paid nothing back", error.message, { workspaceId });
+}
+
+export async function loadPaybackRates(db: ReadonlyDb, workspaceId: string, payment: { currencyCode: string; postedOn: string }, lines: PersonLine[]) {
+  return lines.some(line => line.currencyCode !== payment.currencyCode) ? loadRates(db, workspaceId, payment.currencyCode, { from: payment.postedOn, to: payment.postedOn }) : [];
 }

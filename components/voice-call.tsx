@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNow } from "@/lib/use-polling";
 import { AlertCircle, ArrowUp, Ban, CheckCircle2, Keyboard, Loader2, Mic, MicOff, PhoneOff, X } from "lucide-react";
-import { IouCard } from "@/components/iou-card";
-import { iconButton } from "@/components/ui/inspector";
+import { IouCard } from "@/components/decision-card";
+import { iconButton } from "@/components/ui/page";
 import { useVoiceCall } from "@/lib/ai/use-voice-call";
 import type { ChatAnswer } from "@/lib/ai/use-chat-request";
 

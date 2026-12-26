@@ -9,16 +9,16 @@ import { usePathname, useRouter } from "next/navigation";
 import { useChatQueue } from "@/lib/ai/use-chat-request";
 import { usePolling } from "@/lib/use-polling";
 import { useTimeout } from "@/lib/use-polling";
-import { ChatComposer, withSpoken } from "./chat-composer";
-import { VOICE_CONTEXT } from "@/lib/ai/voice-call-controller";
+import { ChatComposer } from "./chat-workspace";
+import { VOICE_CONTEXT, withSpoken } from "@/lib/utils";
 import { useChatAttachments } from "@/lib/ai/use-chat-request";
 import { ATTACHMENT_ONLY_MESSAGE, type ChatAttachment } from "@/lib/ai/chat-tree";
-import { ChatQueue } from "./chat-queue";
-import { ChatMessages, DRAFT_EVENT, RESUMED_RUN, applyChatEvent, localExchange, type ChatItem, type PendingExchange } from "./chat-messages";
+import { ChatQueue } from "./chat-workspace";
+import { ChatMessages, DRAFT_EVENT, RESUMED_RUN, applyChatEvent, localExchange, type ChatItem, type PendingExchange } from "./chat-workspace";
 import { useChatPath } from "@/lib/ai/use-chat-request";
 import type { ChatNode } from "@/lib/ai/chat-tree";
 import { selectConversation } from "@/lib/ai/use-chat-request";
-import type { AskSeed } from "./ask-about";
+import type { AskSeed } from "./app-shell";
 import { useAppEvent } from "@/lib/use-polling";
 
 export function AiPanelDialog({ open, onClose, seed }: { open: boolean; onClose: () => void; seed?: (AskSeed & { nonce: number }) | null }) {

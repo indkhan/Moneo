@@ -18,7 +18,7 @@ import { budgetProgress, inPlanCurrency, type MonthlyLimit } from "@/lib/finance
 import { requireAiScope, type WorkspaceSettings } from "@/lib/settings";
 import type { evaluatePlanForWorkspace } from "@/lib/finance/model";
 import { dismissInsight, dismissInsights, muteInsightType } from "./actions";
-import { DetailsMenu } from "@/components/details-menu";
+import { DetailsMenu } from "@/components/app-shell";
 import { quietAction, Section } from "@/components/ui/page";
 import { buildSourceCoverage, loadSourceCoverageMetadata, sourceCoverageNeedsReview } from "@/lib/finance/source-coverage";
 import { daysBefore } from "@/lib/finance/calendar";

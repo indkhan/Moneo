@@ -1,11 +1,11 @@
 import { ChevronRight, Plus } from "lucide-react";
 import { redirect } from "next/navigation";
-import { CurrencySelect } from "@/components/currency-select";
+import { CurrencySelect } from "@/components/ui/drawer";
 import { PageSections } from "@/components/customize/page-sections";
-import { fieldLabel, outlineButton, primaryButton } from "@/components/form-styles";
-import { SafeForm } from "@/components/safe-form";
+import { fieldLabel, outlineButton, primaryButton } from "@/components/ui/page";
+import { SafeForm } from "@/components/app-shell";
 import { Drawer } from "@/components/ui/drawer";
-import { Figure, Figures } from "@/components/ui/figure";
+import { Figure, Figures } from "@/components/ui/page";
 import { Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { requireWorkspace } from "@/lib/auth";
 import { displayFormat } from "@/lib/display-format";
@@ -13,8 +13,8 @@ import { calendarDate } from "@/lib/finance/calendar";
 import { OFFICIAL_RATE_SOURCE, rateBook, supportedCurrencies, type Quote } from "@/lib/finance/fx";
 import { loadRates } from "@/lib/finance/balances";
 import { addFxRateSafely, setDisplayCurrencySafely } from "./actions";
-import { DailyToggle } from "./daily-toggle";
-import { MissingRates } from "./missing-rates";
+import { DailyToggle } from "./rate-fields";
+import { MissingRates } from "./rate-fields";
 import { RateFields } from "./rate-fields";
 
 export const metadata = { title: "Currency" };

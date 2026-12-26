@@ -1,6 +1,9 @@
 import { requireWorkspace } from "@/lib/auth";
-import { PendingHoldEditor, type PendingPosting } from "@/app/money/transactions/pending-hold-editor";
+import { PendingHoldEditor, type PendingPosting } from "./actions";
 import { loadPendingResolutions, releasedPendingMinor } from "@/lib/finance/balances";
+import { SafeForm } from "@/components/app-shell";
+import { primaryButton } from "@/components/ui/page";
+import { resolveRepeatsSafely } from "./repeats-action";
 
 export async function PendingSettlement({ importId, sourceId, externalId, accountId, currency }: {
   importId: string; sourceId: string; externalId: string; accountId: string; currency: string;
@@ -20,4 +23,11 @@ export async function PendingSettlement({ importId, sourceId, externalId, accoun
     <PendingHoldEditor key={`${row.id}:${released[index]}`} pending={row as PendingPosting} currency={currency}
       releasedMinor={released[index].toString()} importId={importId} sourceId={sourceId} />]);
   return choices.length ? <div className="grid gap-3"><p className="text-muted-foreground">Does it settle one of these pending payments?</p>{choices}</div> : null;
+}
+
+export function ResolveRepeats({ count }: { count: number }) {
+  return <SafeForm action={resolveRepeatsSafely} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/60 px-5 py-4 text-sm">
+    <p><span className="font-medium">{count} {count === 1 ? "row is a repeat" : "rows are repeats"}</span> <span className="text-muted-foreground">of what you already have</span></p>
+    <button className={primaryButton}>Leave {count === 1 ? "it" : "them"} out</button>
+  </SafeForm>;
 }

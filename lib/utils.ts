@@ -82,3 +82,13 @@ export const AI_AGENT_KEYS = Object.keys(AI_AGENTS) as AiAgent[];
 export const VOICES = ["marin", "cedar", "alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"] as const;
 export const DEFAULT_VOICE = VOICES[0];
 export const deviceTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+export const isLoopback = (name: string) => LOOPBACK_HOSTS.has(name);
+export const isOwnDevice = (name: string) => name.endsWith(".ts.net");
+export const isOwn = (name: string) => isLoopback(name) || isOwnDevice(name);
+export const VOICE_NEEDS_OPENAI_KEY = "Talking to Moneo needs an OpenAI API key.";
+export const VOICE_CALL_TITLE = "Voice call";
+export const VOICE_CONTEXT = { input: "voice" } as const;
+export const isSpoken = (context: unknown) => (context as { input?: unknown } | null)?.input === "voice";
+export const withSpoken = (typed: string, spoken: string) => [typed.trim(), spoken].filter(Boolean).join(" ");

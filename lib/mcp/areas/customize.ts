@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { customizeReadInput, customizeTools, type CustomizeRun } from "@/lib/ai/customize-tools";
 import { cardOfSection, cardSection, type Customization } from "@/lib/customize/layout";
-import { applyChanges } from "@/lib/customize/store";
-import type { Change } from "@/lib/customize/store";
-import { changesSchema } from "@/lib/customize/store";
+import { applyChanges } from "@/lib/customize/apply";
+import type { Change } from "@/lib/customize/apply";
+import { changesSchema } from "@/lib/customize/apply";
 import { cardNames, changeStored, listVersions, readStored, restoreVersion } from "@/lib/customize/store";
 import { listTool, writeTool, type McpArea, type McpContext } from "@/lib/mcp/run";
 

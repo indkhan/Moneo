@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { isValidElement, type ReactNode } from "react";
-import { ChatForm } from "@/components/chat-form";
+import { ChatForm } from "@/components/chat-workspace";
 import { AiPanelDialog } from "./ai-panel-dialog";
-import { ChatComposer } from "./chat-composer";
+import { ChatComposer } from "./chat-workspace";
 
 const host = vi.hoisted(() => ({ index: 0, slots: [] as unknown[], effects: [] as (() => void)[], send: vi.fn() }));
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(),

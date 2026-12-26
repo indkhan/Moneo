@@ -1,7 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { SourceCoverageDetails } from "./source-coverage";
+import { SourceCoverageDetails } from "./today-sections";
 import { buildSourceCoverage } from "@/lib/finance/source-coverage";
 
 it("shows included and unresolved evidence without implying a complete financial period", () => {

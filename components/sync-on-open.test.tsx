@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { syncIfVisible } from "./sync-on-open";
+import { syncIfVisible } from "./app-shell";
 
 afterEach(() => vi.unstubAllGlobals());
 const setup = (visibilityState: string, fetcher: () => Promise<Response>) => {

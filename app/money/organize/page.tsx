@@ -4,13 +4,13 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { SOURCES, type Source, loadAiCreated, loadDecisions, loadMemory, loadNames, loadRecentAnswers, loadRunGroups } from "@/lib/organize/pass";
-import { RecentlyAnswered } from "./answered";
-import { outlineButton } from "@/components/form-styles";
+import { RecentlyAnswered } from "./parts";
+import { outlineButton } from "@/components/ui/page";
 import { Drawer } from "@/components/ui/drawer";
 import { Page, PageHeader } from "@/components/ui/page";
-import { segment, segmentedGroup } from "@/components/segmented";
-import { Decided, Runs } from "./decided";
-import { Memory } from "./memory";
+import { segment, segmentedGroup } from "@/components/ui/page";
+import { Decided, Runs } from "./parts";
+import { Memory } from "./parts";
 
 export const metadata = { title: "AI labels" };
 

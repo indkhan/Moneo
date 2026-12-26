@@ -5,7 +5,7 @@ const updater = vi.hoisted(() => ({
 }));
 vi.mock("electron", () => ({ app: { getVersion: () => "0.1.4" } }));
 vi.mock("electron-updater", () => ({ autoUpdater: updater }));
-import { createUpdater } from "./updates";
+import { createUpdater } from "./next-server";
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 

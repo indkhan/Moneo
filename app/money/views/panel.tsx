@@ -1,7 +1,7 @@
 import { Bookmark, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
-import { control, outlineButton } from "@/components/form-styles";
+import { control, outlineButton } from "@/components/ui/page";
 import { deleteTransactionView, renameTransactionView, saveTransactionView, updateTransactionViewFilters } from "./actions";
 import type { SaveInput } from "./validate";
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { appIdFromKeyFile } from "./bank-credentials";
+import { appIdFromKeyFile } from "./connected-banks";
 
 it("reads the App ID from the key file's name, even when the browser renamed a second download", () => {
   const id = "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b";

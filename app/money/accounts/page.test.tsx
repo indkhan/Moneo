@@ -3,7 +3,7 @@ import { text } from "node:stream/consumers";
 import { prerenderToNodeStream } from "react-dom/static";
 
 vi.mock("@/lib/customize/store", async () => ({ loadCustomization: async () => (await import("@/lib/customize/layout")).STOCK_STATE }));
-vi.mock("@/components/safe-form", () => ({ SafeForm: ({ children }: { children: React.ReactNode }) => children }));
+vi.mock("@/components/app-shell", async original => ({ ...await original<typeof import("@/components/app-shell")>(), SafeForm: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/components/connected-banks", () => ({ ConnectedArea: ({ feeds, scalable }: { feeds: Record<string, React.ReactNode>; scalable: React.ReactNode }) =>
   <>{Object.entries(feeds).map(([id, feed]) => <section key={id} data-bank={id}>{feed}</section>)}{scalable}</> }));
 vi.mock("@/components/scalable-connection", () => ({ ScalableCard: ({ children }: { children: React.ReactNode }) => <section data-scalable>{children}</section> }));

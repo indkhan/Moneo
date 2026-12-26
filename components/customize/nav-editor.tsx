@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronUp, Eye, EyeOff, GripVertical, House, Pencil, Pin, PinOff, Plus, Trash2 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { navIcon } from "@/components/nav-items";
+import { navIcon } from "@/components/app-shell";
 import { resolveNav, type NavRow } from "@/lib/customize/layout";
 import { PINNABLE } from "@/lib/navigation";
 import { cn } from "@/lib/utils";

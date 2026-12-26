@@ -1,9 +1,9 @@
 import { Plus } from 'lucide-react';
 import { requireWorkspace } from '@/lib/auth';
 import { MAX_ORGANIZATION_RULES, organizationDescriptionKey, organizationDisplayName } from '@/lib/import/organization';
-import { SafeForm } from '@/components/safe-form';
-import { control, fieldLabel, ghostButton, primaryButton } from '@/components/form-styles';
-import { CategoryTile } from '@/components/ui/category';
+import { SafeForm } from '@/components/app-shell';
+import { control, fieldLabel, ghostButton, primaryButton } from '@/components/ui/page';
+import { CategoryTile } from '@/components/ui/page';
 import { Drawer } from '@/components/ui/drawer';
 import { Empty, Page, PageHeader, Section, listRow } from '@/components/ui/page';
 import { addRuleSafely, toggleRuleSafely } from './actions';

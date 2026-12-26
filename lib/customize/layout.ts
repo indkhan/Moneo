@@ -269,3 +269,6 @@ export function pageOfPath(path: string): string | null {
   if (own) return `own:${own}`;
   return pageIds.find(id => pages[id]?.href === pathname) ?? null;
 }
+
+export const CUSTOMIZED_EVENT = "moneo-customized";
+export const CUSTOMIZE_TOOL = "customize_change";

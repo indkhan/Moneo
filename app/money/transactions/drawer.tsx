@@ -2,37 +2,29 @@ import Link from "next/link";
 import { requireWorkspace } from "@/lib/auth";
 import { formatMoney } from "@/lib/finance/format";
 import { rateBook } from "@/lib/finance/fx";
-import { loadRates } from "@/lib/finance/balances";
-import { applyCategoryToSimilarSafely, clearLinkSafely, undoManualTransactionSafely, markOwnAccountTransferSafely, markRefundSafely, undoCorrectionSafely, undoTransactionSplitsSafely, undoVerifiedLinkSafely } from "./actions";
-import { SafeForm } from "@/components/safe-form";
-import { MessageCircleQuestion } from "lucide-react";
-import { CategoryTile } from "@/components/ui/category";
-import { iconButton, Inspector } from "@/components/ui/inspector";
-import { MeaningChoice } from "./meaning-choice";
-import { QuickEdit } from "./quick-edit";
-import { SplitEditor } from "./split-editor";
-import { AskAbout } from "@/components/ask-about";
-import { VerifiedLinkEditor, type LinkPosting } from "./verified-link-editor";
-import { PendingHoldPanel } from "./pending-hold-panel";
-import { similarRows } from "./similar";
-import { describeChanges, kindLabel, kindOf, operationLabel, reviewReasonLabel, statusLabel } from "./labels";
-import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews } from "@/lib/finance/shared-expenses";
-import { PaybackReview } from "../shared-expenses/payback-review";
-import { loadPaybackRates } from "../shared-expenses/payback-rates";
-import { dedupePaybackReviews, recentCompany } from "../shared-expenses/share-view";
-import { paybackValue } from "@/lib/finance/paybacks";
-import { PeopleShares } from "./people-shares";
-import { LinkChoices } from "./link-choices";
-import { control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/form-styles";
+import { loadRates, loadPendingResolutions, releasedPendingMinor } from "@/lib/finance/balances";
+import { applyCategoryToSimilarSafely, clearLinkSafely, undoManualTransactionSafely, markOwnAccountTransferSafely, markRefundSafely, undoCorrectionSafely, undoTransactionSplitsSafely, undoVerifiedLinkSafely, restoreManualTransactionSafely, undoTransactionBatchSafely } from "./actions";
+import { SafeForm, AskAbout } from "@/components/app-shell";
+import { MessageCircleQuestion, Check } from "lucide-react";
+import { CategoryTile, iconButton, Inspector, control, fieldLabel, ghostButton, outlineButton, primaryButton, quietLink } from "@/components/ui/page";
+import { MeaningChoice, QuickEdit, SplitEditor, VerifiedLinkEditor, type LinkPosting } from "./ledger-table";
+import { PendingHoldEditor, type PendingPosting } from "@/app/import/[id]/review/actions";
+import { similarRows, type ParsedTransactionParams, monthlyFlow, scopeLedger } from "./filters";
+import { describeChanges, kindLabel, kindOf, operationLabel, reviewReasonLabel, statusLabel, describePatch } from "./labels";
+import { listLoanRepayments, listPersonLines, listSharedExpensePeople, listSharedExpenseShares, listSharedPaybackAllocations, listSharedPaybackReviews, loadLoanPayoutIds, loadPaybackRates } from "@/lib/finance/shared-expenses";
+import { LinkChoices, PaybackReview } from "@/app/money/shared-expenses/payback-review";
+import { dedupePaybackReviews, recentCompany, shareState, Avatar, ME_BAR, MeAvatar, Pill, ShareBar, personTone } from "@/app/money/shared-expenses/people-ui";
+import { paybackValue, type SharedExpenseShare, type SharedPaybackAllocation } from "@/lib/finance/paybacks";
 import { absMinor } from "@/lib/finance/minor";
 import { dayTime } from "@/lib/finance/calendar";
 import { containingText } from "@/lib/like-pattern";
+import { type Db, allPages } from "@/lib/database";
+import { MonthBars } from "@/components/forecast-chart";
+import { MissingRates } from "@/app/plan/currency/rate-fields";
+import type { ReactNode } from "react";
 
 type Named = { id: string; name: string };
 const LINK_COLUMNS = "id, version, description, posted_on, amount_minor::text, currency_code";
-
-
-
 export async function TransactionDrawer({ id, query, linkSearch, linkPanel, accountNames, categories, merchants, paybackRefreshFailed = false, paybackShareId, split = false }: {
   id: string; query: string; linkSearch: string; linkPanel?: string; accountNames: Record<string, string>; categories: Named[]; merchants: Named[]; paybackRefreshFailed?: boolean; paybackShareId?: string; split?: boolean;
 }) {
@@ -219,4 +211,151 @@ export async function TransactionDrawer({ id, query, linkSearch, linkPanel, acco
       </div>
     </div>
   </Inspector>;
+}
+
+export async function EditingHistory({ query, names }: { query: string; names: Parameters<typeof describePatch>[1] }) {
+  const { supabase, workspace } = await requireWorkspace();
+  const { data: batches, error: batchError } = await supabase.from("transaction_batches").select("id, selection, patch, created_at, undone").eq("workspace_id", workspace.id).order("created_at", { ascending: false }).limit(10);
+  if (batchError) throw batchError;
+  const ids = [...new Set((batches ?? []).flatMap(batch => (batch.selection as { id: string }[]).map(row => row.id)))];
+  const { data: rows, error } = ids.length ? await supabase.from("transactions").select("id, version").eq("workspace_id", workspace.id).in("id", ids) : { data: [], error: null };
+  if (error) throw error;
+  const versions = new Map((rows ?? []).map(row => [row.id, row.version]));
+  if (!batches?.length) return null;
+  return <details className="text-sm">
+    <summary className="w-fit cursor-pointer text-[13px] text-muted-foreground hover:text-foreground">Bulk edit history</summary>
+    <ul className="mt-2 divide-y divide-border">{batches.map(batch => {
+      const selection = batch.selection as { id: string }[];
+      const targets = selection.filter(row => versions.has(row.id)).map(row => ({ id: row.id, version: versions.get(row.id)! }));
+      return <li key={batch.id} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
+        <p>{describePatch(batch.patch, names)} <span className="text-muted-foreground">· {selection.length} transactions · {new Date(batch.created_at).toLocaleString(workspace.locale, { timeZone: workspace.timezone, dateStyle: "medium", timeStyle: "short" })}</span></p>
+        {batch.undone ? <span className="text-muted-foreground">Undone</span> : targets.length === selection.length && <SafeForm action={undoTransactionBatchSafely}><input type="hidden" name="batchId" value={batch.id} /><input type="hidden" name="rows" value={JSON.stringify(targets)} /><input type="hidden" name="query" value={query} /><button className={ghostButton}>Undo batch</button></SafeForm>}
+      </li>;
+    })}</ul>
+  </details>;
+}
+export async function RestoreManualEntry({ entryId }: { entryId: string }) {
+  const { supabase, workspace } = await requireWorkspace();
+  const { data: entry } = await supabase.from("manual_transaction_entries").select("id, version, undone_at, original_record").eq("workspace_id", workspace.id).eq("id", entryId).maybeSingle();
+  if (!entry?.undone_at) return null;
+  const original = entry.original_record as { description: string };
+  return <SafeForm action={restoreManualTransactionSafely} className="flex flex-wrap items-center gap-3 mb-5 rounded-xl bg-muted px-4 py-2 text-sm">
+    <input type="hidden" name="entryId" value={entry.id} /><input type="hidden" name="entryVersion" value={entry.version} />
+    <p role="status">Removed “{original.description}”.</p>
+    <button className={`${outlineButton} ml-auto`}>Restore</button>
+  </SafeForm>;
+}
+
+type FlowRow = { id: string; parent_transaction_id: string | null; posted_on: string; amount_minor: string; currency_code: string; kind: string };
+export async function LedgerFlow({ db, workspaceId, filters, today, currency, locale, hrefFor }: {
+  db: Db; workspaceId: string; filters: ParsedTransactionParams; today: string; currency: string; locale: string; hrefFor: (range: { from: string; to: string } | null) => string;
+}) {
+  if (filters.kind && filters.kind !== "ordinary" && filters.kind !== "refund") return null;
+  const scope: ParsedTransactionParams = { ...filters, from: undefined, to: undefined };
+  const window = monthlyFlow([], { today, from: filters.from, to: filters.to, book: rateBook([], currency) });
+  const [posted, loans] = await Promise.all([allPages<FlowRow>((from, to, count) => scopeLedger(db.from("effective_transactions").select("id, parent_transaction_id, posted_on:counts_on, amount_minor::text, currency_code, kind", count ? { count } : undefined)
+    .eq("workspace_id", workspaceId).eq("status", "posted").filter("review_reasons", "eq", "{}").neq("kind", "transfer"), { ...scope, from: window.readFrom, to: window.readTo }, "counts_on").order("counts_on").order("id").range(from, to)), loadLoanPayoutIds(db, workspaceId)]);
+  const rows = posted.filter(row => !loans.has(row.parent_transaction_id ?? row.id));
+  const [first] = rows, last = rows.at(-1);
+  if (!first || !last) return null;
+  const foreign = rows.some(row => row.currency_code !== currency);
+  const book = rateBook(foreign ? await loadRates(db, workspaceId, currency, { from: first.posted_on, to: last.posted_on }) : [], currency);
+  const flow = monthlyFlow(rows, { today, from: filters.from, to: filters.to, book });
+  const name = (month: string, style: "short" | "long") => new Date(dayTime(`${month}-01`)).toLocaleDateString(locale, { month: style, ...(style === "long" ? { year: "numeric" } : {}), timeZone: "UTC" });
+  const day = (date: string) => new Date(dayTime(date)).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const period = flow.selected ? name(flow.selected, "long") : filters.from || filters.to ? [filters.from && day(filters.from), filters.to && day(filters.to)].filter(Boolean).join(" – ") : "Last 12 months";
+  return <div>
+    <MonthBars currency={currency} locale={locale} totals={{ in: flow.totals.in, out: flow.totals.out, name: period }} months={flow.months.map(month => ({
+      key: month.key, label: name(month.key, "short"), name: name(month.key, "long"), inMinor: month.in, outMinor: month.out, selected: flow.selected === month.key,
+      href: hrefFor(flow.selected === month.key ? null : { from: month.from, to: month.to }),
+    }))} />
+    <MissingRates currencies={flow.missing} to={currency} className="mt-2" />
+  </div>;
+}
+
+export function pageWindow(page: number, pageCount: number, size = 5): number[] {
+  const start = Math.max(1, Math.min(page - Math.floor(size / 2), pageCount - size + 1));
+  return Array.from({ length: Math.min(size, pageCount) }, (_, index) => start + index);
+}
+export function LedgerPagination({ page, pageCount, href }: { page: number; pageCount: number; href: (page: number) => string }) {
+  if (pageCount <= 1) return null;
+  const base = "inline-flex h-10 min-w-9 items-center justify-center rounded-lg px-2.5 text-[13px] lg:h-8 lg:min-w-8";
+  const step = (label: string, to: number, disabled: boolean) => disabled
+    ? <span aria-disabled="true" className={`${base} text-muted-foreground/50`}>{label}</span>
+    : <Link href={href(to)} className={`${base} text-muted-foreground hover:bg-muted hover:text-foreground`}>{label}</Link>;
+  return <nav aria-label="Pages" className="flex flex-wrap items-center justify-center gap-0.5">
+    {step("Previous", page - 1, page === 1)}
+    {page > 3 && pageCount > 5 && step("1", 1, false)}
+    {pageWindow(page, pageCount).map(number => number === page
+      ? <span key={number} aria-current="page" className={`${base} bg-muted font-medium`}>{number}</span>
+      : <Link key={number} href={href(number)} aria-label={`Page ${number}`} className={`${base} text-muted-foreground hover:bg-muted hover:text-foreground`}>{number}</Link>)}
+    {page < pageCount - 2 && pageCount > 5 && step(String(pageCount), pageCount, false)}
+    {step("Next", page + 1, page >= pageCount)}
+  </nav>;
+}
+
+async function PendingHoldPanel({ transaction }: { transaction: PendingPosting & { account_id: string; currency_code: string } }) {
+  const { supabase, workspace } = await requireWorkspace();
+  const [history, postings] = await Promise.all([
+    loadPendingResolutions(supabase, workspace.id, transaction.id).then(data => ({ data, error: null })).catch(() => ({ data: [], error: true })),
+    supabase.from("transactions").select("id, version, description, posted_on, amount_minor::text")
+      .eq("workspace_id", workspace.id).eq("account_id", transaction.account_id).eq("currency_code", transaction.currency_code)
+      .eq("status", "posted").eq("kind", "ordinary").filter("review_reasons", "eq", "{}").is("transfer_id", null).is("refund_of_id", null)
+      .lt("amount_minor", 0).gte("posted_on", transaction.posted_on).order("posted_on", { ascending: false }).order("id").limit(100),
+  ]);
+  if (history.error || postings.error) return <p role="alert">Could not load pending settlement evidence. Retry before resolving this hold.</p>;
+  const resolutions = history.data;
+  return <>
+    <PendingHoldEditor key={`${transaction.id}:${releasedPendingMinor(resolutions)}`} pending={transaction} currency={transaction.currency_code}
+      releasedMinor={releasedPendingMinor(resolutions).toString()} resolutions={resolutions} postings={postings.data as PendingPosting[]} />
+    {postings.data.length === 100 && <p className="text-sm">Showing the latest 100 eligible posted debits. Older settlement evidence must be inspected before resolving this hold.</p>}
+  </>;
+}
+
+function PeopleShares({ shares, allocations, amountMinor, currency, locale, openTransaction, undo }: {
+  shares: SharedExpenseShare[];
+  allocations: SharedPaybackAllocation[];
+  amountMinor: bigint;
+  currency: string;
+  locale?: string;
+  openTransaction: (id: string) => string;
+  undo?: ReactNode;
+}) {
+  const money = (minor: bigint | string, code = currency) => formatMoney(minor, code, locale);
+  const lent = shares.filter(share => share.currencyCode === currency).reduce((sum, share) => sum + shareState(share).originalMinor, 0n);
+  const mine = amountMinor < 0n ? -amountMinor - lent : null;
+  return <section aria-label="Shared with people" className="space-y-3 rounded-xl border border-border p-4">
+    <div className="flex items-center justify-between gap-3">
+      <h3 className="font-medium">With people</h3>
+      <Link href="/money/people" className="text-sm text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">People</Link>
+    </div>
+    {mine !== null && <ShareBar label="Who paid what" parts={[{ key: "me", minor: mine, className: ME_BAR }, ...shares.map(share => ({ key: share.id, minor: shareState(share).originalMinor, className: personTone(share.personName.trim().toLowerCase()).bar }))]} />}
+    <ul className="space-y-3">
+      {mine !== null && <li className="flex items-center gap-3">
+        <MeAvatar />
+        <span className="min-w-0 flex-1 text-sm font-medium">You</span>
+        <span className="font-mono text-sm tabular-nums">{money(mine)}</span>
+      </li>}
+      {shares.map(share => {
+        const state = shareState(share);
+        const payments = allocations.filter(allocation => allocation.shareId === share.id);
+        return <li key={share.id} className="space-y-1.5">
+          <div className="flex items-center gap-3">
+            <Avatar name={share.personName} />
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">{share.personName}</span>
+            {state.kind === "paid" ? <Pill tone="paid">Paid back</Pill>
+              : state.kind === "youOwe" ? <Pill tone="owe">You owe {money(-state.openMinor, share.currencyCode)}</Pill>
+              : <Pill tone={state.kind === "partial" ? "partial" : "owed"}>{money(state.openMinor, share.currencyCode)} owed</Pill>}
+            <span className="w-20 text-right font-mono text-sm tabular-nums">{money(state.originalMinor, share.currencyCode)}</span>
+          </div>
+          {payments.length > 0 && <ul className="space-y-1 pl-12">{payments.map(allocation => <li key={allocation.id} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+            <Link className="min-w-0 truncate underline-offset-2 hover:underline" href={openTransaction(allocation.paymentId)}>{allocation.description}</Link>
+            <span className="font-mono tabular-nums">{money(allocation.amountMinor, allocation.currencyCode)}</span>
+          </li>)}</ul>}
+        </li>;
+      })}
+    </ul>
+    {undo}
+  </section>;
 }

@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { ghostButton, outlineButton, primaryButton } from "@/components/form-styles";
-import { MessagePage } from "@/components/ui/message-page";
+import { ghostButton, outlineButton, primaryButton } from "@/components/ui/page";
+import { MessagePage } from "@/components/ui/page";
 import { describeError, reportClientError } from "@/lib/client-log";
 
 export default function PageError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {

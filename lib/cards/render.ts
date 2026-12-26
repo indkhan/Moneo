@@ -3,9 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ReadonlyWorkspace } from "@/lib/auth";
 import { calendarDate, dayTime } from "@/lib/finance/calendar";
 import { artifactQueriesSchema, checkQueries, runArtifactQueries, type ArtifactQuery, type QueryShared, resolveToken, type ResolvedParams } from "@/lib/ai/artifact-data";
-import { CardTreeError, sanitizeTree } from "./tree";
-import { newQuickJSWASMModuleFromVariant, shouldInterruptAfterDeadline, type QuickJSWASMModule } from "quickjs-emscripten-core";
-import releaseSync from "@jitl/quickjs-wasmfile-release-sync";
+import { CardTreeError, sanitizeTree, runCard, cardExport, cardProps, localValues, type CardNode, type LocalRun } from "./tree";
+export type { CardNode, LocalRun } from "./tree";
 import { z } from "zod";
 import { transform } from "sucrase";
 import { CARD_SMALLEST, HOME_COLUMNS, HOME_ROWS, cellsLabel, type Cells } from "@/lib/home-pack";
@@ -148,84 +147,6 @@ export function rowGaps(data: unknown, tree: CardNode): RowGap[] {
 }
 const rowCoverage = (data: unknown, tree: CardNode) => rowGaps(data, tree).map(({ path, shown, total, saysMore }) =>
   `The card's code passes only ${shown} of ${total} ${path} to what it draws${saysMore ? ' and says "+N more"' : ", with nothing saying the rest are left out"}, so how many fit at each size is not known for the rest`);
-
-export type CardNode = string | { type: string; props: Record<string, unknown>; children: CardNode[] };
-const PRELUDE = `
-const Fragment = "#fragment";
-function flat(list, out) {
-  for (const child of list) {
-    if (Array.isArray(child)) flat(child, out);
-    else if (child === null || child === undefined || child === false || child === true) continue;
-    else if (typeof child === "object") out.push(child);
-    else out.push(String(child));
-  }
-  return out;
-}
-function h(type, props, ...children) {
-  const kids = flat(children, []);
-  if (typeof type === "function") return type(Object.assign({}, props, { children: kids }));
-  return { type: String(type), props: props || {}, children: kids };
-}
-const Kit = new Proxy({}, { get: (_, name) => "kit:" + String(name) });
-const exports = {}; const module = { exports };
-function require(name) { throw new Error("Cards cannot import modules (" + name + "); use Kit components."); }
-`;
-let quickjs: Promise<QuickJSWASMModule> | undefined;
-const engine = () => quickjs ??= newQuickJSWASMModuleFromVariant(releaseSync);
-const DEADLINE_MS = 1000;
-const MEMORY_BYTES = 64 * 1024 * 1024;
-export type CardProps = { data: unknown; params: Record<string, string | number | boolean>; size?: string };
-async function evaluate(compiled: string, body: string): Promise<unknown> {
-  const runtime = (await engine()).newRuntime();
-  runtime.setMemoryLimit(MEMORY_BYTES);
-  runtime.setMaxStackSize(1024 * 1024);
-  runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + DEADLINE_MS));
-  const vm = runtime.newContext();
-  try {
-    const result = vm.evalCode(`${PRELUDE}
-${compiled}
-;(function () {
-${body}
-})()`, "card.js");
-    if (result.error) {
-      const error = vm.dump(result.error);
-      result.error.dispose();
-      throw new Error(`Card failed: ${typeof error === "object" && error ? (error.message ?? JSON.stringify(error)) : String(error)}`);
-    }
-    const json = vm.getString(result.value);
-    result.value.dispose();
-    return JSON.parse(json);
-  } finally {
-    vm.dispose();
-    runtime.dispose();
-  }
-}
-export const SIZE_PROP_GONE = "The card reads the size prop, which no longer exists: build the whole widget once with Kit.Part priorities and let Today fit it, and drop every size branch";
-export async function runCard(compiled: string, props: CardProps, { sizeless = false } = {}): Promise<CardNode> {
-  const input = JSON.stringify(JSON.stringify(props));
-  return await evaluate(compiled, `const Card = module.exports.default || exports.default;
-      if (typeof Card !== "function") throw new Error("The card must export a default function");
-      ${sizeless ? `const props = Object.assign(JSON.parse(${input}), { children: [] });
-      Object.defineProperty(props, "size", { enumerable: false, get() { throw new Error(${JSON.stringify(SIZE_PROP_GONE)}); } });
-      return JSON.stringify(Card(props));` : `return JSON.stringify(h(Card, JSON.parse(${input})));`}`) as CardNode;
-}
-async function cardExport(compiled: string, name: string): Promise<unknown> {
-  return evaluate(compiled, `const value = exports[${JSON.stringify(name)}] ?? module.exports[${JSON.stringify(name)}];
-      return JSON.stringify(value === undefined ? null : value);`);
-}
-
-type LegacySize = string | null;
-const cardProps = (props: Omit<CardProps, "size">, legacySize: LegacySize): CardProps => legacySize ? { ...props, size: legacySize } : props;
-
-export type LocalRun = { compiled: string; data: Record<string, unknown>; values: Record<string, string>; legacySize: LegacySize };
-export function localValues(state: ParamState[]): Record<string, number | boolean> {
-  return Object.fromEntries(state.flatMap((param): [string, number | boolean][] => param.control?.kind === "number" ? [[param.name, Number(param.value)]]
-    : param.control?.kind === "toggle" ? [[param.name, param.value === "true"]] : []));
-}
-export async function rerunCard(local: LocalRun, state: ParamState[], scope: string): Promise<CardNode> {
-  const [{ runCard }, { sanitizeTree }] = await Promise.all([import("./render"), import("./tree")]);
-  return sanitizeTree(await runCard(local.compiled, cardProps({ data: local.data, params: { ...local.values, ...localValues(state) } }, local.legacySize)), { scope });
-}
 
 const name = z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_]{0,39}$/);
 const PERIODS = { "7d": "7 days", "30d": "30 days", "90d": "90 days", "6m": "6 months", "12m": "12 months", mtd: "This month", ytd: "This year" } as const;

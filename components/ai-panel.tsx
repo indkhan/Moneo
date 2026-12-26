@@ -3,9 +3,9 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ASK_EVENT, type AskSeed } from "./ask-about";
+import { ASK_EVENT, type AskSeed } from "./app-shell";
 import { PanelRight } from "lucide-react";
-import { CUSTOMIZED_EVENT } from "@/lib/customize/look";
+import { CUSTOMIZED_EVENT } from "@/lib/customize/layout";
 import { cn } from "@/lib/utils";
 import { useAppEvent } from "@/lib/use-polling";
 

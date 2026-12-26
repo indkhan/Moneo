@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireWorkspace } from "@/lib/auth";
 import { readableError } from "@/lib/readable-error";
 import type { CustomizeState } from "./layout";
-import { changesSchema, customizationSchema, lookFileSchema } from "./store";
+import { changesSchema, customizationSchema, lookFileSchema } from "./apply";
 import { READY_CARD_IDS } from "./layout";
 import { changeStored, readStored, replaceStored, restoreVersion } from "./store";
 

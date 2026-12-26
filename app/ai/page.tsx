@@ -5,7 +5,7 @@ import { loadConversationHistory } from "@/lib/ai/conversation-history";
 import { redirect } from "next/navigation";
 import { calendarDate } from "@/lib/finance/calendar";
 import { requireWorkspace } from "@/lib/auth";
-import { outlineButton } from "@/components/form-styles";
+import { outlineButton } from "@/components/ui/page";
 import { Empty, Page, PageHeader } from "@/components/ui/page";
 import { ChatWorkspace } from "@/components/chat-workspace";
 

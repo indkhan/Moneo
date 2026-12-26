@@ -3,7 +3,7 @@
 import { useRef, useState, useMemo, useEffect } from "react";
 import type { FollowUp } from "./conversation-history";
 import { type ChatAttachment, picksTo, visiblePath, type ChatNode, type ChatPicks, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_LABEL } from "./chat-tree";
-import { CUSTOMIZE_TOOL, CUSTOMIZED_EVENT } from "@/lib/customize/look";
+import { CUSTOMIZE_TOOL, CUSTOMIZED_EVENT } from "@/lib/customize/layout";
 
 export type ChatAnswer = { answer: string; conversationId: string; toolsUsed?: string[]; followUps?: FollowUp[]; model?: string; requestId?: string; regenerates?: string; parent?: string | null };
 export type ChatStreamEvent =

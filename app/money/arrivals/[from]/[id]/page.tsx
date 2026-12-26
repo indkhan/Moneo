@@ -2,10 +2,10 @@ import { ArrowLeftRight, Check, ChevronRight, CircleAlert, FileText, Landmark, L
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { AutoRefresh } from "@/components/auto-refresh";
-import { outlineButton, primaryButton } from "@/components/form-styles";
-import { Questions } from "@/components/questions";
-import { Figure, Figures } from "@/components/ui/figure";
+import { AutoRefresh } from "@/components/app-shell";
+import { outlineButton, primaryButton } from "@/components/ui/page";
+import { Questions } from "@/components/decision-card";
+import { Figure, Figures } from "@/components/ui/page";
 import { Empty, listRow, Page, PageHeader, quietAction, Section } from "@/components/ui/page";
 import { loadArrival } from "@/lib/attention";
 import { requireWorkspace } from "@/lib/auth";
