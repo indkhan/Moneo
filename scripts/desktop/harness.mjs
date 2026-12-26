@@ -108,6 +108,8 @@ export class Desktop {
   }
 
   appPage(timeout) { return this.page(/^http:\/\/localhost:\d+\//, timeout); }
+  startPage(timeout = 30_000) { return this.page(/\/setup\/start\.html/, timeout); }
+  setupPage(timeout = 30_000) { return this.page(/\/setup\/index\.html$/, timeout); }
 
   snapshot() {
     for (const row of processesOf(this.child.pid, this.home)) this.seen.set(row.pid, row);

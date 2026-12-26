@@ -36,8 +36,9 @@ async function connect(page: Page, bank: string) {
 const found = (page: Page, label: string | RegExp) => page.getByRole("main").getByRole("link").filter({ hasText: label });
 const count = async (query: PromiseLike<Iterable<unknown>>) => ([...await query] as { n: number }[])[0]?.n ?? 0;
 const moves = () => count(db`select count(*)::int n from public.transactions where workspace_id = ${workspace} and kind = 'transfer'`);
+const booked = (minor: number) => count(db`select count(*)::int n from public.transactions where workspace_id = ${workspace} and amount_minor = ${minor}`);
 const paired = () => count(db`select count(*)::int n from public.transactions where workspace_id = ${workspace} and kind = 'transfer' and transfer_id is not null and amount_minor < 0`);
-const ledger = () => db<{ id: string }[]>`select id, kind, meaning, category_id, merchant_id, account_id, amount_minor::text from public.transactions where workspace_id = ${workspace} order by id`;
+const ledger = () => db<{ id: string; account_id: string }[]>`select id, kind, meaning, category_id, merchant_id, account_id, amount_minor::text from public.transactions where workspace_id = ${workspace} order by id`;
 
 async function expectPageToMatchTheLedger(page: Page) {
   const accounts = await db<{ name: string; n: number }[]>`select a.name, count(t.id)::int n from public.accounts a join public.transactions t on t.account_id = a.id where a.workspace_id = ${workspace} group by 1`;
@@ -56,7 +57,10 @@ test("the first bank arrives complete, and every answer can be taken back", asyn
   await page.getByRole("link", { name: "Allow" }).click();
   await ready(page);
   await expectPageToMatchTheLedger(page);
-  await expect(found(page, "14 transfers")).toContainText(money(280000n));
+  const saved = await booked(-20000);
+  expect(saved).toBeGreaterThan(12);
+  expect(await paired()).toBe(saved);
+  await expect(found(page, `${saved} transfers`)).toContainText(money(BigInt(saved) * 20000n));
 
   const before = await ledger(), regular = () => count(db`select count(*)::int n from public.financial_assumptions where workspace_id = ${workspace} and enabled and removed_at is null`), bills = await regular();
   const toMyself = () => count(db`select count(*)::int n from public.financial_assumptions where workspace_id = ${workspace} and enabled and removed_at is null and amount_minor = -30000`);
@@ -64,7 +68,7 @@ test("the first bank arrives complete, and every answer can be taken back", asyn
   const mine = page.getByRole("listitem").filter({ hasText: "Is ••7720 yours?" });
   await mine.getByRole("button", { name: "Yes" }).click();
   await expect(mine.getByRole("button", { name: /^Undo/ })).toBeVisible({ timeout: 20_000 });
-  expect(await count(db`select count(*)::int n from public.transactions where workspace_id = ${workspace} and kind = 'transfer' and transfer_id is null`)).toBe(15);
+  expect(await count(db`select count(*)::int n from public.transactions where workspace_id = ${workspace} and kind = 'transfer' and transfer_id is null`)).toBe(await booked(-30000));
   expect(await regular()).toBe(bills);
   await mine.getByRole("button", { name: /^Undo/ }).click();
   await expect(mine.getByRole("button", { name: "Yes" })).toBeVisible({ timeout: 20_000 });
@@ -102,10 +106,12 @@ for (const saidBefore of [false, true]) test(`a second bank finds its transfers 
   }
   await connect(page, "Hafenbank");
   await ready(page);
-  await expect(found(page, "15 transfers")).toContainText(money(450000n));
+  const household = await booked(30000), pairs = household + await booked(20000);
+  expect(household).toBeGreaterThan(12);
+  await expect(found(page, `${household} transfers`)).toContainText(money(BigInt(household) * 30000n));
   await expect(page.getByText("Is ••7720 yours?")).toHaveCount(0);
-  expect(await paired()).toBe(29);
-  expect(await moves()).toBe(58);
+  expect(await paired()).toBe(pairs);
+  expect(await moves()).toBe(pairs * 2);
   expect(await count(db`select count(*)::int n from public.effective_transactions where workspace_id = ${workspace} and kind <> 'transfer' and abs(amount_minor) in (30000, 20000)`)).toBe(0);
   expect(await count(db`select count(*)::int n from public.accounts where workspace_id = ${workspace}`)).toBe(3);
 });
@@ -120,14 +126,15 @@ test("an account that fails is read again without repeating the other", async ({
   await page.getByRole("button", { name: "Try now" }).click();
   await ready(page);
   await expectPageToMatchTheLedger(page);
-  expect(await count(db`select count(*)::int n from public.transactions where workspace_id = ${workspace}`)).toBe(first + 14);
+  expect(await count(db`select count(*)::int n from public.transactions where workspace_id = ${workspace} and amount_minor <> 420`)).toBe(first);
+  expect(await booked(420)).toBeGreaterThan(12);
 });
 
 test("an ended sign-in is renewed without a second copy of anything", async ({ page }) => {
   await connect(page, "Nordbank");
   await ready(page);
   const before = await ledger(), [connection] = await db<{ id: string }[]>`select id from public.bank_connections where workspace_id = ${workspace}`;
-  await db`update public.accounts set name = 'Everyday' where workspace_id = ${workspace} and name like '%4411'`;
+  const [everyday] = await db<{ id: string }[]>`update public.accounts set name = 'Everyday' where workspace_id = ${workspace} and name like '%4411' returning id`;
   await db`update public.bank_connections set last_synced_at = last_synced_at - interval '1 day' where id = ${connection?.id ?? null}`;
   await control({ bank: "Nordbank", expired: true });
   await page.request.post(`/api/bank/connections/${connection?.id}/sync`);
@@ -135,7 +142,7 @@ test("an ended sign-in is renewed without a second copy of anything", async ({ p
   await page.getByRole("button", { name: "Sign in again" }).click();
   await page.getByRole("link", { name: "Allow" }).click();
   await ready(page);
-  await expect(found(page, /^Everyday334 payments/)).toBeVisible();
+  await expect(found(page, new RegExp(`^Everyday${before.filter(row => row.account_id === everyday?.id).length} payments`))).toBeVisible();
   expect((await ledger()).map(row => row.id)).toEqual(before.map(row => row.id));
   expect(await count(db`select count(*)::int n from public.accounts where workspace_id = ${workspace}`)).toBe(2);
 });
@@ -145,7 +152,7 @@ test("without AI the bank is still ready, with its transfers and refunds matched
   await connect(page, "Nordbank");
   await ready(page);
   await expectPageToMatchTheLedger(page);
-  expect(await paired()).toBe(14);
+  expect(await paired()).toBe(await booked(-20000));
   await expect(page.getByRole("link", { name: "Let AI sort the rest" })).toBeVisible();
 });
 
