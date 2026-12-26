@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import type { Db } from "@/lib/database";
-import type { loadPriceChanges } from "@/lib/finance/price-changes";
-import type { loadHomeSpending } from "@/lib/finance/dashboard-spending";
-import type { Ribbon } from "@/lib/finance/ribbon";
+import type { loadPriceChanges } from "@/lib/finance/insights";
+import type { loadHomeSpending } from "@/lib/finance/expenditure";
+import type { Ribbon } from "@/lib/finance/expenditure";
 import type { HomeReview } from "@/lib/ai/home-review";
 import type { OpenProposal } from "@/lib/ai/open-proposals";
 import { displayFormat } from "@/lib/display-format";
@@ -11,9 +11,9 @@ import { Amount } from "@/components/ui/amount";
 import { CategoryTile, hue } from "@/components/ui/category";
 import { Ring } from "@/components/ui/ring";
 import { rateBook } from "@/lib/finance/fx";
-import { goalProgress } from "@/lib/finance/goals";
+import { goalProgress } from "@/lib/finance/calculations";
 import { loadWorkspaceGoals } from "@/lib/finance/home-queries";
-import { loadRates } from "@/lib/finance/rates";
+import { loadRates } from "@/lib/finance/balances";
 import { Empty, quietAction, Section, listRow } from "@/components/ui/page";
 import { absMinor } from "@/lib/finance/minor";
 

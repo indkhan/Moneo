@@ -2,7 +2,7 @@ import { cache } from "react";
 import { minorDigits } from "./fx";
 import type { ReadonlyDb } from "@/lib/database";
 import { buildSourceCoverage, type SourceCoverage } from "./source-coverage";
-import { parseIouName } from "./iou";
+import { parseIouName } from "./shared-expenses";
 import { formatMoney } from "./format";
 import { absMinor } from "./minor";
 import { checkedDayTime } from "./calendar";

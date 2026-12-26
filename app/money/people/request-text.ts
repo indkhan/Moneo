@@ -1,5 +1,5 @@
 import { displayFormat } from "@/lib/display-format";
-import type { PersonLine } from "@/lib/finance/shared-expense-types";
+import type { PersonLine } from "@/lib/finance/paybacks";
 
 export function requestText({ name, open, lines, payee }: { name: string; open: { currencyCode: string; minor: bigint }[]; lines: PersonLine[]; payee: { name: string; iban: string } | null }, locale: string): string {
   const { money, dayMonth } = displayFormat(locale), asked = new Set(open.map(item => item.currencyCode)), parts = lines.filter(line => asked.has(line.currencyCode)).reverse();

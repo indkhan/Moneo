@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { requireWorkspace } from "@/lib/auth";
 import { decimalRatio, holdingValue, wealthAmount } from "@/lib/finance/wealth";
 import { minorDigits } from "@/lib/finance/fx";
-import { iouCreateSchema, iouRecord } from "@/lib/finance/iou";
+import { iouCreateSchema, iouRecord } from "@/lib/finance/shared-expenses";
 import { refreshPaybacksAfterLoanChange } from "@/lib/organize/shared-payback-review";
 
 const version = z.coerce.number().int().min(0).max(2147483646);

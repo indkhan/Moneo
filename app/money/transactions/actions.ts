@@ -6,7 +6,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { bulkInput, directedAmount, splitInput, versionedRows } from "@/lib/finance/transaction-input";
-import type { ExpensePerson } from "@/lib/finance/shared-expense-types";
+import type { ExpensePerson } from "@/lib/finance/paybacks";
 import { createSharedExpensePerson, listSharedExpensePeople, listSharedExpenseShares } from "@/lib/finance/shared-expenses";
 import { stableId } from "@/lib/import/row";
 import { buildPeopleSplit, recentCompany } from "../shared-expenses/share-view";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { confidenceToPercent, formatMoney, normalizeLabel, seriesKey } from "./series";
-import { priceChanges } from "./suggestions";
+import { confidenceToPercent, formatMoney, normalizeLabel, seriesKey } from "@/lib/finance/recurring";
+import { priceChanges } from "@/lib/finance/recurring";
 
 describe("recurring review helpers", () => {
   it("normalizes labels like Postgres (trim, collapse spaces, lowercase)", () => {
@@ -28,7 +28,7 @@ it("keeps separate runs of the same merchant and cadence distinct", () => {
 });
 
 it("converts cadences to an exact monthly equivalent", async () => {
-  const { monthlyEquivalent } = await import("./series");
+  const { monthlyEquivalent } = await import("@/lib/finance/recurring");
   expect(monthlyEquivalent(-1000n, "monthly")).toBe(-1000n);
   expect(monthlyEquivalent(-1000n, "weekly")).toBe(-4333n);
   expect(monthlyEquivalent(-1000n, "biweekly")).toBe(-2167n);

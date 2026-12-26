@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { ReadonlyDb } from "@/lib/database";
-import { loadSuggestions, plannedByHand, priceChanges } from "./suggestions";
+import { loadSuggestions, plannedByHand, priceChanges } from "@/lib/finance/recurring";
 
 const account = "00000000-0000-4000-8000-0000000000a1";
 const tx = (n: number, posted_on: string, amount_minor = "-1635") => ({

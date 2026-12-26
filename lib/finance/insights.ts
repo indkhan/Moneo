@@ -6,11 +6,13 @@ import { minorDigits } from "./fx";
 import { buildSourceCoverage, sourceCoverageNeedsReview, type SourceCoverage } from "./source-coverage";
 import { dayTime, daysAfter, daysBefore } from "./calendar";
 import { absMinor } from "./minor";
-import { samePlan, shareAWord } from "./twin";
+import { samePlan, shareAWord } from "./cadences";
 import type { ForecastEvent } from "./calculations";
+import { median, reviewed, type LedgerRow } from "./transaction-input";
+import { displayFormat } from "@/lib/display-format";
+import type { Db } from "@/lib/database";
 
 export type ReviewTransaction = { id: string; account_id?: string; parent_transaction_id?: string; posted_on: string; amount_minor: string; currency_code: string; status: string; kind: string; review_reasons?: string[]; category_id: string | null; merchant_id: string | null; person_id?: string | null };
-
 function buildReviewInvestigation(rows: ReviewTransaction[], period: { from: string; to: string }, categories: { id: string; name: string }[], merchants: { id: string; name: string }[]) {
   const first = dayTime(period.from), last = dayTime(period.to);
   if (!Number.isFinite(first) || !Number.isFinite(last) || first > last) throw new Error("Invalid review period");
@@ -34,7 +36,6 @@ function buildReviewInvestigation(rows: ReviewTransaction[], period: { from: str
   }
   return { comparisonPeriod, categories: groups("category_id", categories), merchants: groups("merchant_id", merchants) };
 }
-
 export const insightPreferencesSchema = z.object({ important_only: z.boolean().default(true),
   minimum_change_minor: z.string().regex(/^\d{1,19}$/).refine(value => BigInt(value) <= 9223372036854775807n).default("2000"), currency_code: z.string().refine(value => { try { minorDigits(value); return true; } catch { return false; } }).default("EUR"),
   upcoming_days: z.number().int().min(1).max(30).default(7), max_items: z.number().int().min(1).max(20).default(8) });
@@ -47,7 +48,6 @@ const SEVERITY: readonly (typeof INSIGHT_TYPES[number])[] = ["cash_shortfall", "
 type Move = { fromAccountId: string; toAccountId: string; amountMinor: string; date: string };
 export type Insight = { key: string; type: typeof INSIGHT_TYPES[number]; priority: "important" | "context"; title: string; detail: string; href: string; asOf: string; sourceCoverage: SourceCoverage; move?: Move };
 export type AccountShortfall = { accountId: string; name: string; shortfallMinor: string; date: string; donor: { accountId: string; name: string; spareMinor: string } | null };
-
 export function accountShortfalls(accounts: { accountId: string; amountMinor: bigint; shortfallMinor: bigint; firstShortfallDate: string | null }[], names: Map<string, string>): AccountShortfall[] {
   return accounts.flatMap(account => {
     const date = account.firstShortfallDate;
@@ -59,7 +59,6 @@ export function accountShortfalls(accounts: { accountId: string; amountMinor: bi
   });
 }
 export type TwinBill = { first: string; second: string; amountMinor: string };
-
 export function twinBills(events: ForecastEvent[]): TwinBill[] {
   const bills = events.filter(event => event.source === "confirmed" && event.name && event.expectedMinor < 0n);
   const found = new Map<string, TwinBill>();
@@ -70,7 +69,6 @@ export function twinBills(events: ForecastEvent[]): TwinBill[] {
   }));
   return [...found.values()];
 }
-
 export type InsightInput = {
   today: string; currency: string; locale?: string; transactions: (ReviewTransaction & { account_id?: string })[]; categories: { id: string; name: string }[];
   canonicalTransactions?: (ReviewTransaction & { account_id?: string })[];
@@ -84,7 +82,6 @@ export type InsightInput = {
   missingInputs: string[]; available: { amountMinor: string; limitingDate: string } | null;
   accountShortfalls?: AccountShortfall[]; twinBills?: TwinBill[];
 };
-
 export function buildInsights(input: InsightInput, preferences: InsightPreferences, muted: readonly string[] = [], dismissedKeys: readonly string[] = []): Insight[] {
   const results: Insight[] = [];
   const coverage = input.sourceCoverage ?? buildSourceCoverage({ from: "0001-01-01", to: input.today }, input.transactions);
@@ -143,4 +140,113 @@ export function buildInsights(input: InsightInput, preferences: InsightPreferenc
   for (const missing of [...new Set(input.missingInputs)].sort()) add("data_quality", missing, missing, "Something is missing", missing, "/plan");
   const severity = (type: Insight["type"]) => SEVERITY.indexOf(type);
   return results.sort((a, b) => (a.priority === "important" ? 0 : 1) - (b.priority === "important" ? 0 : 1) || severity(a.type) - severity(b.type) || a.key.localeCompare(b.key)).slice(0, preferences.max_items);
+}
+
+type Row = { id: string; date: string; description: string; amountMinor: string; currency: string };
+type Evidence = { facts: { label: string; value: string }[]; transactions: Row[]; links: { label: string; href: string }[] };
+type Idea<Kind, Payload> = { kind: Kind; conflictKey: string; title: string; detail: string; evidence: Evidence; payload: Payload; confidence: number };
+export type Finding = Idea<"finding", { severity: "high" | "medium" | "low"; transactionIds: string[] }>;
+export type LimitIdea = Idea<"budget", { categoryId: string; currencyCode: string; limitMinor: string }>;
+
+const MOST = 3, MONTHS = 3;
+function monthsBefore(today: string, count: number) {
+  const date = new Date(dayTime(`${today.slice(0, 7)}-01`));
+  date.setUTCMonth(date.getUTCMonth() - count);
+  return date.toISOString().slice(0, 7);
+}
+export function limitIdeas(rows: LedgerRow[], categories: Map<string, string>, existing: { categoryId: string; currencyCode: string }[], today: string, locale?: string): LimitIdea[] {
+  const months = Array.from({ length: MONTHS }, (_, index) => monthsBefore(today, MONTHS - index));
+  const limited = new Set(existing.map(plan => `${plan.categoryId}|${plan.currencyCode}`));
+  const spent = Map.groupBy(rows.filter(row => reviewed(row) && row.categoryId && months.includes(row.date.slice(0, 7))), row => `${row.categoryId}|${row.currency}`);
+  return [...spent].flatMap(([key, group]): LimitIdea[] => {
+    const [first] = group, categoryId = first?.categoryId;
+    if (!first || !categoryId || limited.has(key)) return [];
+    const { currency } = first, unit = 10n ** BigInt(minorDigits(currency)), values = months.map(month => group.filter(row => row.date.startsWith(month)).reduce((sum, row) => sum - row.amountMinor, 0n));
+    const typical = median(values), step = (typical >= 1000n * unit ? 50n : 10n) * unit, limit = (typical + step - 1n) / step * step, name = categories.get(categoryId) ?? "Category";
+    if (typical < step || values.filter(value => value > 0n).length < 2) return [];
+    return [{ kind: "budget", conflictKey: `budget:${key.replace("|", ":")}`, title: `Limit ${name} to ${formatMoney(limit, currency, locale)} a month?`, detail: "What you usually spend",
+      evidence: { facts: months.map((label, index) => ({ label, value: formatMoney(values[index] ?? 0n, currency, locale) })), transactions: [], links: [{ label: name, href: `/money/transactions?category=${categoryId}&from=${months[0]}-01` }] },
+      payload: { categoryId, currencyCode: currency, limitMinor: limit.toString() }, confidence: values.every(value => value > 0n) ? 75 : 55 }];
+  }).sort((a, b) => Number(BigInt(b.payload.limitMinor) - BigInt(a.payload.limitMinor))).slice(0, MOST);
+}
+
+const evidenceRow = (row: LedgerRow): Evidence["transactions"][number] => ({ id: row.id, date: row.date, description: row.description.slice(0, 120), amountMinor: row.amountMinor.toString(), currency: row.currency });
+const txLink = (id: string) => `/money/transactions?transaction=${id}`;
+const FEE = /\b(?:fee|fees|commission|overdraft|penalty|late charge|interest charge|atm|service charge)\b/i;
+export function oddCharges(rows: LedgerRow[], today: string, locale?: string): Finding[] {
+  const day = displayFormat(locale ?? "en-GB").dayMonth;
+  const findings: Finding[] = [];
+  const spend = rows.filter(row => reviewed(row) && row.amountMinor < 0n);
+  const wording = (row: LedgerRow) => row.description.toLowerCase().replace(/\d{4,}/g, "").replace(/\s+/g, " ").trim();
+  const key = (row: LedgerRow) => [row.accountId, row.currency, row.amountMinor, wording(row)].join("|"), payee = (row: LedgerRow) => row.payee ?? wording(row);
+  for (const group of Map.groupBy(spend, key).values()) {
+    const sorted = group.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    for (let index = 1; index < sorted.length; index++) {
+      const a = sorted[index - 1], b = sorted[index];
+      if (!a || !b || Date.parse(b.date) - Date.parse(a.date) > 86_400_000) continue;
+      findings.push({ kind: "finding", conflictKey: `duplicate:${a.id}:${b.id}`, title: `Possible duplicate: ${a.description.slice(0, 60)}`,
+        detail: `Same ${formatMoney(absMinor(a.amountMinor), a.currency, locale)} charge on ${day(a.date)} and ${day(b.date)}`,
+        evidence: { facts: [{ label: "Amount", value: formatMoney(absMinor(a.amountMinor), a.currency, locale) }], transactions: [a, b].map(evidenceRow), links: [a, b].map((row, n) => ({ label: `Charge ${n + 1}`, href: txLink(row.id) })) },
+        payload: { severity: "high", transactionIds: [a.id, b.id] }, confidence: 70 });
+    }
+  }
+  const since = daysBefore(today, 90);
+  const fees = rows.filter(row => row.status === "posted" && row.amountMinor < 0n && row.date >= since && FEE.test(row.description));
+  for (const currency of [...new Set(fees.map(row => row.currency))].sort()) {
+    const items = fees.filter(row => row.currency === currency), total = items.reduce((sum, row) => sum - row.amountMinor, 0n);
+    findings.push({ kind: "finding", conflictKey: `fees:${currency}`, title: `${items.length === 1 ? "1 fee or charge" : `${items.length} fees and charges`}: ${formatMoney(total, currency, locale)} in 90 days`,
+      detail: "Fees, interest or ATM charges in the last 90 days.",
+      evidence: { facts: [{ label: "Total", value: formatMoney(total, currency, locale) }, { label: "Count", value: String(items.length) }, { label: "Since", value: since }],
+        transactions: items.slice(0, 8).map(evidenceRow), links: [{ label: "Search fees", href: "/money/transactions?q=fee" }] },
+      payload: { severity: "medium", transactionIds: items.slice(0, 50).map(row => row.id) }, confidence: 75 });
+  }
+  const recentFrom = daysBefore(today, 45);
+  for (const row of spend.filter(row => row.date >= recentFrom)) {
+    const earlier = spend.filter(peer => peer.currency === row.currency && peer.date < row.date);
+    if (earlier.some(peer => payee(peer) === payee(row) && peer.amountMinor * 10n <= row.amountMinor * 6n)) continue;
+    const peers = earlier.filter(peer => peer.accountId === row.accountId).map(peer => -peer.amountMinor);
+    if (peers.length < 10) continue;
+    const typical = median(peers), amount = -row.amountMinor;
+    if (typical <= 0n || amount < typical * 4n || amount - typical < 50n * 10n ** BigInt(minorDigits(row.currency))) continue;
+    findings.push({ kind: "finding", conflictKey: `large:${row.id}`, title: `Unusually large: ${row.description.slice(0, 60)}`,
+      detail: `${formatMoney(amount, row.currency, locale)} on ${day(row.date)}, ${amount / typical}× your usual ${formatMoney(typical, row.currency, locale)}`,
+      evidence: { facts: [{ label: "Amount", value: formatMoney(amount, row.currency, locale) }, { label: "Median", value: formatMoney(typical, row.currency, locale) }],
+        transactions: [evidenceRow(row)], links: [{ label: "Transaction", href: txLink(row.id) }] },
+      payload: { severity: "low", transactionIds: [row.id] }, confidence: 55 });
+  }
+  return findings;
+}
+
+type Charge = { amountMinor: bigint; currencyCode: string; postedOn: string };
+export function latestPriceChange(charges: Charge[]) {
+  const [latest, previous] = [...charges].sort((a, b) => b.postedOn.localeCompare(a.postedOn));
+  if (!latest || !previous || latest.currencyCode !== previous.currencyCode) return null;
+  const changeMinor = absMinor(latest.amountMinor) - absMinor(previous.amountMinor);
+  return changeMinor === 0n ? null : { changeMinor, currencyCode: latest.currencyCode, since: latest.postedOn };
+}
+export async function loadPriceChanges(db: Db, workspaceId: string) {
+  const series = await db.from("recurring_series").select("id, assumption_id").eq("workspace_id", workspaceId).not("assumption_id", "is", null).limit(500);
+  if (series.error) throw series.error;
+  const assumptionIds = (series.data ?? []).map(row => row.assumption_id as string);
+  if (!assumptionIds.length) return new Map<string, ReturnType<typeof latestPriceChange>>();
+  const [assumptions, links] = await Promise.all([
+    db.from("financial_assumptions").select("id, account_id, name").eq("workspace_id", workspaceId).in("id", assumptionIds),
+    db.from("recurring_series_transactions").select("series_id, transaction_id").eq("workspace_id", workspaceId).in("series_id", (series.data ?? []).map(row => row.id)).limit(5000),
+  ]);
+  if (assumptions.error || links.error) throw assumptions.error ?? links.error;
+  const ids = (links.data ?? []).map(row => row.transaction_id as string);
+  const pages = await Promise.all(Array.from({ length: Math.ceil(ids.length / 100) }, async (_, index) => {
+    const page = await db.from("transactions").select("id, amount_minor::text, currency_code, posted_on").eq("workspace_id", workspaceId).eq("status", "posted").in("id", ids.slice(index * 100, index * 100 + 100));
+    if (page.error) throw page.error;
+    return page.data as { id: string; amount_minor: string; currency_code: string; posted_on: string }[];
+  }));
+  const charges = new Map(pages.flat().map(row => [row.id, { amountMinor: BigInt(row.amount_minor), currencyCode: row.currency_code, postedOn: row.posted_on }]));
+  const names = new Map((assumptions.data ?? []).map(row => [row.id as string, `${row.account_id}:${row.name}`]));
+  const result = new Map<string, ReturnType<typeof latestPriceChange>>();
+  for (const row of series.data ?? []) {
+    const key = names.get(row.assumption_id as string);
+    const change = latestPriceChange((links.data ?? []).filter(link => link.series_id === row.id).flatMap(link => charges.get(link.transaction_id) ?? []));
+    if (key && change) result.set(key, change);
+  }
+  return result;
 }

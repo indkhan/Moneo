@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(), cache: <T,>(fn: T) => fn }));
-const { rankSuggestions } = await import("./suggestions");
+const { rankSuggestions } = await import("@/lib/finance/recurring");
 
 const suggestion = (label: string, low: bigint, high: bigint, occurrences = 3, more: { payeePayments?: number; cadence?: "weekly" | "monthly"; meaning?: string } = {}) => ({ evidence: [{ meaning: more.meaning ?? null }],
   series: { label, currencyCode: "EUR", cadence: more.cadence ?? "monthly" as const, occurrences, observedOccurrences: occurrences, payeePayments: more.payeePayments ?? occurrences, amountMinMinor: low, amountMaxMinor: high } });

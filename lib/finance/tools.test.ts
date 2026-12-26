@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { FinanceContext } from "./finance-context";
+import type { FinanceContext } from "./tools";
 import { cashflow, searchTransactions, listAccounts, listGoals } from "./tools";
 
 const fixture = vi.hoisted(() => ({ tables: [] as string[], unresolvedTransfer: false }));

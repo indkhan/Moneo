@@ -9,7 +9,7 @@ import { parseManualAmount } from "@/lib/finance/transaction-input";
 import { decideProposals } from "@/lib/ai/agent-apply";
 import { readableError } from "@/lib/readable-error";
 import { decideCurrentSeries, recurringCardDetails } from "@/lib/ai/recurring-proposals";
-import { scheduleFields, type ScheduleFields } from "@/lib/recurring/schedules";
+import { scheduleFields, type ScheduleFields } from "@/lib/finance/recurring";
 
 export type ActionState = { error?: string; done?: number };
 

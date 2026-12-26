@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 import { formatMoney } from "@/lib/finance/format";
-import type { SharedExpenseShare, SharedPaybackAllocation } from "@/lib/finance/shared-expense-types";
+import type { SharedExpenseShare, SharedPaybackAllocation } from "@/lib/finance/paybacks";
 import { shareState } from "../shared-expenses/share-view";
 import { Avatar, ME_BAR, MeAvatar, Pill, ShareBar, personTone } from "../shared-expenses/people-ui";
 

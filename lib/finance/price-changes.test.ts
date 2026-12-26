@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { latestPriceChange } from "./price-changes";
+import { latestPriceChange } from "./insights";
 
 const charge = (postedOn: string, amountMinor: bigint, currencyCode = "EUR") => ({ postedOn, amountMinor, currencyCode });
 

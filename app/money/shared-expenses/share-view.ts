@@ -1,6 +1,6 @@
 import type { RateBook } from "@/lib/finance/fx";
 import { paybackParts, paybackValue, settledBy, type Payback, type PaybackPart } from "@/lib/finance/paybacks";
-import { isLoanLine, type ExpensePerson, type PersonLine, type SharedExpenseShare, type SharedPaybackReview } from "@/lib/finance/shared-expense-types";
+import { isLoanLine, type ExpensePerson, type PersonLine, type SharedExpenseShare, type SharedPaybackReview } from "@/lib/finance/paybacks";
 import { formatInputAmount, parseManualAmount } from "@/lib/finance/format";
 import { absMinor } from "@/lib/finance/minor";
 

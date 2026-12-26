@@ -2,7 +2,7 @@ import { requireWorkspace } from "@/lib/auth";
 import { z } from "zod";
 import { decideImportRow } from "@/lib/import/decide-row";
 import { reviewErrorMessage } from "@/lib/import/review-error";
-import { pendingSettlementSchema } from "@/lib/finance/pending-holds";
+import { pendingSettlementSchema } from "@/lib/finance/balances";
 
 const reviewSchema = z.object({ sourceId: z.string().min(1), action: z.enum(["accept", "reject", "undo"]),
   decisionId: z.uuid().optional(), expectedRouteId: z.string().uuid().nullable().optional(), accountId: z.string().uuid().optional(),

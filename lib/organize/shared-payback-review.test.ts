@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { deferredPaybackIds, refreshSharedPaybackReviews } from "./shared-payback-review";
-import type { PersonLine, PersonLoan, SharedExpenseShare, SharedPaybackReview, SharedPaybackSuggestion } from "@/lib/finance/shared-expense-types";
+import type { PersonLine, PersonLoan, SharedExpenseShare, SharedPaybackReview, SharedPaybackSuggestion } from "@/lib/finance/paybacks";
 
 type Row = Record<string, unknown>;
 
@@ -47,9 +47,8 @@ vi.mock("@/lib/finance/shared-expenses", () => ({
       } satisfies SharedPaybackReview]);
     }
   }),
+  loadLoanPayoutIds: vi.fn(async () => state.loanPayouts),
 }));
-
-vi.mock("@/lib/finance/iou", () => ({ loadLoanPayoutIds: vi.fn(async () => state.loanPayouts) }));
 
 vi.mock("@/lib/bank/raw-context", () => ({
   loadRawContext: vi.fn(async (_db: unknown, _workspaceId: string, ids: string[]) =>

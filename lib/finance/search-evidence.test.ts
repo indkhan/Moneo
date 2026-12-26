@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { searchTransactions } from "./tools";
-import type { FinanceContext } from "./finance-context";
+import type { FinanceContext } from "./tools";
 import { defined } from "@/lib/testing";
 const parent = "00000000-0000-4000-8000-000000000001";
 it("retains provisional parent classification, exact effective allocations and canonical source links", async () => {

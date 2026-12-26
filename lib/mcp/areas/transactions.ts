@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { loadPendingResolutions, releasedPendingMinor } from "@/lib/finance/pending-holds";
+import { loadPendingResolutions, releasedPendingMinor } from "@/lib/finance/balances";
 import { splitInput } from "@/lib/finance/transaction-input";
 import { applySharedSplitProposal, resolveSharedSplitDraft } from "@/lib/ai/shared-split";
 import { listSharedExpenseShares } from "@/lib/finance/shared-expenses";

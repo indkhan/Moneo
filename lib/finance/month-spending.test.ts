@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import type { SpendingRow } from "./dashboard-spending";
-import { summarizeMonth } from "./month-spending";
+import type { SpendingRow } from "./expenditure";
+import { summarizeMonth } from "./expenditure";
 
 const row = (posted_on: string, amount_minor: string, category_id: string | null, merchant_id: string | null = null) => ({ id: `${posted_on}${amount_minor}`, posted_on, amount_minor, currency_code: "EUR", status: "posted", kind: "ordinary", category_id, merchant_id, review_reasons: [], refund_of_id: null }) as unknown as SpendingRow;
 const rows = [row("2026-11-02", "-4000", "food"), row("2026-11-28", "-6000", "rent"), row("2026-12-01", "-1000", "food", "rewe"), row("2026-12-03", "-2500", "rent"), row("2026-12-03", "-500", "food", "rewe"), row("2026-12-04", "300000", null, "work")];

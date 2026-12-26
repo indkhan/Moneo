@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { iouCreateSchema, iouRecord } from "@/lib/finance/iou";
+import { iouCreateSchema, iouRecord } from "@/lib/finance/shared-expenses";
 import { createSharedExpensePerson, listExpensePersonAccounts, setExpensePersonAccount } from "@/lib/finance/shared-expenses";
 import { decimalRatio, holdingValue } from "@/lib/finance/wealth";
 import { normalizeIban } from "@/lib/iban";
