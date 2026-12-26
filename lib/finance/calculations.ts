@@ -178,7 +178,7 @@ export function accountLiquidity(input: ForecastInput) {
   return { status: "available" as const, currencyCode: input.currencyCode, aggregate, accounts, workspaceBufferMinor, workspaceBufferPressureMinor,
     hasShortfall: aggregate.amountMinor < 0n || accounts.some(account => account.shortfallMinor > 0n) };
 }
-export function internalFundingEvents(input: { date: string; fromAccountId: string; toAccountId: string; amountMinor: bigint }): ForecastEvent[] {
+function internalFundingEvents(input: { date: string; fromAccountId: string; toAccountId: string; amountMinor: bigint }): ForecastEvent[] {
   checkedDayTime(input.date);
   if (!input.fromAccountId || !input.toAccountId || input.fromAccountId === input.toAccountId || input.amountMinor <= 0n)
     throw new Error("Invalid internal funding");

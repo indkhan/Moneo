@@ -609,9 +609,9 @@ function AiToolActivity({ tools }: { tools: (string | ToolStep)[] }) {
 const RESEND_EVENT = "moneo-chat-resend";
 export type Resend = { message: string; attachments: ChatAttachment[]; spoken: boolean; after: string | null; regenerates?: string; edits?: string; model?: string };
 type Versions = { index: number; count: number; onChange: (index: number) => void };
-export const regenerateOf = (step: PathStep, question: ChatItem): Resend =>
+const regenerateOf = (step: PathStep, question: ChatItem): Resend =>
   ({ message: question.content, attachments: question.attachments ?? [], spoken: !!question.spoken, after: step.after, regenerates: step.question });
-export const editOf = (step: PathStep, question: ChatItem, message: string): Resend =>
+const editOf = (step: PathStep, question: ChatItem, message: string): Resend =>
   ({ message, attachments: question.attachments ?? [], spoken: false, after: step.after, edits: step.question });
 const resend = (detail: Resend) => window.dispatchEvent(new CustomEvent(RESEND_EVENT, { detail }));
 const actionBtn = "flex size-11 items-center justify-center rounded-lg hover:bg-muted hover:text-foreground lg:size-8";

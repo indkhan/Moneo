@@ -10,7 +10,7 @@ import { investigationCode } from "./investigation-code";
 
 type Context = WorkspaceContext;
 
-export const TRADE_INTENT = /\b(buy|sell|kauf\w*|verkauf\w*|orders?|purchase|invest|trade|cancel\w*|storn\w*)\b/i;
+const TRADE_INTENT = /\b(buy|sell|kauf\w*|verkauf\w*|orders?|purchase|invest|trade|cancel\w*|storn\w*)\b/i;
 
 export function investmentTools({ connectionId, tradingAccess, message, priorUserText, evidence, context, onCard }: {
   connectionId: string; tradingAccess: "full" | "read" | null; message: string; priorUserText: string[];

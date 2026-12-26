@@ -91,12 +91,12 @@ export function useChatPath(requests: ChatNode[], shownEnd: string | null = null
 }
 
 export type QueuedMessage = { id: string; conversationId: string; message: string; steering?: boolean };
-export function requeueAfterRun(queue: QueuedMessage[], failed: QueuedMessage | null): QueuedMessage[] {
+function requeueAfterRun(queue: QueuedMessage[], failed: QueuedMessage | null): QueuedMessage[] {
   const untaken = queue.filter(item => item.steering).map(item => ({ ...item, steering: false }));
   const back = [...failed ? [failed] : [], ...untaken];
   return [...back, ...queue.filter(item => !item.steering)];
 }
-export function nextQueued(queue: QueuedMessage[], conversationId: string) {
+function nextQueued(queue: QueuedMessage[], conversationId: string) {
   return queue.find(item => item.conversationId === conversationId && !item.steering) ?? null;
 }
 export function useChatQueue(chat: ReturnType<typeof useChatRequest>, conversationId: string, start: (message: string) => boolean) {
@@ -191,7 +191,7 @@ export function useChatAttachments() {
 }
 export type ChatAttachments = ReturnType<typeof useChatAttachments>;
 
-export const SELECTION_IDLE_SECONDS = 30 * 60;
+const SELECTION_IDLE_SECONDS = 30 * 60;
 export function selectConversation(key: string, id: string, notify = true) {
   document.cookie = `${key}=${encodeURIComponent(id)}; Path=/; Max-Age=${SELECTION_IDLE_SECONDS}; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
   if (notify) window.dispatchEvent(new Event("moneo-conversation-change"));

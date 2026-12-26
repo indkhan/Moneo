@@ -434,7 +434,7 @@ async function liveAccounts(supabase: SupabaseClient, workspaceId: string, curre
   if (error) throw new Error(error.message);
   return (data ?? []) as Account[];
 }
-export function chooseAccount(accounts: Account[], named?: string, lastUsed?: string | null) {
+function chooseAccount(accounts: Account[], named?: string, lastUsed?: string | null) {
   const word = named?.toLocaleLowerCase("en");
   if (!word) return null;
   if (word.includes("cash")) return accounts.find(account => account.type === "cash")?.id ?? null;

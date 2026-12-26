@@ -80,12 +80,6 @@ export function sourceCoverageNeedsReview(coverage: SourceCoverage): boolean {
     Object.keys(coverage.importStatuses ?? {}).some(status => !["completed", "undone"].includes(status));
 }
 
-export async function loadSourceCoverage(db: ReadonlyDb, workspaceId: string, scope: CoverageScope,
-  rows: EffectiveRow[], canReadImports: boolean): Promise<SourceCoverage> {
-  const metadata = await loadSourceCoverageMetadata(db, workspaceId, canReadImports);
-  return buildSourceCoverage(scope, rows, metadata?.imports, metadata?.sources);
-}
-
 export const loadSourceCoverageMetadata = perClient(async (db: ReadonlyDb, workspaceId: string, canReadImports: boolean) => {
   if (!canReadImports) return undefined;
   const all = <T>(table: WorkspaceRelation, columns: string) =>

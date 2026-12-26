@@ -72,7 +72,7 @@ export function draftMapping(rows: SourceRow[], accountName: string, currencyCod
   const complete = mappingSchema.safeParse(draft);
   return complete.success ? proposeAccountRoutes(rows, complete.data) : draft;
 }
-export const routesOf = (mapping: ImportMapping, statementIban: string | null) => (mapping.accountRoutes ?? [{ ...mapping, accountValue: "" }])
+const routesOf = (mapping: ImportMapping, statementIban: string | null) => (mapping.accountRoutes ?? [{ ...mapping, accountValue: "" }])
   .map(({ accountName, currencyCode, accountValue }) => ({ accountName, currencyCode, iban: checkedIban(accountValue ?? "") ?? (mapping.accountColumn ? null : statementIban) }));
 
 type Excluded = { rowNumber: number; sourceRow: Record<string, unknown>; reason: string };
@@ -218,7 +218,7 @@ const GERMAN: [ReturnType<typeof paymentType>, RegExp][] = [
   ["fee_interest", /entgelt|gebühr|zins|abschluss/i], ["transfer", /überweisung|ueberweisung|gutschrift|dauerauftrag|gehalt|lohn/i],
 ];
 const SAID = /^(?:transfer|payment|überweisung|zahlung) (?:to|from|an|von) (.{2,})$/i;
-export function fileRawRows(workspaceId: string, importId: string, rows: MappedRow[], mapping: ImportMapping, own: ReadonlySet<string>) {
+function fileRawRows(workspaceId: string, importId: string, rows: MappedRow[], mapping: ImportMapping, own: ReadonlySet<string>) {
   return rows.map(row => {
     const cell = (column: string | undefined, length: number) => Array.from((column ? row.sourceRow[column] ?? "" : "").replace(/\s+/g, " ").trim()).slice(0, length).join("") || null;
     const text = cell(mapping.paymentTextColumn, 200), said = sepaReferences(row.description), iban = normalizeIban(cell(mapping.counterpartyIbanColumn, 60) ?? "");
@@ -230,14 +230,14 @@ export function fileRawRows(workspaceId: string, importId: string, rows: MappedR
   });
 }
 
-export function decideOccurrence(rowStatus: "posted" | "pending", occurrence: { index: number; total: number }, candidates: { id: string; status?: string }[]):
+function decideOccurrence(rowStatus: "posted" | "pending", occurrence: { index: number; total: number }, candidates: { id: string; status?: string }[]):
   | { action: "new" | "review" }
   | { action: "matched"; transactionId: string } {
   const ids = [...new Set(candidates.map(candidate => candidate.id))].sort();
   if (candidates.some(candidate => (candidate.status ?? "posted") !== rowStatus) || occurrence.total < ids.length) return { action: "review" };
   return occurrence.index <= ids.length ? { action: "matched", transactionId: ids[occurrence.index - 1] } : { action: "new" };
 }
-export function decideImportMatch(
+function decideImportMatch(
   externalId: string | undefined,
   candidates: { id: string; externalId?: string; status?: string }[],
   rowStatus?: "posted" | "pending",
@@ -257,7 +257,7 @@ export type StagedRow = { sourceId: string; importId: string; status: string; ac
 type LedgerRow = { id: string; account_id: string; posted_on: string; amount_minor: string; description: string; currency_code: string; status: string };
 const fingerprint = (row: Pick<StagedRow, "accountId" | "postedOn" | "amountMinor" | "description" | "currencyCode">) =>
   JSON.stringify([row.accountId, row.postedOn, row.amountMinor, row.description, row.currencyCode]);
-export function waitingRepeats(rows: StagedRow[], ledger: LedgerRow[]) {
+function waitingRepeats(rows: StagedRow[], ledger: LedgerRow[]) {
   const canonical = new Map<string, number>();
   for (const row of ledger) if (row.status === "posted") {
     const key = fingerprint({ accountId: row.account_id, postedOn: row.posted_on, amountMinor: BigInt(row.amount_minor).toString(), description: row.description, currencyCode: row.currency_code });
@@ -269,7 +269,7 @@ export function waitingRepeats(rows: StagedRow[], ledger: LedgerRow[]) {
     && (canonical.get(fingerprint(row)) ?? 0) >= stated.get(`${row.importId}:${fingerprint(row)}`)!).map(row => ({ sourceId: row.sourceId, importId: row.importId }));
 }
 type RepeatSourceRow = { id: string; import_id: string; status: string; external_id: string | null; normalized_row: { accountId?: string; row?: { postedOn: string; amountMinor: string; description: string; currencyCode: string; status: string } } | null };
-export const isBankWindow = (imported: { origin: string; mapping: Json }) => {
+const isBankWindow = (imported: { origin: string; mapping: Json }) => {
   const mapping = jsonObject.safeParse(imported.mapping).data;
   return mapping?.completeWindow === true || (imported.origin === "bank" && mapping?.externalIdColumn === "id");
 };

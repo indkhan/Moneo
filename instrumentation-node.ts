@@ -3,7 +3,7 @@ import { isDesktopPreview, isDesktopRuntime } from "@/lib/env";
 
 type DesktopParent = { on(event: "message", listener: (message: { data: unknown }) => void): void };
 
-export const DESKTOP_BACKEND_READY = "moneo:backend-ready";
+const DESKTOP_BACKEND_READY = "moneo:backend-ready";
 
 export async function startNodeRuntime() {
   const startedAt = new Date();

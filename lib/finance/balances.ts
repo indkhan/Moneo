@@ -129,7 +129,7 @@ export function shownBalance(balance: ReturnType<typeof resolveBalances>[number]
   if (balance.status === "ambiguous") return { amount: balance.snapshot_amount_minor, label: "Check the balance" };
   return { amount: null, label: "No balance" };
 }
-export function balanceWindows(accounts: Pick<BalanceAccount, "id">[], snapshots: BalanceSnapshot[], asOf: string) {
+function balanceWindows(accounts: Pick<BalanceAccount, "id">[], snapshots: BalanceSnapshot[], asOf: string) {
   return accounts.flatMap(({ id }) => {
     const [latest] = snapshots.filter(item => item.account_id === id && !item.undone_at && Date.parse(item.as_of) <= Date.parse(asOf)).sort(latestSnapshotFirst);
     if (!latest) return [];

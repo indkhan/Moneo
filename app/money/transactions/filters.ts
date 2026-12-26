@@ -131,10 +131,6 @@ export function parseTransactionParams(
     ...((TRANSACTION_GROUPS as readonly string[]).includes(group ?? "") ? { group: group as TransactionGroup } : {}),
   };
 }
-export function toggleSort(current: TransactionSort, column: "date" | "amount"): TransactionSort {
-  if (column === "date") return current === "date-desc" ? "date-asc" : "date-desc";
-  return current === "amount-desc" ? "amount-asc" : "amount-desc";
-}
 export function toQueryParams(
   filters: ParsedTransactionParams,
   options: { includePage?: boolean } = {},

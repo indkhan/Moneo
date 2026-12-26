@@ -13,7 +13,7 @@ import { refreshPaybacksAfterLoanChange } from "@/lib/organize/shared-payback-re
 const version = z.coerce.number().int().min(0).max(2147483646);
 const optionalId = (form: FormData, key: string) => form.get(key) ? z.uuid().parse(form.get(key)) : null;
 
-export async function saveWealthItem(form: FormData) {
+async function saveWealthItem(form: FormData) {
   const { supabase } = await requireWorkspace();
   const kind = z.enum(["holding", "asset", "debt"]).parse(form.get("kind"));
   const currency = z.string().regex(/^[A-Z]{3}$/, "Choose a currency from the list").parse(form.get("currency")); minorDigits(currency);

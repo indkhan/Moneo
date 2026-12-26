@@ -20,17 +20,17 @@ type Connection = {
 };
 const day = 86_400_000;
 const REQUEST_GRACE_MS = 60_000;
-export function consentState(connection: Pick<Connection, "status" | "valid_until">, now = Date.now()): "expired" | "expiring" | null {
+function consentState(connection: Pick<Connection, "status" | "valid_until">, now = Date.now()): "expired" | "expiring" | null {
   if (connection.status === "expired" || (connection.valid_until && Date.parse(connection.valid_until) <= now)) return "expired";
   if (connection.valid_until && Date.parse(connection.valid_until) - now < 7 * day) return "expiring";
   return null;
 }
-export function canSync(connection: Pick<Connection, "status" | "valid_until">, running: boolean, now = Date.now()) {
+function canSync(connection: Pick<Connection, "status" | "valid_until">, running: boolean, now = Date.now()) {
   return connection.status === "active" && !running && consentState(connection, now) !== "expired";
 }
 type StepState = "done" | "active" | "pending";
 const processedRows = (item: SyncImport) => item.new_rows + item.matched_rows + item.review_rows + item.rejected_rows;
-export function syncSteps(connection: Pick<Connection, "aspsp_name" | "sync">) {
+function syncSteps(connection: Pick<Connection, "aspsp_name" | "sync">) {
   const imports = connection.sync.imports;
   const total = imports.reduce((sum, item) => sum + item.total_rows, 0);
   const processed = imports.reduce((sum, item) => sum + Math.min(processedRows(item), item.total_rows), 0);
@@ -50,14 +50,14 @@ const elapsed = (from: string | null, now: number) => {
   const seconds = from ? Math.max(0, Math.round((now - Date.parse(from)) / 1000)) : 0;
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
-export function SyncProgress({ connection, now }: { connection: Pick<Connection, "aspsp_name" | "sync" | "sync_started_at">; now: number }) {
+function SyncProgress({ connection, now }: { connection: Pick<Connection, "aspsp_name" | "sync" | "sync_started_at">; now: number }) {
   const { steps, total, processed } = syncSteps(connection), step = steps.find(item => item.state === "active");
   return <div role="status" aria-live="polite" className="py-2 text-[13px]">
     <p className="flex justify-between gap-3 text-muted-foreground"><span>{step?.label}</span><span>{elapsed(connection.sync_started_at, now)}</span></p>
     <progress className="mt-2 block h-1 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-foreground [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-foreground" aria-label="Rows imported" max={Math.max(total, 1)} value={processed} />
   </div>;
 }
-export function syncSummary(connection: Pick<Connection, "sync" | "sync_started_at" | "last_synced_at">) {
+function syncSummary(connection: Pick<Connection, "sync" | "sync_started_at" | "last_synced_at">) {
   const imports = connection.sync.imports;
   if (!connection.sync_started_at || !connection.last_synced_at || Date.parse(connection.last_synced_at) < Date.parse(connection.sync_started_at)) return null;
   if (!imports.length) return { text: "Last sync found no new transactions.", href: null };
@@ -189,7 +189,7 @@ const PRIVACY_URL = "https://indkhan.github.io/Moneo/privacy.html";
 const TERMS_URL = "https://indkhan.github.io/Moneo/terms.html";
 const SAVE_FAILED = "The key could not be saved.";
 type BankCredentials = { source: "app" | "env" | null; hint: string | null };
-export const appIdFromKeyFile = (fileName: string) => fileName.match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i)?.[0].toLowerCase() ?? "";
+const appIdFromKeyFile = (fileName: string) => fileName.match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i)?.[0].toLowerCase() ?? "";
 function Copyable({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false), Icon = copied ? Check : Copy;
   return <li><button type="button" title={value} aria-label={`Copy ${label}`} className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left hover:bg-muted lg:min-h-9"

@@ -137,7 +137,7 @@ export function VoiceKey({ onClose }: { onClose: () => void }) {
 }
 
 export type CategoryOption = { id: string; name: string };
-export function matchCategories(options: CategoryOption[], text: string) {
+function matchCategories(options: CategoryOption[], text: string) {
   const query = text.trim().toLowerCase();
   if (!query) return options;
   const starts = options.filter(option => option.name.toLowerCase().startsWith(query));
@@ -151,7 +151,7 @@ export function resolveCategory(options: CategoryOption[], text: string, allowCr
 }
 const LIST_MAX_HEIGHT = 224;
 const LIST_GAP = 4;
-export function listPlacement(input: { top: number; bottom: number; left: number; width: number }, viewportHeight: number): CSSProperties {
+function listPlacement(input: { top: number; bottom: number; left: number; width: number }, viewportHeight: number): CSSProperties {
   const below = viewportHeight - input.bottom - LIST_GAP * 2;
   const above = input.top - LIST_GAP * 2;
   const opensBelow = below >= Math.min(LIST_MAX_HEIGHT, above) || below >= above;
@@ -213,18 +213,18 @@ export function CategoryCombobox({ label, options, value, onChange, allowCreate 
 const COMMON = ["EUR", "USD", "GBP", "CHF", "JPY", "CAD", "AUD", "SEK", "NOK", "DKK", "PLN", "INR", "CNY"];
 const field = `${control} w-full`;
 export type CurrencyOption = { code: string; name: string; label: string };
-export function currencyOptions(locale = "en"): CurrencyOption[] {
+function currencyOptions(locale = "en"): CurrencyOption[] {
   const names = new Intl.DisplayNames([locale], { type: "currency" });
   const codes = [...COMMON, ...supportedCurrencies().filter(code => !COMMON.includes(code))];
   return codes.map(code => { const name = names.of(code) ?? code; return { code, name, label: name === code ? code : `${code} · ${name}` }; });
 }
-export function matchCurrencies(options: CurrencyOption[], text: string) {
+function matchCurrencies(options: CurrencyOption[], text: string) {
   const query = text.trim().toLowerCase();
   if (!query) return options;
   const byCode = options.filter(option => option.code.toLowerCase().startsWith(query));
   return [...byCode, ...options.filter(option => !byCode.includes(option) && option.label.toLowerCase().includes(query))];
 }
-export function currencyCode(options: CurrencyOption[], text: string) {
+function currencyCode(options: CurrencyOption[], text: string) {
   return options.find(option => option.label === text)?.code ?? text.trim().toUpperCase();
 }
 export function CurrencySelect({ name, label, defaultValue = "", locale, onChange, className = "" }: {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { scalableMcpOrigin } from "@/lib/env";
 import { jsonBodyOrNull } from "@/lib/database";
 
-export const scalableMcpUrl = () => `${scalableMcpOrigin()}/mcp`;
+const scalableMcpUrl = () => `${scalableMcpOrigin()}/mcp`;
 const SCOPE = "openid profile offline_access";
 const PROTOCOL_VERSION = "2025-06-18";
 
@@ -63,7 +63,7 @@ export const refreshTokens = (input: { clientId: string; refreshToken: string },
 
 const rpcSchema = z.object({ id: z.union([z.number(), z.string()]).optional(), result: z.unknown().optional(), error: z.object({ message: z.string() }).optional() });
 
-export function rpcMessage(text: string, contentType: string, id: number) {
+function rpcMessage(text: string, contentType: string, id: number) {
   const messages = contentType.includes("text/event-stream")
     ? text.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).filter(Boolean).map(data => JSON.parse(data) as unknown)
     : [JSON.parse(text) as unknown];

@@ -25,14 +25,14 @@ function claudeExecutable(): string | null {
 }
 
 const PAID_ROUTES = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"];
-export function claudeEnv(env: Record<string, string | undefined> = childProcessEnv()) {
+function claudeEnv(env: Record<string, string | undefined> = childProcessEnv()) {
   return { ...env, ...Object.fromEntries(PAID_ROUTES.map(key => [key, undefined])) } as NodeJS.ProcessEnv;
 }
 
 const statusSchema = z.object({ loggedIn: z.boolean(), authMethod: z.string().nullish(), email: z.string().nullish(), subscriptionType: z.string().nullish() });
 export type ClaudeAccount = { installed: boolean; signedIn: boolean; email: string | null; plan: string | null; problem: string | null };
 
-export function accountFrom(output: string): ClaudeAccount {
+function accountFrom(output: string): ClaudeAccount {
   const parsed = statusSchema.safeParse((() => { try { return JSON.parse(output); } catch { return null; } })());
   if (!parsed.success) return { installed: true, signedIn: false, email: null, plan: null, problem: "Claude Code's sign-in status could not be read." };
   const { loggedIn, authMethod, email, subscriptionType } = parsed.data;

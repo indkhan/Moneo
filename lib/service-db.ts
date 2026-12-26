@@ -16,7 +16,7 @@ function codes(error: unknown): string[] {
   const { code, cause, errors } = error as { code?: unknown; cause?: unknown; errors?: unknown };
   return [...(typeof code === "string" ? [code] : []), ...codes(cause), ...(Array.isArray(errors) ? errors.flatMap(codes) : [])];
 }
-export function isTransientDbError(error: unknown): boolean {
+function isTransientDbError(error: unknown): boolean {
   if (!error) return false;
   if (codes(error).some(code => TRANSIENT.test(code))) return true;
   const message = error instanceof Error ? `${error.message} ${codes(error).join(" ")}` : typeof error === "object" && "message" in error ? String(error.message) : String(error);
@@ -24,7 +24,7 @@ export function isTransientDbError(error: unknown): boolean {
 }
 const refused = (error: unknown) => codes(error).includes("ECONNREFUSED");
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-export function retryingFetch(delays: number[] = [250, 1000, 3000], base: typeof fetch = (...args) => fetch(...args)): typeof fetch {
+function retryingFetch(delays: number[] = [250, 1000, 3000], base: typeof fetch = (...args) => fetch(...args)): typeof fetch {
   return async (input, init) => {
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     const read = method === "GET" || method === "HEAD";
@@ -69,10 +69,10 @@ export async function backendHealth(): Promise<ServiceCheck[] | null> {
   ]);
 }
 
-export type FirstRunState = { ai: boolean; aiSkipped: boolean; money: boolean };
+type FirstRunState = { ai: boolean; aiSkipped: boolean; money: boolean };
 type AiStep = "on" | "skipped" | "todo";
 export type FirstRun = { show: boolean; ai: AiStep; money: boolean; canCustomize: boolean };
-export function firstRun({ ai, aiSkipped, money }: FirstRunState): FirstRun {
+function firstRun({ ai, aiSkipped, money }: FirstRunState): FirstRun {
   const aiStep: AiStep = ai ? "on" : aiSkipped ? "skipped" : "todo";
   return { show: aiStep === "todo" || !money, ai: aiStep, money, canCustomize: money };
 }

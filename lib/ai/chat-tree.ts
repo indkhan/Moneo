@@ -151,12 +151,8 @@ export function parseCitation(match: RegExpMatchArray): Citation | null {
   const location = rawLocation ? parseLocation(rawLocation) : null;
   return location ? { id, location: rawLocation, ...(quote ? { quote } : {}), parsed: location } : { id, ...(quote ? { quote } : {}) };
 }
-export const citations = (text: string) => [...text.matchAll(CITATION_PATTERN)].flatMap(match => parseCitation(match) ?? []);
 
 export type ModelConnections = { openai: boolean; claude: boolean; openrouter: boolean };
-export function modelIsConnected(id: string, connections: ModelConnections) {
-  return id.includes("/") ? connections.openrouter : id.startsWith("claude-") ? connections.claude : connections.openai;
-}
 export function modelOptions(connections: ModelConnections) {
   return [
     ...(connections.openai ? ["gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-astra", "gpt-6-luna"] : []),

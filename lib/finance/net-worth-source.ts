@@ -179,7 +179,7 @@ export async function readNetWorth({ supabase, workspace }: Reader, input: unkno
 export type Discrepancy = { key: string; kind: "bank_balance" | "broker_parts" | "history_boundary" | "import" | "repayment"; title: string; detail: string; href: string; repaymentId?: string };
 export const BOOKED_BALANCE_TYPES = new Set(["CLBD", "ITBD"]);
 const BROKER_TOLERANCE_MINOR = 100n;
-export function bankBalanceFindings(accounts: { id: string; name: string; currency_code: string }[], snapshots: BalanceSnapshot[], ledger: BalanceTransaction[], timeZone: string, locale?: string): Discrepancy[] {
+function bankBalanceFindings(accounts: { id: string; name: string; currency_code: string }[], snapshots: BalanceSnapshot[], ledger: BalanceTransaction[], timeZone: string, locale?: string): Discrepancy[] {
   const findings: Discrepancy[] = [];
   for (const account of accounts) {
     const closing = new Map<string, { type: string; row: BalanceSnapshot }>();
@@ -214,7 +214,7 @@ export function bankBalanceFindings(accounts: { id: string; name: string; curren
   }
   return findings;
 }
-export function brokerFindings(portfolio: { currency: string; totalMinor: string; differenceMinor?: string; unsupported?: string[] } | null, locale?: string): Discrepancy[] {
+function brokerFindings(portfolio: { currency: string; totalMinor: string; differenceMinor?: string; unsupported?: string[] } | null, locale?: string): Discrepancy[] {
   if (!portfolio) return [];
   const findings: Discrepancy[] = [];
   const difference = BigInt(portfolio.differenceMinor ?? "0");
@@ -224,7 +224,7 @@ export function brokerFindings(portfolio: { currency: string; totalMinor: string
   for (const item of portfolio.unsupported ?? []) findings.push({ key: `broker:unsupported:${item}`, kind: "broker_parts", href: "/money/wealth#scalable-heading", title: "Scalable reports something Moneo can't count", detail: item });
   return findings;
 }
-export function historyBoundaryFindings(lastCalculated: { on_date: string; currency_code: string; total_minor: string } | null, firstReal: { date: string; minor: bigint } | null, movedOnBoundaryMinor = 0n, locale?: string): Discrepancy[] {
+function historyBoundaryFindings(lastCalculated: { on_date: string; currency_code: string; total_minor: string } | null, firstReal: { date: string; minor: bigint } | null, movedOnBoundaryMinor = 0n, locale?: string): Discrepancy[] {
   if (!lastCalculated || !firstReal) return [];
   const expected = BigInt(lastCalculated.total_minor) + movedOnBoundaryMinor, gap = absMinor(firstReal.minor - expected);
   const allowed = absMinor(firstReal.minor) / 10n > 2000n ? absMinor(firstReal.minor) / 10n : 2000n;
@@ -232,12 +232,12 @@ export function historyBoundaryFindings(lastCalculated: { on_date: string; curre
   return [{ key: `history:${lastCalculated.on_date}`, kind: "history_boundary", href: "/money/wealth#scalable-heading", title: "Calculated Scalable history doesn't meet the first real value",
     detail: `The last calculated day, ${lastCalculated.on_date}, comes to ${formatMoney(expected, lastCalculated.currency_code, locale)}, and the first real value, ${firstReal.date}, is ${formatMoney(firstReal.minor, lastCalculated.currency_code, locale)}.` }];
 }
-export function importFindings(imports: { id: string; filename: string; status: string; created_at: string; mapping?: { accountName?: string | null } | null }[]): Discrepancy[] {
+function importFindings(imports: { id: string; filename: string; status: string; created_at: string; mapping?: { accountName?: string | null } | null }[]): Discrepancy[] {
   return imports.filter(row => row.status === "failed" && !imports.some(other => other.status === "completed" && other.created_at > row.created_at && other.mapping?.accountName && other.mapping.accountName === row.mapping?.accountName))
     .map(row => ({ key: `import:${row.id}`, kind: "import", href: "/import", title: `${row.filename} didn't finish importing`, detail: "Its rows aren't in your numbers. The next sync retries a bank import; a file can be imported again." }));
 }
 export type RepaymentLink = { id: string; transaction_id: string | null; applied_minor: string; currency_code: string; transaction_amount_minor: string; transaction_posted_on: string; undone_at?: string | null };
-export function repaymentFindings(links: RepaymentLink[], ledger: BalanceTransaction[], locale?: string): Discrepancy[] {
+function repaymentFindings(links: RepaymentLink[], ledger: BalanceTransaction[], locale?: string): Discrepancy[] {
   const rows = new Map(ledger.map(row => [row.id, row]));
   return links.flatMap(link => {
     if (link.undone_at) return [];
@@ -291,12 +291,12 @@ function window(first: { date: string; signed: bigint }, second: { date: string 
   const sign = (first.date < second.date ? first.signed : -first.signed) > 0n ? -1n : 1n;
   return { from: early.date, to: late.date, amountMinor: sign * amount, ...rest };
 }
-export function brokerShownOn(transfer: Pick<BrokerTransfer, "on_date" | "occurred_at">, firstReal: string | null, reads: { as_of: string; created_at: string }[]) {
+function brokerShownOn(transfer: Pick<BrokerTransfer, "on_date" | "occurred_at">, firstReal: string | null, reads: { as_of: string; created_at: string }[]) {
   if (firstReal && transfer.on_date < firstReal) return transfer.on_date;
   const occurred = Date.parse(transfer.occurred_at);
   return reads.filter(read => read.as_of >= transfer.on_date && Date.parse(read.created_at) >= occurred).map(read => read.as_of).sort()[0] ?? null;
 }
-export function matchTransfers({ transfers, legs, firstReal, reads, complete, coveredFrom }: {
+function matchTransfers({ transfers, legs, firstReal, reads, complete, coveredFrom }: {
   transfers: BrokerTransfer[]; legs: BankLeg[]; firstReal: string | null; reads: { as_of: string; created_at: string }[];
   complete: boolean;
   coveredFrom: string | null;

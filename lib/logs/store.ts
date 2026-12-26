@@ -167,7 +167,7 @@ export function reportText(entries: readonly ReportEntry[], header: string): str
   return [header, "", ...lines].join("\n");
 }
 
-export function logCutoff(retention: LogRetention, now: Date, timeZone: string): string | null {
+function logCutoff(retention: LogRetention, now: Date, timeZone: string): string | null {
   if (retention === "forever") return null;
   const today = calendarDate(now, timeZone);
   const first = daysBefore(today, Number(retention));

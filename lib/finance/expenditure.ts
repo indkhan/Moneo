@@ -116,7 +116,7 @@ export const monthStart = (month: string, offset = 0) => {
 const monthEnd = (month: string) => daysBefore(monthStart(month, 1), 1);
 const earlier = (a: string, b: string) => a < b ? a : b;
 type Metric = "spendingMinor" | "incomeMinor";
-export function summarizeMonth(rows: SpendingRow[], rates: StoredRate[], currency: string, month: string, today: string) {
+function summarizeMonth(rows: SpendingRow[], rates: StoredRate[], currency: string, month: string, today: string) {
   const byDay = Map.groupBy(rows, row => row.posted_on);
   const within = (from: string, to: string) => [...byDay].flatMap(([day, items]) => day >= from && day <= to ? items : []);
   const sum = (items: SpendingRow[], from: string, to: string) => periodTotal(items, rates, currency, from, to);
@@ -158,7 +158,7 @@ function periodTotal(rows: SpendingRow[], rates: StoredRate[], currencyCode: str
   return { incomeMinor: BigInt(report.availableTotals.incomeMinor), spendingMinor: BigInt(report.availableTotals.spendingMinor), partial: report.status === "incomplete",
     missing: [...new Set(report.exclusions.flatMap(row => row.reason === "missing-rate" ? [row.currencyCode] : []))] };
 }
-export function summarizeSpending(rows: SpendingRow[], rates: StoredRate[], currencyCode: string, today: string) {
+function summarizeSpending(rows: SpendingRow[], rates: StoredRate[], currencyCode: string, today: string) {
   const [year = NaN, month = NaN, date = NaN] = today.split("-").map(Number);
   const total = (from: string, to: string, among = rows) => ({ from, to, ...periodTotal(among, rates, currencyCode, from, to) });
   const thisMonth = total(day(year, month - 1, 1), today);
@@ -189,7 +189,7 @@ export const loadHomeSpending = cache(async (db: Db, workspaceId: string, curren
   return { ...summarizeSpending(rows, rates, currencyCode, today), categoryNames: new Map(categories.data.map(row => [row.id, row.name])) };
 });
 
-export { CARD_SMALLEST, HOME_COLUMNS,  phoneCells, type Cells } from "@/lib/home-pack";
+export { CARD_SMALLEST, type Cells } from "@/lib/home-pack";
 const CARD_KEY = /^card:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 const isWidgetKey = (key: string) => CARD_KEY.test(key);
 const RETIRED_KEY = /^(artifact:[0-9a-f-]{36}|overview|insights|upcoming|spending|budgets|accounts|agents|history|recent|planning|goals)$/i;
@@ -198,13 +198,8 @@ export const dashboardLayoutSchema = z.array(z.string()).max(50)
   .pipe(z.array(z.string().refine(isWidgetKey)).refine(items => new Set(items).size === items.length, "Widgets must be unique"));
 export const cardWidgetKey = (id: string) => `card:${id.toLowerCase()}`;
 export const cardIdFromKey = (key: string) => CARD_KEY.exec(key)?.[1] ?? null;
-export function dashboardItems(saved: string[] | null) {
+function dashboardItems(saved: string[] | null) {
   return [...new Set(saved ?? [])].filter(isWidgetKey);
-}
-export function setWidget(items: string[], key: string, on: boolean) {
-  if (!on) return items.filter(item => item !== key);
-  if (items.includes(key)) return items;
-  return [key, ...items];
 }
 export const cellsSchema = z.object({ w: z.number().int().min(1).max(HOME_COLUMNS), h: z.number().int().min(1).max(HOME_ROWS) });
 const LEGACY_CARD_ROWS = 5;

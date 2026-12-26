@@ -127,7 +127,7 @@ export async function holdBankSync(db: Db, connectionId: string, token: string) 
 }
 export const releasedLease = { sync_lease_token: null, sync_lease_until: null };
 
-export const SYNC_STALE_MS = 15 * 60_000;
+const SYNC_STALE_MS = 15 * 60_000;
 export function syncRunning(connection: { sync_started_at: string | null; last_synced_at: string | null }, now = Date.now()) {
   if (!connection.sync_started_at) return false;
   const started = Date.parse(connection.sync_started_at);

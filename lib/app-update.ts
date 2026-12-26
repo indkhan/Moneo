@@ -17,7 +17,7 @@ export type AppUpdate = Offer & (
 
 const versionParts = (version: string) => /^v?(\d+)\.(\d+)\.(\d+)$/.exec(version)?.slice(1).map(Number);
 
-export function isNewerVersion(latest: string, current: string) {
+function isNewerVersion(latest: string, current: string) {
   const next = versionParts(latest), running = versionParts(current);
   if (!next || !running) return false;
   const first = next.findIndex((part, index) => part !== running[index]);

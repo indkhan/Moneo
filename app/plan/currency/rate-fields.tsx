@@ -9,7 +9,7 @@ import { Switch } from "@/app/settings/rows";
 import { setDailyRatesSafely, getMissingRates } from "./actions";
 import Link from "next/link";
 
-export function ratePreview(from: string, to: string, rate: string, locale?: string): string | null {
+function ratePreview(from: string, to: string, rate: string, locale?: string): string | null {
   if (from === to) return /^[A-Z]{3}$/.test(from) ? "Choose two different currencies." : null;
   if (!/^\d+(\.\d+)?$/.test(rate.trim())) return null;
   try {
