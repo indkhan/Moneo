@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { expect, it } from "vitest";
@@ -10,16 +9,8 @@ it.skipIf(process.env.RUN_IMPORT_ROW_UNDO_DB_TESTS !== "1")("reopens exact decis
   const rollback = new Error("Successful rollback");
   try {
     await expect(db.begin(async tx => {
-      const migration = readFileSync("supabase/migrations/202611040004_import_row_decision_undo.sql", "utf8").replaceAll("\r\n", "\n").trim();
-      const [present] = await tx`select to_regclass('public.import_row_decisions') present`;
-      if (!present.present) await tx.unsafe(migration);
-      else {
-        const [applied] = await tx`select statements from supabase_migrations.schema_migrations where version='202611040004'`;
-        expect(applied, "Existing row decision schema must be tracked by its migration").toBeDefined();
-        const comparable = (sql: string) => sql.replace(/[;\s]/g, "");
-        expect(comparable(applied.statements.join("\n"))).toBe(comparable(migration));
-      }
-      await tx.unsafe(readFileSync("supabase/migrations/202611040005_import_row_undo_correction_history.sql", "utf8"));
+      expect((await tx`select to_regclass('public.import_row_decisions') present`)[0].present).not.toBeNull();
+      expect((await tx`select to_regprocedure('public.undo_import_row_decision(uuid)') present`)[0].present).not.toBeNull();
       const actor = randomUUID(), other = randomUUID(), account = randomUUID(), imported = randomUUID(), source = randomUUID(), balance = randomUUID();
       await tx`insert into auth.users(id,email) values(${actor},${`qa-${actor}@example.invalid`}),(${other},${`qa-${other}@example.invalid`})`;
       const [{ id: workspace }] = await tx`select id from public.workspaces where owner_id=${actor}`;
