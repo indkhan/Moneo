@@ -10,11 +10,11 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const release = path.join(root, "desktop", "release");
 
 export function defaultExe() {
-  return {
-    win32: path.join(release, "win-unpacked", "Moneo.exe"),
-    darwin: path.join(release, process.arch === "arm64" ? "mac-arm64" : "mac", "Moneo.app", "Contents", "MacOS", "Moneo"),
-    linux: path.join(release, "linux-unpacked", "moneo"),
-  }[process.platform];
+  const named = { win32: name => path.join(release, "win-unpacked", `${name.replace(" ", "-")}.exe`),
+    darwin: name => path.join(release, process.arch === "arm64" ? "mac-arm64" : "mac", `${name}.app`, "Contents", "MacOS", name),
+    linux: name => path.join(release, "linux-unpacked", name.toLowerCase().replace(" ", "-")) }[process.platform];
+  const [test, released] = [named("Moneo QA"), named("Moneo")];
+  return existsSync(released) ? released : test;
 }
 
 export const results = [];

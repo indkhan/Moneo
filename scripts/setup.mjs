@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import postgres from "postgres";
+import { pendingMigrations } from "../supabase/pending.mjs";
 
 const qa = process.argv.includes("--qa");
 const ENV = qa ? ".env.qa" : ".env";
@@ -50,13 +51,12 @@ try {
   await admin.unsafe(readFileSync("desktop/bootstrap/20-app.sql", "utf8"));
   await db`create schema if not exists supabase_migrations`;
   await db`create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text)`;
-  const applied = new Set((await db`select version from supabase_migrations.schema_migrations`).map(row => row.version));
-  const pending = readdirSync("supabase/migrations").filter(file => file.endsWith(".sql")).sort().filter(file => !applied.has(file.split("_")[0]));
-  for (const file of pending) {
-    const source = readFileSync(`supabase/migrations/${file}`, "utf8"), version = file.split("_")[0];
+  const pending = pendingMigrations("supabase/migrations", (await db`select version from supabase_migrations.schema_migrations`).map(row => row.version));
+  for (const { file, version } of pending) {
+    const source = readFileSync(`supabase/migrations/${file}`, "utf8");
     await db.begin(async tx => {
       await tx.unsafe(source);
-      await tx`insert into supabase_migrations.schema_migrations (version, name, statements) values (${version}, ${file.slice(version.length + 1, -4)}, ${[source]})`;
+      await tx`insert into supabase_migrations.schema_migrations (version, name, statements) values (${version}, ${basename(file).slice(version.length + 1, -4)}, ${[source]})`;
     });
   }
   console.log(pending.length ? `Applied ${pending.length} migration(s).` : "Database is up to date.");

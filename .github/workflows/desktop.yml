@@ -11,6 +11,7 @@ on:
       - "next.config.ts"
       - "package*.json"
       - "supabase/migrations/**"
+      - "supabase/pending.mjs"
       - ".github/workflows/desktop.yml"
   push:
     tags: ["v*"]
@@ -132,6 +133,9 @@ jobs:
 
       - run: npm run desktop:build
 
+      - name: Update and restore from released versions
+        run: npm run desktop:upgrades
+
       - name: Package
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -144,6 +148,7 @@ jobs:
           # electron-builder skips signing on pull requests; sign (ad hoc without a certificate) so
           # codesign's checks fail here instead of first on a release tag.
           CSC_FOR_PULL_REQUEST: "true"
+          MONEO_DESKTOP_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
           ELECTRON_BUILDER_COMPRESSION_LEVEL: ${{ !startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
         run: |
           # Secrets that do not exist arrive as empty strings; unset them so electron-builder

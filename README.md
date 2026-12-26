@@ -224,7 +224,7 @@ Use `npm run dev` instead of build and start. See [AGENTS.md](AGENTS.md) for how
 
 | Command | Purpose |
 | --- | --- |
-| `npm run check` | Lint, types, dead code, guides and unit tests, side by side |
+| `npm run check` | What a pull request must pass: lint, types, dead code, guides, unit tests, build, database tests (with Docker running) and updates from released versions |
 | `npm test` | Unit tests |
 | `npm run lint` | ESLint |
 | `npm run build` | Production build |
@@ -232,7 +232,7 @@ Use `npm run dev` instead of build and start. See [AGENTS.md](AGENTS.md) for how
 
 Browser tests use a separate QA user, never the owner's workspace: `npm run qa:auth` creates it and saves its session, and `--reset` empties its workspace.
 
-The desktop app: `node scripts/desktop/fetch-backend.mjs`, `npm run desktop:build`, then `npm run desktop:dev` to run it or `npm run desktop:dist` for installers. To release, raise the version in `desktop/package.json` on `main`, push the tag `v<version>` and publish the draft the workflow makes.
+The desktop app: `node scripts/desktop/fetch-backend.mjs`, `npm run desktop:build`, then `npm run desktop:dev` to run it or `npm run desktop:dist` for installers. These run as **Moneo QA** with their own data, next to an installed Moneo; `MONEO_DESKTOP_RELEASE=1` builds the real one. To release, raise the version in `desktop/package.json` on `main`, push the tag `v<version>` and publish the draft the workflow makes.
 
 ## License
 

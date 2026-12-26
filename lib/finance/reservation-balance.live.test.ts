@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { expect, it } from "vitest";
@@ -13,8 +12,6 @@ it.skipIf(process.env.RUN_RESERVATION_DB_TESTS !== "1")("matches balance evidenc
   const asOf = "2026-10-02T12:00:00Z";
   try {
     try { await db.begin(async tx => {
-      if (!defined((await tx`select to_regclass('public.goal_reservation_events') present`)[0]).present)
-        await tx.unsafe(readFileSync("supabase/migrations/202610010034_goal_reservations.sql", "utf8"));
       const actor = randomUUID();
       await tx`insert into auth.users(id,email) values(${actor},${`qa-${actor}@example.invalid`})`;
       const { id: workspace } = defined((await tx`select id from public.workspaces where owner_id=${actor}`)[0]);

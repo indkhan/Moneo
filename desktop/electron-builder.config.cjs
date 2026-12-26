@@ -2,16 +2,16 @@
 const signed = Boolean(process.env.CSC_LINK);
 const notarize = Boolean(process.env.APPLE_ID && process.env.APPLE_APP_SPECIFIC_PASSWORD && process.env.APPLE_TEAM_ID);
 const version = process.env.MONEO_DESKTOP_VERSION;
-const testInstaller = process.env.MONEO_DESKTOP_TEST_INSTALLER === "1";
+const released = process.env.MONEO_DESKTOP_RELEASE === "1";
 
 /** @type {import("electron-builder").Configuration} */
 module.exports = {
-  appId: testInstaller ? "app.moneo.desktop.qa" : "app.moneo.desktop",
-  productName: testInstaller ? "Moneo QA" : "Moneo",
+  appId: released ? "app.moneo.desktop" : "app.moneo.desktop.qa",
+  productName: released ? "Moneo" : "Moneo QA",
   copyright: "Copyright © 2026 Moneo contributors",
   electronVersion: require("../node_modules/electron/package.json").version,
   directories: { output: process.env.MONEO_DESKTOP_RELEASE_DIR || "release", buildResources: "icons" },
-  ...((version || testInstaller) && { extraMetadata: { ...(version && { version }), ...(testInstaller && { name: "moneo-desktop-qa", productName: "Moneo QA" }) } }),
+  ...((version || !released) && { extraMetadata: { ...(version && { version }), ...(!released && { name: "moneo-desktop-qa", productName: "Moneo QA" }) } }),
   files: ["package.json", "dist/**", "setup/**", "icons/icon.png"],
   asar: true,
   publish: [{ provider: "github", owner: "indkhan", repo: "Moneo", releaseType: "release" }],
@@ -33,14 +33,14 @@ module.exports = {
   win: {
     target: [{ target: "nsis", arch: ["x64"] }],
     icon: "icons/icon.png",
-    executableName: testInstaller ? "Moneo-QA" : "Moneo",
+    executableName: released ? "Moneo" : "Moneo-QA",
   },
   nsis: {
     oneClick: true,
     perMachine: false,
     deleteAppDataOnUninstall: false,
     include: "electron-builder.installer.nsh",
-    ...(testInstaller && { createDesktopShortcut: false, createStartMenuShortcut: false }),
+    ...(!released && { createDesktopShortcut: false, createStartMenuShortcut: false }),
     artifactName: "Moneo-Setup-${version}-${arch}.${ext}",
   },
   mac: {
@@ -59,7 +59,7 @@ module.exports = {
     target: [{ target: "AppImage", arch: ["x64"] }, { target: "deb", arch: ["x64"] }],
     category: "Office;Finance",
     icon: "icons/icon.png",
-    executableName: "moneo",
+    executableName: released ? "moneo" : "moneo-qa",
     maintainer: "Moneo contributors",
     synopsis: "Personal finance that runs on your own computer",
   },

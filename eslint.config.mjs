@@ -202,7 +202,7 @@ const layers = [
   },
   {
     applies: file => under(file, "desktop/src"),
-    bans: (target, local) => local && !under(target, "desktop"),
+    bans: (target, local) => local && !under(target, "desktop") && !under(target, "supabase"),
     message: "The Electron main process is built apart from the Next.js server. Talk to the server over its loopback address instead of importing its code.",
   },
   {
